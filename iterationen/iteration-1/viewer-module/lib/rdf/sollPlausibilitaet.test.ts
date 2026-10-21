@@ -4,10 +4,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { buildGraphs, type BaurechtGraphInput } from './baurechtCompliance.js';
-import { SOLL_REGELN_TTL, checkSollPlausibilitaet } from './sollPlausibilitaet.js';
+import { checkSollPlausibilitaet } from './sollPlausibilitaet.js';
 
 interface Soll {
   vg?: number;
@@ -82,12 +80,3 @@ test('Untergeschosse counted as Vollgeschosse is an info, not a warning', async 
   assert.equal(f.length, 1);
   assert.equal(f[0].severity, 'info');
 });
-
-test(
-  'the embedded rules are identical to ontologie/ivhb-regeln.ttl',
-  { skip: !existsSync(fileURLToPath(new URL('../../../../../../ontologie/ivhb-regeln.ttl', import.meta.url))) && 'ontology files not next to the repository' },
-  () => {
-    const file = readFileSync(fileURLToPath(new URL('../../../../../../ontologie/ivhb-regeln.ttl', import.meta.url)), 'utf8');
-    assert.equal(file.replace(/\r\n/g, '\n'), SOLL_REGELN_TTL);
-  },
-);

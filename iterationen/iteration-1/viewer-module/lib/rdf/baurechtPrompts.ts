@@ -44,6 +44,25 @@ export interface PromptParcelInfo {
   lv95?: { e: number; n: number };
   /** Political municipality, e.g. "Maur" — the Ort of an address may be an Ortsteil/Postort Atlas does not know (Ebmatingen, Glattbrugg). */
   gemeinde?: string;
+  /** Zones of the land-use plan the parcel lies in (largest share first). */
+  zonen?: Array<{ code: string; bezeichnung: string; anteilProzent: number }>;
+}
+
+/** Slivers below this share (a boundary running along the parcel edge) are not worth naming. */
+const MIN_ZONE_SHARE_PERCENT = 1;
+
+function zonenSatz(alle: PromptParcelInfo['zonen']): string {
+  const zonen = alle?.filter((z) => z.anteilProzent >= MIN_ZONE_SHARE_PERCENT);
+  if (!zonen || zonen.length === 0) return '';
+  const liste = zonen
+    .map((z) => {
+      const name = z.bezeichnung || z.code;
+      const code = z.code && z.bezeichnung && !z.bezeichnung.includes(z.code) ? ` (${z.code})` : '';
+      return `${name}${code} ${Math.round(z.anteilProzent)} %`;
+    })
+    .join(', ');
+  const mehrere = zonen.length > 1 ? ' Die Parzelle liegt in mehreren Zonen: massgebend ist die Zone mit dem grössten Flächenanteil.' : '';
+  return `\nZone laut kantonaler Nutzungsplanung (GIS-ZH): ${liste}.${mehrere} Verwende die Werte dieser Zone aus der BZO.`;
 }
 
 function parcelLine(parcel: PromptParcelInfo | undefined, adresse: string): string {
@@ -52,7 +71,7 @@ function parcelLine(parcel: PromptParcelInfo | undefined, adresse: string): stri
   if (parcel.nummer) parts.push(`Parzelle Nr. ${parcel.nummer}`);
   if (parcel.egrid) parts.push(`EGRID ${parcel.egrid}`);
   if (parcel.lv95) parts.push(`Koordinaten LV95 (EPSG:2056) E ${parcel.lv95.e.toFixed(1)} / N ${parcel.lv95.n.toFixed(1)}`);
-  if (parts.length === 0 && !parcel.gemeinde) return '';
+  if (parts.length === 0 && !parcel.gemeinde && !(parcel.zonen && parcel.zonen.length > 0)) return '';
   const amtlich = parts.length > 0
     ? `
 Amtliche Vermessung: ${parts.join(', ')}. Nutze diese Angaben (zusätzlich zur Adresse), um die Parzelle eindeutig zu bestimmen — auch wenn die Adresse allein nicht auffindbar ist.`
@@ -61,7 +80,7 @@ Amtliche Vermessung: ${parts.join(', ')}. Nutze diese Angaben (zusätzlich zur A
     ? `
 Politische Gemeinde: ${parcel.gemeinde}. Der Ort in der Adresse ist ein Ortsteil bzw. Postort; suche die Adresse im Zweifel auch mit «${parcel.gemeinde}» als Ort.`
     : '';
-  return `${amtlich}${gemeinde}
+  return `${amtlich}${gemeinde}${zonenSatz(parcel.zonen)}
 `;
 }
 

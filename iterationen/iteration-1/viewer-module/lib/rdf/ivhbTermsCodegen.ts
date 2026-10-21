@@ -13,7 +13,7 @@
  *   - `skos:altLabel` (ivhb-zh.ttl, German) → synonyms
  *   - `skos:notation "[m]"` (ivhb.ttl) → unit
  *
- * Dev-only (not imported by the app). Run with `pnpm generate:ivhb-terms`;
+ * Dev-only (not imported by the app). Run with `pnpm generate:ivhb`;
  * `ivhbTerms.test.ts` fails when the committed file is out of date.
  */
 
@@ -29,8 +29,8 @@ export const GENERATED_HEADER = `/* This Source Code Form is subject to the term
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// GENERATED from ontologie/ivhb.ttl, ivhb-zh.ttl and ivhb-app.ttl — do not edit.
-// Change the ontology, then run \`pnpm generate:ivhb-terms\` (apps/viewer).
+// GENERATED from ontologie/*.ttl (ivhb, ivhb-zh, ivhb-app, ivhb-regeln) — do not edit.
+// Change the ontology, then run \`pnpm generate:ivhb\` (apps/viewer).
 // \`ivhbTerms.test.ts\` fails while this file is out of date.
 `;
 

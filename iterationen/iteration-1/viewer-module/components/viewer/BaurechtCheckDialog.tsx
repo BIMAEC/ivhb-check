@@ -28,6 +28,7 @@ import { toast } from '@/components/ui/toast';
 import { useViewerStore } from '@/store';
 import { parseBaurechtJsonLd, useBaurechtCheck, type BaurechtInput } from '@/hooks/useBaurechtCheck';
 import { parseParcelGeoJson } from '@/lib/geo/parcel-geojson';
+import { fetchZonesForRing, type ParcelZones } from '@/lib/geo/nutzungsplanung';
 import { selectAnchorGeoref } from '@/lib/geo/useAnchorGeoreference';
 import { totalYupOffset } from '@/lib/geo/ifc-origin';
 import { viewerPointToProjected } from '@/lib/geo/pick-to-geo';
@@ -165,6 +166,25 @@ export function BaurechtCheckDialog({
   const [promptCopied, setPromptCopied] = useState(false);
   const [anchorLv95, setAnchorLv95] = useState<{ e: number; n: number } | null>(null);
   const [anchorGemeinde, setAnchorGemeinde] = useState<string | null>(null);
+  // Zones of the land-use plan for the loaded target parcel (for the prompt).
+  const [parcelZones, setParcelZones] = useState<ParcelZones | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setParcelZones(null);
+    if (parcelText.trim() === '') return;
+    try {
+      const ring = parseParcelGeoJson(parcelText).find((p) => p.isTargetParcel)?.ring;
+      if (!ring) return;
+      void fetchZonesForRing(ring).then((z) => {
+        if (!cancelled) setParcelZones(z);
+      });
+    } catch {
+      /* invalid parcel text: no zones */
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [parcelText]);
   const [atlasAddressNote, setAtlasAddressNote] = useState<string | null>(null);
   const [atlasAddressLooking, setAtlasAddressLooking] = useState(false);
   const atlasAbortRef = useRef<AbortController | null>(null);
@@ -409,8 +429,14 @@ export function BaurechtCheckDialog({
   const effectiveAddress = atlasAddress.trim() || addressFromClassicJsonLd();
   const promptParcel: PromptParcelInfo | undefined = (() => {
     const p = targetParcelOf(parcelText);
-    if (!p.nummer && !p.egrid && !anchorLv95 && !anchorGemeinde) return undefined;
-    return { nummer: p.nummer, egrid: p.egrid, lv95: anchorLv95 ?? undefined, gemeinde: anchorGemeinde ?? undefined };
+    if (!p.nummer && !p.egrid && !anchorLv95 && !anchorGemeinde && !parcelZones) return undefined;
+    return {
+      nummer: p.nummer,
+      egrid: p.egrid,
+      lv95: anchorLv95 ?? undefined,
+      gemeinde: anchorGemeinde ?? undefined,
+      zonen: parcelZones?.zonen.map((z) => ({ code: z.code, bezeichnung: z.bezeichnung, anteilProzent: z.anteil * 100 })),
+    };
   })();
   const generatedPrompt = effectiveAddress
     ? promptFormat === 'json'

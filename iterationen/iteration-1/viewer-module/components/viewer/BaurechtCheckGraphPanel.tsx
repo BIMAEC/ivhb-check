@@ -113,19 +113,44 @@ export function BaurechtCheckGraphPanel() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {result.sollHinweise && result.sollHinweise.length > 0 && (
-          <div className="border-b bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-            <div className="mb-1 font-medium">Hinweise zum Soll-Graph (Plausibilität)</div>
-            <ul className="list-disc space-y-0.5 pl-4">
-              {result.sollHinweise.map((h) => (
-                <li key={h.message}>{h.message}</li>
-              ))}
-            </ul>
+        {[
+          { titel: 'Hinweise zum Soll-Graph (Plausibilität)', hinweise: result.sollHinweise },
+          { titel: 'Hinweise zu den Messwerten (Plausibilität)', hinweise: result.istHinweise },
+        ].map(
+          ({ titel, hinweise }) =>
+            hinweise &&
+            hinweise.length > 0 && (
+              <div
+                key={titel}
+                className="border-b bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+              >
+                <div className="mb-1 font-medium">{titel}</div>
+                <ul className="list-disc space-y-0.5 pl-4">
+                  {hinweise.map((h) => (
+                    <li key={h.message}>{h.message}</li>
+                  ))}
+                </ul>
+              </div>
+            ),
+        )}
+        {result.rdf.rechtGraph.nodes.length > 0 && (
+          <div className="border-b px-3 py-2">
+            <div className="mb-1 text-xs font-medium text-muted-foreground">
+              Recht — Zonen mit Grenzwerten und ihre Beziehung zur Parzelle (ziehbar)
+            </div>
+            <p className="mb-1 text-[11px] text-muted-foreground">
+              Die Grenzwerte hängen an der Zone, nicht an der Regel. Der Grenzwert gilt für ein Gebäude über die Kette
+              Gebäude → steht auf → Grundstück → massgebende Zone.
+            </p>
+            <div className="max-h-64 overflow-auto">
+              <RdfGraphView graph={result.rdf.rechtGraph} {...suggestCanvasSize(result.rdf.rechtGraph)} />
+            </div>
           </div>
         )}
+
         <div className="border-b px-3 py-2">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <div className="text-xs font-medium text-muted-foreground">Soll-Graph — SHACL-Shapes (ziehbar)</div>
+            <div className="text-xs font-medium text-muted-foreground">Soll-Graph — Atlas-Format: SHACL-Shapes mit Zahlen (ziehbar)</div>
             <SollGraphEditorDialog
               trigger={
                 <Button type="button" variant="outline" size="sm" className="h-6 gap-1 px-2 text-xs">
@@ -316,6 +341,113 @@ export function BaurechtCheckGraphPanel() {
             </div>
           )}
         </div>
+
+        {result.ausgeschlosseneGebaeude && result.ausgeschlosseneGebaeude.length > 0 && (
+          <p className="px-3 pb-2 text-xs text-muted-foreground">
+            Geprüft werden nur die Gebäude auf der Zielparzelle. Nicht geprüft ({result.ausgeschlosseneGebaeude.length}, stehen auf
+            anderen Parzellen): {result.ausgeschlosseneGebaeude.join(', ')}.
+          </p>
+        )}
+
+        {result.begruendungen && result.begruendungen.length > 0 && (
+          <div className="px-3 pb-2 text-xs">
+            <div className="mb-1 font-medium text-muted-foreground">Begründung — woher der Grenzwert kommt</div>
+            {[
+              { titel: null as string | null, eintraege: result.begruendungen.filter((b) => b.verletzt) },
+              { titel: 'Eingehalten', eintraege: result.begruendungen.filter((b) => !b.verletzt) },
+            ].map(
+              ({ titel, eintraege }) =>
+                eintraege.length > 0 &&
+                (() => {
+                  const liste = (
+                    <ul className="space-y-1">
+                      {eintraege.map((b) => {
+                        const zahl = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
+                        const einheit = b.einheit ? ` ${b.einheit}` : '';
+                        const vergleich = b.verletzt
+                          ? b.vergleich === 'max'
+                            ? `${zahl(b.ist)}${einheit} > ${zahl(b.grenze)}${einheit} (höchstens)`
+                            : `${zahl(b.ist)}${einheit} < ${zahl(b.grenze)}${einheit} (mindestens)`
+                          : b.vergleich === 'max'
+                            ? `${zahl(b.ist)}${einheit} ≤ ${zahl(b.grenze)}${einheit}`
+                            : `${zahl(b.ist)}${einheit} ≥ ${zahl(b.grenze)}${einheit}`;
+                        return (
+                          <li key={b.label} className="rounded border px-2 py-1">
+                            <div>
+                              <span className={b.verletzt ? 'text-destructive' : 'text-green-700 dark:text-green-400'}>
+                                {b.verletzt ? '✗' : '✓'}
+                              </span>{' '}
+                              <span className="font-medium text-foreground">{b.label}:</span> {vergleich}
+                            </div>
+                            <div className="text-muted-foreground">
+                              {b.kette.map((k) => (k.beziehung ? `${k.beziehung} → ${k.ding}` : k.ding)).join(' → ')}
+                            </div>
+                            <div className="text-muted-foreground">
+                              {b.quelle ? `Quelle: ${b.quelle}` : ''}
+                              {b.ersatz ? ' (der Nutzungsplan gilt, weil der Baurechtsbot keinen Wert nennt)' : ''}
+                              {b.normen.length > 0 ? ` · ${b.normen.join('; ')}` : ''}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  );
+                  return titel === null ? (
+                    <div key="verletzt">{liste}</div>
+                  ) : (
+                    <details key={titel} className="mt-1">
+                      <summary className="cursor-pointer text-muted-foreground">
+                        {titel} ({eintraege.length})
+                      </summary>
+                      <div className="mt-1">{liste}</div>
+                    </details>
+                  );
+                })(),
+            )}
+          </div>
+        )}
+
+        {result.gis && result.gis.zonen.length > 0 && (
+          <div className="px-3 pb-2 text-xs text-muted-foreground">
+            <div className="font-medium">Nutzungsplanung (GIS-ZH) — unabhängige Gegenprobe</div>
+            <ul className="list-disc pl-4">
+              {result.gis.zonen.map((z) => {
+                const grenzen = [
+                  z.limits.vollgeschosse !== undefined ? `Vollgeschosse ${z.limits.vollgeschosse}` : null,
+                  z.limits.ausnuetzungsziffer !== undefined ? `AZ ${Math.round(z.limits.ausnuetzungsziffer * 100)} %` : null,
+                  z.limits.fassadenHoeheTraufseitig !== undefined ? `Fassadenhöhe traufseitig ${z.limits.fassadenHoeheTraufseitig} m` : null,
+                ].filter(Boolean);
+                return (
+                  <li key={z.code + z.bezeichnung}>
+                    {z.bezeichnung || z.code} · {Math.round(z.anteil * 100)} % der Parzelle
+                    {grenzen.length > 0 ? ` · ${grenzen.join(', ')}` : ' · keine Grenzwerte im Nutzungsplan erfasst'}
+                  </li>
+                );
+              })}
+            </ul>
+            <div>Parzellenfläche laut Kataster: {Math.round(result.gis.parzellenFlaecheM2)} m².</div>
+          </div>
+        )}
+
+        {result.terrain && (
+          <p className="px-3 pb-2 text-xs text-muted-foreground">
+            Terrain: {result.terrain.quelle}
+            {result.terrain.punkte > 0 && `, ${result.terrain.punkte} ${result.terrain.punkte === 1 ? 'Punkt' : 'Punkte'}`}
+            {result.terrain.hoeheMax - result.terrain.hoeheMin >= 0.05
+              ? `, ${result.terrain.hoeheMin.toFixed(1)}–${result.terrain.hoeheMax.toFixed(1)} m ü. M. (Gefälle am Bauplatz ${(result.terrain.hoeheMax - result.terrain.hoeheMin).toFixed(1)} m)`
+              : `, ${result.terrain.hoeheMin.toFixed(1)} m ü. M.`}
+            . Höhen sind gegen das Terrain unter dem jeweiligen Gebäudeteil gemessen; das Höhenmodell zeigt das heutige Gelände, nicht zwingend den gewachsenen Boden.
+            {result.terrain.modellNullUeberTerrainM !== undefined && Math.abs(result.terrain.modellNullUeberTerrainM) > 2.5 && (
+              <>
+                {' '}
+                Der Modell-Nullpunkt liegt {Math.abs(result.terrain.modellNullUeberTerrainM).toFixed(1)} m{' '}
+                {result.terrain.modellNullUeberTerrainM > 0 ? 'über' : 'unter'} dem Gelände. Wurde das Modell in der Kartenansicht auf die
+                3D-Oberfläche (Gebäude, Bäume) gesetzt, stammt die Höhe der Georeferenzierung von dort. Für die Prüfung die Höhe der
+                Georeferenzierung auf ca. {((result.terrain.hoeheMin + result.terrain.hoeheMax) / 2).toFixed(1)} m ü. M. setzen.
+              </>
+            )}
+          </p>
+        )}
 
         {result.rechtsgrundlage && (
           <p className="px-3 pb-3 text-xs text-muted-foreground">Rechtsgrundlage: {result.rechtsgrundlage}</p>

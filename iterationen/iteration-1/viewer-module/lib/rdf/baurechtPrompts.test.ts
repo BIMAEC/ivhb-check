@@ -113,3 +113,32 @@ test('the political municipality is named when the address only carries an Ortst
   const ds = parseShapesAutoDetect(fillPlaceholders(exampleOf(ortsteil, 'jsonld')));
   assert.equal(extractShapeThreshold(ds, 'VollgeschosszahlShape'), 3);
 });
+
+test('the zones of the land-use plan are named in the prompt, with the rule for a split parcel', () => {
+  const eins = buildTriplesPrompt(ADRESSE, 'jsonld', { zonen: [{ code: 'W40', bezeichnung: 'Wohnzone W 40', anteilProzent: 100 }] });
+  assert.match(eins, /Zone laut kantonaler Nutzungsplanung \(GIS-ZH\): Wohnzone W 40 \(W40\) 100 %\./);
+  assert.ok(!eins.includes('mehreren Zonen'));
+  const zwei = buildTriplesPrompt(ADRESSE, 'jsonld', {
+    zonen: [
+      { code: 'WG3', bezeichnung: 'Wohnzone mit Gewerbeanteil WG3', anteilProzent: 52 },
+      { code: 'K1', bezeichnung: 'Kernzone K1', anteilProzent: 48 },
+    ],
+  });
+  assert.match(zwei, /WG3 52 %, Kernzone K1 48 %/);
+  assert.match(zwei, /mehreren Zonen: massgebend ist die Zone mit dem grössten Flächenanteil/);
+  const ds = parseShapesAutoDetect(fillPlaceholders(exampleOf(zwei, 'jsonld')));
+  assert.equal(extractShapeThreshold(ds, 'VollgeschosszahlShape'), 3, 'the example stays parseable');
+  assert.ok(!buildTriplesPrompt(ADRESSE, 'jsonld').includes('Nutzungsplanung'));
+});
+
+test('a zone sliver below 1 % is not named and does not turn the parcel into a split parcel', () => {
+  const p = buildTriplesPrompt(ADRESSE, 'jsonld', {
+    zonen: [
+      { code: 'WG3', bezeichnung: 'Wohnzone G3', anteilProzent: 99.7 },
+      { code: 'Lk', bezeichnung: 'Kantonale Landwirtschaftszone', anteilProzent: 0.3 },
+    ],
+  });
+  assert.ok(p.includes('Wohnzone G3 (WG3) 100 %'));
+  assert.ok(!p.includes('Landwirtschaftszone'));
+  assert.ok(!p.includes('mehreren Zonen:'));
+});

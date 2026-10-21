@@ -69,6 +69,8 @@ export interface FacadeTop {
   sloped: boolean;
   /** Horizontal bounding box [minX, minZ, maxX, maxZ]. */
   bbox: [number, number, number, number];
+  /** End points of the wall's main axis in plan (render x, z) — where the terrain below is sampled. */
+  ends: [[number, number], [number, number]];
 }
 
 export interface FacadeHeightResult {
@@ -98,7 +100,9 @@ function worldPoints(mesh: FacadeMeshLike): [number, number, number][] {
 }
 
 /** Upper profile of one wall: max Y per bin along its horizontal main axis. */
-function profileOf(points: [number, number, number][]): { topY: number; profileMinY: number; span: number; bbox: [number, number, number, number] } | null {
+function profileOf(
+  points: [number, number, number][],
+): { topY: number; profileMinY: number; span: number; bbox: [number, number, number, number]; ends: [[number, number], [number, number]] } | null {
   if (points.length < 3) return null;
   let mx = 0;
   let mz = 0;
@@ -148,7 +152,16 @@ function profileOf(points: [number, number, number][]): { topY: number; profileM
   }
   const filled = bins.filter((v) => Number.isFinite(v));
   if (filled.length === 0) return null;
-  return { topY: Math.max(...filled), profileMinY: Math.min(...filled), span, bbox: [minX, minZ, maxX, maxZ] };
+  return {
+    topY: Math.max(...filled),
+    profileMinY: Math.min(...filled),
+    span,
+    bbox: [minX, minZ, maxX, maxZ],
+    ends: [
+      [mx + ax * smin, mz + az * smin],
+      [mx + ax * smax, mz + az * smax],
+    ],
+  };
 }
 
 export function computeFacadeTops(meshes: readonly FacadeMeshLike[]): FacadeHeightResult {
@@ -173,6 +186,7 @@ export function computeFacadeTops(meshes: readonly FacadeMeshLike[]): FacadeHeig
       span: pr.span,
       sloped: pr.span >= 2 && pr.topY - pr.profileMinY >= GABLE_MIN_RISE_M,
       bbox: pr.bbox,
+      ends: pr.ends,
     });
   }
 

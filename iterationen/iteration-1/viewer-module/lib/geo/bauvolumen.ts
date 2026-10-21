@@ -10,18 +10,20 @@
  * Verfahren: Hüllvolumen per Höhenraster (2.5D). Jeder Dreiecksfläche und
  * jede Kante wird auf ein Raster in der Grundrissebene gelegt; je Zelle gilt
  * die grösste Höhe eines Bauteils. Das Volumen ist die Summe aus
- * (Oberkante − Bezugshöhe) × Zellfläche über alle Zellen, die ein Bauteil
- * über der Bezugshöhe berühren.
+ * (Oberkante − Gelände) × Zellfläche über alle Zellen, die ein Bauteil über
+ * dem Gelände berühren.
+ *
+ * Das Gelände ist entweder eine feste Höhe (Modell-Höhe ±0.00, ebenes Gelände)
+ * oder eine Funktion von Lage (x, z): so lässt sich ein Hanggelände
+ * berücksichtigen (z. B. eine aus Geländehöhen angepasste Ebene).
  *
  * Eigenschaften und Grenzen (bewusst als Näherung ausgewiesen):
  *   - Überlappende Bauteile (Wand + Decke) zählen nicht doppelt.
- *   - Bauteile unter der Bezugshöhe zählen nicht (nur das Volumen darüber).
+ *   - Bauteile unter dem Gelände zählen nicht (nur das Volumen darüber).
  *   - Das Volumen unter Auskragungen und Vordächern wird voll gezählt; die
  *     Regel «offene Gebäudeteile, die weniger als zur Hälfte umgrenzt sind,
  *     werden nicht angerechnet» (§ 258 Abs. 3 PBG) ist nicht abgebildet.
  *   - Innenhöfe ohne Bauteile werden nicht gezählt.
- *   - Die Bezugshöhe ist vom Aufrufer gewählt (Höhe ±0.00 des Modells),
- *     nicht das echte massgebende Terrain.
  */
 
 export interface VolumeMeshLike {
@@ -31,10 +33,16 @@ export interface VolumeMeshLike {
   origin?: ArrayLike<number> | null;
 }
 
+/** Terrain height (render Y) at a plan position (render x, z). */
+export type GroundFn = (x: number, z: number) => number;
+export type Ground = number | GroundFn;
+
+const groundAt = (g: Ground, x: number, z: number): number => (typeof g === 'number' ? g : g(x, z));
+
 export interface EnvelopeVolumeResult {
-  /** m³ above `groundY`. */
+  /** m³ above the terrain. */
   volume: number;
-  /** m² of plan area covered by building parts above `groundY`. */
+  /** m² of plan area covered by building parts above the terrain. */
   footprintArea: number;
   /** Raster cell size used, in metres. */
   cellSize: number;
@@ -49,17 +57,30 @@ export interface EnvelopeVolumeOptions {
   maxCellSize?: number;
 }
 
-export function computeEnvelopeVolume(
+interface TopRaster {
+  /** Highest building point per cell (render Y); the terrain where none. */
+  top: Float32Array;
+  /** Terrain height at each cell centre. */
+  ground: Float32Array;
+  nx: number;
+  nz: number;
+  minX: number;
+  minZ: number;
+  cell: number;
+}
+
+/**
+ * Rasterises the building meshes into a top-height raster over the plan.
+ * `pickCell` chooses the cell size from the plan extent (x span, z span).
+ * `null` when no part reaches above the terrain.
+ */
+function rasterizeTop(
   meshes: readonly VolumeMeshLike[],
   excludeTypes: ReadonlySet<string>,
-  groundY: number,
-  options: EnvelopeVolumeOptions = {},
-): EnvelopeVolumeResult | null {
-  const maxCells = options.maxCellsPerAxis ?? 1024;
-  const minCell = options.minCellSize ?? 0.1;
-  const maxCell = options.maxCellSize ?? 1.0;
-
-  // Pass 1: plan bounds of everything that reaches above the reference.
+  ground: Ground,
+  pickCell: (spanX: number, spanZ: number) => number,
+): TopRaster | null {
+  // Pass 1: plan bounds of everything that reaches above the terrain.
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   let any = false;
   for (const mesh of meshes) {
@@ -73,7 +94,7 @@ export function computeEnvelopeVolume(
       const y = p[i + 1] + oy;
       const z = p[i + 2] + oz;
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-      if (y <= groundY) continue;
+      if (y <= groundAt(ground, x, z)) continue;
       any = true;
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
@@ -81,13 +102,20 @@ export function computeEnvelopeVolume(
       if (z > maxZ) maxZ = z;
     }
   }
-  if (!any) return { volume: 0, footprintArea: 0, cellSize: minCell };
+  if (!any) return null;
 
-  const extent = Math.max(maxX - minX, maxZ - minZ, 1e-6);
-  const cell = Math.min(maxCell, Math.max(minCell, extent / maxCells));
+  const cell = pickCell(Math.max(maxX - minX, 1e-6), Math.max(maxZ - minZ, 1e-6));
   const nx = Math.max(1, Math.ceil((maxX - minX) / cell) + 1);
   const nz = Math.max(1, Math.ceil((maxZ - minZ) / cell) + 1);
-  const top = new Float32Array(nx * nz).fill(groundY);
+  const top = new Float32Array(nx * nz);
+  const groundGrid = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const g = groundAt(ground, minX + (i + 0.5) * cell, minZ + (j + 0.5) * cell);
+      groundGrid[j * nx + i] = g;
+      top[j * nx + i] = g;
+    }
+  }
 
   const cellX = (x: number) => Math.min(nx - 1, Math.max(0, Math.floor((x - minX) / cell)));
   const cellZ = (z: number) => Math.min(nz - 1, Math.max(0, Math.floor((z - minZ) / cell)));
@@ -110,7 +138,7 @@ export function computeEnvelopeVolume(
       const bx = p[b] + ox, by = p[b + 1] + oy, bz = p[b + 2] + oz;
       const cx = p[c] + ox, cy = p[c + 1] + oy, cz = p[c + 2] + oz;
       if (![ax, ay, az, bx, by, bz, cx, cy, cz].every(Number.isFinite)) continue;
-      if (Math.max(ay, by, cy) <= groundY) continue;
+      if (Math.max(ay, by, cy) <= groundAt(ground, (ax + bx + cx) / 3, (az + bz + cz) / 3)) continue;
 
       // Edges (also catches vertical or very thin parts with no plan area).
       const edges: Array<[number, number, number, number, number, number]> = [
@@ -147,16 +175,83 @@ export function computeEnvelopeVolume(
       }
     }
   }
+  return { top, ground: groundGrid, nx, nz, minX, minZ, cell };
+}
+
+export function computeEnvelopeVolume(
+  meshes: readonly VolumeMeshLike[],
+  excludeTypes: ReadonlySet<string>,
+  ground: Ground,
+  options: EnvelopeVolumeOptions = {},
+): EnvelopeVolumeResult | null {
+  const maxCells = options.maxCellsPerAxis ?? 1024;
+  const minCell = options.minCellSize ?? 0.1;
+  const maxCell = options.maxCellSize ?? 1.0;
+
+  const raster = rasterizeTop(meshes, excludeTypes, ground, (spanX, spanZ) =>
+    Math.min(maxCell, Math.max(minCell, Math.max(spanX, spanZ) / maxCells)),
+  );
+  if (!raster) return { volume: 0, footprintArea: 0, cellSize: minCell };
 
   let volume = 0;
   let covered = 0;
-  const cellArea = cell * cell;
-  for (let k = 0; k < top.length; k++) {
-    const h = top[k] - groundY;
+  const cellArea = raster.cell * raster.cell;
+  for (let k = 0; k < raster.top.length; k++) {
+    const h = raster.top[k] - raster.ground[k];
     if (h > 0) {
       volume += h * cellArea;
       covered++;
     }
   }
-  return { volume, footprintArea: covered * cellArea, cellSize: cell };
+  return { volume, footprintArea: covered * cellArea, cellSize: raster.cell };
+}
+
+/** One column of the building: the highest point above a plan position. */
+export interface RoofColumn {
+  /** Plan position (render x, z) of the cell centre. */
+  x: number;
+  z: number;
+  /** Highest building point above that position (render Y). */
+  topY: number;
+}
+
+export interface RoofColumnsOptions {
+  /** Aim for at most this many columns (default 120). */
+  maxColumns?: number;
+  /** Smallest column edge in metres (default 2 — the grid of the terrain model). */
+  minCellSize?: number;
+}
+
+/**
+ * Coarse top-height grid of the building, used to measure heights against the
+ * terrain below each part of the roof (IVHB Ziffer 5.1: the largest height
+ * difference to the terrain DIRECTLY BELOW). On sloped sites the highest roof
+ * point is not necessarily where that difference is largest.
+ */
+export function computeRoofColumns(
+  meshes: readonly VolumeMeshLike[],
+  excludeTypes: ReadonlySet<string>,
+  ground: Ground,
+  options: RoofColumnsOptions = {},
+): { columns: RoofColumn[]; cellSize: number } | null {
+  const maxColumns = options.maxColumns ?? 120;
+  const minCell = options.minCellSize ?? 2;
+  const raster = rasterizeTop(meshes, excludeTypes, ground, (spanX, spanZ) =>
+    Math.max(minCell, Math.sqrt((spanX * spanZ) / maxColumns)),
+  );
+  if (!raster) return null;
+  const columns: RoofColumn[] = [];
+  for (let j = 0; j < raster.nz; j++) {
+    for (let i = 0; i < raster.nx; i++) {
+      const k = j * raster.nx + i;
+      if (raster.top[k] > raster.ground[k]) {
+        columns.push({
+          x: raster.minX + (i + 0.5) * raster.cell,
+          z: raster.minZ + (j + 0.5) * raster.cell,
+          topY: raster.top[k],
+        });
+      }
+    }
+  }
+  return columns.length > 0 ? { columns, cellSize: raster.cell } : null;
 }

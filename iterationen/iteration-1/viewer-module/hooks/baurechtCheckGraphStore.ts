@@ -15,9 +15,11 @@ import { create } from 'zustand';
 import type { DatasetCore } from '@rdfjs/types';
 import { downloadBlob, buildExportFilename } from '@/lib/export/download';
 import type { RdfGraphData } from '@/lib/rdf/graphLayout';
-import type { BaurechtComplianceResult } from '@/lib/rdf/baurechtCompliance';
+import type { BaurechtComplianceResult, BaurechtGraphTerrain } from '@/lib/rdf/baurechtCompliance';
 import { extractShapeThreshold } from '@/lib/rdf/shaclSerialize';
 import type { SollFinding } from '@/lib/rdf/sollPlausibilitaet';
+import type { ParcelZones } from '@/lib/geo/nutzungsplanung';
+import type { Begruendung } from '@/lib/rdf/baurechtCompliance';
 
 export interface BaurechtCheckResult {
   adresse: string;
@@ -25,6 +27,16 @@ export interface BaurechtCheckResult {
   rechtsgrundlage?: string;
   /** Plausibility findings about the Soll-Graph itself (SHACL rules in `ontologie/ivhb-regeln.ttl`). */
   sollHinweise?: SollFinding[];
+  /** Zones of the land-use plan the parcel lies in, with share and the limits they carry (GIS-ZH). */
+  gis?: ParcelZones;
+  /** Buildings of the model that stand on other parcels (surroundings) and were not examined. */
+  ausgeschlosseneGebaeude?: string[];
+  /** Why each evaluated value passes or fails: value, limit and the chain of relations between them. */
+  begruendungen?: Begruendung[];
+  /** The terrain the heights were measured against (source, resolution, range). */
+  terrain?: BaurechtGraphTerrain;
+  /** Plausibility findings about the measured Ist-Graph (outliers usually mean a measuring error). */
+  istHinweise?: SollFinding[];
   /** Which Ausnützungsbeschränkung the Soll-Graph defines for the parcel:
    *  Ausnützungsziffer or Baumassenziffer. `undefined` when it names neither
    *  or both (then both Ist values are shown). */
@@ -121,6 +133,8 @@ export interface BaurechtCheckResult {
     shapeTriples: string[];
     dataGraph: RdfGraphData;
     shapeGraph: RdfGraphData;
+    /** The law as facts: zones with limits and their links (see `rechtView`). */
+    rechtGraph: RdfGraphData;
     /** Raw datasets behind the two views above — what the Soll-Graph
      *  editor serializes to Turtle/JSON-LD and re-validates against. */
     data: DatasetCore;
@@ -214,11 +228,13 @@ export const useBaurechtCheckGraphStore = create<BaurechtCheckGraphState>((set, 
               })),
             }
           : result.grenzabstand,
+        begruendungen: compliance.begruendungen,
         rdf: {
           dataTriples: compliance.dataTriples,
           shapeTriples: compliance.shapeTriples,
           dataGraph: compliance.dataGraph,
           shapeGraph: compliance.shapeGraph,
+          rechtGraph: compliance.rechtGraph,
           data: compliance.data,
           shapes: compliance.shapes,
         },

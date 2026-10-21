@@ -10,7 +10,7 @@
  *
  * The terms themselves are NOT written here: `ivhbTerms.generated.ts` is
  * generated from the ontology files (`ontologie/ivhb.ttl`, `ivhb-zh.ttl`,
- * `ivhb-app.ttl`) by `pnpm generate:ivhb-terms`. A new quantity or synonym is
+ * `ivhb-app.ttl`) by `pnpm generate:ivhb`. A new quantity or synonym is
  * added in the ontology only; the prompt (`termBullet`) picks it up.
  * `ivhbTerms.test.ts` fails while the generated file is out of date.
  */
