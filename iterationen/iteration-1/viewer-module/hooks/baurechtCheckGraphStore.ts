@@ -1,0 +1,228 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * Tiny standalone store carrying the last Baurecht check result to the
+ * `BaurechtCheckGraphPanel` overlay — Geschosszahl, Ausnützungsziffer,
+ * Gebäudehöhe, Gebäudelänge/-breite (whole-building aggregates), Raumhöhen
+ * (per-room, merged in from the former standalone "Höhenprüfung" check), and
+ * Grenzabstand (per-neighbor-parcel, only when a parcel GeoJSON was pasted)
+ * in one combined result.
+ */
+
+import { create } from 'zustand';
+import type { DatasetCore } from '@rdfjs/types';
+import { downloadBlob, buildExportFilename } from '@/lib/export/download';
+import type { RdfGraphData } from '@/lib/rdf/graphLayout';
+import type { BaurechtComplianceResult } from '@/lib/rdf/baurechtCompliance';
+import { extractShapeThreshold } from '@/lib/rdf/shaclSerialize';
+import type { SollFinding } from '@/lib/rdf/sollPlausibilitaet';
+
+export interface BaurechtCheckResult {
+  adresse: string;
+  zone?: string;
+  rechtsgrundlage?: string;
+  /** Plausibility findings about the Soll-Graph itself (SHACL rules in `ontologie/ivhb-regeln.ttl`). */
+  sollHinweise?: SollFinding[];
+  /** Which Ausnützungsbeschränkung the Soll-Graph defines for the parcel:
+   *  Ausnützungsziffer or Baumassenziffer. `undefined` when it names neither
+   *  or both (then both Ist values are shown). */
+  dichteArt?: 'AZ' | 'BMZ';
+  geschosszahl: {
+    zulaessigeVollgeschosse: number;
+    untergeschossAngerechnet: boolean;
+    actualCount: number;
+    conforming: boolean;
+    excessCount: number;
+  };
+  /** Absent when the pasted rule carried no `baurecht:grundstuecksflaeche`. */
+  ausnuetzung?: {
+    flaeche: number;
+    grundstuecksflaeche: number;
+    ist: number;
+    /** Absent when the rule carried no `baurecht:zulaessigeAusnuetzungsziffer`
+     *  — the ist value is still shown, just without a pass/fail verdict. */
+    soll?: number;
+    conforming?: boolean;
+  };
+  /** Baumassenziffer (IVHB 8.3 / § 258 PBG), an approximation from the model
+   *  geometry. Absent without a plot area. */
+  baumassenziffer?: {
+    /** Envelope volume above the model's ±0.00 level, m³. */
+    volumen: number;
+    grundstuecksflaeche: number;
+    /** m³/m². */
+    ist: number;
+    soll?: number;
+    conforming?: boolean;
+  };
+  /** Absent when the loaded model has no geometry bounds yet. */
+  gebaeudehoehe?: {
+    ist: number;
+    soll?: number;
+    conforming?: boolean;
+    /** `true` when `ist` is the naive whole-model bounding-box height (no
+     *  georeferencing/terrain reference could be resolved), not IVHB's
+     *  actual "highest point minus massgebendes Terrain" definition. */
+    approximate: boolean;
+  };
+  /** Fassadenhöhe traufseitig / Flachdach (§ 278 PBG, IVHB 5.2): upper edge
+   *  of the facade minus massgebendes Terrain. Absent when no wall geometry
+   *  was found. */
+  fassadenhoehe?: {
+    ist: number;
+    soll?: number;
+    conforming?: boolean;
+    /** `true` when no terrain reference could be resolved (fell back to the
+     *  model's own height difference). */
+    approximate: boolean;
+    /** Number of parapets/railings (set back < 1 m) that raised the facade. */
+    parapetsApplied: number;
+    /** Ist exceeds soll but stays within soll + 3.3 m: allowed only if the
+     *  excess is a facade-flush Attikageschoss (§ 280 Abs. 2 PBG). */
+    attikaZuschlagMoeglich: boolean;
+  };
+  /** Minimum-area oriented bounding box of the above-ground footprint — a
+   *  pure measurement, no "soll"/conforming verdict. Absent when no
+   *  footprint could be derived from the loaded geometry. */
+  gebaeudeLaengeBreite?: {
+    laenge: number;
+    breite: number;
+  };
+  /** IVHB Raumhöhen check (fixed 2.40 m threshold, unlike the other three
+   *  criteria) — merged in from the former standalone "Höhenprüfung"
+   *  button. Absent when the model has no IfcSpace with a resolvable
+   *  height. */
+  raumhoehen?: {
+    thresholdMeters: number;
+    nonConformingCount: number;
+    totalCount: number;
+    unresolvedCount: number;
+  };
+  /** Absent when no parcel GeoJSON was pasted. `hauptwohnseite` is `null`
+   *  when no neighbor cleared the large Grenzabstand at all. `neighborId`
+   *  is the raw cadastral id (matches `BaurechtComplianceResult.
+   *  grenzabstandDetails`'s keys) — kept alongside the display `label` so
+   *  the Soll-Graph editor's re-validation can look conformance back up
+   *  after the user edits the Grenzabstand shapes. */
+  grenzabstand?: {
+    hauptwohnseite: { neighborId: string; label: string; distance: number } | null;
+    andereSeiten: { neighborId: string; label: string; distance: number; conforming: boolean }[];
+    grossSoll: number;
+    kleinSoll: number;
+    conforming: boolean;
+    insideOwnParcel: boolean;
+  };
+  /** RDF triples backing this result (N-Triples), for display/verification —
+   *  real data, not illustrative filler. See `lib/rdf/baurechtCompliance.ts`. */
+  rdf: {
+    dataTriples: string[];
+    shapeTriples: string[];
+    dataGraph: RdfGraphData;
+    shapeGraph: RdfGraphData;
+    /** Raw datasets behind the two views above — what the Soll-Graph
+     *  editor serializes to Turtle/JSON-LD and re-validates against. */
+    data: DatasetCore;
+    shapes: DatasetCore;
+  };
+}
+
+interface BaurechtCheckGraphState {
+  result: BaurechtCheckResult | null;
+  visible: boolean;
+  bcfBlob: Blob | null;
+  bcfFilename: string | null;
+  setResult: (result: BaurechtCheckResult) => void;
+  setBcf: (blob: Blob, filename: string) => void;
+  downloadBcf: () => void;
+  close: () => void;
+  /** Re-applies a fresh `validateAgainstShapes` verdict (from the Soll-Graph
+   *  editor) onto the current result — updates every conforming flag / the
+   *  RDF graph views, leaves the ist values, labels and everything else
+   *  untouched. No-op if there's no current result to update onto. */
+  applyRevalidation: (compliance: BaurechtComplianceResult) => void;
+}
+
+export const useBaurechtCheckGraphStore = create<BaurechtCheckGraphState>((set, get) => ({
+  result: null,
+  visible: false,
+  bcfBlob: null,
+  bcfFilename: null,
+  setResult: (result) => set({ result, visible: true, bcfBlob: null, bcfFilename: null }),
+  setBcf: (blob, filename) => set({ bcfBlob: blob, bcfFilename: filename }),
+  downloadBcf: () => {
+    const { bcfBlob, bcfFilename } = get();
+    if (!bcfBlob || !bcfFilename) return;
+    downloadBlob(bcfBlob, buildExportFilename(bcfFilename, 'bcfzip'));
+  },
+  close: () => set({ visible: false }),
+  applyRevalidation: (compliance) => {
+    const { result } = get();
+    if (!result) return;
+    const nonConformingCount = [...compliance.raumConformance.values()].filter((v) => v === false).length;
+    // Re-derive the displayed "soll" numbers from the edited shapes too —
+    // the checkmarks above already reflect real re-validation, but without
+    // this the number next to them would keep showing the ORIGINAL pasted
+    // JSON-LD's threshold even after the user changes it in the editor.
+    // `undefined` (shape removed, or its property has no min/maxInclusive)
+    // leaves the previous displayed value in place rather than blanking it.
+    const vollgeschosseSoll = extractShapeThreshold(compliance.shapes, 'VollgeschosszahlShape');
+    const ausnuetzungSoll = extractShapeThreshold(compliance.shapes, 'AusnuetzungszifferShape');
+    const baumassenzifferSoll = extractShapeThreshold(compliance.shapes, 'BaumassenzifferShape');
+    const gebaeudehoeheSoll = extractShapeThreshold(compliance.shapes, 'GesamtHoeheShape');
+    const fassadenhoeheSoll = extractShapeThreshold(compliance.shapes, 'FassadenHoeheShape');
+    const grossSoll = extractShapeThreshold(compliance.shapes, 'HauptwohnseiteShape');
+    const kleinSoll = extractShapeThreshold(compliance.shapes, 'AndereGebaeudeseiteShape');
+    const lichteHoeheSoll = extractShapeThreshold(compliance.shapes, 'LichteHoeheShape');
+    set({
+      result: {
+        ...result,
+        geschosszahl: {
+          ...result.geschosszahl,
+          conforming: compliance.geschosszahlConforming,
+          zulaessigeVollgeschosse: vollgeschosseSoll ?? result.geschosszahl.zulaessigeVollgeschosse,
+          excessCount: Math.max(
+            0,
+            result.geschosszahl.actualCount - (vollgeschosseSoll ?? result.geschosszahl.zulaessigeVollgeschosse),
+          ),
+        },
+        ausnuetzung: result.ausnuetzung
+          ? { ...result.ausnuetzung, conforming: compliance.ausnuetzungConforming, soll: ausnuetzungSoll ?? result.ausnuetzung.soll }
+          : result.ausnuetzung,
+        baumassenziffer: result.baumassenziffer
+          ? { ...result.baumassenziffer, conforming: compliance.baumassenzifferConforming, soll: baumassenzifferSoll ?? result.baumassenziffer.soll }
+          : result.baumassenziffer,
+        gebaeudehoehe: result.gebaeudehoehe
+          ? { ...result.gebaeudehoehe, conforming: compliance.gebaeudehoeheConforming, soll: gebaeudehoeheSoll ?? result.gebaeudehoehe.soll }
+          : result.gebaeudehoehe,
+        fassadenhoehe: result.fassadenhoehe
+          ? { ...result.fassadenhoehe, conforming: compliance.fassadenhoeheConforming, soll: fassadenhoeheSoll ?? result.fassadenhoehe.soll }
+          : result.fassadenhoehe,
+        raumhoehen: result.raumhoehen
+          ? { ...result.raumhoehen, nonConformingCount, thresholdMeters: lichteHoeheSoll ?? result.raumhoehen.thresholdMeters }
+          : result.raumhoehen,
+        grenzabstand: result.grenzabstand
+          ? {
+              ...result.grenzabstand,
+              conforming: compliance.grenzabstandConforming ?? true,
+              grossSoll: grossSoll ?? result.grenzabstand.grossSoll,
+              kleinSoll: kleinSoll ?? result.grenzabstand.kleinSoll,
+              andereSeiten: result.grenzabstand.andereSeiten.map((nb) => ({
+                ...nb,
+                conforming: compliance.grenzabstandDetails.get(nb.neighborId) !== false,
+              })),
+            }
+          : result.grenzabstand,
+        rdf: {
+          dataTriples: compliance.dataTriples,
+          shapeTriples: compliance.shapeTriples,
+          dataGraph: compliance.dataGraph,
+          shapeGraph: compliance.shapeGraph,
+          data: compliance.data,
+          shapes: compliance.shapes,
+        },
+      },
+    });
+  },
+}));
