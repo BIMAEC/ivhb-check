@@ -34,6 +34,12 @@ export interface ZoneLimits {
   ausnuetzungsziffer?: number;
   /** Fassadenhöhe traufseitig in metres. */
   fassadenHoeheTraufseitig?: number;
+  /** Höchstzahl der Dachgeschosse (`dachgeschosse_max`). */
+  dachgeschosse?: number;
+  /** Höchstzahl der Attikageschosse (`attikageschosse`). */
+  attikageschosse?: number;
+  /** Anrechenbare Untergeschosse (`untergeschosse_max`), in Normalgeschossflächen; may be a fraction (0.5). */
+  untergeschosse?: number;
 }
 
 export interface ZoneInfo {
@@ -44,6 +50,8 @@ export interface ZoneInfo {
   /** Cantonal category code, e.g. `W2`. */
   kategorie?: string;
   gemeinde?: string;
+  /** BFS number of the municipality (`typ_bfsnr`). */
+  bfs?: number;
   limits: ZoneLimits;
   /** Link to the legal document (BZO). */
   dokument?: string;
@@ -137,6 +145,11 @@ interface WfsFeature {
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+/** A count of storeys (whole number, also delivered as a numeric string); anything else is no value. */
+const count = (v: unknown): number | undefined => {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : undefined;
+};
 
 function toPolygons(geometry: WfsFeature['geometry']): Pt[][][] {
   if (!geometry || !Array.isArray(geometry.coordinates)) return [];
@@ -162,11 +175,16 @@ export function parseZoneFeatures(features: readonly WfsFeature[]): ZoneFeature[
         bezeichnung: text(p.typ_gde_bezeichnung) || text(p.typ_gde_beschreibung),
         kategorie: text(p.typ_zh_abkuerzung) || undefined,
         gemeinde: text(p.typ_gemeindename) || undefined,
+        bfs: num(p.typ_bfsnr),
         dokument: text(p.dokument) || undefined,
         limits: {
           vollgeschosse: num(p.vollgeschosse_max),
           ausnuetzungsziffer: az !== undefined ? az / 100 : undefined,
           fassadenHoeheTraufseitig: num(p.fassadenhoehe_traufseitig),
+          dachgeschosse: count(p.dachgeschosse_max),
+          attikageschosse: count(p.attikageschosse),
+          // May be a fraction (1/2 = 0.5): Vielfaches der Normalgeschossfläche.
+          untergeschosse: ((v) => (v !== undefined && v >= 0 ? v : undefined))(num(p.untergeschosse_max)),
         },
       },
     });

@@ -25,15 +25,19 @@ import { Button } from '@/components/ui/button';
 const RED = '#ef4444';
 const GREEN = '#22c55e';
 const NEUTRAL = '#818cf8';
+const AMBER = '#f59e0b';
 
 /** Compact ist/soll stat card for a whole-building aggregate metric — no
  *  single element to anchor a node-link diagram to, unlike Geschosszahl's
- *  excess-storeys or Höhenprüfung's per-room results. */
+ *  excess-storeys or Höhenprüfung's per-room results.
+ *  `knapp`: the value lies within its measurement uncertainty of the limit, so the verdict
+ *  cannot be decided; the card says so instead of showing a clear pass or fail. */
 function StatCard({
   label,
   ist,
   soll,
   conforming,
+  knapp,
   unit,
   fractionDigits = 2,
   note,
@@ -42,11 +46,12 @@ function StatCard({
   ist: number;
   soll?: number;
   conforming?: boolean;
+  knapp?: boolean;
   unit: string;
   fractionDigits?: number;
   note?: string;
 }) {
-  const color = conforming === undefined ? NEUTRAL : conforming ? GREEN : RED;
+  const color = knapp ? AMBER : conforming === undefined ? NEUTRAL : conforming ? GREEN : RED;
   return (
     <div className="rounded-md border px-3 py-2" style={{ borderColor: `${color}55` }}>
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
@@ -61,10 +66,15 @@ function StatCard({
         )}
         {conforming !== undefined && (
           <span className="text-xs font-medium" style={{ color }}>
-            {conforming ? '✓' : '✗'}
+            {knapp ? '≈ knapp' : conforming ? '✓' : '✗'}
           </span>
         )}
       </div>
+      {knapp && (
+        <div className="mt-0.5 text-xs" style={{ color: AMBER }}>
+          Nur wenige Dezimeter vom Grenzwert: innerhalb der Messunsicherheit, das Urteil ist nicht sicher.
+        </div>
+      )}
       {soll === undefined && <div className="mt-0.5 text-xs text-muted-foreground">Kein Soll-Wert im JSON-LD — nur Ist-Wert.</div>}
       {note && <div className="mt-0.5 text-xs text-muted-foreground">{note}</div>}
     </div>
@@ -177,6 +187,11 @@ export function BaurechtCheckGraphPanel() {
               {result.geschosszahl.excessCount} Geschoss{result.geschosszahl.excessCount === 1 ? '' : 'e'} zu viel.
             </p>
           )}
+          {result.geschossHinweise?.map((h) => (
+            <p key={h} className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+              {h}
+            </p>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 gap-2 px-3 py-2 sm:grid-cols-2">
@@ -187,18 +202,27 @@ export function BaurechtCheckGraphPanel() {
               soll={result.ausnuetzung.soll}
               conforming={result.ausnuetzung.conforming}
               unit=""
+              note={
+                result.ausnuetzung.normalgeschossflaeche !== undefined
+                  ? `Dach-, Attika- und Untergeschosse zählen nur oberhalb der Normalgeschossfläche (${result.ausnuetzung.normalgeschossflaeche.toFixed(1)} m² je Geschoss = Grundstücksfläche × AZ ÷ Vollgeschosse, § 255 Abs. 3 PBG)${
+                      result.ausnuetzung.flaecheGekuerzt ? `; ${result.ausnuetzung.flaecheGekuerzt.toFixed(1)} m² zählen deshalb nicht` : ''
+                    }.`
+                  : undefined
+              }
             />
-          ) : (
-            result.dichteArt === 'BMZ' ? (
-              <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-                Für diese Parzelle gilt die Baumassenziffer, nicht die Ausnützungsziffer.
-              </div>
-            ) : (
-              <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-                Ausnützungsziffer nicht geprüft — Grundstücksfläche fehlt (<code>grundstuecksflaeche</code>).
-              </div>
-            )
-          )}
+          ) : result.dichteArt === 'BMZ' ? (
+            <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+              Für diese Parzelle gilt laut Baurechtsbot die Baumassenziffer, nicht die Ausnützungsziffer.
+            </div>
+          ) : result.dichteArt === 'AZ' ? (
+            <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+              Ausnützungsziffer nicht geprüft — Grundstücksfläche fehlt (<code>grundstuecksflaeche</code>).
+            </div>
+          ) : !result.baumassenziffer ? (
+            <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground sm:col-span-2">
+              Ausnützungs- und Baumassenziffer nicht geprüft — der Baurechtsbot nennt keine von beiden (der Nutzungsplan entscheidet das nicht).
+            </div>
+          ) : null}
 
           {result.baumassenziffer ? (
             <StatCard
@@ -217,6 +241,7 @@ export function BaurechtCheckGraphPanel() {
               ist={result.gebaeudehoehe.ist}
               soll={result.gebaeudehoehe.soll}
               conforming={result.gebaeudehoehe.conforming}
+              knapp={result.gebaeudehoehe.knapp}
               unit="m"
               note={
                 result.gebaeudehoehe.approximate
@@ -236,6 +261,7 @@ export function BaurechtCheckGraphPanel() {
               ist={result.fassadenhoehe.ist}
               soll={result.fassadenhoehe.soll}
               conforming={result.fassadenhoehe.conforming}
+              knapp={result.fassadenhoehe.knapp}
               unit="m"
               note={
                 [
@@ -253,6 +279,19 @@ export function BaurechtCheckGraphPanel() {
             />
           ) : null}
 
+
+          {result.geschossgrenzen?.map((g) => (
+            <StatCard
+              key={g.label}
+              label={g.label}
+              ist={g.ist}
+              soll={g.soll}
+              conforming={g.conforming}
+              knapp={g.knapp}
+              unit={g.einheit}
+              fractionDigits={g.stellen}
+            />
+          ))}
 
           {result.gebaeudeLaengeBreite ? (
             <>
@@ -313,10 +352,10 @@ export function BaurechtCheckGraphPanel() {
                   {grenzabstand.hauptwohnseite ? (
                     <span>
                       Hauptwohnseite <span className="font-medium">{grenzabstand.hauptwohnseite.label}</span>:{' '}
-                      <span className="font-semibold" style={{ color: GREEN }}>
+                      <span className="font-semibold" style={{ color: grenzabstand.hauptwohnseite.knapp ? AMBER : GREEN }}>
                         {grenzabstand.hauptwohnseite.distance.toFixed(2)} m
                       </span>{' '}
-                      (≥ {grenzabstand.grossSoll.toFixed(2)} m)
+                      (≥ {grenzabstand.grossSoll.toFixed(2)} m){grenzabstand.hauptwohnseite.knapp ? ' ≈ knapp (innerhalb der Messunsicherheit)' : ''}
                     </span>
                   ) : (
                     <span className="font-medium" style={{ color: RED }}>
@@ -327,8 +366,9 @@ export function BaurechtCheckGraphPanel() {
                 {grenzabstand.andereSeiten.length > 0 && (
                   <ul className="mt-1 space-y-0.5 text-xs">
                     {grenzabstand.andereSeiten.map((nb) => (
-                      <li key={nb.label} style={{ color: nb.conforming ? undefined : RED }}>
-                        {nb.label}: {nb.distance.toFixed(2)} m {nb.conforming ? '✓' : `✗ (< ${grenzabstand.kleinSoll.toFixed(2)} m)`}
+                      <li key={nb.label} style={{ color: nb.knapp ? AMBER : nb.conforming ? undefined : RED }}>
+                        {nb.label}: {nb.distance.toFixed(2)} m{' '}
+                        {nb.knapp ? '≈ knapp (innerhalb der Messunsicherheit)' : nb.conforming ? '✓' : `✗ (< ${grenzabstand.kleinSoll.toFixed(2)} m)`}
                       </li>
                     ))}
                   </ul>
@@ -342,6 +382,59 @@ export function BaurechtCheckGraphPanel() {
           )}
         </div>
 
+        {result.gebaeude && result.gebaeude.length > 1 && (
+          <div className="px-3 pb-2 text-xs">
+            <div className="mb-1 font-medium text-muted-foreground">
+              Gebäude auf der Parzelle ({result.gebaeude.length}) — jedes für sich geprüft; die Kacheln oben zeigen den ungünstigsten Fall,
+              Ausnützung und Baumassenziffer die Summe.
+            </div>
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="text-left text-muted-foreground">
+                  <th className="pr-2 font-medium">Gebäude</th>
+                  <th className="pr-2 font-medium">Vollgeschosse</th>
+                  <th className="pr-2 font-medium">Gesamthöhe</th>
+                  <th className="pr-2 font-medium">Fassadenhöhe</th>
+                  <th className="pr-2 font-medium">Länge × Breite</th>
+                  <th className="pr-2 font-medium">Kleinster Grenzabstand</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.gebaeude.map((g) => {
+                  const wert = (v: { ist: number; conforming?: boolean } | undefined, einheit: string) =>
+                    v ? (
+                      <span style={{ color: v.conforming === false ? RED : undefined }}>
+                        {v.ist.toFixed(2)} {einheit} {v.conforming === false ? '✗' : v.conforming ? '✓' : ''}
+                      </span>
+                    ) : (
+                      '–'
+                    );
+                  return (
+                    <tr key={g.id} className="border-t">
+                      <td className="pr-2 py-0.5 font-medium">{g.name || g.id}</td>
+                      <td className="pr-2" style={{ color: g.vollgeschosse.conforming ? undefined : RED }}>
+                        {g.vollgeschosse.ist} {g.vollgeschosse.conforming ? '' : '✗'}
+                      </td>
+                      <td className="pr-2">{wert(g.gesamthoehe, 'm')}</td>
+                      <td className="pr-2">{wert(g.fassadenhoehe, 'm')}</td>
+                      <td className="pr-2">
+                        {g.laenge !== undefined && g.breite !== undefined ? `${g.laenge.toFixed(1)} × ${g.breite.toFixed(1)} m` : '–'}
+                      </td>
+                      <td className="pr-2">{wert(g.kleinsterGrenzabstand, 'm')}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {result.gebaeudeOhneGeschosse && result.gebaeudeOhneGeschosse.length > 0 && (
+          <p className="px-3 pb-2 text-xs text-muted-foreground">
+            Nicht geprüft (ohne Geschosse): {result.gebaeudeOhneGeschosse.join(', ')}.
+          </p>
+        )}
+
         {result.ausgeschlosseneGebaeude && result.ausgeschlosseneGebaeude.length > 0 && (
           <p className="px-3 pb-2 text-xs text-muted-foreground">
             Geprüft werden nur die Gebäude auf der Zielparzelle. Nicht geprüft ({result.ausgeschlosseneGebaeude.length}, stehen auf
@@ -353,10 +446,12 @@ export function BaurechtCheckGraphPanel() {
           <div className="px-3 pb-2 text-xs">
             <div className="mb-1 font-medium text-muted-foreground">Begründung — woher der Grenzwert kommt</div>
             {[
-              { titel: null as string | null, eintraege: result.begruendungen.filter((b) => b.verletzt) },
-              { titel: 'Eingehalten', eintraege: result.begruendungen.filter((b) => !b.verletzt) },
+              { key: 'verletzt', titel: null as string | null, eintraege: result.begruendungen.filter((b) => b.verletzt) },
+              // Within the measurement uncertainty of the limit: not decidable, shown before the clear passes.
+              { key: 'knapp', titel: null as string | null, eintraege: result.begruendungen.filter((b) => !b.verletzt && b.knapp) },
+              { key: 'ok', titel: 'Eingehalten', eintraege: result.begruendungen.filter((b) => !b.verletzt && !b.knapp) },
             ].map(
-              ({ titel, eintraege }) =>
+              ({ key, titel, eintraege }) =>
                 eintraege.length > 0 &&
                 (() => {
                   const liste = (
@@ -374,17 +469,23 @@ export function BaurechtCheckGraphPanel() {
                         return (
                           <li key={b.label} className="rounded border px-2 py-1">
                             <div>
-                              <span className={b.verletzt ? 'text-destructive' : 'text-green-700 dark:text-green-400'}>
-                                {b.verletzt ? '✗' : '✓'}
+                              <span className={b.verletzt ? 'text-destructive' : b.knapp ? 'text-amber-600' : 'text-green-700 dark:text-green-400'}>
+                                {b.verletzt ? '✗' : b.knapp ? '≈' : '✓'}
                               </span>{' '}
                               <span className="font-medium text-foreground">{b.label}:</span> {vergleich}
+                              {b.knapp && b.unsicherheit !== undefined && (
+                                <span className="text-amber-600">
+                                  {' '}
+                                  — knapp: innerhalb der Messunsicherheit (± {zahl(b.unsicherheit)}{einheit}), das Urteil ist nicht sicher
+                                </span>
+                              )}
                             </div>
                             <div className="text-muted-foreground">
                               {b.kette.map((k) => (k.beziehung ? `${k.beziehung} → ${k.ding}` : k.ding)).join(' → ')}
                             </div>
                             <div className="text-muted-foreground">
                               {b.quelle ? `Quelle: ${b.quelle}` : ''}
-                              {b.ersatz ? ' (der Nutzungsplan gilt, weil der Baurechtsbot keinen Wert nennt)' : ''}
+                              {b.ersatz ? ' (ersatzweise, weil der Baurechtsbot keinen Wert nennt)' : ''}
                               {b.normen.length > 0 ? ` · ${b.normen.join('; ')}` : ''}
                             </div>
                           </li>
@@ -393,7 +494,7 @@ export function BaurechtCheckGraphPanel() {
                     </ul>
                   );
                   return titel === null ? (
-                    <div key="verletzt">{liste}</div>
+                    <div key={key} className="mb-1">{liste}</div>
                   ) : (
                     <details key={titel} className="mt-1">
                       <summary className="cursor-pointer text-muted-foreground">
@@ -416,6 +517,9 @@ export function BaurechtCheckGraphPanel() {
                   z.limits.vollgeschosse !== undefined ? `Vollgeschosse ${z.limits.vollgeschosse}` : null,
                   z.limits.ausnuetzungsziffer !== undefined ? `AZ ${Math.round(z.limits.ausnuetzungsziffer * 100)} %` : null,
                   z.limits.fassadenHoeheTraufseitig !== undefined ? `Fassadenhöhe traufseitig ${z.limits.fassadenHoeheTraufseitig} m` : null,
+                  z.limits.dachgeschosse !== undefined ? `Dachgeschosse ${z.limits.dachgeschosse}` : null,
+                  z.limits.attikageschosse !== undefined ? `Attikageschosse ${z.limits.attikageschosse}` : null,
+                  z.limits.untergeschosse !== undefined ? `Untergeschosse ${z.limits.untergeschosse}` : null,
                 ].filter(Boolean);
                 return (
                   <li key={z.code + z.bezeichnung}>

@@ -76,6 +76,24 @@ export function klassiereGeschossMitGrund(name: string, elevation: number, boden
     : { art: 'Vollgeschoss', grund: `Lage ${elevation.toFixed(1)} m ab ±0.00${terrainHinweis}` };
 }
 
+/** Tolerance when comparing a Kniestockhöhe with the permitted measure, metres (modelling noise). */
+export const KNIESTOCK_TOLERANZ_M = 0.02;
+
+/**
+ * IVHB Ziffer 6.3: Dachgeschosse sind die Geschosse, deren Kniestockhöhen das
+ * zulässige Mass nicht überschreiten. A storey taken for a Dachgeschoss whose
+ * Kniestockhöhe exceeds the measure is none: it counts as a Vollgeschoss.
+ * Only where both the measure and the measured value are known; the rest stays.
+ */
+export function stufeNachKniestock(einstufung: Einstufung, kniestockHoehe: number | undefined, zulaessig: number | undefined): Einstufung {
+  if (einstufung.art !== 'Dachgeschoss' || kniestockHoehe === undefined || zulaessig === undefined) return einstufung;
+  if (kniestockHoehe <= zulaessig + KNIESTOCK_TOLERANZ_M) return einstufung;
+  return {
+    art: 'Vollgeschoss',
+    grund: `Kniestockhöhe ${kniestockHoehe.toFixed(2)} m über dem zulässigen Mass ${zulaessig.toFixed(2)} m: kein Dachgeschoss (IVHB 6.3); vorher: ${einstufung.grund}`,
+  };
+}
+
 /** Kind of a storey: by name (ontology word field), the terrain, else by position. */
 export function klassiereGeschoss(name: string, elevation: number, bodenUeberTerrainM?: number): GeschossartName {
   return klassiereGeschossMitGrund(name, elevation, bodenUeberTerrainM).art;

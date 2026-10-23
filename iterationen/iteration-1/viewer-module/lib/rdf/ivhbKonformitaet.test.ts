@@ -18,8 +18,9 @@ import { fileURLToPath } from 'node:url';
 import { Parser } from 'n3';
 import type { Quad } from '@rdfjs/types';
 import { assembleFacts, buildGraphs, type BaurechtGraphInput } from './baurechtCompliance.js';
+import { shapesFromJsonLd } from './shaclSerialize.js';
 import { buildTriplesPrompt } from './baurechtPrompts.js';
-import { ABLEITUNGEN, MESSGROESSEN, PRUEFGROESSEN, PRUEF_KEYS } from './ivhbRegistry.js';
+import { ABLEITUNGEN, KANTONSNORMEN, MESSGROESSEN, PRUEFGROESSEN, PRUEF_KEYS } from './ivhbRegistry.js';
 import { generateIvhbPruefgroessen, generateIvhbRegeln } from './ivhbRegistryCodegen.js';
 import { generateIvhbTerms } from './ivhbTermsCodegen.js';
 
@@ -45,10 +46,12 @@ function load(): Quad[] {
 /** A rich input that exercises every branch of `buildGraphs`. */
 const INPUT: BaurechtGraphInput = {
   vollgeschossZahl: { ist: 0, soll: 3 },
+  anrechenbareUntergeschosse: 0.4,
+  kantonsNormen: [...KANTONSNORMEN],
   geschosse: [
     { guid: 'g1', name: 'UG', art: 'Untergeschoss' },
     { guid: 'g2', name: 'EG', art: 'Vollgeschoss' },
-    { guid: 'g3', name: 'DG', art: 'Dachgeschoss' },
+    { guid: 'g3', name: 'DG', art: 'Dachgeschoss', kniestockHoehe: 1.2 },
     { guid: 'g4', name: 'Attika', art: 'Attikageschoss' },
   ],
   terrain: { quelle: 'swissALTI3D (geo.admin.ch, 2-m-Raster)', rasterweiteM: 2, punkte: 48, hoeheMin: 548.7, hoeheMax: 551.3, modellNullUeberTerrainM: 0.4 },
@@ -73,6 +76,22 @@ const INPUT: BaurechtGraphInput = {
   },
 };
 
+const MEHRERE: BaurechtGraphInput = {
+  ...INPUT,
+  gebaeude: ['A', 'B'].map((id) => ({
+    id,
+    name: `Haus ${id}`,
+    vollgeschossZahl: INPUT.vollgeschossZahl,
+    geschosse: INPUT.geschosse?.map((g) => ({ ...g, guid: `${id}-${g.guid}` })),
+    terrain: INPUT.terrain,
+    gesamtHoehe: INPUT.gesamtHoehe,
+    fassadenHoehe: INPUT.fassadenHoehe,
+    gebaeudeLaengeBreite: INPUT.gebaeudeLaengeBreite,
+    raeume: [{ guid: `${id}-r1`, name: 'Wohnen', heightMeters: 2.6, geschossGuid: `${id}-g2` }],
+    grenzabstand: INPUT.grenzabstand,
+  })),
+};
+
 test(
   'every class and property of the Ist-Graph, the facts (relations, zone limits, derived limits) and the Soll-Graph is defined in the ontology, with matching datatype and domain',
   { skip },
@@ -93,9 +112,34 @@ test(
     const known = (iri: string) =>
       defined.has(iri) || iri.startsWith(BOT) || iri.startsWith(SH) || iri.startsWith('http://www.w3.org/2000/01/rdf-schema#');
 
-    const { data, shapes } = buildGraphs(INPUT);
+    // One building (fixed node) and several buildings on one parcel (a node each) use the same vocabulary.
+    const einzeln = buildGraphs(INPUT);
+    const mehrere = buildGraphs(MEHRERE);
+    // Limits the generated Soll-Graph never carries (they come from the bot only): Kniestock, Dach-/Attika-/Untergeschosse.
+    const geschossShapes = shapesFromJsonLd(
+      JSON.stringify({
+        '@context': { sh: 'http://www.w3.org/ns/shacl#', ivhb: 'http://example.org/ivhb#' },
+        '@graph': [
+          ['KniestockHoeheShape', 'ivhb:Dachgeschoss', 'ivhb:kniestockHoehe', 1.5],
+          ['DachgeschosszahlShape', 'ivhb:Gebaeude', 'ivhb:dachgeschossZahl', 1],
+          ['AttikageschosszahlShape', 'ivhb:Gebaeude', 'ivhb:attikageschossZahl', 1],
+          ['UntergeschosszahlShape', 'ivhb:Gebaeude', 'ivhb:untergeschossZahl', 0.5],
+        ].map(([id, cls, path, v]) => ({
+          '@id': `ivhb:${id}`,
+          '@type': 'sh:NodeShape',
+          'sh:targetClass': cls,
+          'sh:property': { 'sh:path': path, 'sh:maxInclusive': v },
+        })),
+      }),
+    );
+    const shapes = [...einzeln.shapes, ...mehrere.shapes, ...geschossShapes];
     // The facts graph = Ist-Graph + the law as facts (zone with limits) + the limits derived along the relations.
-    const facts = assembleFacts(data, shapes);
+    const facts = [
+      ...assembleFacts(einzeln.data, einzeln.shapes),
+      ...assembleFacts(mehrere.data, mehrere.shapes),
+      ...assembleFacts(einzeln.data, geschossShapes),
+      ...assembleFacts(mehrere.data, geschossShapes),
+    ];
 
     const typesOf = new Map<string, string[]>();
     for (const q of facts) {

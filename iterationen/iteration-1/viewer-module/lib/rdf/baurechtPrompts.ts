@@ -17,6 +17,15 @@
 
 import { LIMIT_TERMS, termBullet } from './ivhbTerms';
 
+/** One short bullet for the four limits that only few BZO name: the Kniestockhöhe and the numbers of Dach-,
+ *  Attika- and Untergeschosse (labels and definition from the ontology). Short on purpose: the Atlas chat takes
+ *  at most 10 000 characters per message. */
+function geschossBullet(): string {
+  const k = LIMIT_TERMS.kniestockHoehe;
+  const zahlen = [LIMIT_TERMS.dachgeschossZahl, LIMIT_TERMS.attikageschossZahl, LIMIT_TERMS.untergeschossZahl].map((t) => t.label).join('; ');
+  return `- Nur wenn die BZO bzw. das PBG sie für die Zone ausdrücklich festlegt (sonst weglassen, nie schätzen, nie aus anderen Grössen ableiten): ${k.label} (in ${k.unit}; ${k.definition}); ${zahlen} (Dach- und Attikageschosse als ganze Zahl; die anrechenbare Untergeschosszahl als Dezimalzahl, «1/2» = 0.5).`;
+}
+
 // Same underlying questions as `buildBaurechtPrompt`'s bullets below, plus
 // Grenzabstand (the classic JSON prompt/format has no field for it — this
 // one needs it because the requested shape pattern includes Hauptwohnseite/
@@ -29,6 +38,7 @@ ${termBullet(LIMIT_TERMS.vollgeschossZahl)}
 - Art der Ausnützungsbeschränkung, die für diese Parzelle (Zone) gilt: entweder die Ausnützungsziffer (Verhältnis der anrechenbaren Geschossfläche zur Grundstücksfläche, Dezimalzahl) ODER die Baumassenziffer (in m³/m², Verhältnis des Bauvolumens über dem massgebenden Terrain zur anrechenbaren Grundstücksfläche, § 258 PBG). Welche der beiden gilt, steht in der Grundmasse-Tabelle der Zone in der BZO der Gemeinde (je nach Gemeinde gilt die Baumassenziffer auch in Wohnzonen, die Ausnützungsziffer auch in Gewerbezonen); nenne nur die geltende mit ihrem Wert.
 ${termBullet(LIMIT_TERMS.gesamtHoehe)}
 ${termBullet(LIMIT_TERMS.fassadenHoehe)}
+${geschossBullet()}
 - Grosser und kleiner Grenzabstand (in BZO-Dokumenten meist «Grundabstand»; in m, wie ihn die BZO für diese Zone festlegt; verweist die BZO auf das kantonale Baugesetz, den dort genannten Wert verwenden; nicht ermittelbar: weglassen, keinen Standardwert einsetzen)
 - Die relevante Rechtsgrundlage (kurz: Artikel der BZO bzw. Paragraph des PBG)`;
 
@@ -84,6 +94,34 @@ Politische Gemeinde: ${parcel.gemeinde}. Der Ort in der Adresse ist ein Ortsteil
 `;
 }
 
+/** The shapes of the example the bot imitates: [shape, target class, path, comparison, placeholder]. One line each:
+ *  the Atlas chat takes at most 10 000 characters per message (checked by a test), so the example is compact
+ *  and carries no `sh:message` (the check never reads it). */
+const EXAMPLE_SHAPES: ReadonlyArray<readonly [string, string, string, 'maxInclusive' | 'minInclusive', string]> = [
+  ['VollgeschosszahlShape', 'Gebaeude', 'vollgeschossZahl', 'maxInclusive', 'Zahl Vollgeschosse'],
+  ['GesamtHoeheShape', 'Gebaeude', 'gesamtHoehe', 'maxInclusive', 'Zahl Gebäudehöhe in m'],
+  ['FassadenHoeheShape', 'Gebaeude', 'fassadenHoehe', 'maxInclusive', 'Zahl Fassadenhöhe traufseitig in m'],
+  ['KniestockHoeheShape', 'Dachgeschoss', 'kniestockHoehe', 'maxInclusive', 'Zahl Kniestockhöhe in m'],
+  ['DachgeschosszahlShape', 'Gebaeude', 'dachgeschossZahl', 'maxInclusive', 'Zahl Dachgeschosse'],
+  ['AttikageschosszahlShape', 'Gebaeude', 'attikageschossZahl', 'maxInclusive', 'Zahl Attikageschosse'],
+  ['UntergeschosszahlShape', 'Gebaeude', 'untergeschossZahl', 'maxInclusive', 'Zahl anrechenbare Untergeschosse'],
+  ['AusnuetzungszifferShape', 'Grundstueck', 'Ausnuetzungsziffer', 'maxInclusive', 'Zahl Ausnützungsziffer'],
+  ['BaumassenzifferShape', 'Grundstueck', 'baumassenziffer', 'maxInclusive', 'Zahl Baumassenziffer in m³/m²'],
+  ['HauptwohnseiteShape', 'Hauptwohnseite', 'grenzAbstand', 'minInclusive', 'Zahl grosser Grenzabstand in m'],
+  ['AndereGebaeudeseiteShape', 'AndereGebaeudeseite', 'grenzAbstand', 'minInclusive', 'Zahl kleiner Grenzabstand in m'],
+];
+
+/** The shapes shown in full in the example; the others follow as rows of values in the same structure. */
+const EXAMPLE_FULL: readonly string[] = ['VollgeschosszahlShape', 'HauptwohnseiteShape'];
+
+/** The remaining shapes: the structure of the full ones above, the values per row. */
+function weitereShapes(): string {
+  const rows = EXAMPLE_SHAPES.filter(([id]) => !EXAMPLE_FULL.includes(id))
+    .map(([id, cls, path, cmp, what]) => `${id} | ivhb:${cls} | ivhb:${path} | ${cmp} | <${what}>`)
+    .join('\n');
+  return `Weitere Shapes im GLEICHEN Aufbau wie die vollständigen oben, je als eigenes Objekt; Werte je Zeile (Shape | Klasse | Pfad | Vergleich | Zahl):\n${rows}`;
+}
+
 export function buildTriplesPrompt(
   adresse: string,
   format: 'turtle' | 'jsonld',
@@ -96,61 +134,9 @@ export function buildTriplesPrompt(
 @prefix ivhb: <http://example.org/ivhb#>.
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#>.
 
-ivhb:VollgeschosszahlShape a sh:NodeShape;
-    sh:targetClass ivhb:Gebaeude;
-    sh:property [
-        sh:path ivhb:vollgeschossZahl;
-        sh:maxInclusive <Zahl Vollgeschosse>;
-        sh:message "Die Vollgeschosszahl darf <Zahl Vollgeschosse> nicht überschreiten."
-    ].
+${EXAMPLE_SHAPES.filter(([id]) => EXAMPLE_FULL.includes(id)).map(([id, cls, path, cmp, what]) => `ivhb:${id} a sh:NodeShape; sh:targetClass ivhb:${cls}; sh:property [ sh:path ivhb:${path}; sh:${cmp} <${what}> ].`).join('\n')}
 
-ivhb:GesamtHoeheShape a sh:NodeShape;
-    sh:targetClass ivhb:Gebaeude;
-    sh:property [
-        sh:path ivhb:gesamtHoehe;
-        sh:maxInclusive <Zahl Gebäudehöhe in m>;
-        sh:message "Die Gesamthöhe darf <Zahl Gebäudehöhe in m> m nicht überschreiten."
-    ].
-
-ivhb:FassadenHoeheShape a sh:NodeShape;
-    sh:targetClass ivhb:Gebaeude;
-    sh:property [
-        sh:path ivhb:fassadenHoehe;
-        sh:maxInclusive <Zahl Fassadenhöhe traufseitig in m>;
-        sh:message "Die Fassadenhöhe darf <Zahl Fassadenhöhe traufseitig in m> m nicht überschreiten."
-    ].
-
-ivhb:AusnuetzungszifferShape a sh:NodeShape;
-    sh:targetClass ivhb:Grundstueck;
-    sh:property [
-        sh:path ivhb:Ausnuetzungsziffer;
-        sh:maxInclusive <Zahl Ausnützungsziffer>;
-        sh:message "Die Ausnützungsziffer darf <Zahl Ausnützungsziffer> nicht überschreiten."
-    ].
-
-ivhb:BaumassenzifferShape a sh:NodeShape;
-    sh:targetClass ivhb:Grundstueck;
-    sh:property [
-        sh:path ivhb:baumassenziffer;
-        sh:maxInclusive <Zahl Baumassenziffer in m³/m²>;
-        sh:message "Die Baumassenziffer darf <Zahl Baumassenziffer in m³/m²> m³/m² nicht überschreiten."
-    ].
-
-ivhb:HauptwohnseiteShape a sh:NodeShape;
-    sh:targetClass ivhb:Hauptwohnseite;
-    sh:property [
-        sh:path ivhb:grenzAbstand;
-        sh:minInclusive <Zahl grosser Grenzabstand in m>;
-        sh:message "Der grosse Grenzabstand zur Hauptwohnseite muss mindestens <Zahl grosser Grenzabstand in m> m betragen."
-    ].
-
-ivhb:AndereGebaeudeseiteShape a sh:NodeShape;
-    sh:targetClass ivhb:AndereGebaeudeseite;
-    sh:property [
-        sh:path ivhb:grenzAbstand;
-        sh:minInclusive <Zahl kleiner Grenzabstand in m>;
-        sh:message "Der kleine Grenzabstand muss mindestens <Zahl kleiner Grenzabstand in m> m betragen."
-    ].
+${weitereShapes()}
 
 ivhb:Eingabedaten a ivhb:Eingabedaten;
     ivhb:adresse "${adresse}";
@@ -158,66 +144,11 @@ ivhb:Eingabedaten a ivhb:Eingabedaten;
     ivhb:untergeschossAngerechnet <true/false>;
     ivhb:zone "<Zonenbezeichnung>";
     ivhb:rechtsgrundlage "<Artikel BZO / § PBG>".`
-      : `{
-  "@context": {
-    "sh": "http://www.w3.org/ns/shacl#",
-    "ivhb": "http://example.org/ivhb#",
-    "xsd": "http://www.w3.org/2001/XMLSchema#"
-  },
-  "@graph": [
-    {
-      "@id": "ivhb:VollgeschosszahlShape",
-      "@type": "sh:NodeShape",
-      "sh:targetClass": "ivhb:Gebaeude",
-      "sh:property": { "sh:path": "ivhb:vollgeschossZahl", "sh:maxInclusive": <Zahl Vollgeschosse>, "sh:message": "Die Vollgeschosszahl darf <Zahl Vollgeschosse> nicht überschreiten." }
-    },
-    {
-      "@id": "ivhb:GesamtHoeheShape",
-      "@type": "sh:NodeShape",
-      "sh:targetClass": "ivhb:Gebaeude",
-      "sh:property": { "sh:path": "ivhb:gesamtHoehe", "sh:maxInclusive": <Zahl Gebäudehöhe in m>, "sh:message": "Die Gesamthöhe darf <Zahl Gebäudehöhe in m> m nicht überschreiten." }
-    },
-    {
-      "@id": "ivhb:FassadenHoeheShape",
-      "@type": "sh:NodeShape",
-      "sh:targetClass": "ivhb:Gebaeude",
-      "sh:property": { "sh:path": "ivhb:fassadenHoehe", "sh:maxInclusive": <Zahl Fassadenhöhe traufseitig in m>, "sh:message": "Die Fassadenhöhe darf <Zahl Fassadenhöhe traufseitig in m> m nicht überschreiten." }
-    },
-    {
-      "@id": "ivhb:AusnuetzungszifferShape",
-      "@type": "sh:NodeShape",
-      "sh:targetClass": "ivhb:Grundstueck",
-      "sh:property": { "sh:path": "ivhb:Ausnuetzungsziffer", "sh:maxInclusive": <Zahl Ausnützungsziffer>, "sh:message": "Die Ausnützungsziffer darf <Zahl Ausnützungsziffer> nicht überschreiten." }
-    },
-    {
-      "@id": "ivhb:BaumassenzifferShape",
-      "@type": "sh:NodeShape",
-      "sh:targetClass": "ivhb:Grundstueck",
-      "sh:property": { "sh:path": "ivhb:baumassenziffer", "sh:maxInclusive": <Zahl Baumassenziffer in m³/m²>, "sh:message": "Die Baumassenziffer darf <Zahl Baumassenziffer in m³/m²> m³/m² nicht überschreiten." }
-    },
-    {
-      "@id": "ivhb:HauptwohnseiteShape",
-      "@type": "sh:NodeShape",
-      "sh:targetClass": "ivhb:Hauptwohnseite",
-      "sh:property": { "sh:path": "ivhb:grenzAbstand", "sh:minInclusive": <Zahl grosser Grenzabstand in m>, "sh:message": "Der grosse Grenzabstand zur Hauptwohnseite muss mindestens <Zahl grosser Grenzabstand in m> m betragen." }
-    },
-    {
-      "@id": "ivhb:AndereGebaeudeseiteShape",
-      "@type": "sh:NodeShape",
-      "sh:targetClass": "ivhb:AndereGebaeudeseite",
-      "sh:property": { "sh:path": "ivhb:grenzAbstand", "sh:minInclusive": <Zahl kleiner Grenzabstand in m>, "sh:message": "Der kleine Grenzabstand muss mindestens <Zahl kleiner Grenzabstand in m> m betragen." }
-    },
-    {
-      "@id": "ivhb:Eingabedaten",
-      "@type": "ivhb:Eingabedaten",
-      "ivhb:adresse": "${adresse}",
-      "ivhb:grundstuecksflaeche": <Zahl Grundstücksfläche in m²>,
-      "ivhb:untergeschossAngerechnet": <true/false>,
-      "ivhb:zone": "<Zonenbezeichnung>",
-      "ivhb:rechtsgrundlage": "<Artikel BZO / § PBG>"
-    }
-  ]
-}`;
+      : `{"@context":{"sh":"http://www.w3.org/ns/shacl#","ivhb":"http://example.org/ivhb#","xsd":"http://www.w3.org/2001/XMLSchema#"},"@graph":[
+${EXAMPLE_SHAPES.filter(([id]) => EXAMPLE_FULL.includes(id)).map(([id, cls, path, cmp, what]) => `{"@id":"ivhb:${id}","@type":"sh:NodeShape","sh:targetClass":"ivhb:${cls}","sh:property":{"sh:path":"ivhb:${path}","sh:${cmp}":<${what}>}},`).join('\n')}
+${weitereShapes()}
+{"@id":"ivhb:Eingabedaten","@type":"ivhb:Eingabedaten","ivhb:adresse":"${adresse}","ivhb:grundstuecksflaeche":<Zahl Grundstücksfläche in m²>,"ivhb:untergeschossAngerechnet":<true/false>,"ivhb:zone":"<Zonenbezeichnung>","ivhb:rechtsgrundlage":"<Artikel BZO / § PBG>"}
+]}`;
 
   return `Ich benötige Angaben zu den geltenden Bauvorschriften gemäss der Bau- und Zonenordnung für folgende Adresse:
 
@@ -228,7 +159,7 @@ ${TRIPLES_INFO_BULLETS}
 
 Gib die Antwort AUSSCHLIESSLICH als gültiges ${syntaxLabel} zurück, ohne Erklärtext ausserhalb davon. Bilde dabei GENAU dieses Muster nach (Namespace ivhb: http://example.org/ivhb#, sh: http://www.w3.org/ns/shacl#) — ersetze nur die spitzen Klammern <...> durch die recherchierten Werte, Struktur und Feldnamen unverändert lassen. Wichtig:
 - Ausnützungsziffer als Verhältniszahl/Dezimalzahl angeben (z.B. 0.5 für "50 %" bzw. eine Erhöhung auf "150 %"), NICHT als Prozentwert (also nicht 50 oder 150) — die App vergleicht sie gegen einen berechneten Dezimalwert.
-- Ist eine der Grössen (Vollgeschosszahl, Gesamthöhe, Fassadenhöhe, Ausnützungsziffer bzw. Baumassenziffer, grosser/kleiner Grenzabstand) in dieser Zone NICHT in genau dieser Form limitiert (z. B. nur eine Firsthöhe statt einer Gesamthöhe, oder gar keine Beschränkung), LASS das entsprechende Shape-Objekt komplett aus dem @graph/der Datei WEG, statt eine Zahl zu erfinden oder 0 einzusetzen — ein fehlendes Shape wird korrekt als "nicht geprüft" behandelt, eine erfundene 0 würde das Gebäude fälschlich immer durchfallen lassen.
+- Ist eine der Grössen (Vollgeschosszahl, Gesamthöhe, Fassadenhöhe, Kniestockhöhe, Zahl der Dach-, Attika- oder Untergeschosse, Ausnützungsziffer bzw. Baumassenziffer, grosser/kleiner Grenzabstand) in dieser Zone NICHT in genau dieser Form limitiert (z. B. nur eine Firsthöhe statt einer Gesamthöhe, oder gar keine Beschränkung), LASS das entsprechende Shape-Objekt komplett aus dem @graph/der Datei WEG, statt eine Zahl zu erfinden oder 0 einzusetzen — ein fehlendes Shape wird korrekt als "nicht geprüft" behandelt, eine erfundene 0 würde das Gebäude fälschlich immer durchfallen lassen.
 - Die Fassadenhöhe (\`FassadenHoeheShape\`) ist der Höchstwert der BZO ohne Zuschläge für Attikageschosse.
 - Die Baumassenziffer (\`BaumassenzifferShape\`) als Verhältniszahl in m³/m² angeben (z. B. 3.0). Für die Ausnützungsbeschränkung nimm GENAU EINES der beiden Shapes auf: \`AusnuetzungszifferShape\`, wenn in der Zone der Parzelle die Ausnützungsziffer gilt, oder \`BaumassenzifferShape\`, wenn die Baumassenziffer gilt. Das andere Shape lässt du komplett weg — auch dann, wenn du für die andere Grösse einen Wert kennst.
 - Das letzte Objekt (\`ivhb:Eingabedaten\`) ist KEINE SHACL-Shape, sondern trägt die Werte, die für die Prüfung zusätzlich zu den Schwellenwerten gebraucht werden (Grundstücksfläche für die Ausnützungsziffer-Berechnung, Anrechnung der Untergeschosse für die Geschosszahl, Adresse, Zone und Rechtsgrundlage für die Anzeige) — Struktur genau beibehalten, nur die Werte ersetzen.

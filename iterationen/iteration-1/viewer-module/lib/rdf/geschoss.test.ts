@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { klassiereGeschoss, klassiereGeschossMitGrund, zaehleVollgeschosse, zaehltZurVollgeschosszahl } from './geschoss.js';
+import { klassiereGeschoss, klassiereGeschossMitGrund, stufeNachKniestock, zaehleVollgeschosse, zaehltZurVollgeschosszahl } from './geschoss.js';
 
 test('the storey name decides the kind, using the word field of the ontology', () => {
   assert.equal(klassiereGeschoss('UG 1', -3), 'Untergeschoss');
@@ -68,4 +68,29 @@ test('Dach and Attika come from the name, whatever the terrain says', () => {
 test('without a terrain value the classification is the old one', () => {
   assert.equal(klassiereGeschoss('Level 0', -2.8), 'Untergeschoss');
   assert.equal(klassiereGeschossMitGrund('Level 1', 3).grund.startsWith('Lage'), true);
+});
+
+// ── IVHB 6.3: Dachgeschoss only while the Kniestockhöhe stays within the measure ──
+
+test('a Dachgeschoss over the permitted Kniestockhöhe counts as a Vollgeschoss, with the reason', () => {
+  const dg = klassiereGeschossMitGrund('6.OG - Dachgeschoss', 18);
+  assert.equal(dg.art, 'Dachgeschoss');
+  const r = stufeNachKniestock(dg, 1.8, 1.5);
+  assert.equal(r.art, 'Vollgeschoss');
+  assert.match(r.grund, /1\.80 m über dem zulässigen Mass 1\.50 m/);
+  assert.match(r.grund, /Name «6\.OG - Dachgeschoss»/, 'the earlier reason is kept');
+});
+
+test('within the measure (or within the tolerance) the Dachgeschoss stays', () => {
+  const dg = klassiereGeschossMitGrund('DG', 18);
+  assert.equal(stufeNachKniestock(dg, 1.5, 1.5).art, 'Dachgeschoss');
+  assert.equal(stufeNachKniestock(dg, 1.51, 1.5).art, 'Dachgeschoss', '1 cm is modelling noise');
+});
+
+test('nothing changes without a measure or without a measured value, or for other kinds', () => {
+  const dg = klassiereGeschossMitGrund('DG', 18);
+  assert.equal(stufeNachKniestock(dg, 2.5, undefined).art, 'Dachgeschoss', 'the plan knows no Kniestock measure: no guess');
+  assert.equal(stufeNachKniestock(dg, undefined, 1.5).art, 'Dachgeschoss');
+  const og = klassiereGeschossMitGrund('1.OG', 3);
+  assert.equal(stufeNachKniestock(og, 9, 1.5).art, 'Vollgeschoss');
 });

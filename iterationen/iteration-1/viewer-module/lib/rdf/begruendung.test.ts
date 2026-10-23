@@ -76,7 +76,7 @@ test('where the bot names no limit (or found nothing), the land-use plan stands 
   const { data } = buildGraphs({ ...BASIS, gis: PLAN });
   const r = await validateAgainstShapes(data, bot({})); // the bot delivered no limits at all
   assert.equal(r.geschosszahlConforming, false, '3 storeys against the 2 of the plan');
-  assert.equal(r.ausnuetzungConforming, false, 'AZ 0.5 against 0.4 of the plan');
+  assert.equal(r.ausnuetzungConforming, undefined, 'the plan never decides that the Ausnützungsziffer applies: only the bot does');
   const vg = r.begruendungen.find((b) => b.label === 'Vollgeschosse');
   assert.equal(vg?.ersatz, true);
   assert.equal(vg?.quelle, 'Nutzungsplanung (GIS-ZH)');
@@ -85,13 +85,12 @@ test('where the bot names no limit (or found nothing), the land-use plan stands 
 
 test('a limit of the bot wins over the plan; the plan fills only the limits the bot left out', async () => {
   const { data } = buildGraphs({ ...BASIS, gis: PLAN });
-  const r = await validateAgainstShapes(data, bot({ vg: 3 })); // VG from the bot, AZ only from the plan
+  const r = await validateAgainstShapes(data, bot({ vg: 3 })); // VG from the bot; the plan would know an AZ, the bot names none
   assert.equal(r.geschosszahlConforming, true, '3 <= 3 (bot), although the plan says 2');
   const vg = r.begruendungen.find((b) => b.label === 'Vollgeschosse');
-  const az = r.begruendungen.find((b) => b.label === 'Ausnützungsziffer');
   assert.equal(vg?.ersatz, false);
-  assert.equal(az?.ersatz, true);
-  assert.equal(r.ausnuetzungConforming, false);
+  assert.equal(r.begruendungen.find((b) => b.label === 'Ausnützungsziffer'), undefined, 'no Plan-Ersatz for the density');
+  assert.equal(r.ausnuetzungConforming, undefined);
 });
 
 test('without any source nothing is evaluated', async () => {

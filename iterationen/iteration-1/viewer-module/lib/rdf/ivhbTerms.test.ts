@@ -36,7 +36,10 @@ test(
   'every limit term exists in the ontology and every synonym is one of its skos:altLabel',
   { skip: !haveOntology && 'ontology files not next to the repository' },
   () => {
-    const quads = [...new Parser().parse(readFileSync(BASE, 'utf8')), ...new Parser().parse(readFileSync(ZH, 'utf8'))];
+    // Terms defined in ivhb-app.ttl (Dach-/Attika-/Untergeschoss counts) count as defined too.
+    const quads = [BASE, ZH, ontologyFile('ivhb-app.ttl')]
+      .filter((f) => existsSync(f))
+      .flatMap((f) => new Parser().parse(readFileSync(f, 'utf8')));
     for (const term of Object.values(LIMIT_TERMS)) {
       const subject = NS + term.iri;
       const mine = quads.filter((q) => q.subject.value === subject);

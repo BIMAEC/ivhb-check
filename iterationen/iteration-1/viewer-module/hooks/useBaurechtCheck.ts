@@ -74,7 +74,8 @@ import {
 import { getModelLengthUnitScale } from '@/lib/length-unit-scale';
 import { nextFrameOrTimeout } from '@/utils/frameWait';
 import { collectFootprintPoints2D, findHighestPoint } from '@/utils/viewportUtils';
-import { ATTIKA_BONUS_M, computeFacadeTops, type FacadeTop } from '@/lib/geo/fassadenhoehe';
+import { ATTIKA_BONUS_M, computeFacadeTops, FACADE_WALL_TYPES, type FacadeTop } from '@/lib/geo/fassadenhoehe';
+import { computeKniestockHoehe } from '@/lib/geo/kniestock';
 import {
   facadeSamplePoints,
   fitTerrainPlane,
@@ -120,13 +121,17 @@ import {
   validateAgainstShapes,
   LICHTE_HOEHE_THRESHOLD_M,
   geltenderGrenzwert,
+  seitenSchluessel,
   type BaurechtGraphTerrain,
 } from '@/lib/rdf/baurechtCompliance';
 import { extractShapeThreshold } from '@/lib/rdf/shaclSerialize';
 import { checkSollPlausibilitaet, type SollFinding } from '@/lib/rdf/sollPlausibilitaet';
 import { fetchZonesForRing, type ParcelZones } from '@/lib/geo/nutzungsplanung';
 import { pruefeMitRegeln } from '@/lib/rdf/sollPlausibilitaet';
-import { klassiereGeschossMitGrund, zaehltZurVollgeschosszahl } from '@/lib/rdf/geschoss';
+import { klassiereGeschossMitGrund, stufeNachKniestock, zaehltZurVollgeschosszahl } from '@/lib/rdf/geschoss';
+import { istKnapp, KANTONSNORMEN, PRUEFGROESSEN } from '@/lib/rdf/ivhbRegistry';
+import { istHarmonisiert } from '@/lib/geo/ivhbHarmonisierung';
+import { anrechnung, normalgeschossflaeche } from '@/lib/rdf/anrechnung';
 import type { DatasetCore } from '@rdfjs/types';
 
 const RED_RGBA: [number, number, number, number] = [1, 0, 0, 0.85];
@@ -575,6 +580,33 @@ async function resolveTerrainAware(
   };
 }
 
+/** Whether the model marks a wall as external (`IsExternal` of its property sets); `undefined` when it says nothing. */
+function isExternalWall(store: IfcDataStore, expressId: number): boolean | undefined {
+  for (const pset of store.getProperties(expressId)) {
+    for (const prop of pset.properties) {
+      if (prop.name !== 'IsExternal') continue;
+      const v = String(prop.value).toLowerCase();
+      if (v === 'true' || v === '.t.') return true;
+      if (v === 'false' || v === '.f.') return false;
+    }
+  }
+  return undefined;
+}
+
+/** Vertical extent of the given meshes (render space, Y up), or `undefined` without geometry. */
+function meshHeightRange(meshes: readonly MeshData[]): number | undefined {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const mesh of meshes) {
+    for (let i = 1; i < mesh.positions.length; i += 3) {
+      const y = mesh.positions[i];
+      if (y < lo) lo = y;
+      if (y > hi) hi = y;
+    }
+  }
+  return hi >= lo ? hi - lo : undefined;
+}
+
 /** The convex hull of a footprint (render space) in LV95, or `null` without a usable georeference. */
 async function hullInLv95(
   state: ReturnType<typeof useViewerStore.getState>,
@@ -941,7 +973,9 @@ export function useBaurechtCheck() {
 
         // A model often holds more than the building to check (neighbouring buildings of the
         // surroundings). Each IfcBuilding is assigned to the parcel its footprint stands on;
-        // only the buildings on the target parcel are examined, the rest is context.
+        // only the buildings on the target parcel are examined, the rest is context. Several
+        // buildings on the target parcel are examined each on its own; only the plot ratios
+        // (Ausnützung, Baumassenziffer) are values of the parcel and add up over them.
         let pruefGebaeude: ModelBuilding[] | null = null;
         let ausgeschlosseneGebaeude: string[] = [];
         const zielParzelle = parcels?.find((p) => p.isTargetParcel);
@@ -957,24 +991,17 @@ export function useBaurechtCheck() {
             zuordnung.push({ building, parzelle: hull ? parcelOfFootprint(hull, zielParzelle.ring, nachbarn) : 'unbekannt' });
           }
           const aufZiel = gebaeudeAufZielparzelle(zuordnung);
-          if (aufZiel.length < gebaeudeListe.length) {
-            pruefGebaeude = aufZiel;
-            ausgeschlosseneGebaeude = gebaeudeListe.filter((b) => !aufZiel.includes(b)).map((b) => b.name);
-          }
+          pruefGebaeude = aufZiel;
+          ausgeschlosseneGebaeude = gebaeudeListe.filter((b) => !aufZiel.includes(b)).map((b) => b.name);
+        } else if (gebaeudeListe.length > 1) {
+          pruefGebaeude = gebaeudeListe; // no parcel to decide with: all of them, each on its own
         }
-        const inPruefGebaeude = (modelId: string, expressId: number): boolean =>
-          pruefGebaeude === null || modelId !== firstModelId || pruefGebaeude.some((b) => b.elementIds.has(expressId));
-        const footprintMeshes = pruefGebaeude ? allMeshes.filter((m) => inPruefGebaeude(firstModelId, m.expressId)) : allMeshes;
-        const facade = computeFacadeTops(footprintMeshes);
-        // Preferred: heights against the terrain below each part of the building
-        // (swissALTI3D); the single-point terrain height is the fallback.
-        const terrainAware = await resolveTerrainAware(
-          state,
-          footprintMeshes,
-          groundRenderY,
-          facade.facades,
-          input.massgebendesTerrainHoehe,
-        );
+        // null: the whole model is one building.
+        const zuPruefen: Array<ModelBuilding | null> = pruefGebaeude ?? [null];
+        const mehrereGebaeude = zuPruefen.length > 1;
+        const imGebaeude = (b: ModelBuilding | null, modelId: string, expressId: number): boolean =>
+          b === null || modelId !== firstModelId || b.elementIds.has(expressId);
+
         // Zones of the land-use plan for the target parcel (GIS-ZH WFS) — a second,
         // independent source next to the Baurechtsbot. null outside the canton /
         // without parcels; never blocks the check.
@@ -984,54 +1011,335 @@ export function useBaurechtCheck() {
         // The plot area of the bot; the cadastre stands in where the bot names none.
         const grundstuecksflaeche = input.grundstuecksflaeche ?? gisZonen?.parzellenFlaecheM2;
 
-        // ── Geschosszahl ──────────────────────────────────────────────────
-        const allStoreys = gatherStoreys(modelStores, state).filter((s) =>
-          pruefGebaeude === null || s.modelId !== firstModelId || pruefGebaeude.some((b) => b.storeyIds.has(s.expressId)),
-        );
-        if (allStoreys.length === 0) {
-          toast.error('Keine IfcBuildingStorey-Elemente im Modell gefunden.');
-          return;
-        }
-
-        // Geschossart per storey (ontology: ivhb:Vollgeschoss / Untergeschoss /
-        // Dachgeschoss / Attikageschoss): by storey name using the ontology's
-        // word field, else by position (below the ground-floor reference =
-        // Untergeschoss). Which kinds count toward the Vollgeschosszahl is the
-        // ontology's rule (`ivhb:zaehltZurVollgeschosszahl`; Untergeschosse only
-        // when the BZO says so). A pragmatic PoC heuristic (real Vollgeschoss
-        // classification also depends on facade line and terrain, which this
-        // model data doesn't carry), stated as such in the report rather than
-        // presented as authoritative.
-        // The relation to the terrain (IVHB 6.2) decides where it is clear — but only when
-        // the height of the georeference is trustworthy (model zero level near the terrain).
-        const nullpunktUeberTerrain = terrainAware.ok ? terrainAware.value.terrain.modellNullUeberTerrainM : undefined;
-        const terrainVerwendbar = nullpunktUeberTerrain !== undefined && Math.abs(nullpunktUeberTerrain) <= 2.5;
-        const klassierteStoreys = allStoreys.map((s) => {
-          const boden = terrainVerwendbar ? nullpunktUeberTerrain + s.elevation : undefined;
-          const einstufung = klassiereGeschossMitGrund(s.name, s.elevation, boden);
-          return { ...s, art: einstufung.art, grund: einstufung.grund, bodenUeberTerrainM: boden };
-        });
-        const countedStoreys = klassierteStoreys.filter((s) => zaehltZurVollgeschosszahl(s.art, input.untergeschossAngerechnet));
-        const excludedStoreys = klassierteStoreys.filter((s) => !zaehltZurVollgeschosszahl(s.art, input.untergeschossAngerechnet));
-
-        const actualCount = countedStoreys.length;
+        // The limits of the parcel are the same for every building on it.
         // The Soll-Graph's own limit (Atlas API / pasted shapes) is what the
         // SHACL verdict below is measured against, so the display-only excess
         // count and the storey colouring must use the same number — otherwise
         // a failed check reads "0 Geschosse zu viel". Without a Soll-Graph the
-        // classic JSON-LD value applies; with neither, default to the model's
-        // own count so nothing reads as "excess".
+        // classic JSON-LD value applies; with neither, the model's own count
+        // is used so nothing reads as "excess".
         const shapeVollgeschosse = customShapes ? extractShapeThreshold(customShapes, 'VollgeschosszahlShape') : undefined;
-        const zulaessigeVollgeschosse =
-          shapeVollgeschosse ?? input.zulaessigeVollgeschosse ?? planZone?.limits.vollgeschosse ?? actualCount;
-        // Provisional, display-only excess count — used below to pick which
-        // storeys get colored (topmost N over the limit). The authoritative
-        // conformance verdict comes from the SHACL validation further down.
-        const excessCount = Math.max(0, actualCount - zulaessigeVollgeschosse);
+        const vollgeschosseGrenze = shapeVollgeschosse ?? input.zulaessigeVollgeschosse ?? planZone?.limits.vollgeschosse;
+        // Which Ausnützungsbeschränkung applies to this parcel: the Soll-Graph
+        // (or the classic JSON-LD) names Ausnützungsziffer OR Baumassenziffer, and
+        // ONLY the Baurechtsbot decides which — the land-use plan never does (it
+        // would invent an Ausnützungsziffer where the zone has a Baumassenziffer).
+        // Only the named one is measured and evaluated; if it names neither, no
+        // density is checked.
+        const azSollStated =
+          (customShapes ? extractShapeThreshold(customShapes, 'AusnuetzungszifferShape') : undefined) ?? input.zulaessigeAusnuetzungsziffer;
+        const bmzSollStated =
+          (customShapes ? extractShapeThreshold(customShapes, 'BaumassenzifferShape') : undefined) ?? input.zulaessigeBaumassenziffer;
+        const dichteArt: 'AZ' | 'BMZ' | undefined =
+          azSollStated !== undefined && bmzSollStated === undefined
+            ? 'AZ'
+            : bmzSollStated !== undefined && azSollStated === undefined
+              ? 'BMZ'
+              : undefined;
+        const traufSollInput =
+          (customShapes ? extractShapeThreshold(customShapes, 'FassadenHoeheShape') : undefined) ?? input.maximaleFassadenhoehe;
+        // Normalgeschossfläche (§ 255 Abs. 3 PBG): the permitted utilisation spread evenly over the permitted
+        // Vollgeschosse. Only where the bot names the Ausnützungsziffer (not the Baumassenziffer).
+        const normalgeschossFl =
+          dichteArt === 'AZ' ? normalgeschossflaeche(grundstuecksflaeche, azSollStated, vollgeschosseGrenze) : undefined;
 
-        const sortedByElevationDesc = [...countedStoreys].sort((a, b) => b.elevation - a.elevation);
-        const excessStoreys = sortedByElevationDesc.slice(0, excessCount);
-        const allowedStoreys = sortedByElevationDesc.slice(excessCount);
+        // Cantonal norms (the law fixes the limit for all zones, ontology: ivhb:Kantonsnorm), valid for this
+        // parcel: right canton and, for the new law, a municipality with a harmonised BZO in force. They apply
+        // after the Baurechtsbot, whose answer always wins; where it differs from the norm, a hint says so.
+        const kantonsNormen = planZone
+          ? KANTONSNORMEN.filter((n) => n.kanton === 'ZH' && (!n.nurHarmonisiert || istHarmonisiert(planZone.bfs)))
+          : [];
+        // The permitted Kniestockhöhe: the Baurechtsbot names it, else the cantonal norm (§ 275 Abs. 2 PBG); the plan carries none.
+        const kniestockSoll =
+          (customShapes ? extractShapeThreshold(customShapes, PRUEFGROESSEN.kniestockHoehe.shapeName) : undefined) ??
+          kantonsNormen.find((n) => n.eigenschaft === PRUEFGROESSEN.kniestockHoehe.grenzwertEigenschaft)?.wert;
+
+        const allStoreysImModell = gatherStoreys(modelStores, state);
+        const firstModelBounds = coordInfo?.shiftedBounds;
+        const wholeModelBboxHeight = firstModelBounds ? firstModelBounds.max.y - firstModelBounds.min.y : undefined;
+
+        interface RaumEntry {
+          modelId: string;
+          expressId: number;
+          globalId: number;
+          guid: string;
+          name: string;
+          heightMeters: number;
+          /** GlobalId of the storey the space belongs to (spatial hierarchy). */
+          storeyGuid?: string;
+        }
+
+        /** Everything measured on ONE building (or on the whole model when it holds one). */
+        const messeGebaeude = async (b: ModelBuilding | null) => {
+          const id = b ? (firstStore?.entities.getGlobalId(b.expressId) ?? String(b.expressId)) : '';
+          const name = b?.name ?? '';
+          const footprintMeshes = b ? allMeshes.filter((m) => imGebaeude(b, firstModelId, m.expressId)) : allMeshes;
+          const facade = computeFacadeTops(footprintMeshes);
+          // Preferred: heights against the terrain below each part of the building
+          // (swissALTI3D); the single-point terrain height is the fallback.
+          const terrainAware = await resolveTerrainAware(
+            state,
+            footprintMeshes,
+            groundRenderY,
+            facade.facades,
+            input.massgebendesTerrainHoehe,
+          );
+
+          // ── Geschosszahl ────────────────────────────────────────────────
+          const storeys = allStoreysImModell.filter((s) => b === null || s.modelId !== firstModelId || b.storeyIds.has(s.expressId));
+
+          // Geschossart per storey (ontology: ivhb:Vollgeschoss / Untergeschoss /
+          // Dachgeschoss / Attikageschoss): where the relation to the terrain is clear
+          // (IVHB 6.2) it decides — but only when the height of the georeference is
+          // trustworthy (model zero level near the terrain); else the storey name using
+          // the ontology's word field, else the position (below the ground-floor
+          // reference = Untergeschoss). Which kinds count toward the Vollgeschosszahl is
+          // the ontology's rule (`ivhb:zaehltZurVollgeschosszahl`; Untergeschosse only
+          // when the BZO says so). A pragmatic PoC heuristic, stated as such in the
+          // report rather than presented as authoritative.
+          const nullpunktUeberTerrain = terrainAware.ok ? terrainAware.value.terrain.modellNullUeberTerrainM : undefined;
+          const terrainVerwendbar = nullpunktUeberTerrain !== undefined && Math.abs(nullpunktUeberTerrain) <= 2.5;
+          const klassierteStoreys = storeys.map((s) => {
+            const boden = terrainVerwendbar ? nullpunktUeberTerrain + s.elevation : undefined;
+            const einstufung = klassiereGeschossMitGrund(s.name, s.elevation, boden);
+            // IVHB 6.3: a Dachgeschoss is one whose Kniestockhöhe stays within the permitted
+            // measure (named by the Baurechtsbot only). Measured on the eaves walls of the
+            // storey, the external ones where the model says which are; over the measure the
+            // storey counts as a Vollgeschoss.
+            let kniestockHoehe: number | undefined;
+            if (einstufung.art === 'Dachgeschoss' && s.modelId === firstModelId) {
+              const ids = new Set(s.elementIds);
+              const walls = allMeshes.filter((m) => ids.has(m.expressId) && FACADE_WALL_TYPES.has(m.ifcType ?? ''));
+              const external = walls.filter((m) => firstStore !== undefined && isExternalWall(firstStore, m.expressId) === true);
+              kniestockHoehe = computeKniestockHoehe(external.length > 0 ? external : walls, groundRenderY + s.elevation);
+            }
+            const endgueltig = stufeNachKniestock(einstufung, kniestockHoehe, kniestockSoll);
+            const umgestuft = endgueltig.art !== einstufung.art;
+            return {
+              ...s,
+              art: endgueltig.art,
+              grund: endgueltig.grund,
+              bodenUeberTerrainM: boden,
+              // Only a storey that stays a Dachgeschoss carries the value (the rule targets Dachgeschosse).
+              kniestockHoehe: umgestuft ? undefined : kniestockHoehe,
+              umgestuftNachKniestock: umgestuft,
+            };
+          });
+          const countedStoreys = klassierteStoreys.filter((s) => zaehltZurVollgeschosszahl(s.art, input.untergeschossAngerechnet));
+          const excludedStoreys = klassierteStoreys.filter((s) => !zaehltZurVollgeschosszahl(s.art, input.untergeschossAngerechnet));
+          const actualCount = countedStoreys.length;
+          const zulaessig = vollgeschosseGrenze ?? actualCount;
+          // Provisional, display-only excess count — used below to pick which
+          // storeys get colored (topmost N over the limit). The authoritative
+          // conformance verdict comes from the SHACL validation further down.
+          const excessCount = Math.max(0, actualCount - zulaessig);
+          const sortedByElevationDesc = [...countedStoreys].sort((a, b2) => b2.elevation - a.elevation);
+          const excessStoreys = sortedByElevationDesc.slice(0, excessCount);
+          const allowedStoreys = sortedByElevationDesc.slice(excessCount);
+
+          // ── Ausnützungsziffer (the area adds up over the buildings) and Raumhöhen
+          //    (per-room) — one pass over every IfcSpace resolves both. ──
+          let unresolvedAreas = 0;
+          let unresolvedHeights = 0;
+          const flaecheJeGeschoss = new Map<string, number>();
+          const raeume: RaumEntry[] = [];
+          for (const { modelId, store } of modelStores) {
+            const scale = getModelLengthUnitScale(store);
+            for (const entity of store.getEntitiesByType('IfcSpace')) {
+              if (!imGebaeude(b, modelId, entity.expressId)) continue;
+              const globalId = state.toGlobalId(modelId, entity.expressId);
+              if (isAnrechenbareNutzflaeche(store, entity.expressId)) {
+                const area = resolveSpaceAreaSqm(store, entity.expressId, scale, renderer, globalId);
+                if (area === null) unresolvedAreas++;
+                else {
+                  // Per storey: Dach-, Attika- and Untergeschosse count only above the Normalgeschossfläche.
+                  const storeyExpressId = store.spatialHierarchy?.elementToStorey.get(entity.expressId);
+                  const storeyGuid = storeyExpressId === undefined ? '' : store.entities.getGlobalId(storeyExpressId);
+                  flaecheJeGeschoss.set(storeyGuid, (flaecheJeGeschoss.get(storeyGuid) ?? 0) + area);
+                }
+              }
+
+              const heightMeters = resolveSpaceHeightMeters(store, entity.expressId, scale, renderer, globalId);
+              if (heightMeters === null) {
+                unresolvedHeights++;
+                continue;
+              }
+              raeume.push({
+                modelId,
+                expressId: entity.expressId,
+                globalId,
+                guid: store.entities.getGlobalId(entity.expressId),
+                name: store.entities.getName(entity.expressId) || 'IfcSpace',
+                heightMeters,
+                storeyGuid: (() => {
+                  const storeyExpressId = store.spatialHierarchy?.elementToStorey.get(entity.expressId);
+                  return storeyExpressId === undefined ? undefined : store.entities.getGlobalId(storeyExpressId);
+                })(),
+              });
+            }
+          }
+
+          // The area that counts toward the Ausnützungsziffer (§ 255 Abs. 3 PBG): Vollgeschosse in full,
+          // Dach-, Attika- and Untergeschosse only above the Normalgeschossfläche per storey; and the
+          // anrechenbare Untergeschosse in Normalgeschossflächen. Rooms without a storey count in full.
+          const geschossFlaechen = [
+            ...klassierteStoreys.map((s) => ({ art: s.art, flaeche: flaecheJeGeschoss.get(s.guid) ?? 0 })),
+            ...(flaecheJeGeschoss.has('') ? [{ art: 'Vollgeschoss' as const, flaeche: flaecheJeGeschoss.get('') ?? 0 }] : []),
+          ];
+          const anr = anrechnung(geschossFlaechen, normalgeschossFl, input.untergeschossAngerechnet);
+          const totalFlaeche = anr.flaeche;
+
+          // ── Gebäudehöhe: IVHB's own definition (Ziffer 5.1) — highest
+          //    above-ground point minus massgebendes Terrain at that spot, not
+          //    a naive whole-model bounding-box height (kept only as a
+          //    last-resort fallback inside the resolver). ──
+          const bboxHeight = mehrereGebaeude ? meshHeightRange(footprintMeshes) : wholeModelBboxHeight;
+          const highestPoint = findHighestPoint(footprintMeshes, FOOTPRINT_EXCLUDE_TYPES);
+          let gebaeudehoeheIst: number | undefined;
+          let gebaeudehoeheApproximate: boolean;
+          let terrainInfo: BaurechtGraphTerrain | undefined;
+          if (terrainAware.ok) {
+            gebaeudehoeheIst = terrainAware.value.gesamtHoehe;
+            gebaeudehoeheApproximate = false;
+            terrainInfo = terrainAware.value.terrain;
+          } else if (terrainAware.reason === 'hoehenbezug') {
+            // The height datum of the model is not tied to the terrain: a terrain-based
+            // height would be nonsense, so only the bounding-box height is left.
+            gebaeudehoeheIst = bboxHeight;
+            gebaeudehoeheApproximate = bboxHeight !== undefined;
+          } else {
+            const single = await resolveGebaeudehoeheIst(state, highestPoint, bboxHeight, input.massgebendesTerrainHoehe);
+            gebaeudehoeheIst = single.ist;
+            gebaeudehoeheApproximate = single.approximate;
+            terrainInfo = single.terrain;
+          }
+
+          // ── Fassadenhöhe (§ 278 PBG): upper edge of each facade minus the
+          //    same massgebendes Terrain as the Gesamthöhe, measured on the
+          //    traufseitige/Flachdach facades. Heights are taken relative to the
+          //    highest point (whose terrain-referenced height `gebaeudehoeheIst`
+          //    already is). ──
+          const facadeIst = (topY: number | undefined): number | undefined =>
+            topY !== undefined && gebaeudehoeheIst !== undefined && highestPoint
+              ? gebaeudehoeheIst - (highestPoint.y - topY)
+              : undefined;
+          const fassadenhoeheIst =
+            terrainAware.ok && terrainAware.value.fassadenHoehe !== undefined
+              ? terrainAware.value.fassadenHoehe
+              : facadeIst(facade.traufseitigTopY);
+
+          // ── Gebäudelänge/-breite (minimum-area oriented bounding box of the
+          //    whole above-ground footprint). Only the ABOVE-ground envelope
+          //    counts, per IVHB's own Fassadenlinie definition ("ueber dem
+          //    massgebenden Terrain") — same reasoning as Grenzabstand, so both
+          //    share the ground-reference render-Y. ──
+          const footprintPoints = collectFootprintPoints2D(footprintMeshes, FOOTPRINT_EXCLUDE_TYPES, groundRenderY);
+          const footprintObb = footprintPoints.length >= 3 ? footprintOBB(footprintPoints) : null;
+          // ── Baumassenziffer (IVHB 8.3): Hüllvolumen über dem Terrain / Grundstücksfläche.
+          //    Terrain = Ebene durch die abgefragten Geländehöhen unter dem Gebäude
+          //    (Hang berücksichtigt); ohne Terrainbezug die Modell-Höhe ±0.00. ──
+          const bauvolumen = computeEnvelopeVolume(
+            footprintMeshes,
+            FOOTPRINT_EXCLUDE_TYPES,
+            terrainAware.ok ? terrainAware.value.ground : groundRenderY,
+          );
+          const gebaeudeLaengeBreite = footprintObb ? { laenge: footprintObb.length, breite: footprintObb.thickness } : undefined;
+
+          // ── Grenzabstand (only when a parcel GeoJSON was pasted) — reuses
+          //    the same above-ground footprint points as Gebäudelänge/-breite,
+          //    reprojected into LV95. Silently skipped (not an error) when it
+          //    can't run: no parcels, no georeferencing, too few hull points. ──
+          const grenzabstandResolution = await resolveGrenzabstand(
+            state,
+            footprintPoints,
+            groundRenderY,
+            parcels,
+            input.grenzabstandGross,
+          );
+
+          return {
+            id,
+            name,
+            facade,
+            klassierteStoreys,
+            countedStoreys,
+            excludedStoreys,
+            excessStoreys,
+            allowedStoreys,
+            actualCount,
+            excessCount,
+            raeume,
+            totalFlaeche,
+            flaecheGekuerzt: anr.gekuerzt,
+            anrechenbareUntergeschosse: anr.untergeschosse,
+            unresolvedAreas,
+            unresolvedHeights,
+            gebaeudehoeheIst,
+            gebaeudehoeheApproximate,
+            terrainInfo,
+            fassadenhoeheIst,
+            gebaeudeLaengeBreite,
+            bauvolumen,
+            grenzabstandResolution,
+          };
+        };
+
+        const messungen: Awaited<ReturnType<typeof messeGebaeude>>[] = [];
+        const gebaeudeOhneGeschosse: string[] = [];
+        for (const b of zuPruefen) {
+          const m = await messeGebaeude(b);
+          if (m.klassierteStoreys.length === 0 && mehrereGebaeude) {
+            gebaeudeOhneGeschosse.push(m.name); // e.g. a shed without storeys: nothing to examine
+            continue;
+          }
+          messungen.push(m);
+        }
+        if (messungen.length === 0 || messungen.every((m) => m.klassierteStoreys.length === 0)) {
+          toast.error('Keine IfcBuildingStorey-Elemente im Modell gefunden.');
+          return;
+        }
+
+        // ── Aggregates over the buildings: the parcel values add up, the per-building values are
+        //    shown by their worst case (the verdict itself is given per building by the graph). ──
+        const max = (values: Array<number | undefined>): number | undefined => {
+          const defined = values.filter((v): v is number => v !== undefined);
+          return defined.length > 0 ? Math.max(...defined) : undefined;
+        };
+        const actualCount = Math.max(...messungen.map((m) => m.actualCount));
+        const zulaessigeVollgeschosse = vollgeschosseGrenze ?? actualCount;
+        const excessCount = Math.max(...messungen.map((m) => m.excessCount));
+        const excessStoreys = messungen.flatMap((m) => m.excessStoreys);
+        const allowedStoreys = messungen.flatMap((m) => m.allowedStoreys);
+        const excludedStoreys = messungen.flatMap((m) => m.excludedStoreys);
+        const raeume = messungen.flatMap((m) => m.raeume);
+        const totalFlaeche = messungen.reduce((sum, m) => sum + m.totalFlaeche, 0);
+        const flaecheGekuerzt = messungen.reduce((sum, m) => sum + m.flaecheGekuerzt, 0);
+        const unresolvedAreas = messungen.reduce((sum, m) => sum + m.unresolvedAreas, 0);
+        const unresolvedHeights = messungen.reduce((sum, m) => sum + m.unresolvedHeights, 0);
+        const volumina = messungen.map((m) => m.bauvolumen?.volume).filter((v): v is number => v !== undefined);
+        const bauvolumenSumme = volumina.length > 0 ? volumina.reduce((sum, v) => sum + v, 0) : undefined;
+        const gebaeudehoeheIst = max(messungen.map((m) => m.gebaeudehoeheIst));
+        const gebaeudehoeheApproximate = messungen.some((m) => m.gebaeudehoeheApproximate);
+        const fassadenhoeheIst = max(messungen.map((m) => m.fassadenhoeheIst));
+        const fassadeMax = messungen.find((m) => m.fassadenhoeheIst !== undefined && m.fassadenhoeheIst === fassadenhoeheIst);
+        const facade = fassadeMax?.facade ?? messungen[0].facade;
+        const terrainInfo = messungen.find((m) => m.terrainInfo)?.terrainInfo;
+        const gebaeudeLaengeBreite = [...messungen]
+          .filter((m) => m.gebaeudeLaengeBreite)
+          .sort((p, q) => q.gebaeudeLaengeBreite!.laenge * q.gebaeudeLaengeBreite!.breite - p.gebaeudeLaengeBreite!.laenge * p.gebaeudeLaengeBreite!.breite)[0]
+          ?.gebaeudeLaengeBreite;
+        const kleinsterAbstand = (m: (typeof messungen)[number]): number =>
+          Math.min(
+            ...[
+              ...(m.grenzabstandResolution?.computation.hauptwohnseite ? [m.grenzabstandResolution.computation.hauptwohnseite] : []),
+              ...(m.grenzabstandResolution?.computation.andereSeiten ?? []),
+            ].map((s) => s.distance),
+          );
+        // The building closest to a boundary stands for the Grenzabstand in the summary.
+        const grenzabstandGebaeude = messungen
+          .filter((m) => m.grenzabstandResolution)
+          .sort((p, q) => kleinsterAbstand(p) - kleinsterAbstand(q))[0];
+        const grenzabstandResolution = grenzabstandGebaeude?.grenzabstandResolution ?? null;
 
         const colorMap = new Map<number, [number, number, number, number]>();
         const coloredGlobalIds: number[] = [];
@@ -1050,152 +1358,11 @@ export function useBaurechtCheck() {
           }
         }
 
-        // ── Ausnützungsziffer (whole-building aggregate) and Raumhöhen
-        //    (per-room) — one pass over every IfcSpace resolves both. ──
-        let totalFlaeche = 0;
-        let unresolvedAreas = 0;
-        let unresolvedHeights = 0;
-        interface RaumEntry {
-          modelId: string;
-          expressId: number;
-          globalId: number;
-          guid: string;
-          name: string;
-          heightMeters: number;
-          /** GlobalId of the storey the space belongs to (spatial hierarchy). */
-          storeyGuid?: string;
-        }
-        const raeume: RaumEntry[] = [];
-        for (const { modelId, store } of modelStores) {
-          const scale = getModelLengthUnitScale(store);
-          for (const entity of store.getEntitiesByType('IfcSpace')) {
-            if (!inPruefGebaeude(modelId, entity.expressId)) continue;
-            const globalId = state.toGlobalId(modelId, entity.expressId);
-            if (isAnrechenbareNutzflaeche(store, entity.expressId)) {
-              const area = resolveSpaceAreaSqm(store, entity.expressId, scale, renderer, globalId);
-              if (area === null) unresolvedAreas++;
-              else totalFlaeche += area;
-            }
-
-            const heightMeters = resolveSpaceHeightMeters(store, entity.expressId, scale, renderer, globalId);
-            if (heightMeters === null) {
-              unresolvedHeights++;
-              continue;
-            }
-            raeume.push({
-              modelId,
-              expressId: entity.expressId,
-              globalId,
-              guid: store.entities.getGlobalId(entity.expressId),
-              name: store.entities.getName(entity.expressId) || 'IfcSpace',
-              heightMeters,
-              storeyGuid: (() => {
-                const storeyExpressId = store.spatialHierarchy?.elementToStorey.get(entity.expressId);
-                return storeyExpressId === undefined ? undefined : store.entities.getGlobalId(storeyExpressId);
-              })(),
-            });
-          }
-        }
-        // Which Ausnützungsbeschränkung applies to this parcel: the Soll-Graph
-        // (or the classic JSON-LD) names Ausnützungsziffer OR Baumassenziffer.
-        // Only the applicable one is evaluated; with neither/both named, both
-        // Ist values stay visible.
-        const azSollStated =
-          (customShapes ? extractShapeThreshold(customShapes, 'AusnuetzungszifferShape') : undefined) ?? input.zulaessigeAusnuetzungsziffer;
-        const bmzSollStated =
-          (customShapes ? extractShapeThreshold(customShapes, 'BaumassenzifferShape') : undefined) ?? input.zulaessigeBaumassenziffer;
-        // The land-use plan names the AZ where the bot names neither AZ nor BMZ.
-        const azFuerArt = azSollStated ?? (bmzSollStated === undefined ? planZone?.limits.ausnuetzungsziffer : undefined);
-        const dichteArt: 'AZ' | 'BMZ' | undefined =
-          azFuerArt !== undefined && bmzSollStated === undefined
-            ? 'AZ'
-            : bmzSollStated !== undefined && azFuerArt === undefined
-              ? 'BMZ'
-              : undefined;
-
+        // Measured only where the bot names that ratio (both named: both, the plausibility rule flags it).
         const ausnuetzungIst =
-          grundstuecksflaeche && dichteArt !== 'BMZ' ? totalFlaeche / grundstuecksflaeche : undefined;
-
-        // ── Shared whole-building geometry walk for Gebäudehöhe and
-        //    Gebäudelänge/-breite. Ground floor = the storey at elevation 0
-        //    (same convention as the basement heuristic above); the
-        //    IFC-frame → render-Y conversion is the exact one
-        //    `wallRectsFromMeshes` already uses (renderY = ifcZ − rtc.z − shift.y). ──
-        // ── Gebäudehöhe: IVHB's own definition (Ziffer 5.1) — highest
-        //    above-ground point minus massgebendes Terrain at that spot, not
-        //    a naive whole-model bounding-box height (kept only as a
-        //    last-resort fallback inside the resolver). ──
-        const firstModelBounds = coordInfo?.shiftedBounds;
-        const bboxHeight = firstModelBounds ? firstModelBounds.max.y - firstModelBounds.min.y : undefined;
-        const highestPoint = findHighestPoint(footprintMeshes, FOOTPRINT_EXCLUDE_TYPES);
-        let gebaeudehoeheIst: number | undefined;
-        let gebaeudehoeheApproximate: boolean;
-        let terrainInfo: BaurechtGraphTerrain | undefined;
-        if (terrainAware.ok) {
-          gebaeudehoeheIst = terrainAware.value.gesamtHoehe;
-          gebaeudehoeheApproximate = false;
-          terrainInfo = terrainAware.value.terrain;
-        } else if (terrainAware.reason === 'hoehenbezug') {
-          // The height datum of the model is not tied to the terrain: a terrain-based
-          // height would be nonsense, so only the bounding-box height is left.
-          gebaeudehoeheIst = bboxHeight;
-          gebaeudehoeheApproximate = bboxHeight !== undefined;
-        } else {
-          const single = await resolveGebaeudehoeheIst(state, highestPoint, bboxHeight, input.massgebendesTerrainHoehe);
-          gebaeudehoeheIst = single.ist;
-          gebaeudehoeheApproximate = single.approximate;
-          terrainInfo = single.terrain;
-        }
-
-        // ── Fassadenhöhe (§ 278 PBG): upper edge of each facade minus the
-        //    same massgebendes Terrain as the Gesamthöhe, measured on the
-        //    traufseitige/Flachdach facades. Heights are taken relative to the
-        //    highest point (whose terrain-referenced height `gebaeudehoeheIst`
-        //    already is). ──
-        const facadeIst = (topY: number | undefined): number | undefined =>
-          topY !== undefined && gebaeudehoeheIst !== undefined && highestPoint
-            ? gebaeudehoeheIst - (highestPoint.y - topY)
-            : undefined;
-        const fassadenhoeheIst =
-          terrainAware.ok && terrainAware.value.fassadenHoehe !== undefined
-            ? terrainAware.value.fassadenHoehe
-            : facadeIst(facade.traufseitigTopY);
-        const traufSollInput =
-          (customShapes ? extractShapeThreshold(customShapes, 'FassadenHoeheShape') : undefined) ?? input.maximaleFassadenhoehe;
-
-        // ── Gebäudelänge/-breite (minimum-area oriented bounding box of the
-        //    whole above-ground footprint). Only the ABOVE-ground envelope
-        //    counts, per IVHB's own Fassadenlinie definition ("ueber dem
-        //    massgebenden Terrain") — same reasoning as Grenzabstand, so both
-        //    share the ground-reference render-Y. ──
-        const footprintPoints = collectFootprintPoints2D(footprintMeshes, FOOTPRINT_EXCLUDE_TYPES, groundRenderY);
-        const footprintObb = footprintPoints.length >= 3 ? footprintOBB(footprintPoints) : null;
-        // ── Baumassenziffer (IVHB 8.3): Hüllvolumen über dem Terrain / Grundstücksfläche.
-        //    Terrain = Ebene durch die abgefragten Geländehöhen unter dem Gebäude
-        //    (Hang berücksichtigt); ohne Terrainbezug die Modell-Höhe ±0.00. ──
-        const bauvolumen = computeEnvelopeVolume(
-          footprintMeshes,
-          FOOTPRINT_EXCLUDE_TYPES,
-          terrainAware.ok ? terrainAware.value.ground : groundRenderY,
-        );
+          grundstuecksflaeche && azSollStated !== undefined ? totalFlaeche / grundstuecksflaeche : undefined;
         const baumassenzifferIst =
-          grundstuecksflaeche && bauvolumen && dichteArt !== 'AZ' ? bauvolumen.volume / grundstuecksflaeche : undefined;
-
-        const gebaeudeLaengeBreite = footprintObb
-          ? { laenge: footprintObb.length, breite: footprintObb.thickness }
-          : undefined;
-
-        // ── Grenzabstand (only when a parcel GeoJSON was pasted) — reuses
-        //    the same above-ground footprint points as Gebäudelänge/-breite,
-        //    reprojected into LV95. Silently skipped (not an error) when it
-        //    can't run: no parcels, no georeferencing, too few hull points. ──
-        const grenzabstandResolution = await resolveGrenzabstand(
-          state,
-          footprintPoints,
-          groundRenderY,
-          parcels,
-          input.grenzabstandGross,
-        );
+          grundstuecksflaeche && bauvolumenSumme !== undefined && bmzSollStated !== undefined ? bauvolumenSumme / grundstuecksflaeche : undefined;
 
         // ── Kataster 3D overlay: parcel boundaries drawn into the viewport
         //    (issue: "terrain and Katasterplan visualization"). Same gate as
@@ -1231,25 +1398,46 @@ export function useBaurechtCheck() {
         // param doc) — either way, `data` (the Ist-Graph) always comes from
         // THIS model/run, never from wherever `customShapes` came from.
         const { data, shapes: generatedShapes } = buildGraphs({
-          // No limit of the bot or the classic JSON: none is invented, the plan may stand in.
           vollgeschossZahl: { ist: actualCount, soll: shapeVollgeschosse ?? input.zulaessigeVollgeschosse },
-          // One node per storey in the Ist-Graph; the Vollgeschosszahl is counted there.
-          geschosse: klassierteStoreys.map((s) => ({
-            guid: s.guid,
-            name: s.name,
-            art: s.art,
-            bodenUeberTerrainM: s.bodenUeberTerrainM,
-            einstufungGrund: s.grund,
+          // One node per building; each carries its own storeys (the Vollgeschosszahl is counted in the graph),
+          // rooms, heights and sides. The plot ratios below belong to the parcel.
+          gebaeude: messungen.map((m) => ({
+            id: m.id,
+            name: m.name,
+            // No limit of the bot or the classic JSON: none is invented, the plan may stand in.
+            vollgeschossZahl: { ist: m.actualCount, soll: shapeVollgeschosse ?? input.zulaessigeVollgeschosse },
+            anrechenbareUntergeschosse: m.anrechenbareUntergeschosse,
+            geschosse: m.klassierteStoreys.map((s) => ({
+              guid: s.guid,
+              name: s.name,
+              art: s.art,
+              bodenUeberTerrainM: s.bodenUeberTerrainM,
+              einstufungGrund: s.grund,
+              kniestockHoehe: s.kniestockHoehe,
+            })),
+            gesamtHoehe: m.gebaeudehoeheIst !== undefined ? { ist: m.gebaeudehoeheIst, soll: input.maximaleGebaeudehoehe } : undefined,
+            fassadenHoehe: m.fassadenhoeheIst !== undefined ? { ist: m.fassadenhoeheIst, soll: traufSollInput } : undefined,
+            gebaeudeLaengeBreite: m.gebaeudeLaengeBreite,
+            terrain: m.terrainInfo,
+            raeume: m.raeume.map((r) => ({ guid: r.guid, name: r.name, heightMeters: r.heightMeters, geschossGuid: r.storeyGuid })),
+            grenzabstand: m.grenzabstandResolution
+              ? {
+                  hauptwohnseite: m.grenzabstandResolution.computation.hauptwohnseite,
+                  andereSeiten: m.grenzabstandResolution.computation.andereSeiten,
+                  grossSoll: input.grenzabstandGross,
+                  kleinSoll: input.grenzabstandKlein,
+                  innerhalb: m.grenzabstandResolution.computation.insideOwnParcel,
+                  stehtAufNachbar: m.grenzabstandResolution.stehtAufNachbar,
+                }
+              : undefined,
           })),
           untergeschossAngerechnet: input.untergeschossAngerechnet,
+          kantonsNormen,
           ausnuetzungsziffer:
             ausnuetzungIst !== undefined ? { ist: ausnuetzungIst, soll: input.zulaessigeAusnuetzungsziffer } : undefined,
           baumassenziffer:
             baumassenzifferIst !== undefined ? { ist: baumassenzifferIst, soll: input.zulaessigeBaumassenziffer } : undefined,
-          gesamtHoehe: gebaeudehoeheIst !== undefined ? { ist: gebaeudehoeheIst, soll: input.maximaleGebaeudehoehe } : undefined,
-          fassadenHoehe: fassadenhoeheIst !== undefined ? { ist: fassadenhoeheIst, soll: traufSollInput } : undefined,
-          gebaeudeLaengeBreite,
-          terrain: terrainInfo,
+          raeume: [],
           gis: gisZonen
             ? {
                 katasterFlaeche: gisZonen.parzellenFlaecheM2,
@@ -1260,19 +1448,11 @@ export function useBaurechtCheck() {
                   vollgeschosse: z.limits.vollgeschosse,
                   ausnuetzungsziffer: z.limits.ausnuetzungsziffer,
                   fassadenHoeheTraufseitig: z.limits.fassadenHoeheTraufseitig,
+                  dachgeschosse: z.limits.dachgeschosse,
+                  attikageschosse: z.limits.attikageschosse,
+                  untergeschosse: z.limits.untergeschosse,
                   dokument: z.dokument,
                 })),
-              }
-            : undefined,
-          raeume: raeume.map((r) => ({ guid: r.guid, name: r.name, heightMeters: r.heightMeters, geschossGuid: r.storeyGuid })),
-          grenzabstand: grenzabstandResolution
-            ? {
-                hauptwohnseite: grenzabstandResolution.computation.hauptwohnseite,
-                andereSeiten: grenzabstandResolution.computation.andereSeiten,
-                grossSoll: input.grenzabstandGross,
-                kleinSoll: input.grenzabstandKlein,
-                innerhalb: grenzabstandResolution.computation.insideOwnParcel,
-                stehtAufNachbar: grenzabstandResolution.stehtAufNachbar,
               }
             : undefined,
         });
@@ -1319,6 +1499,8 @@ export function useBaurechtCheck() {
           grundstuecksflaeche && ausnuetzungIst !== undefined
             ? {
                 flaeche: totalFlaeche,
+                normalgeschossflaeche: normalgeschossFl,
+                flaecheGekuerzt: normalgeschossFl !== undefined ? flaecheGekuerzt : undefined,
                 grundstuecksflaeche,
                 ist: ausnuetzungIst,
                 soll: displaySoll.ausnuetzung,
@@ -1327,9 +1509,9 @@ export function useBaurechtCheck() {
             : undefined;
 
         const baumassenziffer: BaurechtCheckResult['baumassenziffer'] =
-          grundstuecksflaeche && baumassenzifferIst !== undefined && bauvolumen
+          grundstuecksflaeche && baumassenzifferIst !== undefined && bauvolumenSumme !== undefined
             ? {
-                volumen: bauvolumen.volume,
+                volumen: bauvolumenSumme,
                 grundstuecksflaeche,
                 ist: baumassenzifferIst,
                 soll: displaySoll.baumassenziffer,
@@ -1343,6 +1525,7 @@ export function useBaurechtCheck() {
                 ist: gebaeudehoeheIst,
                 soll: displaySoll.gebaeudehoehe,
                 conforming: compliance.gebaeudehoeheConforming,
+                knapp: displaySoll.gebaeudehoehe !== undefined && istKnapp(PRUEFGROESSEN.gesamtHoehe, gebaeudehoeheIst, displaySoll.gebaeudehoehe),
                 approximate: gebaeudehoeheApproximate,
               }
             : undefined;
@@ -1353,6 +1536,7 @@ export function useBaurechtCheck() {
                 ist: fassadenhoeheIst,
                 soll: displaySoll.fassadenhoehe,
                 conforming: compliance.fassadenhoeheConforming,
+                knapp: displaySoll.fassadenhoehe !== undefined && istKnapp(PRUEFGROESSEN.fassadenHoehe, fassadenhoeheIst, displaySoll.fassadenhoehe),
                 approximate: gebaeudehoeheApproximate,
                 parapetsApplied: facade.parapetsApplied,
                 attikaZuschlagMoeglich:
@@ -1362,6 +1546,9 @@ export function useBaurechtCheck() {
               }
             : undefined;
 
+        // The key of a side in the verdicts: with several buildings it names the building too.
+        const schluesselDerSeite = (neighborId: string): string =>
+          seitenSchluessel(neighborId, mehrereGebaeude ? grenzabstandGebaeude?.id : undefined);
         const grenzabstand: BaurechtCheckResult['grenzabstand'] = grenzabstandResolution
           ? {
               hauptwohnseite: grenzabstandResolution.computation.hauptwohnseite
@@ -1369,20 +1556,97 @@ export function useBaurechtCheck() {
                     neighborId: grenzabstandResolution.computation.hauptwohnseite.neighborId,
                     label: grenzabstandResolution.labelById.get(grenzabstandResolution.computation.hauptwohnseite.neighborId) ?? grenzabstandResolution.computation.hauptwohnseite.neighborId,
                     distance: grenzabstandResolution.computation.hauptwohnseite.distance,
+                    knapp: istKnapp(PRUEFGROESSEN.grenzAbstandHauptwohnseite, grenzabstandResolution.computation.hauptwohnseite.distance, displaySoll.grossSoll),
                   }
                 : null,
               andereSeiten: grenzabstandResolution.computation.andereSeiten.map((nb) => ({
                 neighborId: nb.neighborId,
+                schluessel: schluesselDerSeite(nb.neighborId),
                 label: grenzabstandResolution.labelById.get(nb.neighborId) ?? nb.neighborId,
                 distance: nb.distance,
-                conforming: compliance.grenzabstandDetails.get(nb.neighborId) !== false,
+                conforming: compliance.grenzabstandDetails.get(schluesselDerSeite(nb.neighborId)) !== false,
+                knapp: istKnapp(PRUEFGROESSEN.grenzAbstandAndereSeite, nb.distance, displaySoll.kleinSoll),
               })),
               grossSoll: displaySoll.grossSoll,
               kleinSoll: displaySoll.kleinSoll,
+              // The summary shows the building closest to a boundary; the verdict is over all of them.
               conforming: compliance.grenzabstandConforming ?? true,
               insideOwnParcel: grenzabstandResolution.computation.insideOwnParcel,
             }
           : undefined;
+
+        // Each building on its own (shown when several stand on the parcel).
+        const gebaeudeErgebnisse: BaurechtCheckResult['gebaeude'] = mehrereGebaeude
+          ? messungen.map((m) => {
+              const urteil = compliance.gebaeude.find((g) => g.id === m.id);
+              const seiten = m.grenzabstandResolution
+                ? [
+                    ...(m.grenzabstandResolution.computation.hauptwohnseite ? [m.grenzabstandResolution.computation.hauptwohnseite] : []),
+                    ...m.grenzabstandResolution.computation.andereSeiten,
+                  ]
+                : [];
+              return {
+                id: m.id,
+                name: m.name,
+                vollgeschosse: { ist: m.actualCount, conforming: urteil?.geschosszahlConforming ?? true },
+                gesamthoehe: m.gebaeudehoeheIst !== undefined ? { ist: m.gebaeudehoeheIst, conforming: urteil?.gebaeudehoeheConforming } : undefined,
+                fassadenhoehe: m.fassadenhoeheIst !== undefined ? { ist: m.fassadenhoeheIst, conforming: urteil?.fassadenhoeheConforming } : undefined,
+                laenge: m.gebaeudeLaengeBreite?.laenge,
+                breite: m.gebaeudeLaengeBreite?.breite,
+                kleinsterGrenzabstand: seiten.length > 0 ? { ist: Math.min(...seiten.map((s) => s.distance)), conforming: urteil?.grenzabstandConforming } : undefined,
+                flaeche: m.totalFlaeche,
+              };
+            })
+          : undefined;
+
+        // Dach-, Attika- and Untergeschosse (counted in the graph) and the Kniestockhöhe of the
+        // Dachgeschosse (measured per storey). The limits come from the Baurechtsbot only; the
+        // land-use plan carries none of them, so without one nothing is evaluated.
+        const alleStoreys = messungen.flatMap((m) => m.klassierteStoreys);
+        const geschossgrenzen: NonNullable<BaurechtCheckResult['geschossgrenzen']> = [];
+        const zaehlarten = { dachgeschossZahl: 'Dachgeschoss', attikageschossZahl: 'Attikageschoss' } as const;
+        for (const key of ['dachgeschossZahl', 'attikageschossZahl'] as const) {
+          const def = PRUEFGROESSEN[key];
+          const ist = Math.max(...messungen.map((m) => m.klassierteStoreys.filter((s) => s.art === zaehlarten[key]).length));
+          const soll = extractShapeThreshold(effectiveShapes, def.shapeName) ?? geltenderGrenzwert(compliance.facts, key);
+          if (soll !== undefined && ist > 0) {
+            geschossgrenzen.push({ label: def.anzeigeLabel, ist, soll, einheit: '', stellen: 0, conforming: compliance.grenzen[key] });
+          }
+        }
+        // The anrechenbare Untergeschosse: the area of the Untergeschosse in Normalgeschossflächen (1/2 = 0.5).
+        {
+          const werte = messungen.map((m) => m.anrechenbareUntergeschosse).filter((v): v is number => v !== undefined);
+          const soll = extractShapeThreshold(effectiveShapes, PRUEFGROESSEN.untergeschossZahl.shapeName) ?? geltenderGrenzwert(compliance.facts, 'untergeschossZahl');
+          if (werte.length > 0 && soll !== undefined) {
+            geschossgrenzen.push({
+              label: PRUEFGROESSEN.untergeschossZahl.anzeigeLabel,
+              ist: Math.max(...werte),
+              soll,
+              einheit: '',
+              stellen: 2,
+              conforming: compliance.grenzen.untergeschossZahl,
+            });
+          }
+        }
+        const kniestockWerte = alleStoreys.map((s) => s.kniestockHoehe).filter((v): v is number => v !== undefined);
+        if (kniestockWerte.length > 0) {
+          geschossgrenzen.push({
+            label: PRUEFGROESSEN.kniestockHoehe.anzeigeLabel,
+            ist: Math.max(...kniestockWerte),
+            knapp: (() => {
+              const grenze = kniestockSoll ?? geltenderGrenzwert(compliance.facts, 'kniestockHoehe');
+              return grenze !== undefined && istKnapp(PRUEFGROESSEN.kniestockHoehe, Math.max(...kniestockWerte), grenze);
+            })(),
+            soll: kniestockSoll ?? geltenderGrenzwert(compliance.facts, 'kniestockHoehe'),
+            einheit: 'm',
+            stellen: 2,
+            conforming: compliance.grenzen.kniestockHoehe,
+          });
+        }
+        // A storey taken for a Dachgeschoss whose Kniestockhöhe exceeds the measure counts as a Vollgeschoss.
+        const geschossHinweise = alleStoreys
+          .filter((s) => s.umgestuftNachKniestock)
+          .map((s) => `Geschoss «${s.name}» zählt als Vollgeschoss: ${s.grund}`);
 
         // Raumhöhen coloring is layered ON TOP of the storey-excess coloring
         // above: a room keeps its own height verdict's color regardless of
@@ -1440,6 +1704,10 @@ export function useBaurechtCheck() {
           gis: gisZonen ?? undefined,
           begruendungen: compliance.begruendungen,
           ausgeschlosseneGebaeude: ausgeschlosseneGebaeude.length > 0 ? ausgeschlosseneGebaeude : undefined,
+          geschossgrenzen: geschossgrenzen.length > 0 ? geschossgrenzen : undefined,
+          geschossHinweise: geschossHinweise.length > 0 ? geschossHinweise : undefined,
+          gebaeudeOhneGeschosse: gebaeudeOhneGeschosse.length > 0 ? gebaeudeOhneGeschosse : undefined,
+          gebaeude: gebaeudeErgebnisse,
           dichteArt,
           geschosszahl: {
             zulaessigeVollgeschosse,
@@ -1509,7 +1777,8 @@ export function useBaurechtCheck() {
           && (gebaeudehoehe?.conforming ?? true)
           && (fassadenhoehe?.conforming ?? true)
           && raumhoehenConforming
-          && (grenzabstand?.conforming ?? true);
+          && (grenzabstand?.conforming ?? true)
+          && geschossgrenzen.every((g) => g.conforming !== false);
 
         if (allConforming) {
           toast.success(
@@ -1569,6 +1838,7 @@ export function useBaurechtCheck() {
         if (fassadenhoehe?.conforming === false) violations.push('Fassadenhöhe überschritten');
         if (!raumhoehenConforming) violations.push(`${nonConformingRaeume.length} Raumhöhe(n) unter ${LICHTE_HOEHE_THRESHOLD_M.toFixed(2)} m`);
         if (grenzabstand && !grenzabstand.conforming) violations.push('Grenzabstand unterschritten');
+        for (const g of geschossgrenzen) if (g.conforming === false) violations.push(`${g.label} überschritten`);
 
         const project = createBCFProject({ name: 'Baurecht-Prüfung' });
         const topic = createBCFTopic({
@@ -1596,6 +1866,12 @@ export function useBaurechtCheck() {
             grenzabstand
               ? `Grenzabstand: Hauptwohnseite ${grenzabstand.hauptwohnseite ? `${grenzabstand.hauptwohnseite.label} (${grenzabstand.hauptwohnseite.distance.toFixed(2)} m ≥ ${grenzabstand.grossSoll.toFixed(2)} m)` : `KEINE — kein Nachbar erfüllt ${grenzabstand.grossSoll.toFixed(2)} m`}${grenzabstand.conforming ? ' (konform)' : ' — verletzt'}`
               : null,
+            ...geschossgrenzen.map((g) => {
+              const zahl = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
+              const einheit = g.einheit ? ` ${g.einheit}` : '';
+              return `${g.label}: ${zahl(g.ist)}${einheit}${g.soll !== undefined ? ` von ${zahl(g.soll)}${einheit} zulässig${g.conforming === false ? ' — überschritten' : ' (konform)'}` : ' (gemessen, kein Grenzwert)'}`;
+            }),
+            ...geschossHinweise,
             input.rechtsgrundlage ? `Rechtsgrundlage: ${input.rechtsgrundlage}` : null,
             excessStoreys.length > 0 ? '' : null,
             excessStoreys.length > 0 ? 'Überzählige Geschosse:' : null,

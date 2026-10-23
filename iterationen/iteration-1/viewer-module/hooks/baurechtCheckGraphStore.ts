@@ -17,6 +17,7 @@ import { downloadBlob, buildExportFilename } from '@/lib/export/download';
 import type { RdfGraphData } from '@/lib/rdf/graphLayout';
 import type { BaurechtComplianceResult, BaurechtGraphTerrain } from '@/lib/rdf/baurechtCompliance';
 import { extractShapeThreshold } from '@/lib/rdf/shaclSerialize';
+import { istKnapp, PRUEFGROESSEN } from '@/lib/rdf/ivhbRegistry';
 import type { SollFinding } from '@/lib/rdf/sollPlausibilitaet';
 import type { ParcelZones } from '@/lib/geo/nutzungsplanung';
 import type { Begruendung } from '@/lib/rdf/baurechtCompliance';
@@ -31,6 +32,37 @@ export interface BaurechtCheckResult {
   gis?: ParcelZones;
   /** Buildings of the model that stand on other parcels (surroundings) and were not examined. */
   ausgeschlosseneGebaeude?: string[];
+  /** Dach-, Attika-, Untergeschosse (counts) and the Kniestockhöhe: only where measured / the bot names a limit. */
+  geschossgrenzen?: Array<{
+    label: string;
+    ist: number;
+    soll?: number;
+    einheit: string;
+    /** Decimals to show (0 for counts of storeys, 2 for measures and the anrechenbare Untergeschosse). */
+    stellen: number;
+    conforming?: boolean;
+    /** Within the measurement uncertainty of the limit: the verdict cannot be decided. */
+    knapp?: boolean;
+  }>;
+  /** Storeys whose kind changed because of a limit (a Dachgeschoss over the Kniestock measure counts as a Vollgeschoss). */
+  geschossHinweise?: string[];
+  /** Buildings on the parcel without any storey (nothing to examine). */
+  gebaeudeOhneGeschosse?: string[];
+  /** Each building on the parcel on its own; absent when only one is examined. The summary below
+   *  shows the worst case, the verdicts are given per building. */
+  gebaeude?: Array<{
+    /** GlobalId of the IfcBuilding; matches the verdicts of the graph. */
+    id: string;
+    name: string;
+    vollgeschosse: { ist: number; conforming: boolean };
+    gesamthoehe?: { ist: number; conforming?: boolean };
+    fassadenhoehe?: { ist: number; conforming?: boolean };
+    laenge?: number;
+    breite?: number;
+    kleinsterGrenzabstand?: { ist: number; conforming?: boolean };
+    /** Anrechenbare Nutzfläche of this building, m². */
+    flaeche: number;
+  }>;
   /** Why each evaluated value passes or fails: value, limit and the chain of relations between them. */
   begruendungen?: Begruendung[];
   /** The terrain the heights were measured against (source, resolution, range). */
@@ -51,6 +83,10 @@ export interface BaurechtCheckResult {
   /** Absent when the pasted rule carried no `baurecht:grundstuecksflaeche`. */
   ausnuetzung?: {
     flaeche: number;
+    /** Normalgeschossfläche (Grundstücksfläche × AZ ÷ Vollgeschosse), m²: Dach-, Attika- and Untergeschosse count only above it (§ 255 Abs. 3 PBG). */
+    normalgeschossflaeche?: number;
+    /** Area that did not count because it stays within the Normalgeschossfläche, m². */
+    flaecheGekuerzt?: number;
     grundstuecksflaeche: number;
     ist: number;
     /** Absent when the rule carried no `baurecht:zulaessigeAusnuetzungsziffer`
@@ -74,6 +110,8 @@ export interface BaurechtCheckResult {
     ist: number;
     soll?: number;
     conforming?: boolean;
+    /** Within the measurement uncertainty of the limit (terrain accuracy): the verdict cannot be decided. */
+    knapp?: boolean;
     /** `true` when `ist` is the naive whole-model bounding-box height (no
      *  georeferencing/terrain reference could be resolved), not IVHB's
      *  actual "highest point minus massgebendes Terrain" definition. */
@@ -86,6 +124,8 @@ export interface BaurechtCheckResult {
     ist: number;
     soll?: number;
     conforming?: boolean;
+    /** Within the measurement uncertainty of the limit (terrain accuracy): the verdict cannot be decided. */
+    knapp?: boolean;
     /** `true` when no terrain reference could be resolved (fell back to the
      *  model's own height difference). */
     approximate: boolean;
@@ -119,8 +159,9 @@ export interface BaurechtCheckResult {
    *  the Soll-Graph editor's re-validation can look conformance back up
    *  after the user edits the Grenzabstand shapes. */
   grenzabstand?: {
-    hauptwohnseite: { neighborId: string; label: string; distance: number } | null;
-    andereSeiten: { neighborId: string; label: string; distance: number; conforming: boolean }[];
+    hauptwohnseite: { neighborId: string; label: string; distance: number; knapp?: boolean } | null;
+    /** `schluessel`: key of the side in the verdicts (`seitenSchluessel`); the neighbor id alone when one building is examined. */
+    andereSeiten: { neighborId: string; schluessel?: string; label: string; distance: number; conforming: boolean; knapp?: boolean }[];
     grossSoll: number;
     kleinSoll: number;
     conforming: boolean;
@@ -208,10 +249,20 @@ export const useBaurechtCheckGraphStore = create<BaurechtCheckGraphState>((set, 
           ? { ...result.baumassenziffer, conforming: compliance.baumassenzifferConforming, soll: baumassenzifferSoll ?? result.baumassenziffer.soll }
           : result.baumassenziffer,
         gebaeudehoehe: result.gebaeudehoehe
-          ? { ...result.gebaeudehoehe, conforming: compliance.gebaeudehoeheConforming, soll: gebaeudehoeheSoll ?? result.gebaeudehoehe.soll }
+          ? {
+              ...result.gebaeudehoehe,
+              conforming: compliance.gebaeudehoeheConforming,
+              soll: gebaeudehoeheSoll ?? result.gebaeudehoehe.soll,
+              knapp: (gebaeudehoeheSoll ?? result.gebaeudehoehe.soll) !== undefined && istKnapp(PRUEFGROESSEN.gesamtHoehe, result.gebaeudehoehe.ist, (gebaeudehoeheSoll ?? result.gebaeudehoehe.soll) as number),
+            }
           : result.gebaeudehoehe,
         fassadenhoehe: result.fassadenhoehe
-          ? { ...result.fassadenhoehe, conforming: compliance.fassadenhoeheConforming, soll: fassadenhoeheSoll ?? result.fassadenhoehe.soll }
+          ? {
+              ...result.fassadenhoehe,
+              conforming: compliance.fassadenhoeheConforming,
+              soll: fassadenhoeheSoll ?? result.fassadenhoehe.soll,
+              knapp: (fassadenhoeheSoll ?? result.fassadenhoehe.soll) !== undefined && istKnapp(PRUEFGROESSEN.fassadenHoehe, result.fassadenhoehe.ist, (fassadenhoeheSoll ?? result.fassadenhoehe.soll) as number),
+            }
           : result.fassadenhoehe,
         raumhoehen: result.raumhoehen
           ? { ...result.raumhoehen, nonConformingCount, thresholdMeters: lichteHoeheSoll ?? result.raumhoehen.thresholdMeters }
@@ -222,12 +273,44 @@ export const useBaurechtCheckGraphStore = create<BaurechtCheckGraphState>((set, 
               conforming: compliance.grenzabstandConforming ?? true,
               grossSoll: grossSoll ?? result.grenzabstand.grossSoll,
               kleinSoll: kleinSoll ?? result.grenzabstand.kleinSoll,
+              hauptwohnseite: result.grenzabstand.hauptwohnseite
+                ? {
+                    ...result.grenzabstand.hauptwohnseite,
+                    knapp: istKnapp(PRUEFGROESSEN.grenzAbstandHauptwohnseite, result.grenzabstand.hauptwohnseite.distance, grossSoll ?? result.grenzabstand.grossSoll),
+                  }
+                : null,
               andereSeiten: result.grenzabstand.andereSeiten.map((nb) => ({
                 ...nb,
-                conforming: compliance.grenzabstandDetails.get(nb.neighborId) !== false,
+                conforming: compliance.grenzabstandDetails.get(nb.schluessel ?? nb.neighborId) !== false,
+                knapp: istKnapp(PRUEFGROESSEN.grenzAbstandAndereSeite, nb.distance, kleinSoll ?? result.grenzabstand!.kleinSoll),
               })),
             }
           : result.grenzabstand,
+        gebaeude: result.gebaeude?.map((g) => {
+          const urteil = compliance.gebaeude.find((u) => u.id === g.id);
+          return urteil
+            ? {
+                ...g,
+                vollgeschosse: { ...g.vollgeschosse, conforming: urteil.geschosszahlConforming },
+                gesamthoehe: g.gesamthoehe ? { ...g.gesamthoehe, conforming: urteil.gebaeudehoeheConforming } : g.gesamthoehe,
+                fassadenhoehe: g.fassadenhoehe ? { ...g.fassadenhoehe, conforming: urteil.fassadenhoeheConforming } : g.fassadenhoehe,
+                kleinsterGrenzabstand: g.kleinsterGrenzabstand
+                  ? { ...g.kleinsterGrenzabstand, conforming: urteil.grenzabstandConforming }
+                  : g.kleinsterGrenzabstand,
+              }
+            : g;
+        }),
+        geschossgrenzen: result.geschossgrenzen?.map((g) => {
+          const key = (['dachgeschossZahl', 'attikageschossZahl', 'untergeschossZahl', 'kniestockHoehe'] as const).find(
+            (k) => PRUEFGROESSEN[k].anzeigeLabel === g.label,
+          );
+          if (!key) return g;
+          return {
+            ...g,
+            conforming: compliance.grenzen[key],
+            soll: extractShapeThreshold(compliance.shapes, PRUEFGROESSEN[key].shapeName) ?? g.soll,
+          };
+        }),
         begruendungen: compliance.begruendungen,
         rdf: {
           dataTriples: compliance.dataTriples,

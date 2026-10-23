@@ -1,0 +1,904 @@
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix bot:  <https://w3id.org/bot#> .
+@prefix ivhb: <http://example.org/ivhb#> .
+
+# ============================================================================
+# IVHB-Ontologie, Anwendungsschicht (Baurechtspruefung im Viewer)
+#
+# Enthaelt, was NICHT zum Recht gehoert, sondern zum Datenaustausch zwischen
+# Baurechtsbot (Atlas) und Viewer:
+#   1. das Eingabedaten-Objekt, das neben den Grenzwerten (SHACL-Shapes) die
+#      Werte traegt, die die Pruefung zusaetzlich braucht,
+#   2. Modellierungs-Hilfen fuer die Grenzabstand-Regel (Gebaeudeseiten),
+#   3. Abfrage-Annotationen: wie ein Begriff dem Bot beschrieben wird. Aus
+#      ihnen (zusammen mit ivhb.ttl und ivhb-zh.ttl) wird der Prompt-Baustein
+#      ivhbTerms.generated.ts erzeugt (Skript generate:ivhb),
+#   4. Pruef- und Messgroessen: wie Ist-Graph und SHACL-Shapes aufgebaut
+#      werden (ivhbPruefgroessen.generated.ts),
+#   5. Geschossarten (Zuordnung von IfcBuildingStorey, Zaehlregel),
+#      Herkunft der Knoten und das Bezugsterrain (Quelle, Rasterweite).
+#
+# Schichten: ivhb.ttl (IVHB) <- ivhb-zh.ttl (Kanton Zuerich) <- ivhb-app.ttl.
+# ============================================================================
+
+<http://example.org/ivhb-app> a owl:Ontology ;
+  owl:imports <http://example.org/ivhb>, <http://example.org/ivhb-zh> ;
+  rdfs:label "IVHB-Ontologie, Anwendungsschicht (Austauschformat Bot ↔ Viewer)"@de ;
+  owl:versionInfo "0.1" .
+
+
+# ----------------------------------------------------------------------------
+# 1. Eingabedaten
+#
+# Im Soll-Graphen steht ein Knoten ivhb:Eingabedaten. Er ist KEINE SHACL-Shape;
+# er traegt die Werte, die zusaetzlich zu den Schwellenwerten gebraucht werden.
+# ----------------------------------------------------------------------------
+
+ivhb:Eingabedaten a owl:Class ;
+  rdfs:label "Eingabedaten"@de ;
+  rdfs:comment "Zusatzwerte zu einem Soll-Graphen: Adresse, Grundstücksfläche, Anrechnung der Untergeschosse, Zone und Rechtsgrundlage. Keine SHACL-Shape."@de .
+
+ivhb:adresse a owl:DatatypeProperty ;
+  rdfs:label "Adresse"@de ;
+  rdfs:domain ivhb:Eingabedaten ;
+  rdfs:range xsd:string ;
+  rdfs:comment "Adresse der geprüften Parzelle. Bei nicht auffindbarer Parzelle: Zone «Adresse nicht gefunden»."@de .
+
+ivhb:grundstuecksflaeche a owl:DatatypeProperty ;
+  rdfs:label "Grundstücksfläche"@de ;
+  rdfs:domain ivhb:Eingabedaten ;
+  rdfs:range xsd:decimal ;
+  skos:notation "[m2]" ;
+  rdfs:comment "Fläche der Parzelle; Nenner der Ausnützungs- und Baumassenziffer."@de .
+
+ivhb:untergeschossAngerechnet a owl:DatatypeProperty ;
+  rdfs:label "Untergeschoss angerechnet"@de ;
+  rdfs:domain ivhb:Eingabedaten ;
+  rdfs:range xsd:boolean ;
+  rdfs:comment "true, wenn die BZO Untergeschosse ausdrücklich zu den Vollgeschossen zählt. Standard: false (§ 275 PBG)."@de .
+
+ivhb:kellergeschossAngerechnet a owl:DatatypeProperty ;
+  owl:deprecated true ;
+  rdfs:label "Kellergeschoss angerechnet"@de ;
+  rdfs:subPropertyOf ivhb:untergeschossAngerechnet ;
+  rdfs:comment "Veralteter Name von ivhb:untergeschossAngerechnet. Der Viewer liest ihn noch, neue Soll-Graphen verwenden den neuen Namen."@de .
+
+ivhb:zone a owl:DatatypeProperty ;
+  rdfs:label "Zone"@de ;
+  rdfs:domain ivhb:Eingabedaten ;
+  rdfs:range xsd:string ;
+  rdfs:comment "Bezeichnung der Zone, aus der die Grenzwerte stammen (genau eine Zone je Parzelle)."@de .
+
+ivhb:rechtsgrundlage a owl:DatatypeProperty ;
+  rdfs:label "Rechtsgrundlage"@de ;
+  rdfs:domain ivhb:Eingabedaten ;
+  rdfs:range xsd:string ;
+  rdfs:comment "Artikel der BZO bzw. Paragraph des PBG, auf den sich die Grenzwerte stützen."@de .
+
+
+# ----------------------------------------------------------------------------
+# 2. Gebaeudeseiten (Grenzabstand)
+#
+# Hauptwohnseite / AndereGebaeudeseite sind KEIN Begriff aus dem
+# IVHB-Anhang-1-Wortlaut, sondern eine Modellierungs-Hilfe fuer die
+# zweistufige Grenzabstand-Regel: grosser Grenzabstand fuer genau eine,
+# automatisch bestimmte Hauptwohnseite, kleiner Grenzabstand fuer alle
+# uebrigen Seiten. Je eine Instanz pro Nachbarparzelle, mit ivhb:grenzAbstand
+# als Distanzwert und gleichnamiger Shape im Soll-Graphen
+# (HauptwohnseiteShape / AndereGebaeudeseiteShape).
+# Siehe ifc-lite/apps/viewer/src/lib/rdf/baurechtCompliance.ts.
+#
+# ivhb:grenzAbstand hat in ivhb.ttl keinen Definitionsbereich (der Abstand wird
+# je Seite gemessen); deshalb koennen Gebaeudeseite und Gebaeude disjunkt sein.
+# ----------------------------------------------------------------------------
+
+ivhb:Gebaeudeseite a owl:Class ;
+  owl:disjointWith ivhb:Gebaeude ;
+  rdfs:label "Gebäudeseite"@de ;
+  rdfs:comment "Oberklasse der Seiten eines Gebäudes für die Grenzabstand-Regel."@de .
+
+ivhb:Hauptwohnseite a owl:Class ;
+  rdfs:subClassOf ivhb:Gebaeudeseite ;
+  rdfs:label "Hauptwohnseite"@de ;
+  skos:definition """Die Gebäudeseite gegenüber der Nachbarparzelle mit dem grössten erfüllten Grenzabstand — für sie gilt der grosse Grenzabstand."""@de ;
+  rdfs:label "Façade principale"@fr ;
+  skos:definition """Le côté du bâtiment faisant face à la parcelle voisine avec la plus grande distance à la limite respectée — la distance à la limite majorée s'y applique."""@fr .
+
+ivhb:AndereGebaeudeseite a owl:Class ;
+  rdfs:subClassOf ivhb:Gebaeudeseite ;
+  owl:disjointWith ivhb:Hauptwohnseite ;
+  rdfs:label "Andere Gebäudeseite"@de ;
+  skos:definition """Jede Gebäudeseite ausser der Hauptwohnseite — für sie gilt der kleine Grenzabstand."""@de ;
+  rdfs:label "Autre côté du bâtiment"@fr ;
+  skos:definition """Tout côté du bâtiment autre que la façade principale — la distance à la limite réduite s'y applique."""@fr .
+
+
+# ----------------------------------------------------------------------------
+# 3. Abfrage-Annotationen
+#
+# Beschreiben, wie ein Begriff dem Bot gegenueber erklaert wird. Ein Begriff
+# mit ivhb:Abfragebegriff wird in den Prompt aufgenommen (Reihenfolge wie
+# unten). Einheit: skos:notation des Begriffs (ivhb.ttl); Synonyme:
+# skos:altLabel (ivhb-zh.ttl). Neuer Begriff = hier ein Block, dann das
+# Skript generate:ivhb-terms ausfuehren.
+# ----------------------------------------------------------------------------
+
+ivhb:Abfragebegriff a owl:Class ;
+  rdfs:label "Abfragebegriff"@de ;
+  rdfs:comment "Ein Begriff, nach dem der Baurechtsbot in der BZO gefragt wird."@de .
+
+ivhb:abfrageLabel a owl:AnnotationProperty ;
+  rdfs:label "Abfrage-Bezeichnung"@de ;
+  rdfs:comment "Bezeichnung, unter der der Bot nach dem Begriff gefragt wird."@de .
+
+ivhb:abfrageDefinition a owl:AnnotationProperty ;
+  rdfs:label "Abfrage-Definition"@de ;
+  rdfs:comment "Für den Prompt gekürzte Definition (IVHB-Wortlaut mit Fundstelle). Muss mit skos:definition bzw. der Quelle vereinbar bleiben."@de .
+
+ivhb:nichtGemeint a owl:AnnotationProperty ;
+  rdfs:label "nicht gemeint"@de ;
+  rdfs:comment "Grösse, mit der der Begriff regelmässig verwechselt wird und die NICHT als dieser Begriff gemeldet werden soll."@de .
+
+ivhb:weglassenWenn a owl:AnnotationProperty ;
+  rdfs:label "weglassen wenn"@de ;
+  rdfs:comment "Wann der Bot die Shape zu diesem Begriff auslassen soll (nicht prüfen statt raten)."@de .
+
+ivhb:vollgeschossZahl a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Zulässige Anzahl Vollgeschosse"@de ;
+  ivhb:abfrageDefinition "Vollgeschosse sind alle Geschosse von Gebäuden ausser Unter-, Dach- und Attikageschosse (§ 275 PBG)."@de ;
+  ivhb:nichtGemeint "eine aus Höhen oder Geschosshöhen abgeleitete Zahl"@de, "eine aus dem Zonenkürzel abgeleitete Zahl (z. B. 2 aus «W2» oder «WG2»)"@de, "die Anzahl Dach- oder Attikageschosse"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO die Vollgeschosszahl für die Zone ausdrücklich festlegt (Zahl in der Grundmasse-Tabelle oder im Artikeltext), nie aus dem Zonennamen abgeleitet; sonst weglassen."@de .
+
+ivhb:gesamtHoehe a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Maximale Gesamthöhe"@de ;
+  ivhb:abfrageDefinition "Grösster Höhenunterschied zwischen dem höchsten Punkt der Dachkonstruktion und den lotrecht darunter liegenden Punkten auf dem massgebenden Terrain (IVHB Ziffer 5.1, § 281 PBG)."@de ;
+  ivhb:nichtGemeint "die Fassadenhöhe"@de, "ein Zuschlag für Attikageschosse, auch wenn die BZO sagt, dieses Mass gelte «zugleich als Gesamthöhe»"@de ;
+  ivhb:weglassenWenn "Auch Fussnoten und Sonderbestimmungen der Zone beachten. Legt die Zone keine Gesamthöhe fest, weglassen."@de .
+
+ivhb:fassadenHoehe a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Maximale Fassadenhöhe"@de ;
+  ivhb:abfrageDefinition "Grösster Höhenunterschied zwischen der Schnittlinie der Fassadenflucht mit der Oberkante der Dachkonstruktion und der dazugehörigen Fassadenlinie (IVHB Ziffer 5.2, § 278 PBG), traufseitig bzw. bei Flachdach."@de ;
+  ivhb:nichtGemeint "die giebelseitige Fassadenhöhe"@de, "die Gesamthöhe (auch «bis First»)"@de, "ein Zuschlag für Attikageschosse oder Absturzsicherungen"@de ;
+  ivhb:weglassenWenn "Nennt die BZO für die Zone nur eine Gesamthöhe, aber keine Fassadenhöhe, weglassen."@de .
+
+
+# ----------------------------------------------------------------------------
+# 4. Pruefgroessen und Messgroessen (Ist-Graph und Soll-Graph)
+#
+# Jede Pruefgroesse beschreibt, wie EIN Wert des Modells (Ist) gegen EINEN
+# Grenzwert (Soll) geprueft wird: welche Eigenschaft, an welcher Klasse, mit
+# welchem Vergleich, welcher Meldung. Aus diesen Eintraegen werden die Triples
+# des Ist-Graphen und die SHACL-Shapes des Soll-Graphen aufgebaut
+# (ivhbPruefgroessen.generated.ts, Skript generate:ivhb). Eine neue Pruefgroesse
+# = ein Block hier; der Compiler meldet danach, wo noch ein Messwert fehlt.
+# Messgroessen sind reine Messwerte ohne Grenzwert (IVHB definiert sie nicht
+# als Limite).
+# ----------------------------------------------------------------------------
+
+ivhb:Pruefgroesse a owl:Class ;
+  rdfs:label "Prüfgrösse"@de ;
+  rdfs:comment "Ein Wert des Modells (Ist), der gegen einen Grenzwert (Soll) einer SHACL-Shape geprüft wird."@de .
+
+ivhb:Messgroesse a owl:Class ;
+  rdfs:label "Messgrösse"@de ;
+  rdfs:comment "Ein Wert des Modells ohne Grenzwert (reine Messung)."@de .
+
+ivhb:pruftEigenschaft a owl:AnnotationProperty ;
+  rdfs:label "prüft Eigenschaft"@de ;
+  rdfs:comment "Die ivhb:-Eigenschaft, deren Ist-Wert geprüft bzw. gemessen wird (zugleich sh:path der Shape)."@de .
+
+ivhb:zielklasse a owl:AnnotationProperty ;
+  rdfs:label "Zielklasse"@de ;
+  rdfs:comment "Klasse der Knoten, an denen der Wert hängt (zugleich sh:targetClass der Shape)."@de .
+
+ivhb:knotenArt a owl:AnnotationProperty ;
+  rdfs:label "Knotenart"@de ;
+  rdfs:comment "gebaeude und grundstueck: ein einziger Knoten je Prüfung; instanz: ein Knoten je Raum bzw. je Gebäudeseite."@de .
+
+ivhb:shapeName a owl:AnnotationProperty ;
+  rdfs:label "Shape-Name"@de ;
+  rdfs:comment "Lokaler Name der SHACL-Shape im Soll-Graphen; unter diesem Namen liefert der Bot den Grenzwert."@de .
+
+ivhb:eingabeSchluessel a owl:AnnotationProperty ;
+  rdfs:label "Eingabe-Schlüssel"@de ;
+  rdfs:comment "Schlüssel der Prüfgrösse in der Eingabe der Prüfung."@de .
+
+ivhb:vergleich a owl:AnnotationProperty ;
+  rdfs:label "Vergleich"@de ;
+  rdfs:comment "max: Ist darf den Grenzwert nicht überschreiten (sh:maxInclusive); min: Ist muss den Grenzwert erreichen (sh:minInclusive)."@de .
+
+ivhb:dezimalstellen a owl:AnnotationProperty ;
+  rdfs:label "Dezimalstellen"@de ;
+  rdfs:comment "Anzahl Nachkommastellen, mit denen Ist- und Grenzwert in den Graphen geschrieben werden."@de .
+
+ivhb:festerSollwert a owl:AnnotationProperty ;
+  rdfs:label "fester Sollwert"@de ;
+  rdfs:comment "Grenzwert, der nicht aus der Zone stammt, sondern aus der IVHB selbst."@de .
+
+ivhb:meldung a owl:AnnotationProperty ;
+  rdfs:label "Meldung"@de ;
+  rdfs:comment "Meldung der Shape bei Verletzung; {soll} wird durch den Grenzwert ersetzt."@de .
+
+ivhb:anzeigeLabel a owl:AnnotationProperty ;
+  rdfs:label "Anzeige-Bezeichnung"@de ;
+  rdfs:comment "Kurzbezeichnung für die Anzeige im Viewer."@de .
+
+ivhb:Vollgeschosszahl_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "vollgeschossZahl" ;
+  ivhb:pruftEigenschaft ivhb:vollgeschossZahl ;
+  ivhb:zielklasse ivhb:Gebaeude ;
+  ivhb:knotenArt "gebaeude" ;
+  ivhb:shapeName "VollgeschosszahlShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 0 ;
+  ivhb:anzeigeLabel "Vollgeschosse"@de ;
+  ivhb:meldung "Die Vollgeschosszahl darf {soll} nicht überschreiten."@de .
+
+ivhb:Gesamthoehe_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "gesamtHoehe" ;
+  ivhb:pruftEigenschaft ivhb:gesamtHoehe ;
+  ivhb:zielklasse ivhb:Gebaeude ;
+  ivhb:knotenArt "gebaeude" ;
+  ivhb:shapeName "GesamtHoeheShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Gesamthöhe"@de ;
+  ivhb:meldung "Die Gesamthöhe darf {soll} m nicht überschreiten."@de .
+
+ivhb:Fassadenhoehe_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "fassadenHoehe" ;
+  ivhb:pruftEigenschaft ivhb:fassadenHoehe ;
+  ivhb:zielklasse ivhb:Gebaeude ;
+  ivhb:knotenArt "gebaeude" ;
+  ivhb:shapeName "FassadenHoeheShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Fassadenhöhe"@de ;
+  ivhb:meldung "Die Fassadenhöhe darf {soll} m nicht überschreiten."@de .
+
+ivhb:Ausnuetzungsziffer_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "ausnuetzungsziffer" ;
+  ivhb:pruftEigenschaft ivhb:Ausnuetzungsziffer ;
+  ivhb:zielklasse ivhb:Grundstueck ;
+  ivhb:knotenArt "grundstueck" ;
+  ivhb:shapeName "AusnuetzungszifferShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Ausnützungsziffer"@de ;
+  ivhb:meldung "Die Ausnützungsziffer darf {soll} nicht überschreiten."@de .
+
+ivhb:Baumassenziffer_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "baumassenziffer" ;
+  ivhb:pruftEigenschaft ivhb:baumassenziffer ;
+  ivhb:zielklasse ivhb:Grundstueck ;
+  ivhb:knotenArt "grundstueck" ;
+  ivhb:shapeName "BaumassenzifferShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Baumassenziffer"@de ;
+  ivhb:meldung "Die Baumassenziffer darf {soll} m³/m² nicht überschreiten."@de .
+
+ivhb:LichteHoehe_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "lichteHoehe" ;
+  ivhb:pruftEigenschaft ivhb:lichteHoehe ;
+  ivhb:zielklasse bot:Space ;
+  ivhb:knotenArt "instanz" ;
+  ivhb:shapeName "LichteHoeheShape" ;
+  ivhb:vergleich "min" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:festerSollwert 2.4 ;
+  ivhb:anzeigeLabel "Raumhöhe"@de ;
+  ivhb:meldung "Die lichte Höhe muss gemäss IVHB mindestens {soll} m betragen."@de .
+
+ivhb:GrenzabstandHauptwohnseite_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "grenzAbstandHauptwohnseite" ;
+  ivhb:pruftEigenschaft ivhb:grenzAbstand ;
+  ivhb:zielklasse ivhb:Hauptwohnseite ;
+  ivhb:knotenArt "instanz" ;
+  ivhb:shapeName "HauptwohnseiteShape" ;
+  ivhb:vergleich "min" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Grosser Grenzabstand"@de ;
+  ivhb:meldung "Der grosse Grenzabstand zur Hauptwohnseite muss mindestens {soll} m betragen."@de .
+
+ivhb:GrenzabstandAndereSeite_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "grenzAbstandAndereSeite" ;
+  ivhb:pruftEigenschaft ivhb:grenzAbstand ;
+  ivhb:zielklasse ivhb:AndereGebaeudeseite ;
+  ivhb:knotenArt "instanz" ;
+  ivhb:shapeName "AndereGebaeudeseiteShape" ;
+  ivhb:vergleich "min" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Kleiner Grenzabstand"@de ;
+  ivhb:meldung "Der kleine Grenzabstand muss mindestens {soll} m betragen."@de .
+
+ivhb:raumName a owl:DatatypeProperty ;
+  rdfs:label "Raumname"@de ;
+  rdfs:domain bot:Space ;
+  rdfs:range xsd:string ;
+  rdfs:comment "Name des Raums (IfcSpace) im Modell. Nur zur Anzeige im Graphen."@de .
+
+ivhb:GebaeudeLaenge_Messung a ivhb:Messgroesse ;
+  ivhb:eingabeSchluessel "gebaeudeLaenge" ;
+  ivhb:pruftEigenschaft ivhb:gebaeudeLaenge ;
+  ivhb:zielklasse ivhb:Gebaeude ;
+  ivhb:knotenArt "gebaeude" ;
+  ivhb:dezimalstellen 2 .
+
+ivhb:GebaeudeBreite_Messung a ivhb:Messgroesse ;
+  ivhb:eingabeSchluessel "gebaeudeBreite" ;
+  ivhb:pruftEigenschaft ivhb:gebaeudeBreite ;
+  ivhb:zielklasse ivhb:Gebaeude ;
+  ivhb:knotenArt "gebaeude" ;
+  ivhb:dezimalstellen 2 .
+
+
+# ----------------------------------------------------------------------------
+# 5. Geschossarten und Herkunft
+#
+# Wie ein IfcBuildingStorey einer IVHB-Geschossart zugeordnet wird und ob die
+# Art zur Vollgeschosszahl zaehlt. Das Wortfeld stammt aus den Labels und
+# skos:altLabel der Klassen in ivhb.ttl (UG, DG, AG, VG); fehlt jeder Treffer,
+# entscheidet die Lage (unter dem Erdgeschoss = Untergeschoss).
+# ----------------------------------------------------------------------------
+
+ivhb:zaehltZurVollgeschosszahl a owl:AnnotationProperty ;
+  rdfs:label "zählt zur Vollgeschosszahl"@de ;
+  rdfs:comment "immer: zählt; nie: zählt nicht; wenn-angerechnet: zählt nur, wenn die BZO es ausdrücklich verlangt (Eingabedaten: untergeschossAngerechnet)."@de .
+
+# Wortfeld, mit dem Geschossnamen in IFC-Modellen die Art anzeigen (zusaetzlich zu
+# Label und altLabel in ivhb.ttl).
+ivhb:Vollgeschoss skos:altLabel "Erdgeschoss"@de, "EG"@de, "Obergeschoss"@de, "OG"@de .
+ivhb:Untergeschoss skos:altLabel "Kellergeschoss"@de, "KG"@de, "Keller"@de .
+ivhb:Dachgeschoss skos:altLabel "Dach"@de .
+ivhb:Attikageschoss skos:altLabel "Attika"@de .
+
+ivhb:Vollgeschoss ivhb:zaehltZurVollgeschosszahl "immer" .
+ivhb:Untergeschoss ivhb:zaehltZurVollgeschosszahl "wenn-angerechnet" .
+ivhb:Dachgeschoss ivhb:zaehltZurVollgeschosszahl "nie" .
+ivhb:Attikageschoss ivhb:zaehltZurVollgeschosszahl "nie" .
+
+# prov:wasDerivedFrom verknuepft Knoten des Ist-Graphen mit den IFC-Elementen
+# (urn:ifc:<GlobalId>), aus denen sie stammen.
+<http://www.w3.org/ns/prov#wasDerivedFrom> a owl:ObjectProperty ;
+  rdfs:label "abgeleitet aus"@de ;
+  rdfs:comment "Herkunft eines Knotens im Ist-Graphen: das IFC-Element (urn:ifc:<GlobalId>), aus dem er gewonnen wurde."@de .
+
+
+# ----------------------------------------------------------------------------
+# 6. Bezugsterrain
+#
+# Hoehen werden gegen das Terrain gemessen (IVHB Ziffer 1.1 / 5.1). Welches
+# Terrain, aus welcher Quelle und wie fein, steht als Knoten im Ist-Graphen:
+# ein Wert ist nur so belastbar wie sein Terrain. Die Klasse
+# ivhb:MassgebendesTerrain stammt aus ivhb.ttl; das gemessene Terrain ist eine
+# Naeherung daran (aktuelles Gelaende, nicht zwingend der gewachsene Boden).
+# ----------------------------------------------------------------------------
+
+ivhb:bezugsterrain a owl:ObjectProperty ;
+  rdfs:label "Bezugsterrain"@de ;
+  rdfs:range ivhb:MassgebendesTerrain ;
+  rdfs:comment "Das Terrain, gegen das die Höhen eines Gebäudes oder der Boden eines Geschosses gemessen wurden (Domain bewusst offen: Gebäude und Geschoss)."@de .
+
+ivhb:terrainQuelle a owl:DatatypeProperty ;
+  rdfs:label "Terrainquelle"@de ;
+  rdfs:domain ivhb:MassgebendesTerrain ;
+  rdfs:range xsd:string ;
+  rdfs:comment "Herkunft der Geländehöhen, z. B. swissALTI3D (geo.admin.ch)."@de .
+
+ivhb:terrainRasterweite a owl:DatatypeProperty ;
+  rdfs:label "Terrain-Rasterweite"@de ;
+  rdfs:domain ivhb:MassgebendesTerrain ;
+  rdfs:range xsd:decimal ;
+  skos:notation "[m]" ;
+  rdfs:comment "Maschenweite des Höhenmodells. Grob aufgelöste Modelle sind auf Hanggrundstücken unsicher."@de .
+
+ivhb:terrainAbtastpunkte a owl:DatatypeProperty ;
+  rdfs:label "Terrain-Abtastpunkte"@de ;
+  rdfs:domain ivhb:MassgebendesTerrain ;
+  rdfs:range xsd:integer ;
+  rdfs:comment "Anzahl der Stellen unter dem Gebäude, an denen die Geländehöhe abgefragt wurde."@de .
+
+ivhb:terrainHoeheMin a owl:DatatypeProperty ;
+  rdfs:label "Terrainhöhe tiefster Punkt"@de ;
+  rdfs:domain ivhb:MassgebendesTerrain ;
+  rdfs:range xsd:decimal ;
+  skos:notation "[m ü. M.]" ;
+  rdfs:comment "Tiefste abgefragte Geländehöhe unter dem Gebäude."@de .
+
+ivhb:terrainHoeheMax a owl:DatatypeProperty ;
+  rdfs:label "Terrainhöhe höchster Punkt"@de ;
+  rdfs:domain ivhb:MassgebendesTerrain ;
+  rdfs:range xsd:decimal ;
+  skos:notation "[m ü. M.]" ;
+  rdfs:comment "Höchste abgefragte Geländehöhe unter dem Gebäude. Der Unterschied zu terrainHoeheMin zeigt das Gefälle am Bauplatz."@de .
+
+
+# ----------------------------------------------------------------------------
+# 7. Nutzungsplanung und Kataster (GIS-Fakten)
+#
+# Aus dem kantonalen Nutzungsplan (GIS-ZH, ÖREB-Thema Grundnutzung, WFS) und
+# dem Kataster: in welcher Zone liegt die Parzelle, mit welchem Flaechenanteil,
+# welche Grenzwerte traegt die Zone als Attribut, und wie gross ist die
+# Parzelle. Diese Fakten sind eine zweite, unabhaengige Quelle neben dem
+# Baurechtsbot: sie dienen als Gegenprobe (ivhb-regeln.ttl) und liefern dem
+# Prompt die Zone. Die Geometrie bleibt ausserhalb des Graphen.
+# ----------------------------------------------------------------------------
+
+ivhb:Bauzone a owl:Class ;
+  rdfs:label "Bauzone"@de ;
+  rdfs:comment "Eine Zone der Grundnutzung (Nutzungsplanung), in der ein Teil der Parzelle liegt."@de .
+
+ivhb:liegtInZone a owl:ObjectProperty ;
+  rdfs:label "liegt in Zone"@de ;
+  rdfs:domain ivhb:Grundstueck ;
+  rdfs:range ivhb:Bauzone .
+
+ivhb:katasterFlaeche a owl:DatatypeProperty ;
+  rdfs:label "Fläche laut Kataster"@de ;
+  rdfs:domain ivhb:Grundstueck ;
+  rdfs:range xsd:decimal ;
+  skos:notation "[m2]" ;
+  rdfs:comment "Fläche der Parzelle aus der Geometrie der amtlichen Vermessung."@de .
+
+ivhb:zonenCode a owl:DatatypeProperty ;
+  rdfs:label "Zonenkürzel"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:string .
+
+ivhb:zonenBezeichnung a owl:DatatypeProperty ;
+  rdfs:label "Zonenbezeichnung"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:string .
+
+ivhb:zonenFlaechenanteil a owl:DatatypeProperty ;
+  rdfs:label "Flächenanteil der Zone"@de ;
+  rdfs:domain ivhb:Bauzone ;
+  rdfs:range xsd:decimal ;
+  skos:notation "[%]" ;
+  rdfs:comment "Anteil der Parzellenfläche in dieser Zone, in Prozent."@de .
+
+ivhb:zonenVollgeschosseMax a owl:DatatypeProperty ;
+  rdfs:label "Vollgeschosse laut Nutzungsplanung"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:integer .
+
+ivhb:zonenAusnuetzungszifferMax a owl:DatatypeProperty ;
+  rdfs:label "Ausnützungsziffer laut Nutzungsplanung"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ;
+  rdfs:comment "Als Verhältniszahl (0.40 für 40 %)."@de .
+
+ivhb:zonenFassadenhoeheTraufseitigMax a owl:DatatypeProperty ;
+  rdfs:label "Fassadenhöhe traufseitig laut Nutzungsplanung"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ;
+  skos:notation "[m]" .
+
+ivhb:modellnullUeberTerrain a owl:DatatypeProperty ;
+  rdfs:label "Modell-Nullpunkt über Terrain"@de ;
+  rdfs:domain ivhb:MassgebendesTerrain ;
+  rdfs:range xsd:decimal ;
+  skos:notation "[m]" ;
+  rdfs:comment "Höhe des Modell-Nullpunkts (±0.00, Erdgeschoss) über dem mittleren Gelände unter dem Gebäude. Weit weg von 0 deutet auf eine falsche Höhenangabe der Georeferenzierung hin (das Gebäude schwebt oder steckt im Boden)."@de .
+
+
+# ----------------------------------------------------------------------------
+# 8. Beziehungen, Zonen-Grenzwerte und Ableitungen
+#
+# Das Recht ist ein Ding im Graphen: die massgebende Zone traegt ihre
+# Grenzwerte als Eigenschaften (aus dem Baurechtsbot oder dem Nutzungsplan).
+# Gebaeude -> Grundstueck -> Zone sind durch Beziehungen verbunden. Eine
+# Ableitung folgt einer Beziehungskette und legt den Grenzwert am Ding ab, das
+# geprueft wird; die festen Regeln (ivhb-pruefregeln.ttl) vergleichen dort Wert
+# und Grenzwert. Welche Kette zu welchem Grenzwert fuehrt, steht hier, nicht im
+# Code.
+# ----------------------------------------------------------------------------
+
+ivhb:stehtAuf a owl:ObjectProperty ;
+  rdfs:label "steht auf"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range ivhb:Grundstueck .
+
+ivhb:massgebendeZone a owl:ObjectProperty ;
+  rdfs:label "massgebende Zone"@de ; rdfs:domain ivhb:Grundstueck ; rdfs:range ivhb:Bauzone ;
+  rdfs:comment "Die Zone, deren Grenzwerte für das Grundstück gelten (laut Baurechtsbot)."@de .
+
+ivhb:hatSeite a owl:ObjectProperty ;
+  rdfs:label "hat Seite"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range ivhb:Gebaeudeseite .
+
+ivhb:seiteVon a owl:ObjectProperty ;
+  rdfs:label "Seite von"@de ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range ivhb:Gebaeude ;
+  owl:inverseOf ivhb:hatSeite .
+
+ivhb:grenztAn a owl:ObjectProperty ;
+  rdfs:label "grenzt an"@de ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range ivhb:Grundstueck ;
+  rdfs:comment "Die Nachbarparzelle, zu der die Seite den Grenzabstand hat."@de .
+
+ivhb:entsprichtZone a owl:ObjectProperty ;
+  rdfs:label "entspricht Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range ivhb:Bauzone ;
+  rdfs:comment "Die Zone der Bot-Antwort ist dieselbe wie die Zone des Nutzungsplans."@de .
+
+ivhb:zonenQuelle a owl:DatatypeProperty ;
+  rdfs:label "Quelle der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:string .
+
+ivhb:zonenGesamthoeheMax a owl:DatatypeProperty ;
+  rdfs:label "Gesamthöhe der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ; skos:notation "[m]" .
+
+ivhb:zonenBaumassenzifferMax a owl:DatatypeProperty ;
+  rdfs:label "Baumassenziffer der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal .
+
+ivhb:zonenGrenzabstandGrossMin a owl:DatatypeProperty ;
+  rdfs:label "grosser Grenzabstand der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ; skos:notation "[m]" .
+
+ivhb:zonenGrenzabstandKleinMin a owl:DatatypeProperty ;
+  rdfs:label "kleiner Grenzabstand der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ; skos:notation "[m]" .
+
+# Abgeleitete Eigenschaften: der geltende Grenzwert am geprueften Ding.
+ivhb:geltendeVollgeschosseMax a owl:DatatypeProperty ; rdfs:label "geltende Vollgeschosse"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:integer .
+ivhb:geltendeGesamthoeheMax a owl:DatatypeProperty ; rdfs:label "geltende Gesamthöhe"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:decimal .
+ivhb:geltendeFassadenhoeheMax a owl:DatatypeProperty ; rdfs:label "geltende Fassadenhöhe"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:decimal .
+ivhb:geltendeAusnuetzungszifferMax a owl:DatatypeProperty ; rdfs:label "geltende Ausnützungsziffer"@de ; rdfs:domain ivhb:Grundstueck ; rdfs:range xsd:decimal .
+ivhb:geltendeBaumassenzifferMax a owl:DatatypeProperty ; rdfs:label "geltende Baumassenziffer"@de ; rdfs:domain ivhb:Grundstueck ; rdfs:range xsd:decimal .
+ivhb:geltendeGrenzabstandMin a owl:DatatypeProperty ; rdfs:label "geltender Grenzabstand"@de ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range xsd:decimal .
+ivhb:geltendeLichteHoeheMin a owl:DatatypeProperty ; rdfs:label "geltende lichte Höhe"@de ; rdfs:domain bot:Space ; rdfs:range xsd:decimal .
+
+# Abgeleitete Eigenschaften der Gegenprobe: der Wert des Nutzungsplans an der Bot-Zone.
+ivhb:planVollgeschosseMax a owl:DatatypeProperty ; rdfs:label "Vollgeschosse laut Plan"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:integer .
+ivhb:planAusnuetzungszifferMax a owl:DatatypeProperty ; rdfs:label "Ausnützungsziffer laut Plan"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal .
+ivhb:planFassadenhoeheTraufseitigMax a owl:DatatypeProperty ; rdfs:label "Fassadenhöhe laut Plan"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal .
+
+ivhb:flaechenAbweichung a owl:DatatypeProperty ;
+  rdfs:label "Flächenabweichung"@de ; rdfs:domain ivhb:Grundstueck ; rdfs:range xsd:decimal ;
+  rdfs:comment "Relative Abweichung der Grundstücksfläche der Bot-Antwort von der Katasterfläche (0.05 = 5 %)."@de .
+
+ivhb:Ableitung a owl:Class ;
+  rdfs:label "Ableitung"@de ;
+  rdfs:comment "Folgt einer Beziehungskette von einem Ding der Zielklasse und legt dort den Wert einer Eigenschaft des Kettenendes als abgeleitete Eigenschaft ab."@de .
+
+ivhb:ableitungZielklasse a owl:AnnotationProperty ; rdfs:label "Zielklasse der Ableitung"@de .
+ivhb:ableitungPfad a owl:AnnotationProperty ; rdfs:label "Pfad der Ableitung"@de ;
+  rdfs:comment "RDF-Liste der Beziehungen, die von einem Ding der Zielklasse bis zum Ding mit dem Wert führen."@de .
+ivhb:ableitungVon a owl:AnnotationProperty ; rdfs:label "Eigenschaft am Kettenende"@de .
+ivhb:ableitungNach a owl:AnnotationProperty ; rdfs:label "abgeleitete Eigenschaft am Zielding"@de .
+ivhb:grenzwertEigenschaft a owl:AnnotationProperty ; rdfs:label "Grenzwert-Eigenschaft der Zone"@de ;
+  rdfs:comment "Eigenschaft der Zone, die den Grenzwert dieser Prüfgrösse trägt."@de .
+
+ivhb:Vollgeschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenVollgeschosseMax ; ivhb:ableitungNach ivhb:geltendeVollgeschosseMax .
+ivhb:Gesamthoehe_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenGesamthoeheMax ; ivhb:ableitungNach ivhb:geltendeGesamthoeheMax .
+ivhb:Fassadenhoehe_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenFassadenhoeheTraufseitigMax ; ivhb:ableitungNach ivhb:geltendeFassadenhoeheMax .
+ivhb:Ausnuetzungsziffer_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Grundstueck ; ivhb:ableitungPfad ( ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenAusnuetzungszifferMax ; ivhb:ableitungNach ivhb:geltendeAusnuetzungszifferMax .
+ivhb:Baumassenziffer_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Grundstueck ; ivhb:ableitungPfad ( ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenBaumassenzifferMax ; ivhb:ableitungNach ivhb:geltendeBaumassenzifferMax .
+ivhb:GrenzabstandGross_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Hauptwohnseite ; ivhb:ableitungPfad ( ivhb:seiteVon ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenGrenzabstandGrossMin ; ivhb:ableitungNach ivhb:geltendeGrenzabstandMin .
+ivhb:GrenzabstandKlein_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:AndereGebaeudeseite ; ivhb:ableitungPfad ( ivhb:seiteVon ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenGrenzabstandKleinMin ; ivhb:ableitungNach ivhb:geltendeGrenzabstandMin .
+ivhb:PlanVollgeschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Bauzone ; ivhb:ableitungPfad ( ivhb:entsprichtZone ) ;
+  ivhb:ableitungVon ivhb:zonenVollgeschosseMax ; ivhb:ableitungNach ivhb:planVollgeschosseMax .
+ivhb:PlanAusnuetzung_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Bauzone ; ivhb:ableitungPfad ( ivhb:entsprichtZone ) ;
+  ivhb:ableitungVon ivhb:zonenAusnuetzungszifferMax ; ivhb:ableitungNach ivhb:planAusnuetzungszifferMax .
+ivhb:PlanFassadenhoehe_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Bauzone ; ivhb:ableitungPfad ( ivhb:entsprichtZone ) ;
+  ivhb:ableitungVon ivhb:zonenFassadenhoeheTraufseitigMax ; ivhb:ableitungNach ivhb:planFassadenhoeheTraufseitigMax .
+
+# Welche Zonen-Eigenschaft den Grenzwert einer Pruefgroesse traegt.
+ivhb:Vollgeschosszahl_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenVollgeschosseMax .
+ivhb:Gesamthoehe_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenGesamthoeheMax .
+ivhb:Fassadenhoehe_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenFassadenhoeheTraufseitigMax .
+ivhb:Ausnuetzungsziffer_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenAusnuetzungszifferMax .
+ivhb:Baumassenziffer_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenBaumassenzifferMax .
+ivhb:GrenzabstandHauptwohnseite_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenGrenzabstandGrossMin .
+ivhb:GrenzabstandAndereSeite_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenGrenzabstandKleinMin .
+
+
+# ----------------------------------------------------------------------------
+# 9. Rechtsnormen, Nutzungsplan als zweite Quelle, Geschossart aus dem Terrain
+#
+# - Rechtsnorm: der Artikel (BZO, PBG), der einen Grenzwert begruendet, als Ding
+#   mit Bezeichnung und Dokument. Die Zone verweist darauf (begruendetDurch).
+# - planZone: die Zone des Nutzungsplans mit dem groessten Flaechenanteil. Nennt
+#   der Baurechtsbot einen Grenzwert nicht (oder findet er die Adresse nicht),
+#   gilt der Wert des Plans (nachrangige Ableitung).
+# - Geschossart aus dem Terrain: ob der Boden eines Geschosses im Gelaende liegt,
+#   ist eine Beziehung von Geschoss und Terrain (IVHB 6.2), nicht nur ein Name.
+# ----------------------------------------------------------------------------
+
+ivhb:Rechtsnorm a owl:Class ;
+  rdfs:label "Rechtsnorm"@de ;
+  rdfs:comment "Ein Artikel oder Paragraph (BZO, PBG), der einen Grenzwert begründet."@de .
+
+ivhb:normBezeichnung a owl:DatatypeProperty ;
+  rdfs:label "Bezeichnung der Norm"@de ; rdfs:domain ivhb:Rechtsnorm ; rdfs:range xsd:string .
+
+ivhb:normDokument a owl:DatatypeProperty ;
+  rdfs:label "Dokument der Norm"@de ; rdfs:domain ivhb:Rechtsnorm ; rdfs:range xsd:string ;
+  rdfs:comment "Link auf das Rechtsdokument, falls bekannt (z. B. oerebdocs.zh.ch)."@de .
+
+ivhb:begruendetDurch a owl:ObjectProperty ;
+  rdfs:label "begründet durch"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range ivhb:Rechtsnorm .
+
+ivhb:planZone a owl:ObjectProperty ;
+  rdfs:label "Plan-Zone"@de ; rdfs:domain ivhb:Grundstueck ; rdfs:range ivhb:Bauzone ;
+  rdfs:comment "Die Zone des Nutzungsplans mit dem grössten Flächenanteil an der Parzelle."@de .
+
+ivhb:innerhalbParzelle a owl:DatatypeProperty ;
+  rdfs:label "innerhalb der Parzelle"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:boolean ;
+  rdfs:comment "Räumliche Beziehung: der Grundriss des Gebäudes liegt vollständig innerhalb der Zielparzelle."@de .
+
+ivhb:bodenUeberTerrain a owl:DatatypeProperty ;
+  rdfs:label "Boden über Terrain"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:decimal ; skos:notation "[m]" ;
+  rdfs:comment "Höhe der Oberkante des fertigen Bodens des Geschosses über dem mittleren Gelände unter dem Gebäude. Negativ: im Boden."@de .
+
+ivhb:einstufungGrund a owl:DatatypeProperty ;
+  rdfs:label "Grund der Einstufung"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:string ;
+  rdfs:comment "Warum das Geschoss dieser Geschossart zugeordnet wurde (Terrain, Name oder Lage)."@de .
+
+ivhb:sicherUntergeschossBis a owl:AnnotationProperty ;
+  rdfs:label "sicher Untergeschoss bis"@de ;
+  rdfs:comment "Liegt der Boden höchstens so hoch über dem Terrain (m), ist das Geschoss in jedem Fall ein Untergeschoss: Boden im oder unter dem Gelände."@de .
+
+ivhb:sicherKeinUntergeschossAb a owl:AnnotationProperty ;
+  rdfs:label "sicher kein Untergeschoss ab"@de ;
+  rdfs:comment "Liegt der Boden mindestens so hoch über dem Terrain (m), ist das Geschoss in keiner Regelung ein Untergeschoss. Das zulässige Mass dazwischen ist kantonal und kommunal verschieden (z. B. 1.5 m nach § 293 PBG ZH für nicht anrechenbare Untergeschosse, 2.5 m in der BZO Bassersdorf); dort entscheidet Name oder Lage."@de .
+
+ivhb:ableitungNachrangig a owl:AnnotationProperty ;
+  rdfs:label "nachrangig"@de ;
+  rdfs:comment "true: die Ableitung gilt nur, wenn am Zielding noch kein Wert aus einer vorrangigen Quelle abgeleitet wurde."@de .
+
+ivhb:Untergeschoss ivhb:sicherUntergeschossBis 0.0 ;
+  ivhb:sicherKeinUntergeschossAb 2.5 .
+
+# Nutzungsplan als Ersatz: gilt, wo der Baurechtsbot keinen Wert nennt.
+ivhb:PlanErsatzVollgeschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungNachrangig true ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:planZone ) ;
+  ivhb:ableitungVon ivhb:zonenVollgeschosseMax ; ivhb:ableitungNach ivhb:geltendeVollgeschosseMax .
+ivhb:PlanErsatzFassadenhoehe_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungNachrangig true ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:planZone ) ;
+  ivhb:ableitungVon ivhb:zonenFassadenhoeheTraufseitigMax ; ivhb:ableitungNach ivhb:geltendeFassadenhoeheMax .
+# Bewusst KEIN Plan-Ersatz für die Ausnützungsziffer: Ob eine Parzelle der Ausnützungs- oder der
+# Baumassenziffer unterliegt, entscheidet allein der Baurechtsbot. Nennt er keine von beiden,
+# wird keine Dichte geprüft; der Plan würde sonst eine Ziffer erfinden, die dort nicht gilt.
+
+
+# ----------------------------------------------------------------------------
+# 10. Geschossarten als Grenzen: Kniestockhöhe, Dach-, Attika- und Untergeschosse
+#
+# - Kniestockhöhe (IVHB 5.3) ist ein Mass je Dachgeschoss. Nach IVHB 6.3 sind
+#   Dachgeschosse die Geschosse, deren Kniestockhöhen das zulässige Mass nicht
+#   überschreiten: überschreitet sie es, gilt das Geschoss als Vollgeschoss. Das
+#   Mass nennt der Baurechtsbot; der Nutzungsplan kennt es nicht.
+# - Die Anzahl der Dach-, Attika- und Untergeschosse wird wie die Vollgeschosszahl
+#   im Graphen gezählt (Geschossknoten der jeweiligen Art je Gebäude) und gegen
+#   die Höchstzahl der Zone geprüft, soweit die BZO eine festlegt.
+# - ivhb:geschossVon ist die Umkehrung von bot:hasStorey: der Grenzwert erreicht
+#   ein Geschoss über Geschoss -> Gebäude -> Parzelle -> Zone.
+# ----------------------------------------------------------------------------
+
+ivhb:geschossVon a owl:ObjectProperty ;
+  rdfs:label "Geschoss von"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range ivhb:Gebaeude ;
+  owl:inverseOf bot:hasStorey .
+
+ivhb:dachgeschossZahl a owl:DatatypeProperty ;
+  rdfs:label "Anzahl Dachgeschosse"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:integer ;
+  rdfs:comment "Anzahl der Dachgeschosse eines Gebäudes (im Graphen gezählt, IVHB Ziffer 6.3)."@de .
+
+ivhb:attikageschossZahl a owl:DatatypeProperty ;
+  rdfs:label "Anzahl Attikageschosse"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:integer ;
+  rdfs:comment "Anzahl der Attikageschosse eines Gebäudes (im Graphen gezählt, IVHB Ziffer 6.4)."@de .
+
+ivhb:untergeschossZahl a owl:DatatypeProperty ;
+  rdfs:label "anrechenbare Untergeschosszahl"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:decimal ;
+  rdfs:comment "Anrechenbare Fläche der Untergeschosse (Räume zum dauernden Aufenthalt), als Vielfaches der Normalgeschossfläche, also als Dezimalzahl (1/2 = 0.5). Die Normalgeschossfläche ist die Fläche, die sich bei gleichmässiger Aufteilung der zulässigen Ausnützung auf die zulässige Vollgeschosszahl ergibt: Grundstücksfläche × Ausnützungsziffer ÷ Vollgeschosse (§ 255 Abs. 3 PBG)."@de .
+
+ivhb:zonenDachgeschosseMax a owl:DatatypeProperty ;
+  rdfs:label "Dachgeschosse der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:integer .
+ivhb:zonenAttikageschosseMax a owl:DatatypeProperty ;
+  rdfs:label "Attikageschosse der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:integer .
+ivhb:zonenUntergeschosseMax a owl:DatatypeProperty ;
+  rdfs:label "anrechenbare Untergeschosse der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal .
+ivhb:zonenKniestockhoeheMax a owl:DatatypeProperty ;
+  rdfs:label "Kniestockhöhe der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ; skos:notation "[m]" .
+
+ivhb:geltendeDachgeschosseMax a owl:DatatypeProperty ; rdfs:label "geltende Dachgeschosse"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:integer .
+ivhb:geltendeAttikageschosseMax a owl:DatatypeProperty ; rdfs:label "geltende Attikageschosse"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:integer .
+ivhb:geltendeUntergeschosseMax a owl:DatatypeProperty ; rdfs:label "geltende anrechenbare Untergeschosse"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:decimal .
+ivhb:geltendeKniestockhoeheMax a owl:DatatypeProperty ; rdfs:label "geltende Kniestockhöhe"@de ; rdfs:domain ivhb:Dachgeschoss ; rdfs:range xsd:decimal .
+
+ivhb:kniestockHoehe a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Maximale Kniestockhöhe"@de ;
+  ivhb:abfrageDefinition "Höhenunterschied von der Oberkante des Dachgeschossbodens (Rohbau) bis zur Schnittlinie von Fassadenflucht und Oberkante Dachkonstruktion, IVHB 5.3"@de ;
+  ivhb:nichtGemeint "die Fassadenhöhe"@de, "die Gesamthöhe"@de, "die lichte Höhe oder die Geschosshöhe des Dachgeschosses"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO oder das PBG ein Höchstmass der Kniestockhöhe für die Zone ausdrücklich festlegt; sonst weglassen."@de .
+
+ivhb:dachgeschossZahl a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Zulässige Anzahl Dachgeschosse"@de ;
+  ivhb:abfrageDefinition "Höchstzahl der Dachgeschosse, die über den Vollgeschossen zulässig sind (IVHB Ziffer 6.3)."@de ;
+  ivhb:nichtGemeint "die Anzahl Vollgeschosse"@de, "die Anzahl Attikageschosse"@de, "die Höhe des Dachgeschosses"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO die Höchstzahl der Dachgeschosse für die Zone ausdrücklich festlegt; sonst weglassen."@de .
+
+ivhb:attikageschossZahl a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Zulässige Anzahl Attikageschosse"@de ;
+  ivhb:abfrageDefinition "Höchstzahl der Attikageschosse (auf Flachdächern aufgesetzte, zurückversetzte Geschosse, IVHB Ziffer 6.4)."@de ;
+  ivhb:nichtGemeint "die Anzahl Vollgeschosse"@de, "die Anzahl Dachgeschosse"@de, "ein Höhenzuschlag für Attikageschosse"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO die Höchstzahl der Attikageschosse für die Zone ausdrücklich festlegt; sonst weglassen."@de .
+
+ivhb:untergeschossZahl a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Zulässige anrechenbare Untergeschosszahl"@de ;
+  ivhb:abfrageDefinition "Anrechenbare Untergeschosse der Grundmasse-Tabelle; auch als Bruch (1/2 = 0.5), ein Vielfaches der Normalgeschossfläche (§ 255 Abs. 3 PBG)."@de ;
+  ivhb:nichtGemeint "die Anzahl Vollgeschosse"@de, "die Frage, ob Untergeschosse zur Vollgeschosszahl zählen"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO die Zahl ausdrücklich festlegt; sonst weglassen."@de .
+
+ivhb:Dachgeschosszahl_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "dachgeschossZahl" ;
+  ivhb:pruftEigenschaft ivhb:dachgeschossZahl ;
+  ivhb:zielklasse ivhb:Gebaeude ;
+  ivhb:knotenArt "gebaeude" ;
+  ivhb:shapeName "DachgeschosszahlShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 0 ;
+  ivhb:anzeigeLabel "Dachgeschosse"@de ;
+  ivhb:meldung "Die Zahl der Dachgeschosse darf {soll} nicht überschreiten."@de ;
+  ivhb:grenzwertEigenschaft ivhb:zonenDachgeschosseMax .
+
+ivhb:Attikageschosszahl_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "attikageschossZahl" ;
+  ivhb:pruftEigenschaft ivhb:attikageschossZahl ;
+  ivhb:zielklasse ivhb:Gebaeude ;
+  ivhb:knotenArt "gebaeude" ;
+  ivhb:shapeName "AttikageschosszahlShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 0 ;
+  ivhb:anzeigeLabel "Attikageschosse"@de ;
+  ivhb:meldung "Die Zahl der Attikageschosse darf {soll} nicht überschreiten."@de ;
+  ivhb:grenzwertEigenschaft ivhb:zonenAttikageschosseMax .
+
+ivhb:Untergeschosszahl_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "untergeschossZahl" ;
+  ivhb:pruftEigenschaft ivhb:untergeschossZahl ;
+  ivhb:zielklasse ivhb:Gebaeude ;
+  ivhb:knotenArt "gebaeude" ;
+  ivhb:shapeName "UntergeschosszahlShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Anrechenbare Untergeschosse"@de ;
+  ivhb:meldung "Die anrechenbare Untergeschosszahl darf {soll} nicht überschreiten."@de ;
+  ivhb:grenzwertEigenschaft ivhb:zonenUntergeschosseMax .
+
+# Ein Wert je Dachgeschoss (knotenArt "geschoss"): der Knoten ist das Geschoss selbst.
+ivhb:Kniestockhoehe_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "kniestockHoehe" ;
+  ivhb:pruftEigenschaft ivhb:kniestockHoehe ;
+  ivhb:zielklasse ivhb:Dachgeschoss ;
+  ivhb:knotenArt "geschoss" ;
+  ivhb:shapeName "KniestockHoeheShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Kniestockhöhe"@de ;
+  ivhb:meldung "Die Kniestockhöhe darf {soll} m nicht überschreiten."@de ;
+  ivhb:grenzwertEigenschaft ivhb:zonenKniestockhoeheMax .
+
+ivhb:Dachgeschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenDachgeschosseMax ; ivhb:ableitungNach ivhb:geltendeDachgeschosseMax .
+ivhb:Attikageschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenAttikageschosseMax ; ivhb:ableitungNach ivhb:geltendeAttikageschosseMax .
+ivhb:Untergeschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenUntergeschosseMax ; ivhb:ableitungNach ivhb:geltendeUntergeschosseMax .
+ivhb:Kniestockhoehe_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Dachgeschoss ; ivhb:ableitungPfad ( ivhb:geschossVon ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenKniestockhoeheMax ; ivhb:ableitungNach ivhb:geltendeKniestockhoeheMax .
+
+# Der Nutzungsplan des Kantons Zürich (GIS-ZH, strukturierte Zonendaten) nennt auch die Höchstzahl der
+# Dach-, Attika- und Untergeschosse. Er füllt sie nachrangig dort, wo der Baurechtsbot keine nennt, und
+# dient als Gegenprobe der Bot-Werte (ivhb-regeln.ttl). Die Kniestockhöhe kennt der Plan nicht.
+ivhb:planDachgeschosseMax a owl:DatatypeProperty ; rdfs:label "Dachgeschosse laut Plan"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:integer .
+ivhb:planAttikageschosseMax a owl:DatatypeProperty ; rdfs:label "Attikageschosse laut Plan"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:integer .
+ivhb:planUntergeschosseMax a owl:DatatypeProperty ; rdfs:label "anrechenbare Untergeschosse laut Plan"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal .
+
+ivhb:PlanDachgeschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Bauzone ; ivhb:ableitungPfad ( ivhb:entsprichtZone ) ;
+  ivhb:ableitungVon ivhb:zonenDachgeschosseMax ; ivhb:ableitungNach ivhb:planDachgeschosseMax .
+ivhb:PlanAttikageschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Bauzone ; ivhb:ableitungPfad ( ivhb:entsprichtZone ) ;
+  ivhb:ableitungVon ivhb:zonenAttikageschosseMax ; ivhb:ableitungNach ivhb:planAttikageschosseMax .
+ivhb:PlanUntergeschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Bauzone ; ivhb:ableitungPfad ( ivhb:entsprichtZone ) ;
+  ivhb:ableitungVon ivhb:zonenUntergeschosseMax ; ivhb:ableitungNach ivhb:planUntergeschosseMax .
+
+ivhb:PlanErsatzDachgeschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungNachrangig true ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:planZone ) ;
+  ivhb:ableitungVon ivhb:zonenDachgeschosseMax ; ivhb:ableitungNach ivhb:geltendeDachgeschosseMax .
+ivhb:PlanErsatzAttikageschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungNachrangig true ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:planZone ) ;
+  ivhb:ableitungVon ivhb:zonenAttikageschosseMax ; ivhb:ableitungNach ivhb:geltendeAttikageschosseMax .
+ivhb:PlanErsatzUntergeschosse_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungNachrangig true ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:planZone ) ;
+  ivhb:ableitungVon ivhb:zonenUntergeschosseMax ; ivhb:ableitungNach ivhb:geltendeUntergeschosseMax .
+
+# ----------------------------------------------------------------------------
+# 11. Messunsicherheit
+#
+# Wie genau ein gemessener Wert ist (in der Einheit der Prüfgrösse). Liegt der Wert höchstens so weit vom
+# Grenzwert entfernt, ist das Urteil nicht entscheidbar: das Panel nennt ihn «knapp», statt «eingehalten»
+# oder «verletzt» zu behaupten. Das Urteil der festen Regeln bleibt unverändert; «knapp» ist ein Hinweis.
+# ----------------------------------------------------------------------------
+
+ivhb:messunsicherheit a owl:AnnotationProperty ;
+  rdfs:label "Messunsicherheit"@de ;
+  rdfs:comment "Genauigkeit des gemessenen Werts in der Einheit der Prüfgrösse. Innerhalb dieses Abstands zum Grenzwert ist das Urteil nicht entscheidbar."@de .
+
+# Höhen gegen das Gelände: swissALTI3D hat 0.3 bis 0.5 m Genauigkeit (1 Sigma, LiDAR-Gebiet), Raster 2 m.
+ivhb:Gesamthoehe_Pruefung ivhb:messunsicherheit 0.5 .
+ivhb:Fassadenhoehe_Pruefung ivhb:messunsicherheit 0.5 .
+# Kniestockhöhe: die Geschosshöhe des Modells ist meist die Oberkante des fertigen, nicht des rohen Bodens (einige Zentimeter).
+ivhb:Kniestockhoehe_Pruefung ivhb:messunsicherheit 0.1 .
+# Grenzabstand: Genauigkeit der Georeferenzierung des Modells gegenüber dem Kataster.
+ivhb:GrenzabstandHauptwohnseite_Pruefung ivhb:messunsicherheit 0.25 .
+ivhb:GrenzabstandAndereSeite_Pruefung ivhb:messunsicherheit 0.25 .
+
+# ----------------------------------------------------------------------------
+# 12. Kantonale Normen
+#
+# Manche Grenzwerte stehen nicht in der BZO der Zone, sondern im kantonalen Gesetz und gelten für alle Zonen
+# gleich (z. B. die Kniestockhöhe: § 275 Abs. 2 PBG, Dachgeschosse sind Geschosse mit einer Kniestockhöhe bis
+# 1.5 m). Sie sind Rechtsnormen im Graphen, keine Frage an den Baurechtsbot: dessen Antwort darauf schwankt
+# (er nennt das PBG-Mass nur in manchen Läufen), die Norm selbst nicht. Sie gelten nachrangig: nennt der Bot
+# ein Mass, gilt dieses. Im Kanton Zürich gelten sie nur in Gemeinden mit harmonisierter BZO (neues PBG); in
+# den übrigen bleiben nach § ÜB1 Abs. 2 PBG bestimmte Bestimmungen in der früheren Fassung anwendbar.
+# ----------------------------------------------------------------------------
+
+ivhb:Kantonsnorm a owl:Class ;
+  rdfs:subClassOf ivhb:Rechtsnorm ;
+  rdfs:label "Kantonale Norm"@de ;
+  rdfs:comment "Eine Bestimmung des kantonalen Gesetzes, die einen Grenzwert für alle Zonen gleich festlegt."@de .
+
+ivhb:kantonRecht a owl:ObjectProperty ;
+  rdfs:label "kantonales Recht"@de ; rdfs:domain ivhb:Grundstueck ; rdfs:range ivhb:Bauzone ;
+  rdfs:comment "Das kantonale Recht, das für das Grundstück gilt: ein Zonenknoten, der nur die kantonsweiten Grenzwerte trägt."@de .
+
+ivhb:kanton a owl:AnnotationProperty ; rdfs:label "Kanton"@de .
+ivhb:nurHarmonisierteBzo a owl:AnnotationProperty ; rdfs:label "nur harmonisierte BZO"@de ;
+  rdfs:comment "true: die Norm gilt nur in Gemeinden mit harmonisierter BZO (neues Recht)."@de .
+ivhb:legtFest a owl:AnnotationProperty ; rdfs:label "legt fest"@de ;
+  rdfs:comment "Die Zonen-Eigenschaft, deren Grenzwert die Norm festlegt."@de .
+ivhb:festerWert a owl:AnnotationProperty ; rdfs:label "fester Wert"@de .
+
+ivhb:Kniestockhoehe_ZH a ivhb:Kantonsnorm ;
+  ivhb:normBezeichnung "§ 275 Abs. 2 PBG (Kanton Zürich, harmonisierte BZO)" ;
+  ivhb:kanton "ZH" ;
+  ivhb:nurHarmonisierteBzo true ;
+  ivhb:legtFest ivhb:zonenKniestockhoeheMax ;
+  ivhb:festerWert 1.5 .
+
+# Das kantonale Recht füllt nachrangig, wo der Baurechtsbot keinen Wert nennt.
+ivhb:KantonErsatzKniestockhoehe_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungNachrangig true ;
+  ivhb:ableitungZielklasse ivhb:Dachgeschoss ; ivhb:ableitungPfad ( ivhb:geschossVon ivhb:stehtAuf ivhb:kantonRecht ) ;
+  ivhb:ableitungVon ivhb:zonenKniestockhoeheMax ; ivhb:ableitungNach ivhb:geltendeKniestockhoeheMax .
+
+# Gegenprobe: das Kniestockmass der Bot-Antwort gegen die kantonale Norm. Atlas hat Vorrang; weicht es von der
+# Norm ab, ist entweder das Gesetz geändert (Norm in dieser Datei nachtragen) oder die Quelle des Bots falsch.
+ivhb:giltKantonRecht a owl:ObjectProperty ;
+  rdfs:label "gilt kantonales Recht"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range ivhb:Bauzone ;
+  rdfs:comment "Die Zone der Bot-Antwort liegt unter dem kantonalen Recht desselben Grundstücks."@de .
+
+ivhb:kantonKniestockhoeheMax a owl:DatatypeProperty ;
+  rdfs:label "Kniestockhöhe laut kantonaler Norm"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal .
+
+ivhb:KantonKniestockhoehe_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Bauzone ; ivhb:ableitungPfad ( ivhb:giltKantonRecht ) ;
+  ivhb:ableitungVon ivhb:zonenKniestockhoeheMax ; ivhb:ableitungNach ivhb:kantonKniestockhoeheMax .

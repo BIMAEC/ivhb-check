@@ -198,6 +198,14 @@ export function describeSollGraph(jsonLd: string): string {
   if (vg !== undefined) parts.push(`Vollgeschosse ≤ ${vg}`);
   if (gh !== undefined) parts.push(`Gesamthöhe ≤ ${gh} m`);
   if (fh !== undefined) parts.push(`Fassadenhöhe ≤ ${fh} m`);
+  const kn = num('KniestockHoeheShape', 'sh:maxInclusive');
+  const dg = num('DachgeschosszahlShape', 'sh:maxInclusive');
+  const ag = num('AttikageschosszahlShape', 'sh:maxInclusive');
+  const ug = num('UntergeschosszahlShape', 'sh:maxInclusive');
+  if (kn !== undefined) parts.push(`Kniestock ≤ ${kn} m`);
+  if (dg !== undefined) parts.push(`Dachgeschosse ≤ ${dg}`);
+  if (ag !== undefined) parts.push(`Attikageschosse ≤ ${ag}`);
+  if (ug !== undefined) parts.push(`Untergeschosse ≤ ${ug}`);
   if (az !== undefined) parts.push(`AZ ≤ ${az}`);
   if (bmz !== undefined) parts.push(`BMZ ≤ ${bmz}`);
   if (gr !== undefined || kl !== undefined) parts.push(`Grenzabstand ≥ ${gr ?? '–'} / ${kl ?? '–'} m`);

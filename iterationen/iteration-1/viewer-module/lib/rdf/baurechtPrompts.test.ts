@@ -15,6 +15,10 @@ function fillPlaceholders(example: string): string {
     .replace(/<Zahl Vollgeschosse>/g, '3')
     .replace(/<Zahl Gebäudehöhe in m>/g, '15.5')
     .replace(/<Zahl Fassadenhöhe traufseitig in m>/g, '8.1')
+    .replace(/<Zahl Kniestockhöhe in m>/g, '1.5')
+    .replace(/<Zahl Dachgeschosse>/g, '1')
+    .replace(/<Zahl Attikageschosse>/g, '1')
+    .replace(/<Zahl anrechenbare Untergeschosse>/g, '0.5')
     .replace(/<Zahl Ausnützungsziffer>/g, '0.4')
     .replace(/<Zahl Baumassenziffer in m³\/m²>/g, '2.3')
     .replace(/<Zahl grosser Grenzabstand in m>/g, '8')
@@ -25,11 +29,33 @@ function fillPlaceholders(example: string): string {
     .replace(/<Artikel BZO \/ § PBG>/g, 'Art. 12 BZO');
 }
 
-/** The example block of the prompt: from the first `{` (JSON-LD) or `@prefix` (Turtle). */
+/** The prompt shows two shapes in full and the others as rows «Shape | Klasse | Pfad | Vergleich | Zahl»
+ *  (the Atlas chat takes at most 10 000 characters). A bot answer writes every row out in the structure of
+ *  a full shape; this does the same, so the example can be parsed like an answer. */
+function expandRows(example: string, format: 'jsonld' | 'turtle'): string {
+  const out: string[] = [];
+  for (const line of example.split('\n')) {
+    if (line.startsWith('Weitere Shapes im GLEICHEN Aufbau')) continue;
+    const m = line.match(/^(\w+Shape) \| (ivhb:\w+) \| (ivhb:\w+) \| (max|min)Inclusive \| (<[^>]+>)$/);
+    if (!m) {
+      out.push(line);
+      continue;
+    }
+    const [, id, cls, path, cmp, what] = m;
+    out.push(
+      format === 'jsonld'
+        ? `{"@id":"ivhb:${id}","@type":"sh:NodeShape","sh:targetClass":"${cls}","sh:property":{"sh:path":"${path}","sh:${cmp}Inclusive":${what}}},`
+        : `ivhb:${id} a sh:NodeShape; sh:targetClass ${cls}; sh:property [ sh:path ${path}; sh:${cmp}Inclusive ${what} ].`,
+    );
+  }
+  return out.join('\n');
+}
+
+/** The example block of the prompt, rows written out: from the first `{` (JSON-LD) or `@prefix` (Turtle). */
 function exampleOf(prompt: string, format: 'jsonld' | 'turtle'): string {
-  const start = format === 'jsonld' ? prompt.indexOf('\n{\n') + 1 : prompt.indexOf('@prefix sh:');
+  const start = format === 'jsonld' ? prompt.indexOf('\n{"@context"') + 1 : prompt.indexOf('@prefix sh:');
   const end = prompt.lastIndexOf('\n\nFindest du die Adresse nicht');
-  return prompt.slice(start, end);
+  return expandRows(prompt.slice(start, end), format);
 }
 
 for (const format of ['jsonld', 'turtle'] as const) {
@@ -46,6 +72,10 @@ for (const format of ['jsonld', 'turtle'] as const) {
     assert.equal(extractShapeThreshold(ds, 'FassadenHoeheShape'), 8.1);
     assert.equal(extractShapeThreshold(ds, 'AusnuetzungszifferShape'), 0.4);
     assert.equal(extractShapeThreshold(ds, 'BaumassenzifferShape'), 2.3);
+    assert.equal(extractShapeThreshold(ds, 'KniestockHoeheShape'), 1.5);
+    assert.equal(extractShapeThreshold(ds, 'DachgeschosszahlShape'), 1);
+    assert.equal(extractShapeThreshold(ds, 'AttikageschosszahlShape'), 1);
+    assert.equal(extractShapeThreshold(ds, 'UntergeschosszahlShape'), 0.5, '«1/2» is a valid anrechenbare Untergeschosszahl');
     assert.equal(extractShapeThreshold(ds, 'HauptwohnseiteShape'), 8);
     assert.equal(extractShapeThreshold(ds, 'AndereGebaeudeseiteShape'), 5);
     const aux = extractAuxiliaryInputData(ds);
@@ -55,6 +85,38 @@ for (const format of ['jsonld', 'turtle'] as const) {
     assert.equal(aux.rechtsgrundlage, 'Art. 12 BZO');
   });
 }
+
+test('the prompt asks for the Kniestockhöhe and the numbers of Dach-/Attika-/Untergeschosse only where the BZO names them', () => {
+  for (const format of ['jsonld', 'turtle'] as const) {
+    const prompt = buildTriplesPrompt(ADRESSE, format);
+    assert.match(prompt, /Maximale Kniestockhöhe/);
+    assert.match(prompt, /IVHB 5\.3/);
+    assert.match(prompt, /Zulässige Anzahl Dachgeschosse/);
+    assert.match(prompt, /nie schätzen, nie aus anderen Grössen ableiten/);
+    assert.ok(prompt.includes('ivhb:Dachgeschoss'), 'the Kniestock shape targets the Dachgeschoss');
+  }
+});
+
+// The Atlas chat takes at most 10 000 characters per message: a longer prompt is rejected outright
+// (found when the Kniestock/Geschoss terms were first sent). Measured with the longest realistic
+// parcel information; the margin keeps room for long zone names.
+test('the prompt stays below the 10 000 characters the Atlas chat accepts, with full parcel information', () => {
+  const parcel = {
+    nummer: 'ZH EL5295',
+    egrid: 'CH478277927021',
+    lv95: { e: 2707267.2, n: 1261244.2 },
+    gemeinde: 'Wallisellen',
+    zonen: [
+      { code: 'WG3', bezeichnung: 'Wohnzone mit Gewerbeerleichterung G3', anteilProzent: 62 },
+      { code: 'K1', bezeichnung: 'Kernzone K1 mit Gestaltungsplanpflicht', anteilProzent: 30 },
+      { code: 'Oe', bezeichnung: 'Zone für öffentliche Bauten', anteilProzent: 8 },
+    ],
+  };
+  for (const format of ['jsonld', 'turtle'] as const) {
+    const prompt = buildTriplesPrompt('Schäppi-Naef-Strasse 17, 8942 Oberrieden ZH', format, parcel);
+    assert.ok(prompt.length < 9800, `${format}: ${prompt.length} characters`);
+  }
+});
 
 test('the prompt no longer suggests using the Fassadenhöhe INSTEAD of the Gesamthöhe', () => {
   const prompt = buildTriplesPrompt(ADRESSE, 'jsonld');

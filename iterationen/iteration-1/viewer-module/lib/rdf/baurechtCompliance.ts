@@ -45,7 +45,9 @@ import {
   PRUEFGROESSEN,
   PRUEF_KEYS,
   meldungFuer,
+  istKnapp,
   type GeschossartName,
+  type Kantonsnorm,
   type MessKey,
   type PruefKey,
   type Pruefgroesse,
@@ -78,8 +80,30 @@ function roomUri(guid: string) {
   return ex(`Raum_${guid}`);
 }
 
-function neighborUri(neighborId: string) {
-  return ex(`Nachbar_${neighborId}`);
+/** Key of one building side: the neighbor id; with several buildings, the building is part of it,
+ *  because each building has its own sides towards the same neighbor. */
+export function seitenSchluessel(neighborId: string, gebaeudeId?: string): string {
+  return gebaeudeId === undefined ? neighborId : `${neighborId}@${gebaeudeId}`;
+}
+
+function neighborUri(schluessel: string) {
+  return ex(`Nachbar_${schluessel}`);
+}
+
+/** The node of a building: the fixed node when it is the only one, else one per building. */
+function gebaeudeUri(id: string, mehrere: boolean) {
+  return mehrere ? ex(`Gebaeude_${id}`) : GEBAEUDE;
+}
+
+/** Splits a side node's name back into neighbor id and (with several buildings) the building. */
+function seiteAusUri(uri: string): { schluessel: string; neighborId: string; gebaeudeId?: string } | null {
+  const prefix = `${MODEL_NS}Nachbar_`;
+  if (!uri.startsWith(prefix)) return null;
+  const schluessel = uri.slice(prefix.length);
+  const at = schluessel.lastIndexOf('@');
+  return at < 0
+    ? { schluessel, neighborId: schluessel }
+    : { schluessel, neighborId: schluessel.slice(0, at), gebaeudeId: schluessel.slice(at + 1) };
 }
 
 function storeyUri(guid: string) {
@@ -101,10 +125,11 @@ function guidFromRoomUri(uri: string): string | null {
   return uri.startsWith(prefix) ? uri.slice(prefix.length) : null;
 }
 
-/** Reverses `neighborUri`, same idea as `guidFromRoomUri`. */
-function neighborIdFromUri(uri: string): string | null {
-  const prefix = `${MODEL_NS}Nachbar_`;
-  return uri.startsWith(prefix) ? uri.slice(prefix.length) : null;
+function hasType(dataset: DatasetCore, subject: Term, classIri: string): boolean {
+  for (const quad of dataset) {
+    if (quad.subject.equals(subject) && quad.predicate.equals(RDF_TYPE) && quad.object.value === classIri) return true;
+  }
+  return false;
 }
 
 function hasTriple(dataset: DatasetCore, subject: Term, predicate: Term): boolean {
@@ -139,6 +164,8 @@ export interface BaurechtGraphStorey {
   bodenUeberTerrainM?: number;
   /** Why the storey was given this kind (terrain, name or position), for the explanation. */
   einstufungGrund?: string;
+  /** Kniestockhöhe of a Dachgeschoss, metres (IVHB 5.3); only meaningful for the art `Dachgeschoss`. */
+  kniestockHoehe?: number;
 }
 
 /** The terrain the heights were measured against (ontology: ivhb:MassgebendesTerrain). */
@@ -168,6 +195,9 @@ export interface BaurechtGraphZone {
   /** Ratio, 0.40 for 40 %. */
   ausnuetzungsziffer?: number;
   fassadenHoeheTraufseitig?: number;
+  dachgeschosse?: number;
+  attikageschosse?: number;
+  untergeschosse?: number;
 }
 
 /** GIS facts about the parcel: zones from the land-use plan, area from the cadastre. */
@@ -176,10 +206,35 @@ export interface BaurechtGraphGis {
   zonen: BaurechtGraphZone[];
 }
 
+/** One building on the checked parcel. Several buildings can stand on one parcel; each is a
+ *  node of its own (`ivhb:stehtAuf` the parcel) with its own storeys, rooms, heights and sides. */
+export interface BaurechtGraphGebaeude {
+  /** Stable id (GlobalId of the IfcBuilding): part of the node names when several buildings are in the graph. */
+  id: string;
+  name: string;
+  vollgeschossZahl: { ist: number; soll?: number };
+  /** Anrechenbare Fläche der Untergeschosse in Normalgeschossflächen (1/2 = 0.5); absent without Untergeschoss or Normalgeschossfläche. */
+  anrechenbareUntergeschosse?: number;
+  geschosse?: BaurechtGraphStorey[];
+  terrain?: BaurechtGraphTerrain;
+  gesamtHoehe?: { ist: number; soll?: number };
+  fassadenHoehe?: { ist: number; soll?: number };
+  gebaeudeLaengeBreite?: { laenge: number; breite: number };
+  raeume: BaurechtGraphRoom[];
+  grenzabstand?: BaurechtGraphInput['grenzabstand'];
+}
+
 export interface BaurechtGraphInput {
+  /** The buildings on the parcel. Without it the fields below describe ONE building
+   *  (node `GeprueftesGebaeude`); with it they are ignored, except the parcel values
+   *  (`ausnuetzungsziffer`, `baumassenziffer`, `gis`, `untergeschossAngerechnet`), which
+   *  belong to the parcel and are the sum over all buildings. */
+  gebaeude?: BaurechtGraphGebaeude[];
   /** `ist` is overridden by the count of the `geschosse` in the graph, when given. */
   /** `soll` is absent when neither the bot nor the classic JSON names a limit (the land-use plan may then stand in). */
   vollgeschossZahl: { ist: number; soll?: number };
+  /** Anrechenbare Fläche der Untergeschosse in Normalgeschossflächen (1/2 = 0.5); absent without Untergeschoss or Normalgeschossfläche. */
+  anrechenbareUntergeschosse?: number;
   /** Every storey of the building with its kind. With it, the Ist-Graph holds
    *  one node per storey (typed `ivhb:Vollgeschoss`, `ivhb:Untergeschoss`, …)
    *  and the Vollgeschosszahl is COUNTED in that graph. */
@@ -188,6 +243,9 @@ export interface BaurechtGraphInput {
   terrain?: BaurechtGraphTerrain;
   /** Zones of the land-use plan and cadastral area of the parcel. */
   gis?: BaurechtGraphGis;
+  /** Limits the cantonal law fixes for all zones, valid for this parcel (from `KANTONSNORMEN`; the caller has
+   *  already chosen the canton and checked that the municipality is harmonised). They apply after the bot and the plan. */
+  kantonsNormen?: ReadonlyArray<Pick<Kantonsnorm, 'eigenschaft' | 'datentyp' | 'wert' | 'bezeichnung'>>;
   /** Whether Untergeschosse count toward the Vollgeschosszahl (BZO says so). */
   untergeschossAngerechnet?: boolean;
   /** Absent when the pasted rule carried no `baurecht:grundstuecksflaeche`. */
@@ -235,26 +293,49 @@ interface Wert {
  *  ontology's registry: a new `ivhb:Pruefgroesse` fails to compile until it is
  *  wired here. */
 type Adapter =
-  | { art: 'skalar'; wert: (input: BaurechtGraphInput) => Wert | undefined }
+  | { art: 'skalar'; wert: (gebaeude: BaurechtGraphGebaeude, input: BaurechtGraphInput) => Wert | undefined }
   | { art: 'raeume' }
-  | { art: 'seite'; gruppe: 'haupt' | 'andere' };
+  | { art: 'seite'; gruppe: 'haupt' | 'andere' }
+  /** One value per storey of the Pruefgroesse's class (`storey.kniestockHoehe` of each Dachgeschoss). */
+  | { art: 'geschoss' };
+
+/** Counts of storeys of one kind, counted IN THE GRAPH like the Vollgeschosszahl. */
+const ZAEHLART: Partial<Record<PruefKey, GeschossartName>> = {
+  dachgeschossZahl: 'Dachgeschoss',
+  attikageschossZahl: 'Attikageschoss',
+};
+
+/** A count of storeys exists wherever the building has storeys; its value is counted in the graph. */
+const geschossZaehlung = (g: BaurechtGraphGebaeude): Wert | undefined => (g.geschosse ? { ist: 0 } : undefined);
 
 const ADAPTER: Record<PruefKey, Adapter> = {
-  vollgeschossZahl: { art: 'skalar', wert: (i) => i.vollgeschossZahl },
-  gesamtHoehe: { art: 'skalar', wert: (i) => i.gesamtHoehe },
-  fassadenHoehe: { art: 'skalar', wert: (i) => i.fassadenHoehe },
-  ausnuetzungsziffer: { art: 'skalar', wert: (i) => i.ausnuetzungsziffer },
-  baumassenziffer: { art: 'skalar', wert: (i) => i.baumassenziffer },
+  vollgeschossZahl: { art: 'skalar', wert: (g) => g.vollgeschossZahl },
+  dachgeschossZahl: { art: 'skalar', wert: geschossZaehlung },
+  attikageschossZahl: { art: 'skalar', wert: geschossZaehlung },
+  // Not a count of storeys but the anrechenbare area of the Untergeschosse in Normalgeschossflächen (§ 255 Abs. 3 PBG).
+  untergeschossZahl: { art: 'skalar', wert: (g) => (g.anrechenbareUntergeschosse !== undefined ? { ist: g.anrechenbareUntergeschosse } : undefined) },
+  kniestockHoehe: { art: 'geschoss' },
+  gesamtHoehe: { art: 'skalar', wert: (g) => g.gesamtHoehe },
+  fassadenHoehe: { art: 'skalar', wert: (g) => g.fassadenHoehe },
+  // Values of the parcel: the sum over all buildings, not a value of one building.
+  ausnuetzungsziffer: { art: 'skalar', wert: (_g, i) => i.ausnuetzungsziffer },
+  baumassenziffer: { art: 'skalar', wert: (_g, i) => i.baumassenziffer },
   lichteHoehe: { art: 'raeume' },
   grenzAbstandHauptwohnseite: { art: 'seite', gruppe: 'haupt' },
   grenzAbstandAndereSeite: { art: 'seite', gruppe: 'andere' },
 };
 
-/** Where the pure measurements sit in the input. */
-const MESSUNG: Record<MessKey, (input: BaurechtGraphInput) => number | undefined> = {
-  gebaeudeLaenge: (i) => i.gebaeudeLaengeBreite?.laenge,
-  gebaeudeBreite: (i) => i.gebaeudeLaengeBreite?.breite,
+/** Where the pure measurements sit in a building. */
+const MESSUNG: Record<MessKey, (gebaeude: BaurechtGraphGebaeude) => number | undefined> = {
+  gebaeudeLaenge: (g) => g.gebaeudeLaengeBreite?.laenge,
+  gebaeudeBreite: (g) => g.gebaeudeLaengeBreite?.breite,
 };
+
+/** The buildings of the input; the top-level fields describe one building when `gebaeude` is absent. */
+function gebaeudeDesInputs(input: BaurechtGraphInput): BaurechtGraphGebaeude[] {
+  if (input.gebaeude && input.gebaeude.length > 0) return input.gebaeude;
+  return [{ ...input, id: '', name: '' }];
+}
 
 /** One step of the chain that explains a verdict: the relation followed and the thing reached. */
 export interface BegruendungSchritt {
@@ -279,9 +360,30 @@ export interface Begruendung {
   normen: string[];
   /** The limit came from the land-use plan standing in for the bot. */
   ersatz: boolean;
+  /** The value lies within its measurement uncertainty of the limit: the verdict cannot be decided (a hint; `verletzt` stays the rule's verdict). */
+  knapp: boolean;
+  /** Measurement uncertainty of the value in `einheit` (`ivhb:messunsicherheit`), when it has one. */
+  unsicherheit?: number;
+}
+
+/** The verdict for one building of the graph (several can stand on a parcel). */
+export interface GebaeudeUrteil {
+  /** Id the building had in the input (`BaurechtGraphGebaeude.id`); empty for the single fixed node. */
+  id: string;
+  geschosszahlConforming: boolean;
+  gebaeudehoeheConforming?: boolean;
+  fassadenhoeheConforming?: boolean;
+  /** Over all sides of this building; `undefined` without sides. */
+  grenzabstandConforming?: boolean;
+  /** Verdict of every quantity of the building or its storeys (`undefined`: not evaluated), e.g. Dachgeschosse, Kniestockhöhe. */
+  grenzen: Partial<Record<PruefKey, boolean | undefined>>;
 }
 
 export interface BaurechtComplianceResult {
+  /** One verdict per building. The flags below are the conjunction over all buildings. */
+  gebaeude: GebaeudeUrteil[];
+  /** Verdict per quantity over all buildings (`undefined`: not evaluated). */
+  grenzen: Partial<Record<PruefKey, boolean | undefined>>;
   geschosszahlConforming: boolean;
   /** `undefined` when no `soll` was given (measured, not evaluated). */
   ausnuetzungConforming?: boolean;
@@ -372,16 +474,37 @@ function addShape(shapes: DatasetCore, def: Pruefgroesse, soll: number) {
 }
 
 /** Counts the Vollgeschosse IN THE GRAPH: the storey nodes whose Geschossart
- *  counts toward the Vollgeschosszahl (ontology rule `ivhb:zaehltZurVollgeschosszahl`). */
-export function zaehleVollgeschosseImGraph(data: DatasetCore, untergeschossAngerechnet: boolean): number {
+ *  counts toward the Vollgeschosszahl (ontology rule `ivhb:zaehltZurVollgeschosszahl`).
+ *  With `gebaeude`, only the storeys of that building (`bot:hasStorey`) are counted. */
+export function zaehleVollgeschosseImGraph(data: DatasetCore, untergeschossAngerechnet: boolean, gebaeude?: NamedNode): number {
   const arten = new Map(GESCHOSSARTEN.map((a) => [`http://example.org/ivhb#${a.iri}`, a.iri as GeschossartName]));
+  const eigene = new Set<string>();
+  if (gebaeude) {
+    for (const quad of data) {
+      if (quad.subject.equals(gebaeude) && quad.predicate.equals(bot.hasStorey)) eigene.add(quad.object.value);
+    }
+  }
   const found: GeschossartName[] = [];
   for (const quad of data) {
     if (quad.predicate.value !== RDF_TYPE.value) continue;
+    if (gebaeude && !eigene.has(quad.subject.value)) continue;
     const art = arten.get(quad.object.value);
     if (art) found.push(art);
   }
   return zaehleVollgeschosse(found, untergeschossAngerechnet);
+}
+
+/** Counts the storey nodes of ONE kind (Dach-, Attika-, Untergeschoss) of a building in the graph. */
+function zaehleGeschosseDerArt(data: DatasetCore, art: GeschossartName, gebaeude: NamedNode): number {
+  const eigene = new Set<string>();
+  for (const quad of data) {
+    if (quad.subject.equals(gebaeude) && quad.predicate.equals(bot.hasStorey)) eigene.add(quad.object.value);
+  }
+  let n = 0;
+  for (const quad of data) {
+    if (quad.predicate.equals(RDF_TYPE) && quad.object.equals(ivhb(art)) && eigene.has(quad.subject.value)) n++;
+  }
+  return n;
 }
 
 /** Builds the Ist-graph (`data`) and Soll-graph (`shapes`, the SHACL
@@ -391,99 +514,148 @@ export function zaehleVollgeschosseImGraph(data: DatasetCore, untergeschossAnger
 export function buildGraphs(input: BaurechtGraphInput): { data: DatasetCore; shapes: DatasetCore } {
   const data = rdf.dataset();
   const shapes = rdf.dataset();
+  const xsdBoolean = term('http://www.w3.org/2001/XMLSchema#boolean');
 
-  data.add(rdf.quad(GEBAEUDE, RDF_TYPE, ivhb.Gebaeude));
-  // The building stands on the parcel: the relation the limits travel along.
+  const gebaeudeListe = gebaeudeDesInputs(input);
+  const mehrere = gebaeudeListe.length > 1;
+  // One shape per Pruefgroesse, however many buildings carry the value: the shape targets the class.
+  const shapeFuer = new Set<PruefKey>();
+  // The parcel values (AZ, BMZ) are written once, for the parcel the first building stands on.
+  let parzellenwerteGeschrieben = false;
+
   data.add(rdf.quad(GRUNDSTUECK, RDF_TYPE, ivhb.Grundstueck));
-  // Which parcel the building stands on: the target parcel, unless the footprint lies on a neighbor.
-  const stehtAufNachbar = input.grenzabstand?.stehtAufNachbar;
-  const stehtAufParzelle = stehtAufNachbar !== undefined ? ex(`Parzelle_${stehtAufNachbar}`) : GRUNDSTUECK;
-  data.add(rdf.quad(GEBAEUDE, ivhb.stehtAuf, stehtAufParzelle));
-  if (stehtAufNachbar !== undefined) data.add(rdf.quad(stehtAufParzelle, RDF_TYPE, ivhb.Grundstueck));
-  if (input.grenzabstand?.innerhalb !== undefined) {
-    data.add(rdf.quad(GEBAEUDE, ivhb.innerhalbParzelle, rdf.literal(String(input.grenzabstand.innerhalb), term('http://www.w3.org/2001/XMLSchema#boolean'))));
-  }
 
-  // Storeys: one node each, typed with its IVHB Geschossart, linked to the
-  // building and to the IFC element it comes from. The Vollgeschosszahl is
-  // then counted in this graph.
-  for (const storey of input.geschosse ?? []) {
-    const node = storeyUri(storey.guid);
-    data.add(rdf.quad(node, RDF_TYPE, ivhb(storey.art)));
-    data.add(rdf.quad(node, RDFS_LABEL, rdf.literal(storey.name)));
-    data.add(rdf.quad(GEBAEUDE, bot.hasStorey, node));
-    data.add(rdf.quad(node, PROV_DERIVED_FROM, ifcElement(storey.guid)));
-    if (storey.bodenUeberTerrainM !== undefined) {
-      data.add(rdf.quad(node, ivhb.bodenUeberTerrain, rdf.literal(storey.bodenUeberTerrainM.toFixed(2), term('http://www.w3.org/2001/XMLSchema#decimal'))));
+  for (const g of gebaeudeListe) {
+    const knoten = gebaeudeUri(g.id, mehrere);
+    const gebaeudeKennung = mehrere ? g.id : undefined;
+    data.add(rdf.quad(knoten, RDF_TYPE, ivhb.Gebaeude));
+    if (mehrere && g.name) data.add(rdf.quad(knoten, RDFS_LABEL, rdf.literal(g.name)));
+    if (mehrere) data.add(rdf.quad(knoten, PROV_DERIVED_FROM, ifcElement(g.id)));
+
+    // The building stands on the parcel: the relation the limits travel along.
+    // Which parcel: the target parcel, unless the footprint lies on a neighbor.
+    const stehtAufNachbar = g.grenzabstand?.stehtAufNachbar;
+    const stehtAufParzelle = stehtAufNachbar !== undefined ? ex(`Parzelle_${stehtAufNachbar}`) : GRUNDSTUECK;
+    data.add(rdf.quad(knoten, ivhb.stehtAuf, stehtAufParzelle));
+    if (stehtAufNachbar !== undefined) data.add(rdf.quad(stehtAufParzelle, RDF_TYPE, ivhb.Grundstueck));
+    if (g.grenzabstand?.innerhalb !== undefined) {
+      data.add(rdf.quad(knoten, ivhb.innerhalbParzelle, rdf.literal(String(g.grenzabstand.innerhalb), xsdBoolean)));
     }
-    if (storey.einstufungGrund) data.add(rdf.quad(node, ivhb.einstufungGrund, rdf.literal(storey.einstufungGrund)));
-  }
-  const gezaehlt = input.geschosse ? zaehleVollgeschosseImGraph(data, input.untergeschossAngerechnet ?? false) : undefined;
 
-  for (const key of PRUEF_KEYS) {
-    const def: Pruefgroesse = PRUEFGROESSEN[key];
-    const adapter = ADAPTER[key];
+    // Storeys: one node each, typed with its IVHB Geschossart, linked to the
+    // building and to the IFC element it comes from. The Vollgeschosszahl is
+    // then counted in this graph.
+    for (const storey of g.geschosse ?? []) {
+      const node = storeyUri(storey.guid);
+      data.add(rdf.quad(node, RDF_TYPE, ivhb(storey.art)));
+      data.add(rdf.quad(node, RDFS_LABEL, rdf.literal(storey.name)));
+      data.add(rdf.quad(knoten, bot.hasStorey, node));
+      data.add(rdf.quad(node, ivhb.geschossVon, knoten));
+      data.add(rdf.quad(node, PROV_DERIVED_FROM, ifcElement(storey.guid)));
+      if (storey.bodenUeberTerrainM !== undefined) {
+        data.add(rdf.quad(node, ivhb.bodenUeberTerrain, rdf.literal(storey.bodenUeberTerrainM.toFixed(2), term('http://www.w3.org/2001/XMLSchema#decimal'))));
+      }
+      if (storey.einstufungGrund) data.add(rdf.quad(node, ivhb.einstufungGrund, rdf.literal(storey.einstufungGrund)));
+    }
+    const gezaehlt = g.geschosse ? zaehleVollgeschosseImGraph(data, input.untergeschossAngerechnet ?? false, knoten) : undefined;
 
-    if (adapter.art === 'skalar') {
-      const wert = adapter.wert(input);
-      if (!wert) continue;
-      // Values of the plot (AZ, BMZ) belong to the parcel the building actually stands on.
-      const node = def.knotenArt === 'gebaeude' ? GEBAEUDE : stehtAufParzelle;
-      if (def.knotenArt !== 'gebaeude') data.add(rdf.quad(node, RDF_TYPE, term(def.zielklasse)));
-      addWert(data, node, def, key === 'vollgeschossZahl' && gezaehlt !== undefined ? gezaehlt : wert.ist);
-      if (wert.soll !== undefined) addShape(shapes, def, wert.soll);
-    } else if (adapter.art === 'raeume') {
-      for (const raum of input.raeume) {
-        const uri = roomUri(raum.guid);
-        data.add(rdf.quad(uri, RDF_TYPE, term(def.zielklasse)));
-        data.add(rdf.quad(uri, ivhb.raumName, rdf.literal(raum.name)));
-        // The room belongs to its storey (bot:hasSpace) — only when that storey is a node of the graph.
-        if (raum.geschossGuid !== undefined && input.geschosse?.some((g) => g.guid === raum.geschossGuid)) {
-          data.add(rdf.quad(storeyUri(raum.geschossGuid), bot.hasSpace, uri));
+    for (const key of PRUEF_KEYS) {
+      const def: Pruefgroesse = PRUEFGROESSEN[key];
+      const adapter = ADAPTER[key];
+
+      if (adapter.art === 'skalar') {
+        const wert = adapter.wert(g, input);
+        if (!wert) continue;
+        const amGebaeude = def.knotenArt === 'gebaeude';
+        if (!amGebaeude && parzellenwerteGeschrieben) continue;
+        // Values of the plot (AZ, BMZ) belong to the parcel the building actually stands on.
+        const node = amGebaeude ? knoten : stehtAufParzelle;
+        if (!amGebaeude) data.add(rdf.quad(node, RDF_TYPE, term(def.zielklasse)));
+        const zaehlart = ZAEHLART[key];
+        if (zaehlart) {
+          // Counted in the graph; a building without such storeys carries no count.
+          const n = zaehleGeschosseDerArt(data, zaehlart, knoten);
+          if (n === 0) continue;
+          addWert(data, node, def, n);
+          continue;
         }
-        addWert(data, uri, def, raum.heightMeters);
+        addWert(data, node, def, key === 'vollgeschossZahl' && gezaehlt !== undefined ? gezaehlt : wert.ist);
+        if (wert.soll !== undefined && !shapeFuer.has(key)) {
+          shapeFuer.add(key);
+          addShape(shapes, def, wert.soll);
+        }
+      } else if (adapter.art === 'geschoss') {
+        // One value per storey of the class (the Kniestockhöhe of each Dachgeschoss); the storey is the node.
+        for (const storey of g.geschosse ?? []) {
+          if (storey.kniestockHoehe === undefined || storey.art !== 'Dachgeschoss') continue;
+          addWert(data, storeyUri(storey.guid), def, storey.kniestockHoehe);
+        }
+      } else if (adapter.art === 'raeume') {
+        for (const raum of g.raeume) {
+          const uri = roomUri(raum.guid);
+          data.add(rdf.quad(uri, RDF_TYPE, term(def.zielklasse)));
+          data.add(rdf.quad(uri, ivhb.raumName, rdf.literal(raum.name)));
+          // The room belongs to its storey (bot:hasSpace) — only when that storey is a node of the graph.
+          if (raum.geschossGuid !== undefined && g.geschosse?.some((s) => s.guid === raum.geschossGuid)) {
+            data.add(rdf.quad(storeyUri(raum.geschossGuid), bot.hasSpace, uri));
+          }
+          addWert(data, uri, def, raum.heightMeters);
+        }
+        if (g.raeume.length > 0 && def.festerSollwert !== undefined && !shapeFuer.has(key)) {
+          shapeFuer.add(key);
+          addShape(shapes, def, def.festerSollwert);
+        }
+      } else if (g.grenzabstand) {
+        // No neighbor clears grossSoll at all: everyone stays classified as a
+        // Hauptwohnseite CANDIDATE, checked against grossSoll — the bar none of
+        // them reached — so the graph correctly shows every one of them failing,
+        // instead of misrepresenting them as passing the (lower) kleinSoll bar.
+        const { hauptwohnseite, andereSeiten, grossSoll, kleinSoll } = g.grenzabstand;
+        const hauptGroup = hauptwohnseite ? [hauptwohnseite] : andereSeiten;
+        const andereGroup = hauptwohnseite ? andereSeiten : [];
+        const group = adapter.gruppe === 'haupt' ? hauptGroup : andereGroup;
+        for (const nb of group) {
+          const uri = neighborUri(seitenSchluessel(nb.neighborId, gebaeudeKennung));
+          data.add(rdf.quad(uri, RDF_TYPE, term(def.zielklasse)));
+          // A side belongs to the building and borders a neighbor parcel.
+          data.add(rdf.quad(knoten, ivhb.hatSeite, uri));
+          data.add(rdf.quad(uri, ivhb.seiteVon, knoten));
+          const parzelle = ex(`Parzelle_${nb.neighborId}`);
+          data.add(rdf.quad(uri, ivhb.grenztAn, parzelle));
+          data.add(rdf.quad(parzelle, RDF_TYPE, ivhb.Grundstueck));
+          addWert(data, uri, def, nb.distance);
+        }
+        if (group.length > 0 && !shapeFuer.has(key)) {
+          shapeFuer.add(key);
+          addShape(shapes, def, adapter.gruppe === 'haupt' ? grossSoll : kleinSoll);
+        }
       }
-      if (input.raeume.length > 0 && def.festerSollwert !== undefined) addShape(shapes, def, def.festerSollwert);
-    } else if (input.grenzabstand) {
-      // No neighbor clears grossSoll at all: everyone stays classified as a
-      // Hauptwohnseite CANDIDATE, checked against grossSoll — the bar none of
-      // them reached — so the graph correctly shows every one of them failing,
-      // instead of misrepresenting them as passing the (lower) kleinSoll bar.
-      const { hauptwohnseite, andereSeiten, grossSoll, kleinSoll } = input.grenzabstand;
-      const hauptGroup = hauptwohnseite ? [hauptwohnseite] : andereSeiten;
-      const andereGroup = hauptwohnseite ? andereSeiten : [];
-      const group = adapter.gruppe === 'haupt' ? hauptGroup : andereGroup;
-      for (const nb of group) {
-        const uri = neighborUri(nb.neighborId);
-        data.add(rdf.quad(uri, RDF_TYPE, term(def.zielklasse)));
-        // A side belongs to the building and borders a neighbor parcel.
-        data.add(rdf.quad(GEBAEUDE, ivhb.hatSeite, uri));
-        data.add(rdf.quad(uri, ivhb.seiteVon, GEBAEUDE));
-        const parzelle = ex(`Parzelle_${nb.neighborId}`);
-        data.add(rdf.quad(uri, ivhb.grenztAn, parzelle));
-        data.add(rdf.quad(parzelle, RDF_TYPE, ivhb.Grundstueck));
-        addWert(data, uri, def, nb.distance);
-      }
-      if (group.length > 0) addShape(shapes, def, adapter.gruppe === 'haupt' ? grossSoll : kleinSoll);
     }
-  }
+    parzellenwerteGeschrieben = true;
 
-  // The terrain the heights were measured against: source, resolution, range.
-  if (input.terrain) {
-    const t = input.terrain;
-    const node = ex('MassgebendesTerrain');
-    data.add(rdf.quad(GEBAEUDE, ivhb.bezugsterrain, node));
-    for (const storey of input.geschosse ?? []) {
-      if (storey.bodenUeberTerrainM !== undefined) data.add(rdf.quad(storeyUri(storey.guid), ivhb.bezugsterrain, node));
+    // The terrain the heights were measured against: source, resolution, range.
+    if (g.terrain) {
+      const t = g.terrain;
+      const node = mehrere ? ex(`MassgebendesTerrain_${g.id}`) : ex('MassgebendesTerrain');
+      data.add(rdf.quad(knoten, ivhb.bezugsterrain, node));
+      for (const storey of g.geschosse ?? []) {
+        if (storey.bodenUeberTerrainM !== undefined) data.add(rdf.quad(storeyUri(storey.guid), ivhb.bezugsterrain, node));
+      }
+      data.add(rdf.quad(node, RDF_TYPE, ivhb.MassgebendesTerrain));
+      data.add(rdf.quad(node, ivhb.terrainQuelle, rdf.literal(t.quelle)));
+      data.add(rdf.quad(node, ivhb.terrainAbtastpunkte, rdf.literal(String(t.punkte), rdf.namedNode('http://www.w3.org/2001/XMLSchema#integer'))));
+      const dec = rdf.namedNode('http://www.w3.org/2001/XMLSchema#decimal');
+      data.add(rdf.quad(node, ivhb.terrainHoeheMin, rdf.literal(t.hoeheMin.toFixed(2), dec)));
+      data.add(rdf.quad(node, ivhb.terrainHoeheMax, rdf.literal(t.hoeheMax.toFixed(2), dec)));
+      if (t.rasterweiteM !== undefined) data.add(rdf.quad(node, ivhb.terrainRasterweite, rdf.literal(t.rasterweiteM.toFixed(2), dec)));
+      if (t.modellNullUeberTerrainM !== undefined) data.add(rdf.quad(node, ivhb.modellnullUeberTerrain, rdf.literal(t.modellNullUeberTerrainM.toFixed(2), dec)));
     }
-    data.add(rdf.quad(node, RDF_TYPE, ivhb.MassgebendesTerrain));
-    data.add(rdf.quad(node, ivhb.terrainQuelle, rdf.literal(t.quelle)));
-    data.add(rdf.quad(node, ivhb.terrainAbtastpunkte, rdf.literal(String(t.punkte), rdf.namedNode('http://www.w3.org/2001/XMLSchema#integer'))));
-    const dec = rdf.namedNode('http://www.w3.org/2001/XMLSchema#decimal');
-    data.add(rdf.quad(node, ivhb.terrainHoeheMin, rdf.literal(t.hoeheMin.toFixed(2), dec)));
-    data.add(rdf.quad(node, ivhb.terrainHoeheMax, rdf.literal(t.hoeheMax.toFixed(2), dec)));
-    if (t.rasterweiteM !== undefined) data.add(rdf.quad(node, ivhb.terrainRasterweite, rdf.literal(t.rasterweiteM.toFixed(2), dec)));
-    if (t.modellNullUeberTerrainM !== undefined) data.add(rdf.quad(node, ivhb.modellnullUeberTerrain, rdf.literal(t.modellNullUeberTerrainM.toFixed(2), dec)));
+
+    // Pure measurements (no limit): Gebäudelänge/-breite.
+    for (const key of Object.keys(MESSGROESSEN) as MessKey[]) {
+      const value = MESSUNG[key](g);
+      if (value !== undefined) addWert(data, knoten, MESSGROESSEN[key], value);
+    }
   }
 
   // GIS facts: the zones the parcel lies in (with share and the limits the plan
@@ -515,13 +687,28 @@ export function buildGraphs(input: BaurechtGraphInput): { data: DatasetCore; sha
       if (z.fassadenHoeheTraufseitig !== undefined) {
         data.add(rdf.quad(node, ivhb.zonenFassadenhoeheTraufseitigMax, rdf.literal(z.fassadenHoeheTraufseitig.toFixed(2), dec)));
       }
+      if (z.dachgeschosse !== undefined) data.add(rdf.quad(node, ivhb.zonenDachgeschosseMax, rdf.literal(String(z.dachgeschosse), int)));
+      if (z.attikageschosse !== undefined) data.add(rdf.quad(node, ivhb.zonenAttikageschosseMax, rdf.literal(String(z.attikageschosse), int)));
+      if (z.untergeschosse !== undefined) data.add(rdf.quad(node, ivhb.zonenUntergeschosseMax, rdf.literal(z.untergeschosse.toFixed(2), dec)));
     });
   }
 
-  // Pure measurements (no limit): Gebäudelänge/-breite.
-  for (const key of Object.keys(MESSGROESSEN) as MessKey[]) {
-    const value = MESSUNG[key](input);
-    if (value !== undefined) addWert(data, GEBAEUDE, MESSGROESSEN[key], value);
+  // Cantonal norms: limits the law fixes for all zones. One zone node of their own carries them, so the
+  // explanation can say «kantonales Recht» and name the article; they apply after the bot and the plan.
+  if (input.kantonsNormen && input.kantonsNormen.length > 0) {
+    data.add(rdf.quad(GRUNDSTUECK, RDF_TYPE, ivhb.Grundstueck));
+    data.add(rdf.quad(GRUNDSTUECK, ivhb.kantonRecht, ZONE_KANTON));
+    data.add(rdf.quad(ZONE_KANTON, RDF_TYPE, ivhb.Bauzone));
+    data.add(rdf.quad(ZONE_KANTON, ivhb.zonenBezeichnung, rdf.literal('Kantonales Recht')));
+    data.add(rdf.quad(ZONE_KANTON, ivhb.zonenQuelle, rdf.literal(KANTONSRECHT_QUELLE)));
+    input.kantonsNormen.forEach((norm, i) => {
+      const lexical = norm.datentyp.endsWith('#integer') ? String(norm.wert) : norm.wert.toFixed(2);
+      data.add(rdf.quad(ZONE_KANTON, term(norm.eigenschaft), rdf.literal(lexical, term(norm.datentyp))));
+      const normNode = ex(`Norm_Kanton_${i + 1}`);
+      data.add(rdf.quad(ZONE_KANTON, ivhb.begruendetDurch, normNode));
+      data.add(rdf.quad(normNode, RDF_TYPE, ivhb.Kantonsnorm));
+      data.add(rdf.quad(normNode, ivhb.normBezeichnung, rdf.literal(norm.bezeichnung)));
+    });
   }
 
   return { data, shapes };
@@ -532,6 +719,9 @@ export function buildGraphs(input: BaurechtGraphInput): { data: DatasetCore; sha
 /** The zone of the Baurechtsbot: the law as a thing of the graph, carrying its limits. */
 const BOT_ZONE = ex('Zone_Bot');
 const NUTZUNGSPLAN_QUELLE = 'Nutzungsplanung (GIS-ZH)';
+/** The zone node that carries the cantonal norms (`ivhb:kantonRecht`). */
+const ZONE_KANTON = ex('Zone_Kanton');
+const KANTONSRECHT_QUELLE = 'Kantonales Recht (PBG)';
 
 /** Properties that only exist as derived limits; hidden in the graph view. */
 const DERIVED_PROPERTIES: ReadonlySet<string> = new Set([
@@ -552,10 +742,20 @@ export function pruefRegeln(): DatasetCore {
   return pruefRegelnCache;
 }
 
-/** The parcel node the building stands on (target parcel unless the footprint lies on a neighbor). */
-function grundstueckKnoten(facts: DatasetCore): NamedNode {
+/** Every building node of the graph, in order of appearance (the fixed node when there is only one). */
+function gebaeudeKnoten(facts: DatasetCore): NamedNode[] {
+  const out: NamedNode[] = [];
   for (const quad of facts) {
-    if (quad.subject.equals(GEBAEUDE) && quad.predicate.equals(ivhb.stehtAuf)) return quad.object as NamedNode;
+    if (quad.predicate.equals(RDF_TYPE) && quad.object.equals(ivhb.Gebaeude)) out.push(quad.subject as NamedNode);
+  }
+  return out.length > 0 ? out : [GEBAEUDE];
+}
+
+/** The parcel node the (first) building stands on (target parcel unless the footprint lies on a neighbor). */
+function grundstueckKnoten(facts: DatasetCore): NamedNode {
+  const erstes = gebaeudeKnoten(facts)[0];
+  for (const quad of facts) {
+    if (quad.subject.equals(erstes) && quad.predicate.equals(ivhb.stehtAuf)) return quad.object as NamedNode;
   }
   return GRUNDSTUECK;
 }
@@ -625,6 +825,10 @@ function addCrossCheckFacts(facts: DatasetCore, shapes: DatasetCore): void {
     }
   }
   if (main) facts.add(rdf.quad(GRUNDSTUECK, ivhb.planZone, main as NamedNode));
+  // The zone of the bot lies under the cantonal law of the same parcel: its limits can be compared with the norms.
+  if (hasTriple(facts, GRUNDSTUECK, ivhb.massgebendeZone) && hasTriple(facts, GRUNDSTUECK, ivhb.kantonRecht)) {
+    facts.add(rdf.quad(BOT_ZONE, ivhb.giltKantonRecht, ZONE_KANTON));
+  }
   if (main && hasTriple(facts, GRUNDSTUECK, ivhb.massgebendeZone)) {
     const plan = { code: firstValue(facts, main, ivhb.zonenCode) ?? '', bezeichnung: firstValue(facts, main, ivhb.zonenBezeichnung) ?? '' };
     if (zoneMatchesText(plan, aux.zone ?? '')) facts.add(rdf.quad(BOT_ZONE, ivhb.entsprichtZone, main as NamedNode));
@@ -753,7 +957,15 @@ export function geltenderGrenzwert(facts: DatasetCore, key: PruefKey): number | 
   const def: Pruefgroesse = PRUEFGROESSEN[key];
   const geltende = geltendeEigenschaft(def);
   if (!geltende) return undefined;
-  const node = def.knotenArt === 'gebaeude' ? GEBAEUDE : grundstueckKnoten(facts);
+  // The limit is the same for every building on the parcel; the first one stands for them.
+  // A value per storey: the first storey of the class that carries the limit.
+  const node =
+    def.knotenArt === 'geschoss'
+      ? [...facts].find((q) => q.predicate.equals(term(geltende)) && hasType(facts, q.subject, def.zielklasse))?.subject
+      : def.knotenArt === 'gebaeude'
+        ? gebaeudeKnoten(facts)[0]
+        : grundstueckKnoten(facts);
+  if (!node) return undefined;
   const v = Number(firstValue(facts, node, term(geltende)));
   return Number.isFinite(v) ? v : undefined;
 }
@@ -770,6 +982,9 @@ function dingLabel(facts: DatasetCore, node: Term): string {
     return name;
   }
   const specific = types.find((t) => t.startsWith('http://example.org/ivhb#'));
+  // Several buildings: name the one the chain starts at.
+  const name = types.includes(ivhb.Gebaeude.value) ? firstValue(facts, node, RDFS_LABEL) : undefined;
+  if (specific && name) return `${labelOf(specific)} ${name}`;
   return specific ? labelOf(specific) : node.value.split('#').pop() ?? node.value;
 }
 
@@ -801,28 +1016,77 @@ function explainChain(
 function erklaere(
   facts: DatasetCore,
   verdict: Map<PruefKey, boolean | undefined>,
+  fehl: ReadonlySet<string>,
   raumConformance: Map<string, boolean>,
   grenzabstandDetails: Map<string, boolean>,
-  neighborIdByUri: Map<string, string>,
+  seitenByUri: Map<string, { schluessel: string; neighborId: string; gebaeudeId?: string }>,
 ): Begruendung[] {
   const index = indexFacts(facts);
   const out: Begruendung[] = [];
+  const mehrere = gebaeudeKnoten(facts).length > 1;
+  const nameOf = (node: Term): string => firstValue(facts, node, RDFS_LABEL) ?? '';
 
   for (const key of PRUEF_KEYS) {
     const def: Pruefgroesse = PRUEFGROESSEN[key];
     const adapter = ADAPTER[key];
     if (adapter.art !== 'skalar' || verdict.get(key) === undefined) continue;
     const geltende = geltendeEigenschaft(def);
-    const node = def.knotenArt === 'gebaeude' ? GEBAEUDE : grundstueckKnoten(facts);
-    const ist = Number(firstValue(facts, node, term(def.eigenschaft)));
-    const grenze = geltende ? Number(firstValue(facts, node, term(geltende))) : NaN;
-    const chain = geltende ? explainChain(facts, index, node, def.zielklasse, geltende) : undefined;
-    if (!Number.isFinite(ist) || !Number.isFinite(grenze) || !chain) continue;
-    out.push({ label: def.anzeigeLabel, einheit: def.einheit, ist, grenze, vergleich: def.vergleich, verletzt: verdict.get(key) === false, ...chain });
+    const amGebaeude = def.knotenArt === 'gebaeude';
+    // A value of the building is explained for every building; a value of the parcel once.
+    for (const node of amGebaeude ? gebaeudeKnoten(facts) : [grundstueckKnoten(facts)]) {
+      const ist = Number(firstValue(facts, node, term(def.eigenschaft)));
+      const grenze = geltende ? Number(firstValue(facts, node, term(geltende))) : NaN;
+      const chain = geltende ? explainChain(facts, index, node, def.zielklasse, geltende) : undefined;
+      if (!Number.isFinite(ist) || !Number.isFinite(grenze) || !chain) continue;
+      const name = amGebaeude && mehrere ? nameOf(node) : '';
+      out.push({
+        label: name ? `${def.anzeigeLabel} · ${name}` : def.anzeigeLabel,
+        einheit: def.einheit,
+        ist,
+        grenze,
+        vergleich: def.vergleich,
+        verletzt: amGebaeude ? fehl.has(`${node.value}|${def.eigenschaft}`) : verdict.get(key) === false,
+        knapp: istKnapp(def, ist, grenze),
+        unsicherheit: def.messunsicherheit,
+        ...chain,
+      });
+    }
+  }
+
+  // A value per storey (Kniestockhöhe): each Dachgeschoss, with the chain Geschoss -> Gebäude -> Grundstück -> Zone.
+  for (const key of PRUEF_KEYS) {
+    const def: Pruefgroesse = PRUEFGROESSEN[key];
+    if (ADAPTER[key].art !== 'geschoss' || verdict.get(key) === undefined) continue;
+    const geltende = geltendeEigenschaft(def);
+    if (!geltende) continue;
+    const knoten: Term[] = [];
+    for (const quad of facts) {
+      if (quad.predicate.equals(RDF_TYPE) && quad.object.value === def.zielklasse) knoten.push(quad.subject);
+    }
+    for (const node of knoten) {
+      const ist = Number(firstValue(facts, node, term(def.eigenschaft)));
+      const grenze = Number(firstValue(facts, node, term(geltende)));
+      const chain = explainChain(facts, index, node, def.zielklasse, geltende);
+      if (!Number.isFinite(ist) || !Number.isFinite(grenze) || !chain) continue;
+      const von = firstValue(facts, node, ivhb.geschossVon);
+      const gebaeudeName = mehrere && von ? nameOf(rdf.namedNode(von)) : '';
+      const geschossName = nameOf(node);
+      out.push({
+        label: `${def.anzeigeLabel}${geschossName ? ` · ${geschossName}` : ''}${gebaeudeName ? ` · ${gebaeudeName}` : ''}`,
+        einheit: def.einheit,
+        ist,
+        grenze,
+        vergleich: def.vergleich,
+        verletzt: fehl.has(`${node.value}|${def.eigenschaft}`),
+        knapp: istKnapp(def, ist, grenze),
+        unsicherheit: def.messunsicherheit,
+        ...chain,
+      });
+    }
   }
 
   // Each side: its distance against the limit that travelled seiteVon / stehtAuf / massgebendeZone.
-  for (const [uri, neighborId] of neighborIdByUri) {
+  for (const [uri, seite] of seitenByUri) {
     const node = rdf.namedNode(uri);
     const def = firstValue(facts, node, RDF_TYPE) === PRUEFGROESSEN.grenzAbstandHauptwohnseite.zielklasse
       ? PRUEFGROESSEN.grenzAbstandHauptwohnseite
@@ -831,13 +1095,17 @@ function erklaere(
     const grenze = Number(firstValue(facts, node, ivhb.geltendeGrenzabstandMin));
     const chain = explainChain(facts, index, node, def.zielklasse, ivhb.geltendeGrenzabstandMin.value);
     if (!Number.isFinite(ist) || !Number.isFinite(grenze) || !chain) continue;
+    const von = firstValue(facts, node, ivhb.seiteVon);
+    const name = mehrere && von ? nameOf(rdf.namedNode(von)) : '';
     out.push({
-      label: `${def.anzeigeLabel} · Parzelle ${neighborId}`,
+      label: `${def.anzeigeLabel} · Parzelle ${seite.neighborId}${name ? ` · ${name}` : ''}`,
       einheit: def.einheit,
       ist,
       grenze,
       vergleich: 'min',
-      verletzt: grenzabstandDetails.get(neighborId) === false,
+      verletzt: grenzabstandDetails.get(seite.schluessel) === false,
+      knapp: istKnapp(def, ist, grenze),
+      unsicherheit: def.messunsicherheit,
       ...chain,
     });
   }
@@ -864,6 +1132,7 @@ function erklaere(
         quelle: grenze === def.festerSollwert ? 'IVHB' : 'Soll-Graph',
         normen: [],
         ersatz: false,
+        knapp: false,
       });
     }
   }
@@ -900,48 +1169,66 @@ export async function validateAgainstShapes(data: DatasetCore, shapes: DatasetCo
     PRUEFGROESSEN.grenzAbstandAndereSeite.zielklasse,
   ]);
   const roomGuidByUri = new Map<string, string>();
-  const neighborIdByUri = new Map<string, string>();
+  const seitenByUri = new Map<string, { schluessel: string; neighborId: string; gebaeudeId?: string }>();
   for (const quad of facts) {
     if (quad.predicate.value !== RDF_TYPE.value) continue;
     const guid = guidFromRoomUri(quad.subject.value);
     if (guid !== null && quad.object.value === spaceClass) roomGuidByUri.set(quad.subject.value, guid);
-    const neighborId = neighborIdFromUri(quad.subject.value);
-    if (neighborId !== null && seitenKlassen.has(quad.object.value)) {
-      neighborIdByUri.set(quad.subject.value, neighborId);
-    }
+    const seite = seiteAusUri(quad.subject.value);
+    if (seite !== null && seitenKlassen.has(quad.object.value)) seitenByUri.set(quad.subject.value, seite);
   }
 
-  // One verdict per scalar Pruefgroesse (a single node carries the value).
+  // One verdict per scalar Pruefgroesse; a value of the building sits at every building.
   // `undefined` = nothing to evaluate (no value or no limit reached the node);
   // the Vollgeschosszahl is always reported (conforming unless a rule says no).
   const skalar = PRUEF_KEYS.filter((k) => ADAPTER[k].art === 'skalar');
   const parcelNode = grundstueckKnoten(facts);
-  const nodeOf = (def: Pruefgroesse) => (def.knotenArt === 'gebaeude' ? GEBAEUDE : parcelNode);
+  const gebaeudeNodes = gebaeudeKnoten(facts);
+  const mehrere = gebaeudeNodes.length > 1;
+  const nodesOf = (def: Pruefgroesse): NamedNode[] => (def.knotenArt === 'gebaeude' ? gebaeudeNodes : [parcelNode]);
   const verdict = new Map<PruefKey, boolean | undefined>();
   const keyByPath = new Map<string, PruefKey>();
+  const evaluiert = (key: PruefKey, node: NamedNode): boolean => {
+    const def: Pruefgroesse = PRUEFGROESSEN[key];
+    const geltende = geltendeEigenschaft(def);
+    return geltende !== undefined && hasTriple(facts, node, term(def.eigenschaft)) && hasTriple(facts, node, term(geltende));
+  };
   for (const key of skalar) {
     const def: Pruefgroesse = PRUEFGROESSEN[key];
     keyByPath.set(def.eigenschaft, key);
-    const geltende = geltendeEigenschaft(def);
-    const evaluated =
-      geltende !== undefined &&
-      hasTriple(facts, nodeOf(def), term(def.eigenschaft)) &&
-      hasTriple(facts, nodeOf(def), term(geltende));
+    const evaluated = nodesOf(def).some((node) => evaluiert(key, node));
     verdict.set(key, key === 'vollgeschossZahl' || evaluated ? true : undefined);
+  }
+  // A value per storey (Kniestockhöhe of each Dachgeschoss): the storeys of the class carry it.
+  const geschossKeys = PRUEF_KEYS.filter((k) => ADAPTER[k].art === 'geschoss');
+  const geschosseDerKlasse = (zielklasse: string): NamedNode[] => {
+    const out: NamedNode[] = [];
+    for (const quad of facts) {
+      if (quad.predicate.equals(RDF_TYPE) && quad.object.value === zielklasse) out.push(quad.subject as NamedNode);
+    }
+    return out;
+  };
+  for (const key of geschossKeys) {
+    const def: Pruefgroesse = PRUEFGROESSEN[key];
+    keyByPath.set(def.eigenschaft, key);
+    verdict.set(key, geschosseDerKlasse(def.zielklasse).some((node) => evaluiert(key, node)) ? true : undefined);
   }
   const raumConformance = new Map<string, boolean>();
   for (const guid of roomGuidByUri.values()) raumConformance.set(guid, true);
 
   let grenzabstandConforming: boolean | undefined = undefined;
-  for (const uri of neighborIdByUri.keys()) {
+  for (const uri of seitenByUri.keys()) {
     if (hasTriple(facts, rdf.namedNode(uri), ivhb.geltendeGrenzabstandMin)) grenzabstandConforming = true;
   }
   const grenzabstandDetails = new Map<string, boolean>();
-  for (const neighborId of neighborIdByUri.values()) grenzabstandDetails.set(neighborId, true);
+  for (const seite of seitenByUri.values()) grenzabstandDetails.set(seite.schluessel, true);
 
+  // Which node violated which property: the verdict per building is read from here.
+  const fehl = new Set<string>();
   for (const result of report.results) {
     const path = result.path?.value;
     const focusUri = result.focusNode?.value;
+    if (path !== undefined && focusUri !== undefined) fehl.add(`${focusUri}|${path}`);
     const key = path !== undefined ? keyByPath.get(path) : undefined;
     if (key !== undefined) verdict.set(key, false);
     else if (path === ivhb.geltendeLichteHoeheMin.value) {
@@ -949,10 +1236,41 @@ export async function validateAgainstShapes(data: DatasetCore, shapes: DatasetCo
       if (guid !== undefined) raumConformance.set(guid, false);
     } else if (path === ivhb.geltendeGrenzabstandMin.value) {
       grenzabstandConforming = false;
-      const neighborId = focusUri ? neighborIdByUri.get(focusUri) : undefined;
-      if (neighborId !== undefined) grenzabstandDetails.set(neighborId, false);
+      const seite = focusUri ? seitenByUri.get(focusUri) : undefined;
+      if (seite !== undefined) grenzabstandDetails.set(seite.schluessel, false);
     }
   }
+
+  // The verdict of each building on its own.
+  const urteile: GebaeudeUrteil[] = gebaeudeNodes.map((node) => {
+    const id = node.value.startsWith(`${MODEL_NS}Gebaeude_`) ? node.value.slice(`${MODEL_NS}Gebaeude_`.length) : '';
+    const urteil = (key: PruefKey): boolean | undefined =>
+      evaluiert(key, node) ? !fehl.has(`${node.value}|${PRUEFGROESSEN[key].eigenschaft}`) : undefined;
+    const seiten = [...seitenByUri.entries()].filter(([, s]) => (mehrere ? s.gebaeudeId === id : true));
+    const mitGrenze = seiten.filter(([uri]) => hasTriple(facts, rdf.namedNode(uri), ivhb.geltendeGrenzabstandMin));
+    // Every quantity of this building, and of its storeys (a value per storey).
+    const eigeneGeschosse = new Set<string>();
+    for (const quad of facts) {
+      if (quad.subject.equals(node) && quad.predicate.equals(bot.hasStorey)) eigeneGeschosse.add(quad.object.value);
+    }
+    const grenzen: GebaeudeUrteil['grenzen'] = {};
+    for (const key of skalar) {
+      if (PRUEFGROESSEN[key].knotenArt === 'gebaeude') grenzen[key] = urteil(key);
+    }
+    for (const key of geschossKeys) {
+      const def: Pruefgroesse = PRUEFGROESSEN[key];
+      const eigene = geschosseDerKlasse(def.zielklasse).filter((g) => eigeneGeschosse.has(g.value) && evaluiert(key, g));
+      grenzen[key] = eigene.length > 0 ? eigene.every((g) => !fehl.has(`${g.value}|${def.eigenschaft}`)) : undefined;
+    }
+    return {
+      id,
+      grenzen,
+      geschosszahlConforming: !fehl.has(`${node.value}|${PRUEFGROESSEN.vollgeschossZahl.eigenschaft}`),
+      gebaeudehoeheConforming: urteil('gesamtHoehe'),
+      fassadenhoeheConforming: urteil('fassadenHoehe'),
+      grenzabstandConforming: mitGrenze.length > 0 ? mitGrenze.every(([, s]) => grenzabstandDetails.get(s.schluessel) !== false) : undefined,
+    };
+  });
 
   // Color the checked *value* node for each property (not the shared
   // Gebaeude/Grundstueck subject node, which can carry two differently-
@@ -960,7 +1278,7 @@ export async function validateAgainstShapes(data: DatasetCore, shapes: DatasetCo
   // Gebäudehöhe fine) by matching on the predicate, not the literal value.
   const view = withoutDerived(facts);
   const dataGraphView = datasetToGraph(view);
-  const statusByPath: Array<[string, boolean | undefined]> = skalar.map((key) => [
+  const statusByPath: Array<[string, boolean | undefined]> = [...skalar, ...geschossKeys].map((key) => [
     PRUEFGROESSEN[key].eigenschaft,
     verdict.get(key),
   ]);
@@ -968,7 +1286,11 @@ export async function validateAgainstShapes(data: DatasetCore, shapes: DatasetCo
     const match = statusByPath.find(([path]) => edge.label === prefixedLabel(path));
     if (!match || match[1] === undefined) continue;
     const targetNode = dataGraphView.nodes.find((n) => n.id === edge.target);
-    if (targetNode) targetNode.status = match[1] ? 'ok' : 'violation';
+    // With several buildings each value is colored by the verdict of the node that carries it.
+    const verletzt = mehrere || geschossKeys.some((k) => PRUEFGROESSEN[k].eigenschaft === match[0])
+      ? fehl.has(`${edge.source}|${match[0]}`)
+      : match[1] === false;
+    if (targetNode) targetNode.status = verletzt ? 'violation' : 'ok';
   }
   // Each room, and each Grenzabstand neighbor, has only one checked property
   // (lichteHoehe / grenzAbstand), so — unlike Gebaeude/Grundstueck above —
@@ -976,11 +1298,13 @@ export async function validateAgainstShapes(data: DatasetCore, shapes: DatasetCo
   for (const node of dataGraphView.nodes) {
     const guid = roomGuidByUri.get(node.id);
     if (guid !== undefined) { node.status = raumConformance.get(guid) === false ? 'violation' : 'ok'; continue; }
-    const neighborId = neighborIdByUri.get(node.id);
-    if (neighborId !== undefined) node.status = grenzabstandDetails.get(neighborId) === false ? 'violation' : 'ok';
+    const seite = seitenByUri.get(node.id);
+    if (seite !== undefined) node.status = grenzabstandDetails.get(seite.schluessel) === false ? 'violation' : 'ok';
   }
 
   return {
+    gebaeude: urteile,
+    grenzen: Object.fromEntries([...skalar, ...geschossKeys].map((k) => [k, verdict.get(k)])) as BaurechtComplianceResult['grenzen'],
     geschosszahlConforming: verdict.get('vollgeschossZahl') ?? true,
     ausnuetzungConforming: verdict.get('ausnuetzungsziffer'),
     baumassenzifferConforming: verdict.get('baumassenziffer'),
@@ -994,7 +1318,7 @@ export async function validateAgainstShapes(data: DatasetCore, shapes: DatasetCo
     dataGraph: dataGraphView,
     shapeGraph: datasetToGraph(shapes),
     rechtGraph: datasetToGraph(rechtView(facts)),
-    begruendungen: erklaere(facts, verdict, raumConformance, grenzabstandDetails, neighborIdByUri),
+    begruendungen: erklaere(facts, verdict, fehl, raumConformance, grenzabstandDetails, seitenByUri),
     facts,
     data,
     shapes,

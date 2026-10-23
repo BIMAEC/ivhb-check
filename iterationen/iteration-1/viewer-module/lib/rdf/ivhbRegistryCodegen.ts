@@ -60,7 +60,7 @@ export function generateIvhbPruefgroessen(baseTtl: string, zhTtl: string, appTtl
     const ranges = objects(quads, eigenschaft, RDFS_RANGE);
     if (ranges.length !== 1) throw new Error(`${eigenschaft}: expected exactly one rdfs:range`);
     const knotenArt = one(quads, subject, 'knotenArt');
-    if (!['gebaeude', 'grundstueck', 'instanz'].includes(knotenArt)) throw new Error(`${key}: unknown knotenArt ${knotenArt}`);
+    if (!['gebaeude', 'grundstueck', 'instanz', 'geschoss'].includes(knotenArt)) throw new Error(`${key}: unknown knotenArt ${knotenArt}`);
     const lines = [
       `    key: ${str(key)},`,
       `    eigenschaft: ${str(eigenschaft)},`,
@@ -84,6 +84,9 @@ export function generateIvhbPruefgroessen(baseTtl: string, zhTtl: string, appTtl
       const fix = objects(quads, subject, NS + 'festerSollwert');
       if (fix.length > 1) throw new Error(`${key}: more than one festerSollwert`);
       if (fix.length === 1) lines.push(`    festerSollwert: ${Number(fix[0])},`);
+      const unsicher = objects(quads, subject, NS + 'messunsicherheit');
+      if (unsicher.length > 1) throw new Error(`${key}: more than one messunsicherheit`);
+      if (unsicher.length === 1) lines.push(`    messunsicherheit: ${Number(unsicher[0])},`);
     }
     const unit = (objects(quads, eigenschaft, SKOS_NOTATION)[0] ?? '').replace(/^\[|\]$/g, '');
     lines.push(`    einheit: ${str(unit)},`);
@@ -138,6 +141,15 @@ export function generateIvhbPruefgroessen(baseTtl: string, zhTtl: string, appTtl
   });
   if (ableitungen.length === 0) throw new Error('no ivhb:Ableitung found in the ontology');
 
+  // Cantonal norms: a limit the cantonal law fixes for all zones (ivhb:Kantonsnorm).
+  const kantonsnormen = subjectsOfType(quads, NS + 'Kantonsnorm').map((subject) => {
+    const eigenschaft = one(quads, subject, 'legtFest');
+    const ranges = objects(quads, eigenschaft, RDFS_RANGE);
+    if (ranges.length !== 1) throw new Error(`${eigenschaft}: expected exactly one rdfs:range`);
+    const nur = objects(quads, subject, NS + 'nurHarmonisierteBzo')[0] === 'true';
+    return `  { name: ${str(subject.slice(NS.length))}, kanton: ${str(one(quads, subject, 'kanton'))}, eigenschaft: ${str(eigenschaft)}, datentyp: ${str(ranges[0])}, wert: ${Number(one(quads, subject, 'festerWert'))}, bezeichnung: ${str(one(quads, subject, 'normBezeichnung'))}, nurHarmonisiert: ${nur} },`;
+  });
+
   const labelLines: string[] = [];
   const seenLabel = new Set<string>();
   for (const q of quads) {
@@ -149,7 +161,7 @@ export function generateIvhbPruefgroessen(baseTtl: string, zhTtl: string, appTtl
   labelLines.sort();
 
   return `${GENERATED_HEADER}
-import type { Ableitung, Geschossart, Messgroesse, Pruefgroesse } from './ivhbRegistry';
+import type { Ableitung, Geschossart, Kantonsnorm, Messgroesse, Pruefgroesse } from './ivhbRegistry';
 
 export const PRUEFGROESSEN = {
 ${pruef.map(([, e]) => e).join('\n')}
@@ -167,6 +179,11 @@ ${arten.join('\n')}
 export const ABLEITUNGEN = [
 ${ableitungen.join('\n')}
 ] as const satisfies readonly Ableitung[];
+
+/** Limits the cantonal law fixes for all zones (ivhb:Kantonsnorm); applied after the bot and the land-use plan. */
+export const KANTONSNORMEN = [
+${kantonsnormen.join('\n')}
+] as const satisfies readonly Kantonsnorm[];
 
 /** German labels of the ontology's classes and properties (rdfs:label), for explanations. */
 export const LABELS: Readonly<Record<string, string>> = {

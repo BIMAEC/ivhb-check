@@ -11,11 +11,28 @@
  * it, so `baurechtCompliance.ts` contains no list of quantities of its own.
  */
 
-import { ABLEITUNGEN, GESCHOSSARTEN, LABELS, MESSGROESSEN, PRUEFGROESSEN } from './ivhbPruefgroessen.generated';
+import { ABLEITUNGEN, GESCHOSSARTEN, KANTONSNORMEN, LABELS, MESSGROESSEN, PRUEFGROESSEN } from './ivhbPruefgroessen.generated';
 
-export { ABLEITUNGEN, GESCHOSSARTEN, LABELS, MESSGROESSEN, PRUEFGROESSEN };
+export { ABLEITUNGEN, GESCHOSSARTEN, KANTONSNORMEN, LABELS, MESSGROESSEN, PRUEFGROESSEN };
 
-export type KnotenArt = 'gebaeude' | 'grundstueck' | 'instanz';
+/** A limit the cantonal law fixes for all zones (`ivhb:Kantonsnorm`), e.g. the Kniestockhöhe of § 275 Abs. 2 PBG ZH. */
+export interface Kantonsnorm {
+  readonly name: string;
+  /** Canton abbreviation, e.g. `ZH`. */
+  readonly kanton: string;
+  /** IRI of the zone property whose limit the norm fixes (`ivhb:legtFest`). */
+  readonly eigenschaft: string;
+  /** IRI of the datatype, from the property's `rdfs:range`. */
+  readonly datentyp: string;
+  readonly wert: number;
+  /** The article, e.g. «§ 275 Abs. 2 PBG». */
+  readonly bezeichnung: string;
+  /** Valid only in municipalities with a harmonised BZO (the new law). */
+  readonly nurHarmonisiert: boolean;
+}
+
+/** `geschoss`: one value per storey of the class (e.g. the Kniestockhöhe of each Dachgeschoss). */
+export type KnotenArt = 'gebaeude' | 'grundstueck' | 'instanz' | 'geschoss';
 
 interface Groesse {
   /** Key in the input of the check (`ivhb:eingabeSchluessel`). */
@@ -43,6 +60,8 @@ export interface Pruefgroesse extends Groesse {
   readonly festerSollwert?: number;
   /** IRI of the zone property that carries the limit of this quantity (`ivhb:grenzwertEigenschaft`). */
   readonly grenzwertEigenschaft?: string;
+  /** Accuracy of the measured value in the unit of the quantity (`ivhb:messunsicherheit`); absent: exact. */
+  readonly messunsicherheit?: number;
 }
 
 export type Messgroesse = Groesse;
@@ -80,6 +99,15 @@ export type MessKey = keyof typeof MESSGROESSEN;
 export type GeschossartName = (typeof GESCHOSSARTEN)[number]['iri'];
 
 export const PRUEF_KEYS = Object.keys(PRUEFGROESSEN) as PruefKey[];
+
+/**
+ * Whether a measured value lies so close to its limit that the verdict cannot be decided: the distance is
+ * within the quantity's measurement uncertainty (`ivhb:messunsicherheit`). Quantities without one are exact.
+ */
+export function istKnapp(def: Pruefgroesse, ist: number, grenze: number): boolean {
+  const unsicherheit = def.messunsicherheit;
+  return unsicherheit !== undefined && Math.abs(ist - grenze) <= unsicherheit;
+}
 
 /** The message of a Pruefgroesse with the limit filled in. */
 export function meldungFuer(def: Pruefgroesse, soll: number): string {
