@@ -73,23 +73,17 @@ import {
 } from '@ifc-lite/bcf';
 import { getModelLengthUnitScale } from '@/lib/length-unit-scale';
 import { nextFrameOrTimeout } from '@/utils/frameWait';
-import { collectFootprintPoints2D, findHighestPoint } from '@/utils/viewportUtils';
-import { ATTIKA_BONUS_M, computeFacadeTops, FACADE_WALL_TYPES, type FacadeTop } from '@/lib/geo/fassadenhoehe';
-import { computeKniestockHoehe } from '@/lib/geo/kniestock';
+import { collectFootprintPoints2D } from '@/utils/viewportUtils';
+import { ATTIKA_BONUS_M, FACADE_WALL_TYPES } from '@/lib/geo/fassadenhoehe';
+import type { ProjectFn, TerrainFn } from '@/lib/geo/hoehe-ueber-terrain';
+import { isInSwitzerlandLv95, queryHeightsLv95 } from '@/lib/geo/swisstopo-height';
 import {
-  facadeSamplePoints,
-  fitTerrainPlane,
-  heightOverTerrain,
-  type ProjectFn,
-  type TerrainFn,
-} from '@/lib/geo/hoehe-ueber-terrain';
-import {
-  SWISSTOPO_GRID_M,
-  SWISSTOPO_SOURCE_LABEL,
-  isInSwitzerlandLv95,
-  queryHeightsLv95,
-} from '@/lib/geo/swisstopo-height';
-import { computeEnvelopeVolume, computeRoofColumns, type GroundFn } from '@/lib/geo/bauvolumen';
+  FOOTPRINT_EXCLUDE_TYPES,
+  klassiereGeschosse,
+  messeGeometrie,
+  meshHeightRange,
+  type TerrainFns,
+} from '@/lib/geo/gebaeudeMessung';
 import { convexHull, footprintOBB } from '@/lib/wall-rects-from-meshes';
 import { selectAnchorGeoref } from '@/lib/geo/useAnchorGeoreference';
 import { totalYupOffset } from '@/lib/geo/ifc-origin';
@@ -121,6 +115,7 @@ import {
   validateAgainstShapes,
   LICHTE_HOEHE_THRESHOLD_M,
   geltenderGrenzwert,
+  pruefumfang,
   seitenSchluessel,
   type BaurechtGraphTerrain,
 } from '@/lib/rdf/baurechtCompliance';
@@ -128,8 +123,9 @@ import { extractShapeThreshold } from '@/lib/rdf/shaclSerialize';
 import { checkSollPlausibilitaet, type SollFinding } from '@/lib/rdf/sollPlausibilitaet';
 import { fetchZonesForRing, type ParcelZones } from '@/lib/geo/nutzungsplanung';
 import { pruefeMitRegeln } from '@/lib/rdf/sollPlausibilitaet';
-import { klassiereGeschossMitGrund, stufeNachKniestock, zaehltZurVollgeschosszahl } from '@/lib/rdf/geschoss';
-import { istKnapp, KANTONSNORMEN, PRUEFGROESSEN } from '@/lib/rdf/ivhbRegistry';
+import { zaehltZurVollgeschosszahl } from '@/lib/rdf/geschoss';
+import { parseOhneGrenzwert } from '@/lib/rdf/ohneGrenzwert';
+import { istKnapp, KANTONSNORMEN, PRUEFGROESSEN, type PruefKey } from '@/lib/rdf/ivhbRegistry';
 import { istHarmonisiert } from '@/lib/geo/ivhbHarmonisierung';
 import { anrechnung, normalgeschossflaeche } from '@/lib/rdf/anrechnung';
 import type { DatasetCore } from '@rdfjs/types';
@@ -142,12 +138,13 @@ const GREEN_ARGB = 'FF00FF00';
 /** Same exclusion set `Viewport.tsx`'s `frameBuildingExtent` uses to frame the
  *  building shell — the terrain/site extent and IfcSpace never belong in a
  *  building footprint. */
-const FOOTPRINT_EXCLUDE_TYPES = new Set(['IfcSite', 'IfcSpace']);
 
 export interface BaurechtInput {
   adresse: string;
   zone?: string;
   rechtsgrundlage?: string;
+  /** The Baurechtsbot's short reasons for the limits it left out (`ivhb:ohneGrenzwert`); display only. */
+  ohneGrenzwert?: string;
   // Geschosszahl. `undefined` when no classic JSON-LD was pasted at all
   // (only a custom Soll-Graph) — `runBaurechtCheck` then defaults it to the
   // model's own actual storey count, so the separate (non-SHACL) excess-
@@ -499,38 +496,14 @@ async function resolveGebaeudehoeheIst(
   };
 }
 
-/** A terrain-aware measurement of Gesamthöhe, Fassadenhöhe and the terrain plane. */
-interface TerrainAware {
-  gesamtHoehe: number;
-  fassadenHoehe?: number;
-  /** Plane through the terrain under the building, render Y (for the Baumassenziffer). */
-  ground: GroundFn;
-  terrain: BaurechtGraphTerrain;
-}
-
-type TerrainAwareOutcome =
-  | { ok: true; value: TerrainAware }
-  /** hoehenbezug: the height datum of the model is not tied to the terrain (heights differ by tens of metres). */
-  | { ok: false; reason: 'kein-bezug' | 'keine-daten' | 'hoehenbezug' };
-
 /**
- * Heights against the terrain directly BELOW each part of the building (IVHB
- * Ziffer 5.1/5.2), not against one terrain height: the roof is sampled in a
- * coarse grid and each facade at both ends and in the middle, the terrain
- * height under every sample comes from swissALTI3D (geo.admin.ch). On a sloped
- * site this finds the downhill side, where the building is highest above its
- * terrain. Needs a georeferenced model inside Switzerland; otherwise the
- * caller falls back to a single-point terrain height.
+ * How a render-space point becomes an LV95 point with a height, and where terrain heights come
+ * from (swissALTI3D, or a height entered by the user). `null` when the loaded model(s) carry no
+ * usable georeference. The measurement itself is `messeGeometrie` (`lib/geo/gebaeudeMessung.ts`).
  */
-async function resolveTerrainAware(
-  state: ReturnType<typeof useViewerStore.getState>,
-  meshes: readonly MeshData[],
-  groundRenderY: number,
-  facades: readonly FacadeTop[],
-  manualTerrainHeight: number | undefined,
-): Promise<TerrainAwareOutcome> {
+function resolveTerrainFns(state: ReturnType<typeof useViewerStore.getState>, manualTerrainHeight: number | undefined): TerrainFns | null {
   const anchor = resolveAnchor(state);
-  if (!anchor) return { ok: false, reason: 'kein-bezug' };
+  if (!anchor) return null;
   const off = totalYupOffset(anchor.coordinateInfo);
   const originViewer = { x: -off.x, y: -off.y, z: -off.z };
   const { projectedCRS, lengthUnitScale } = anchor.eff;
@@ -545,39 +518,7 @@ async function resolveTerrainAware(
     manualTerrainHeight !== undefined
       ? async (pts) => pts.map(() => manualTerrainHeight)
       : async (pts) => (pts.every((q) => isInSwitzerlandLv95(q)) ? queryHeightsLv95(pts) : pts.map(() => null));
-
-  const roof = computeRoofColumns(meshes, FOOTPRINT_EXCLUDE_TYPES, groundRenderY);
-  if (!roof) return { ok: false, reason: 'keine-daten' };
-  const gesamt = await heightOverTerrain(roof.columns.map((c) => ({ x: c.x, y: c.topY, z: c.z })), project, terrain);
-  if (!gesamt) return { ok: false, reason: 'keine-daten' };
-
-  // Vertical datum check: the +-0.00 level of the model must lie near the terrain under it.
-  const mid = roof.columns[Math.floor(roof.columns.length / 2)];
-  const ground0 = await project({ x: mid.x, y: groundRenderY, z: mid.z });
-  const meanTerrain = gesamt.samples.reduce((sum, q) => sum + q.terrainH, 0) / gesamt.samples.length;
-  if (ground0 && Math.abs(meanTerrain - ground0.h) > 30) return { ok: false, reason: 'hoehenbezug' };
-
-  const flachFassaden = facades.filter((f) => !f.sloped).map((f) => ({ topY: f.topY, ends: f.ends }));
-  const fassade = flachFassaden.length > 0 ? await heightOverTerrain(facadeSamplePoints(flachFassaden), project, terrain) : null;
-
-  const alle = [...gesamt.samples, ...(fassade?.samples ?? [])];
-  return {
-    ok: true,
-    value: {
-      // A facade top is a point of the building too, so it bounds the Gesamthoehe from below.
-      gesamtHoehe: Math.max(gesamt.value, fassade?.value ?? Number.NEGATIVE_INFINITY),
-      fassadenHoehe: fassade?.value,
-      ground: fitTerrainPlane(gesamt.samples),
-      terrain: {
-        quelle: manualTerrainHeight !== undefined ? 'manuell eingegebene Geländehöhe' : SWISSTOPO_SOURCE_LABEL,
-        rasterweiteM: manualTerrainHeight !== undefined ? undefined : SWISSTOPO_GRID_M,
-        punkte: alle.length,
-        hoeheMin: Math.min(...alle.map((q) => q.terrainH)),
-        hoeheMax: Math.max(...alle.map((q) => q.terrainH)),
-        modellNullUeberTerrainM: ground0 ? ground0.h - meanTerrain : undefined,
-      },
-    },
-  };
+  return { project, terrain };
 }
 
 /** Whether the model marks a wall as external (`IsExternal` of its property sets); `undefined` when it says nothing. */
@@ -591,20 +532,6 @@ function isExternalWall(store: IfcDataStore, expressId: number): boolean | undef
     }
   }
   return undefined;
-}
-
-/** Vertical extent of the given meshes (render space, Y up), or `undefined` without geometry. */
-function meshHeightRange(meshes: readonly MeshData[]): number | undefined {
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (const mesh of meshes) {
-    for (let i = 1; i < mesh.positions.length; i += 3) {
-      const y = mesh.positions[i];
-      if (y < lo) lo = y;
-      if (y > hi) hi = y;
-    }
-  }
-  return hi >= lo ? hi - lo : undefined;
 }
 
 /** The convex hull of a footprint (render space) in LV95, or `null` without a usable georeference. */
@@ -1074,16 +1001,17 @@ export function useBaurechtCheck() {
           const id = b ? (firstStore?.entities.getGlobalId(b.expressId) ?? String(b.expressId)) : '';
           const name = b?.name ?? '';
           const footprintMeshes = b ? allMeshes.filter((m) => imGebaeude(b, firstModelId, m.expressId)) : allMeshes;
-          const facade = computeFacadeTops(footprintMeshes);
-          // Preferred: heights against the terrain below each part of the building
-          // (swissALTI3D); the single-point terrain height is the fallback.
-          const terrainAware = await resolveTerrainAware(
-            state,
+          const bboxHeight = mehrereGebaeude ? meshHeightRange(footprintMeshes) : wholeModelBboxHeight;
+          // Heights against the terrain below each part, Länge/Breite, Hüllvolumen: `lib/geo/gebaeudeMessung.ts`.
+          const geo = await messeGeometrie({
             footprintMeshes,
             groundRenderY,
-            facade.facades,
-            input.massgebendesTerrainHoehe,
-          );
+            fns: resolveTerrainFns(state, input.massgebendesTerrainHoehe),
+            manualTerrainHeight: input.massgebendesTerrainHoehe,
+            bboxHeight,
+            einzelpunkt: (highestPoint) => resolveGebaeudehoeheIst(state, highestPoint, bboxHeight, input.massgebendesTerrainHoehe),
+          });
+          const { facade, gebaeudehoeheIst, gebaeudehoeheApproximate, terrainInfo, fassadenhoeheIst, gebaeudeLaengeBreite, bauvolumen, footprintPoints } = geo;
 
           // ── Geschosszahl ────────────────────────────────────────────────
           const storeys = allStoreysImModell.filter((s) => b === null || s.modelId !== firstModelId || b.storeyIds.has(s.expressId));
@@ -1097,33 +1025,18 @@ export function useBaurechtCheck() {
           // the ontology's rule (`ivhb:zaehltZurVollgeschosszahl`; Untergeschosse only
           // when the BZO says so). A pragmatic PoC heuristic, stated as such in the
           // report rather than presented as authoritative.
-          const nullpunktUeberTerrain = terrainAware.ok ? terrainAware.value.terrain.modellNullUeberTerrainM : undefined;
-          const terrainVerwendbar = nullpunktUeberTerrain !== undefined && Math.abs(nullpunktUeberTerrain) <= 2.5;
-          const klassierteStoreys = storeys.map((s) => {
-            const boden = terrainVerwendbar ? nullpunktUeberTerrain + s.elevation : undefined;
-            const einstufung = klassiereGeschossMitGrund(s.name, s.elevation, boden);
-            // IVHB 6.3: a Dachgeschoss is one whose Kniestockhöhe stays within the permitted
-            // measure (named by the Baurechtsbot only). Measured on the eaves walls of the
-            // storey, the external ones where the model says which are; over the measure the
-            // storey counts as a Vollgeschoss.
-            let kniestockHoehe: number | undefined;
-            if (einstufung.art === 'Dachgeschoss' && s.modelId === firstModelId) {
+          const klassierteStoreys = klassiereGeschosse({
+            storeys,
+            nullpunktUeberTerrain: geo.terrainAware.ok ? geo.terrainAware.value.terrain.modellNullUeberTerrainM : undefined,
+            groundRenderY,
+            kniestockSoll,
+            waende: (s) => {
+              if (s.modelId !== firstModelId) return undefined;
               const ids = new Set(s.elementIds);
-              const walls = allMeshes.filter((m) => ids.has(m.expressId) && FACADE_WALL_TYPES.has(m.ifcType ?? ''));
-              const external = walls.filter((m) => firstStore !== undefined && isExternalWall(firstStore, m.expressId) === true);
-              kniestockHoehe = computeKniestockHoehe(external.length > 0 ? external : walls, groundRenderY + s.elevation);
-            }
-            const endgueltig = stufeNachKniestock(einstufung, kniestockHoehe, kniestockSoll);
-            const umgestuft = endgueltig.art !== einstufung.art;
-            return {
-              ...s,
-              art: endgueltig.art,
-              grund: endgueltig.grund,
-              bodenUeberTerrainM: boden,
-              // Only a storey that stays a Dachgeschoss carries the value (the rule targets Dachgeschosse).
-              kniestockHoehe: umgestuft ? undefined : kniestockHoehe,
-              umgestuftNachKniestock: umgestuft,
-            };
+              const alle = allMeshes.filter((m) => ids.has(m.expressId) && FACADE_WALL_TYPES.has(m.ifcType ?? ''));
+              const aussen = alle.filter((m) => firstStore !== undefined && isExternalWall(firstStore, m.expressId) === true);
+              return { aussen, alle };
+            },
           });
           const countedStoreys = klassierteStoreys.filter((s) => zaehltZurVollgeschosszahl(s.art, input.untergeschossAngerechnet));
           const excludedStoreys = klassierteStoreys.filter((s) => !zaehltZurVollgeschosszahl(s.art, input.untergeschossAngerechnet));
@@ -1188,62 +1101,6 @@ export function useBaurechtCheck() {
           ];
           const anr = anrechnung(geschossFlaechen, normalgeschossFl, input.untergeschossAngerechnet);
           const totalFlaeche = anr.flaeche;
-
-          // ── Gebäudehöhe: IVHB's own definition (Ziffer 5.1) — highest
-          //    above-ground point minus massgebendes Terrain at that spot, not
-          //    a naive whole-model bounding-box height (kept only as a
-          //    last-resort fallback inside the resolver). ──
-          const bboxHeight = mehrereGebaeude ? meshHeightRange(footprintMeshes) : wholeModelBboxHeight;
-          const highestPoint = findHighestPoint(footprintMeshes, FOOTPRINT_EXCLUDE_TYPES);
-          let gebaeudehoeheIst: number | undefined;
-          let gebaeudehoeheApproximate: boolean;
-          let terrainInfo: BaurechtGraphTerrain | undefined;
-          if (terrainAware.ok) {
-            gebaeudehoeheIst = terrainAware.value.gesamtHoehe;
-            gebaeudehoeheApproximate = false;
-            terrainInfo = terrainAware.value.terrain;
-          } else if (terrainAware.reason === 'hoehenbezug') {
-            // The height datum of the model is not tied to the terrain: a terrain-based
-            // height would be nonsense, so only the bounding-box height is left.
-            gebaeudehoeheIst = bboxHeight;
-            gebaeudehoeheApproximate = bboxHeight !== undefined;
-          } else {
-            const single = await resolveGebaeudehoeheIst(state, highestPoint, bboxHeight, input.massgebendesTerrainHoehe);
-            gebaeudehoeheIst = single.ist;
-            gebaeudehoeheApproximate = single.approximate;
-            terrainInfo = single.terrain;
-          }
-
-          // ── Fassadenhöhe (§ 278 PBG): upper edge of each facade minus the
-          //    same massgebendes Terrain as the Gesamthöhe, measured on the
-          //    traufseitige/Flachdach facades. Heights are taken relative to the
-          //    highest point (whose terrain-referenced height `gebaeudehoeheIst`
-          //    already is). ──
-          const facadeIst = (topY: number | undefined): number | undefined =>
-            topY !== undefined && gebaeudehoeheIst !== undefined && highestPoint
-              ? gebaeudehoeheIst - (highestPoint.y - topY)
-              : undefined;
-          const fassadenhoeheIst =
-            terrainAware.ok && terrainAware.value.fassadenHoehe !== undefined
-              ? terrainAware.value.fassadenHoehe
-              : facadeIst(facade.traufseitigTopY);
-
-          // ── Gebäudelänge/-breite (minimum-area oriented bounding box of the
-          //    whole above-ground footprint). Only the ABOVE-ground envelope
-          //    counts, per IVHB's own Fassadenlinie definition ("ueber dem
-          //    massgebenden Terrain") — same reasoning as Grenzabstand, so both
-          //    share the ground-reference render-Y. ──
-          const footprintPoints = collectFootprintPoints2D(footprintMeshes, FOOTPRINT_EXCLUDE_TYPES, groundRenderY);
-          const footprintObb = footprintPoints.length >= 3 ? footprintOBB(footprintPoints) : null;
-          // ── Baumassenziffer (IVHB 8.3): Hüllvolumen über dem Terrain / Grundstücksfläche.
-          //    Terrain = Ebene durch die abgefragten Geländehöhen unter dem Gebäude
-          //    (Hang berücksichtigt); ohne Terrainbezug die Modell-Höhe ±0.00. ──
-          const bauvolumen = computeEnvelopeVolume(
-            footprintMeshes,
-            FOOTPRINT_EXCLUDE_TYPES,
-            terrainAware.ok ? terrainAware.value.ground : groundRenderY,
-          );
-          const gebaeudeLaengeBreite = footprintObb ? { laenge: footprintObb.length, breite: footprintObb.thickness } : undefined;
 
           // ── Grenzabstand (only when a parcel GeoJSON was pasted) — reuses
           //    the same above-ground footprint points as Gebäudelänge/-breite,
@@ -1694,6 +1551,12 @@ export function useBaurechtCheck() {
           console.warn('[Baurecht] Plausibilitätsprüfung des Soll-Graphen fehlgeschlagen', err);
         }
 
+        // Only the run knows why the density cannot be measured: the parcel area is missing.
+        const keineFlaeche = 'Die Grundstücksfläche fehlt (weder der Baurechtsbot noch der Kataster nennt sie).';
+        const umfangGruende: Partial<Record<PruefKey, string>> = input.grundstuecksflaeche
+          ? {}
+          : { ausnuetzungsziffer: keineFlaeche, baumassenziffer: keineFlaeche };
+
         const result: BaurechtCheckResult = {
           adresse: input.adresse,
           sollHinweise,
@@ -1703,6 +1566,9 @@ export function useBaurechtCheck() {
           terrain: terrainInfo,
           gis: gisZonen ?? undefined,
           begruendungen: compliance.begruendungen,
+          umfang: pruefumfang(compliance.facts, compliance.begruendungen, umfangGruende, parseOhneGrenzwert(input.ohneGrenzwert)),
+          umfangGruende,
+          ohneGrenzwert: input.ohneGrenzwert,
           ausgeschlosseneGebaeude: ausgeschlosseneGebaeude.length > 0 ? ausgeschlosseneGebaeude : undefined,
           geschossgrenzen: geschossgrenzen.length > 0 ? geschossgrenzen : undefined,
           geschossHinweise: geschossHinweise.length > 0 ? geschossHinweise : undefined,

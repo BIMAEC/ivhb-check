@@ -62,6 +62,9 @@ interface TopRaster {
   top: Float32Array;
   /** Terrain height at each cell centre. */
   ground: Float32Array;
+  /** Plan position (render x, z) of the point that set `top` — where the building really is, not the cell centre. */
+  topX: Float32Array;
+  topZ: Float32Array;
   nx: number;
   nz: number;
   minX: number;
@@ -109,11 +112,15 @@ function rasterizeTop(
   const nz = Math.max(1, Math.ceil((maxZ - minZ) / cell) + 1);
   const top = new Float32Array(nx * nz);
   const groundGrid = new Float32Array(nx * nz);
+  const topX = new Float32Array(nx * nz);
+  const topZ = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
       const g = groundAt(ground, minX + (i + 0.5) * cell, minZ + (j + 0.5) * cell);
       groundGrid[j * nx + i] = g;
       top[j * nx + i] = g;
+      topX[j * nx + i] = minX + (i + 0.5) * cell;
+      topZ[j * nx + i] = minZ + (j + 0.5) * cell;
     }
   }
 
@@ -121,7 +128,11 @@ function rasterizeTop(
   const cellZ = (z: number) => Math.min(nz - 1, Math.max(0, Math.floor((z - minZ) / cell)));
   const raise = (x: number, z: number, y: number) => {
     const idx = cellZ(z) * nx + cellX(x);
-    if (y > top[idx]) top[idx] = y;
+    if (y > top[idx]) {
+      top[idx] = y;
+      topX[idx] = x;
+      topZ[idx] = z;
+    }
   };
 
   // Pass 2: rasterise triangles (interior + edges).
@@ -170,12 +181,16 @@ function rasterizeTop(
           if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
           const y = l1 * ay + l2 * by + l3 * cy;
           const idx = j * nx + i;
-          if (y > top[idx]) top[idx] = y;
+          if (y > top[idx]) {
+            top[idx] = y;
+            topX[idx] = px;
+            topZ[idx] = pz;
+          }
         }
       }
     }
   }
-  return { top, ground: groundGrid, nx, nz, minX, minZ, cell };
+  return { top, ground: groundGrid, topX, topZ, nx, nz, minX, minZ, cell };
 }
 
 export function computeEnvelopeVolume(
@@ -208,7 +223,7 @@ export function computeEnvelopeVolume(
 
 /** One column of the building: the highest point above a plan position. */
 export interface RoofColumn {
-  /** Plan position (render x, z) of the cell centre. */
+  /** Plan position (render x, z) of the highest point in the cell. */
   x: number;
   z: number;
   /** Highest building point above that position (render Y). */
@@ -245,11 +260,9 @@ export function computeRoofColumns(
     for (let i = 0; i < raster.nx; i++) {
       const k = j * raster.nx + i;
       if (raster.top[k] > raster.ground[k]) {
-        columns.push({
-          x: raster.minX + (i + 0.5) * raster.cell,
-          z: raster.minZ + (j + 0.5) * raster.cell,
-          topY: raster.top[k],
-        });
+        // The position of the highest point itself: a roof edge lies on the boundary of its cell, the
+        // cell centre can be up to half a cell outside the building (wrong terrain height on a slope).
+        columns.push({ x: raster.topX[k], z: raster.topZ[k], topY: raster.top[k] });
       }
     }
   }

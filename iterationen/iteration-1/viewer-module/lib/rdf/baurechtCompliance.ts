@@ -57,6 +57,7 @@ import { ABLEITUNGEN, LABELS, type Ableitung } from './ivhbRegistry';
 import { PRUEFREGELN_TTL } from './ivhbRegeln.generated';
 import { extractAuxiliaryInputData, extractShapeThreshold, shapesFromTurtle } from './shaclSerialize';
 import { zoneMatchesText } from '../geo/nutzungsplanung';
+import type { Auslassung } from './ohneGrenzwert';
 
 const ivhb = rdf.namespace('http://example.org/ivhb#');
 const bot = rdf.namespace('https://w3id.org/bot#');
@@ -1333,4 +1334,111 @@ export async function validateAgainstShapes(data: DatasetCore, shapes: DatasetCo
 export async function checkBaurechtCompliance(input: BaurechtGraphInput): Promise<BaurechtComplianceResult> {
   const { data, shapes } = buildGraphs(input);
   return validateAgainstShapes(data, shapes);
+}
+
+// ── The scope of the check: what was checked, and why the rest was not ────────
+
+export type UmfangStatus =
+  /** A limit and a value met: the verdict stands in `begruendungen`. */
+  | 'geprueft'
+  /** Neither the Baurechtsbot nor the land-use plan (nor a cantonal norm) names a limit: the zone presumably does not regulate it. */
+  | 'kein-grenzwert'
+  /** A limit exists, the model gives no value. */
+  | 'nicht-messbar'
+  /** The other of Ausnützungs-/Baumassenziffer applies. */
+  | 'nicht-anwendbar';
+
+export interface UmfangEintrag {
+  key: PruefKey;
+  label: string;
+  status: UmfangStatus;
+  /** One sentence: the limit and where it comes from, or why there is none. */
+  erklaerung: string;
+  /** What the Baurechtsbot says about a left-out limit, when it said anything (`ivhb:ohneGrenzwert`). */
+  atlasArt?: Auslassung['art'];
+}
+
+const UMFANG_ZAHL = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 2 });
+
+/** Why a quantity with a limit can have no value, when the caller knows nothing more specific. */
+const STANDARD_MESSGRUND: Record<PruefKey, string> = {
+  vollgeschossZahl: 'Das Modell hat keine Geschosse (IfcBuildingStorey).',
+  dachgeschossZahl: 'Das Modell hat keine Geschosse (IfcBuildingStorey).',
+  attikageschossZahl: 'Das Modell hat keine Geschosse (IfcBuildingStorey).',
+  untergeschossZahl:
+    'Die anrechenbare Untergeschossfläche braucht die Normalgeschossfläche: Ausnützungsziffer, Vollgeschosszahl und Grundstücksfläche müssen bekannt sein.',
+  kniestockHoehe: 'Kein Dachgeschoss mit traufseitigen Wänden im Modell gefunden.',
+  gesamtHoehe: 'Keine Höhe ermittelbar (keine Geometrie).',
+  fassadenHoehe: 'Keine Fassadenhöhe ermittelbar (keine Wände).',
+  ausnuetzungsziffer: 'Keine anrechenbaren Räume (IfcSpace) oder keine Grundstücksfläche.',
+  baumassenziffer: 'Kein Hüllvolumen über dem Gelände berechenbar oder keine Grundstücksfläche.',
+  lichteHoehe: 'Keine Räume (IfcSpace) mit auswertbarer Höhe im Modell.',
+  grenzAbstandHauptwohnseite: 'Das Modell hat keine Georeferenz, oder die Nachbarparzellen konnten nicht geladen werden.',
+  grenzAbstandAndereSeite: 'Das Modell hat keine Georeferenz, oder die Nachbarparzellen konnten nicht geladen werden.',
+};
+
+/**
+ * One entry per Pruefgroesse of the registry — every run reports the same list, so a quantity that
+ * is absent is stated as absent and explained instead of silently missing. `messGruende` carries
+ * the reasons only the caller knows (no georeference, no area, no rooms).
+ */
+export function pruefumfang(
+  facts: DatasetCore,
+  begruendungen: readonly Begruendung[],
+  messGruende: Partial<Record<PruefKey, string>> = {},
+  atlasGruende: Partial<Record<PruefKey, Auslassung>> = {},
+): UmfangEintrag[] {
+  const quads = [...facts];
+  const hatGrenze = (key: PruefKey): boolean => {
+    const def: Pruefgroesse = PRUEFGROESSEN[key];
+    if (def.festerSollwert !== undefined) return true;
+    const geltende = geltendeEigenschaft(def);
+    return geltende !== undefined && quads.some((q) => q.predicate.value === geltende && hasType(facts, q.subject, def.zielklasse));
+  };
+  const hatIst = (key: PruefKey): boolean => {
+    const def: Pruefgroesse = PRUEFGROESSEN[key];
+    const art = ADAPTER[key].art;
+    return quads.some(
+      (q) => q.predicate.value === def.eigenschaft && (art === 'skalar' || art === 'raeume' || hasType(facts, q.subject, def.zielklasse)),
+    );
+  };
+  const dichte: Partial<Record<PruefKey, PruefKey>> = { ausnuetzungsziffer: 'baumassenziffer', baumassenziffer: 'ausnuetzungsziffer' };
+
+  return PRUEF_KEYS.map((key): UmfangEintrag => {
+    const def: Pruefgroesse = PRUEFGROESSEN[key];
+    const label = def.anzeigeLabel;
+    const b = begruendungen.find((x) => x.label.startsWith(label));
+    if (b) {
+      const zahl = `${UMFANG_ZAHL.format(b.grenze)}${b.einheit ? ` ${b.einheit}` : ''}`;
+      const quelle = b.quelle ? ` (${b.quelle}${b.ersatz ? ', ersatzweise' : ''})` : '';
+      return { key, label, status: 'geprueft', erklaerung: `Grenzwert ${def.vergleich === 'max' ? 'höchstens' : 'mindestens'} ${zahl}${quelle}.` };
+    }
+    const andere = dichte[key];
+    if (andere && hatGrenze(andere)) {
+      return {
+        key,
+        label,
+        status: 'nicht-anwendbar',
+        erklaerung: `Hier gilt die ${PRUEFGROESSEN[andere].anzeigeLabel}; der Baurechtsbot entscheidet, welche der beiden gilt.`,
+      };
+    }
+    if (hatGrenze(key)) {
+      return { key, label, status: 'nicht-messbar', erklaerung: messGruende[key] ?? `Es gibt einen Grenzwert, aber keinen Messwert: ${STANDARD_MESSGRUND[key]}` };
+    }
+    const norm = key === 'kniestockHoehe' ? ' Die kantonale Norm gilt nur in Gemeinden mit harmonisierter BZO.' : '';
+    const gemessen = hatIst(key) ? ' Der Wert wird gemessen, aber nicht bewertet.' : '';
+    const atlas = atlasGruende[key];
+    // What the bot says tells «not regulated» from «other measure» from «not found»: three different situations.
+    const wer =
+      atlas?.art === 'nicht-gefunden'
+        ? 'Atlas hat dazu nichts gefunden; das ist nicht dasselbe wie «nicht geregelt» und sollte in der BZO nachgelesen werden.'
+        : atlas?.art === 'anderer-begriff'
+          ? `Die BZO nennt ein anderes Mass, das sich nicht sicher zuordnen lässt (${atlas.text.replace(/^\s*anderer begriff:?\s*/i, '')}); nicht geprüft.`
+          : andere
+            ? 'Der Baurechtsbot nennt weder Ausnützungs- noch Baumassenziffer.'
+            : atlas
+              ? `Der Baurechtsbot nennt keinen Grenzwert (${atlas.text}); der Nutzungsplan kennt auch keinen.`
+              : 'Weder der Baurechtsbot noch der Nutzungsplan nennt einen Grenzwert; die BZO regelt diese Grösse vermutlich nicht.';
+    return { key, label, status: 'kein-grenzwert', erklaerung: `${wer}${norm}${gemessen}`, atlasArt: atlas?.art };
+  });
 }

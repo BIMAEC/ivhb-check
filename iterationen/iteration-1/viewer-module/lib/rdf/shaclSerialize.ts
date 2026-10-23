@@ -116,6 +116,7 @@ const AUX_ADRESSE = 'http://example.org/ivhb#adresse';
 const AUX_GRUNDSTUECKSFLAECHE = 'http://example.org/ivhb#grundstuecksflaeche';
 const AUX_ZONE = 'http://example.org/ivhb#zone';
 const AUX_RECHTSGRUNDLAGE = 'http://example.org/ivhb#rechtsgrundlage';
+const AUX_OHNE_GRENZWERT = 'http://example.org/ivhb#ohneGrenzwert';
 const AUX_UNTERGESCHOSS_ANGERECHNET = 'http://example.org/ivhb#untergeschossAngerechnet';
 /** Former name of the same flag, still sent by the Atlas API and by older chat answers. */
 const AUX_KELLERGESCHOSS_ANGERECHNET_LEGACY = 'http://example.org/ivhb#kellergeschossAngerechnet';
@@ -235,6 +236,7 @@ export function extractAuxiliaryInputData(graph: DatasetCore): {
   untergeschossAngerechnet?: boolean;
   zone?: string;
   rechtsgrundlage?: string;
+  ohneGrenzwert?: string;
 } {
   const result: {
     adresse?: string;
@@ -242,6 +244,7 @@ export function extractAuxiliaryInputData(graph: DatasetCore): {
     untergeschossAngerechnet?: boolean;
     zone?: string;
     rechtsgrundlage?: string;
+    ohneGrenzwert?: string;
   } = {};
   for (const quad of graph) {
     if (quad.subject.value !== AUXILIARY_DATA_NODE_ID) continue;
@@ -251,6 +254,8 @@ export function extractAuxiliaryInputData(graph: DatasetCore): {
       result.zone = quad.object.value;
     } else if (quad.predicate.value === AUX_RECHTSGRUNDLAGE) {
       result.rechtsgrundlage = quad.object.value;
+    } else if (quad.predicate.value === AUX_OHNE_GRENZWERT) {
+      result.ohneGrenzwert = quad.object.value.trim() || undefined;
     } else if (quad.predicate.value === AUX_GRUNDSTUECKSFLAECHE) {
       const n = Number(quad.object.value);
       if (!Number.isNaN(n)) result.grundstuecksflaeche = n;
@@ -262,6 +267,40 @@ export function extractAuxiliaryInputData(graph: DatasetCore): {
     }
   }
   return result;
+}
+
+/**
+ * Removes closing brackets that close nothing (`..."}}]}` instead of `..."}]}`): the Baurechtsbot
+ * now and then ends the object `ivhb:Eingabedaten` with one brace too many. Nothing else is touched;
+ * `undefined` when the text holds no such bracket.
+ */
+export function repairSurplusClosers(text: string): string | undefined {
+  const stack: string[] = [];
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  let removed = 0;
+  for (const ch of text) {
+    if (inString) {
+      out += ch;
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{' || ch === '[') stack.push(ch);
+    else if (ch === '}' || ch === ']') {
+      const open = ch === '}' ? '{' : '[';
+      if (stack[stack.length - 1] !== open) {
+        removed++;
+        continue;
+      }
+      stack.pop();
+    }
+    out += ch;
+  }
+  return removed > 0 ? out : undefined;
 }
 
 /** Auto-detects Turtle vs. JSON-LD (tries `JSON.parse` first — a Turtle
@@ -278,7 +317,8 @@ export function parseShapesAutoDetect(text: string): DatasetCore {
   try {
     JSON.parse(trimmed);
   } catch {
-    isJson = false;
+    // A broken JSON document is still JSON: `shapesFromJsonLd` repairs or reports it.
+    isJson = trimmed.startsWith('{');
   }
   return isJson ? shapesFromJsonLd(trimmed) : shapesFromTurtle(trimmed);
 }
@@ -288,7 +328,13 @@ export function shapesFromJsonLd(text: string): DatasetCore {
   try {
     doc = JSON.parse(text);
   } catch (err) {
-    throw new Error(`Ungültiges JSON: ${err instanceof Error ? err.message : String(err)}`);
+    const repaired = repairSurplusClosers(text);
+    try {
+      if (repaired === undefined) throw err;
+      doc = JSON.parse(repaired);
+    } catch {
+      throw new Error(`Ungültiges JSON: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
   if (!doc || !Array.isArray(doc['@graph'])) {
     throw new Error('Erwartet ein Objekt mit einem "@graph"-Array von sh:NodeShape-Einträgen.');

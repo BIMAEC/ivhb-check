@@ -15,9 +15,10 @@ import { create } from 'zustand';
 import type { DatasetCore } from '@rdfjs/types';
 import { downloadBlob, buildExportFilename } from '@/lib/export/download';
 import type { RdfGraphData } from '@/lib/rdf/graphLayout';
-import type { BaurechtComplianceResult, BaurechtGraphTerrain } from '@/lib/rdf/baurechtCompliance';
+import { pruefumfang, type BaurechtComplianceResult, type BaurechtGraphTerrain, type UmfangEintrag } from '@/lib/rdf/baurechtCompliance';
 import { extractShapeThreshold } from '@/lib/rdf/shaclSerialize';
-import { istKnapp, PRUEFGROESSEN } from '@/lib/rdf/ivhbRegistry';
+import { parseOhneGrenzwert } from '@/lib/rdf/ohneGrenzwert';
+import { istKnapp, PRUEFGROESSEN, type PruefKey } from '@/lib/rdf/ivhbRegistry';
 import type { SollFinding } from '@/lib/rdf/sollPlausibilitaet';
 import type { ParcelZones } from '@/lib/geo/nutzungsplanung';
 import type { Begruendung } from '@/lib/rdf/baurechtCompliance';
@@ -26,6 +27,8 @@ export interface BaurechtCheckResult {
   adresse: string;
   zone?: string;
   rechtsgrundlage?: string;
+  /** What the Baurechtsbot says about the limits it left out. */
+  ohneGrenzwert?: string;
   /** Plausibility findings about the Soll-Graph itself (SHACL rules in `ontologie/ivhb-regeln.ttl`). */
   sollHinweise?: SollFinding[];
   /** Zones of the land-use plan the parcel lies in, with share and the limits they carry (GIS-ZH). */
@@ -65,6 +68,10 @@ export interface BaurechtCheckResult {
   }>;
   /** Why each evaluated value passes or fails: value, limit and the chain of relations between them. */
   begruendungen?: Begruendung[];
+  /** One entry per Prüfgrösse — checked or not — each with one sentence of explanation. */
+  umfang?: UmfangEintrag[];
+  /** Reasons only the run knows for a missing value (e.g. no parcel area); kept for the re-validation. */
+  umfangGruende?: Partial<Record<PruefKey, string>>;
   /** The terrain the heights were measured against (source, resolution, range). */
   terrain?: BaurechtGraphTerrain;
   /** Plausibility findings about the measured Ist-Graph (outliers usually mean a measuring error). */
@@ -312,6 +319,7 @@ export const useBaurechtCheckGraphStore = create<BaurechtCheckGraphState>((set, 
           };
         }),
         begruendungen: compliance.begruendungen,
+        umfang: pruefumfang(compliance.facts, compliance.begruendungen, result.umfangGruende, parseOhneGrenzwert(result.ohneGrenzwert)),
         rdf: {
           dataTriples: compliance.dataTriples,
           shapeTriples: compliance.shapeTriples,

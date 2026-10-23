@@ -442,6 +442,53 @@ export function BaurechtCheckGraphPanel() {
           </p>
         )}
 
+        {result.umfang && result.umfang.length > 0 && (
+          <details className="px-3 pb-2 text-xs" open>
+            <summary className="cursor-pointer font-medium text-muted-foreground">
+              Prüfumfang — {result.umfang.filter((e) => e.status === 'geprueft').length} von {result.umfang.length} Grössen geprüft
+            </summary>
+            <ul className="mt-1 space-y-0.5">
+              {result.umfang.map((e) => (
+                <li key={e.key} className="flex gap-1.5">
+                  <span
+                    className={
+                      e.status === 'geprueft'
+                        ? 'text-green-700 dark:text-green-400'
+                        : e.status === 'nicht-messbar' || e.atlasArt === 'nicht-gefunden' || e.atlasArt === 'anderer-begriff'
+                          ? 'text-amber-600'
+                          : 'text-muted-foreground'
+                    }
+                    title={
+                      e.status === 'geprueft'
+                        ? 'geprüft'
+                        : e.status === 'nicht-messbar'
+                          ? 'Grenzwert da, aber nicht messbar'
+                          : e.status === 'nicht-anwendbar'
+                            ? 'hier nicht anwendbar'
+                            : 'kein Grenzwert'
+                    }
+                  >
+                    {e.status === 'geprueft'
+                      ? '✓'
+                      : e.status === 'nicht-messbar' || e.atlasArt === 'nicht-gefunden' || e.atlasArt === 'anderer-begriff'
+                        ? '!'
+                        : '–'}
+                  </span>
+                  <span>
+                    <span className="font-medium text-foreground">{e.label}:</span>{' '}
+                    <span className="text-muted-foreground">{e.erklaerung}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {result.ohneGrenzwert && (
+              <p className="mt-1 text-muted-foreground">
+                <span className="font-medium text-foreground">Baurechtsbot zu den fehlenden Grenzwerten:</span> {result.ohneGrenzwert}
+              </p>
+            )}
+          </details>
+        )}
+
         {result.begruendungen && result.begruendungen.length > 0 && (
           <div className="px-3 pb-2 text-xs">
             <div className="mb-1 font-medium text-muted-foreground">Begründung — woher der Grenzwert kommt</div>

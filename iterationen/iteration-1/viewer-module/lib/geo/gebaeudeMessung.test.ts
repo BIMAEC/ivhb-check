@@ -1,0 +1,308 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * Reference tests of the building measurement: synthetic buildings whose true values are known
+ * exactly (a flat-roofed house of 10 × 8 × 9 m on flat and on sloped ground, a Dachgeschoss with a
+ * known Kniestock, ...). They show that heights, volume and storey kinds come out as the
+ * definition in the IVHB gives them — not only that the single parts work (their own tests do).
+ *
+ * Model space: x east, z south, y up; the ±0.00 level of the model lies at 400 m a.s.l.
+ */
+
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import type { MeshData } from '@ifc-lite/geometry';
+import {
+  HOEHENBEZUG_TOLERANZ_M,
+  klassiereGeschosse,
+  messeGeometrie,
+  meshHeightRange,
+  type EinzelpunktHoehe,
+  type TerrainFns,
+} from './gebaeudeMessung.js';
+import type { ProjectFn, TerrainFn } from './hoehe-ueber-terrain.js';
+import { SWISSTOPO_SOURCE_LABEL } from './swisstopo-height.js';
+
+/** A closed box (12 triangles) as a mesh. */
+function box(ifcType: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, expressId = 1): MeshData {
+  const v = [
+    [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1],
+    [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1],
+  ];
+  const f = [
+    [0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6],
+    [0, 4, 5], [0, 5, 1], [1, 5, 6], [1, 6, 2],
+    [2, 6, 7], [2, 7, 3], [3, 7, 4], [3, 4, 0],
+  ];
+  return { expressId, ifcType, positions: new Float32Array(v.flat()), indices: new Uint32Array(f.flat()) } as unknown as MeshData;
+}
+
+/**
+ * A house with a flat roof: four walls of 0.3 m, a roof slab of 0.3 m in the top. Footprint `lang` × `tief`
+ * from (x, z), the upper edge of the roof at `hoehe`. The walls end at the roof edge (`wandBis` = `hoehe`,
+ * as the Fassadenhöhe assumes) or lower, under the slab.
+ */
+function flachdachhaus(x: number, z: number, lang: number, tief: number, hoehe: number, firstId = 1, wandBis = hoehe): MeshData[] {
+  const t = 0.3;
+  return [
+    box('IfcWall', x, 0, z, x + lang, wandBis, z + t, firstId),
+    box('IfcWall', x, 0, z + tief - t, x + lang, wandBis, z + tief, firstId + 1),
+    box('IfcWall', x, 0, z + t, x + t, wandBis, z + tief - t, firstId + 2),
+    box('IfcWall', x + lang - t, 0, z + t, x + lang, wandBis, z + tief - t, firstId + 3),
+    box('IfcSlab', x, hoehe - t, z, x + lang, hoehe, z + tief, firstId + 4),
+  ];
+}
+
+const project: ProjectFn = async ({ x, y, z }) => ({ e: 2_600_000 + x, n: 1_200_000 - z, h: 400 + y });
+/** Terrain at `hoehe` m a.s.l. at x = 0, rising by `steigung` per metre towards +x (east). */
+const gelaende = (hoehe: number, steigung = 0): TerrainFn => async (pts) => pts.map((p) => hoehe + steigung * (p.e - 2_600_000));
+const fns = (terrain: TerrainFn): TerrainFns => ({ project, terrain });
+
+const KEIN_FALLBACK = async (): Promise<EinzelpunktHoehe> => assert.fail('the single-point fallback must not be used');
+const nahe = (ist: number | undefined, soll: number, toleranz: number, was: string) =>
+  assert.ok(ist !== undefined && Math.abs(ist - soll) <= toleranz, `${was}: ${ist} statt ${soll} (±${toleranz})`);
+
+async function messe(meshes: MeshData[], terrain: TerrainFn | null, extra: Partial<Parameters<typeof messeGeometrie>[0]> = {}) {
+  return messeGeometrie({
+    footprintMeshes: meshes,
+    groundRenderY: 0,
+    fns: terrain ? fns(terrain) : null,
+    bboxHeight: meshHeightRange(meshes),
+    einzelpunkt: KEIN_FALLBACK,
+    ...extra,
+  });
+}
+
+describe('house with a flat roof, 10 × 8 × 9 m, on flat ground (terrain = model zero level)', () => {
+  const haus = flachdachhaus(0, 0, 10, 8, 9);
+
+  it('Gesamt- and Fassadenhöhe are 9.00 m, measured against the terrain, not as a fallback', async () => {
+    const r = await messe(haus, gelaende(400));
+    nahe(r.gebaeudehoeheIst, 9, 0.01, 'Gesamthöhe');
+    nahe(r.fassadenhoeheIst, 9, 0.01, 'Fassadenhöhe');
+    assert.equal(r.gebaeudehoeheApproximate, false);
+    assert.equal(r.terrainInfo?.quelle, SWISSTOPO_SOURCE_LABEL);
+    assert.ok((r.terrainInfo?.punkte ?? 0) > 0);
+    nahe(r.terrainInfo?.modellNullUeberTerrainM, 0, 0.01, 'Modell-Nullpunkt über Terrain');
+  });
+
+  it('Länge/Breite are 10 × 8 m and the Hüllvolumen is 720 m³ (within the raster accuracy)', async () => {
+    const r = await messe(haus, gelaende(400));
+    nahe(r.gebaeudeLaengeBreite?.laenge, 10, 0.05, 'Länge');
+    nahe(r.gebaeudeLaengeBreite?.breite, 8, 0.05, 'Breite');
+    nahe(r.bauvolumen?.volume, 720, 720 * 0.05, 'Hüllvolumen');
+    nahe(r.bauvolumen?.footprintArea, 80, 80 * 0.05, 'überbaute Fläche');
+  });
+
+  it('a model zero level 1 m below the terrain: the building is 1 m lower, and the offset is reported', async () => {
+    const r = await messe(haus, gelaende(401));
+    nahe(r.gebaeudehoeheIst, 8, 0.01, 'Gesamthöhe');
+    nahe(r.terrainInfo?.modellNullUeberTerrainM, -1, 0.01, 'Modell-Nullpunkt über Terrain');
+    // 1 m of the walls is below the terrain: the part over it is 8 m high.
+    nahe(r.bauvolumen?.volume, 640, 640 * 0.05, 'Hüllvolumen über dem Terrain');
+  });
+
+  it('a manually entered terrain height replaces the terrain model (and says so)', async () => {
+    const r = await messe(haus, gelaende(395), { manualTerrainHeight: 395 });
+    nahe(r.gebaeudehoeheIst, 14, 0.01, 'Gesamthöhe');
+    assert.equal(r.terrainInfo?.quelle, 'manuell eingegebene Geländehöhe');
+    assert.equal(r.terrainInfo?.rasterweiteM, undefined);
+  });
+});
+
+describe('the same house on a slope rising 10 % towards the east', () => {
+  const haus = flachdachhaus(0, 0, 10, 8, 9);
+
+  it('the Gesamthöhe is found on the DOWNHILL side: 9.00 m, not 8.50 m (middle) or 8.00 m (uphill edge)', async () => {
+    const r = await messe(haus, gelaende(400, 0.1));
+    nahe(r.gebaeudehoeheIst, 9, 0.05, 'Gesamthöhe');
+    nahe(r.fassadenhoeheIst, 9, 0.05, 'Fassadenhöhe');
+    // The terrain under the building spans 400 … 401 m a.s.l.
+    nahe(r.terrainInfo?.hoeheMin, 400, 0.2, 'Geländemin');
+    nahe(r.terrainInfo?.hoeheMax, 401, 0.2, 'Geländemax');
+  });
+
+  it('the Hüllvolumen counts only what is above the sloping terrain: 8 · ∫(9 − 0.1·x) dx = 680 m³', async () => {
+    const r = await messe(haus, gelaende(400, 0.1));
+    nahe(r.bauvolumen?.volume, 680, 680 * 0.05, 'Hüllvolumen');
+  });
+
+  it('a slope the other way (rising towards the west) gives the same Gesamthöhe, found at the other edge', async () => {
+    const r = await messe(haus, gelaende(401, -0.1));
+    nahe(r.gebaeudehoeheIst, 9, 0.05, 'Gesamthöhe');
+  });
+});
+
+describe('when the terrain cannot be used', () => {
+  const haus = flachdachhaus(0, 0, 10, 8, 9);
+
+  it('a height datum of the model tens of metres off the terrain: only the bounding-box height is left, marked approximate', async () => {
+    const r = await messe(haus, gelaende(400 + HOEHENBEZUG_TOLERANZ_M + 5));
+    assert.equal(r.terrainAware.ok, false);
+    assert.equal(r.terrainAware.ok ? '' : r.terrainAware.reason, 'hoehenbezug');
+    nahe(r.gebaeudehoeheIst, 9, 0.01, 'Gesamthöhe (Bounding Box)');
+    assert.equal(r.gebaeudehoeheApproximate, true);
+    assert.equal(r.terrainInfo, undefined);
+  });
+
+  it('no georeference: the single-point fallback gets the highest point and decides', async () => {
+    let gesehen: { x: number; y: number; z: number } | null = null;
+    const r = await messe(haus, null, {
+      einzelpunkt: async (hp) => {
+        gesehen = hp;
+        return { ist: 8.7, approximate: false, terrain: { quelle: 'Einzelpunkt', punkte: 1, hoeheMin: 400.3, hoeheMax: 400.3 } };
+      },
+    });
+    assert.equal(r.terrainAware.ok ? '' : r.terrainAware.reason, 'kein-bezug');
+    assert.equal(r.gebaeudehoeheIst, 8.7);
+    assert.equal(r.terrainInfo?.quelle, 'Einzelpunkt');
+    assert.ok(gesehen !== null && Math.abs((gesehen as { y: number }).y - 9) < 1e-6, 'the fallback is called with the highest point of the roof');
+  });
+
+  it('a terrain model without data (outside Switzerland): the fallback applies', async () => {
+    const r = await messe(haus, async (pts) => pts.map(() => null), {
+      einzelpunkt: async () => ({ ist: 9, approximate: true }),
+    });
+    assert.equal(r.terrainAware.ok ? '' : r.terrainAware.reason, 'keine-daten');
+    assert.equal(r.gebaeudehoeheApproximate, true);
+  });
+});
+
+describe('Fassadenhöhe', () => {
+  it('known limit: walls that end UNDER the roof slab give the wall top (8.70 m); the Gesamthöhe still has the roof (9.00 m)', async () => {
+    const r = await messe(flachdachhaus(0, 0, 10, 8, 9, 1, 8.7), gelaende(400));
+    nahe(r.gebaeudehoeheIst, 9, 0.01, 'Gesamthöhe');
+    nahe(r.fassadenhoeheIst, 8.7, 0.01, 'Fassadenhöhe = Oberkante der Wand');
+  });
+
+  it('a parapet set back less than 1 m raises the flat-roof facade (§ 278 Abs. 2 PBG): 9.00 m + 1.10 m', async () => {
+    const haus = [...flachdachhaus(0, 0, 10, 8, 9), box('IfcRailing', 0.1, 9, 0.1, 9.9, 10.1, 0.15, 90)];
+    const r = await messe(haus, gelaende(400));
+    nahe(r.facade.traufseitigTopY, 10.1, 0.01, 'Traufseite mit Brüstung');
+    assert.equal(r.facade.parapetsApplied >= 1, true);
+  });
+
+  it('a gable roof: the Fassadenhöhe is the eaves wall (6.00 m), the Gesamthöhe the ridge (9.60 m)', async () => {
+    // Eaves walls 6.0 m high along x; gable walls rise to the ridge 9.6 m at the middle (z = 4).
+    const traufe = [box('IfcWall', 0, 0, 0, 12, 6, 0.3, 1), box('IfcWall', 0, 0, 7.7, 12, 6, 8, 2)];
+    const profile: number[] = [];
+    for (const x of [0, 0.3]) {
+      for (let i = 0; i <= 16; i++) {
+        const z = (8 * i) / 16;
+        profile.push(x, 0, z, x, 6 + 3.6 * (1 - Math.abs(z - 4) / 4), z);
+      }
+    }
+    const giebel = { expressId: 3, ifcType: 'IfcWall', positions: new Float32Array(profile), indices: new Uint32Array([0, 1, 2]) } as unknown as MeshData;
+    const dach = box('IfcRoof', 0, 6, 0, 12, 9.6, 8, 4); // envelope of the roof volume: its top is the ridge
+    const r = await messe([...traufe, giebel, dach], gelaende(400));
+    nahe(r.gebaeudehoeheIst, 9.6, 0.05, 'Gesamthöhe (First)');
+    nahe(r.fassadenhoeheIst, 6, 0.05, 'Fassadenhöhe (Traufe)');
+  });
+});
+
+describe('several buildings: each one is measured with its own meshes', () => {
+  it('a low shed next to the house does not change the house, and the other way round', async () => {
+    const haus = flachdachhaus(0, 0, 10, 8, 9, 1);
+    const schopf = flachdachhaus(30, 0, 4, 3, 3, 10);
+    const rHaus = await messe(haus, gelaende(400));
+    const rSchopf = await messe(schopf, gelaende(400));
+    nahe(rHaus.gebaeudehoeheIst, 9, 0.01, 'Haus');
+    nahe(rSchopf.gebaeudehoeheIst, 3, 0.01, 'Schopf');
+    nahe(rSchopf.gebaeudeLaengeBreite?.laenge, 4, 0.05, 'Länge Schopf');
+    nahe(rSchopf.bauvolumen?.volume, 36, 36 * 0.1, 'Volumen Schopf');
+  });
+});
+
+describe('storey kinds and the Kniestockhöhe', () => {
+  /** The Dachgeschoss at 6.00 m, eaves walls along x ending at `top`. */
+  const dgWand = (top: number, id = 1) => ({ ifcType: 'IfcWall', expressId: id, positions: [0, 6, 0, 0, top, 0, 5, 6, 0, 5, top, 0, 10, 6, 0, 10, top, 0] });
+  const geschosse = [
+    { name: 'Erdgeschoss', elevation: 0 },
+    { name: '1. Obergeschoss', elevation: 3 },
+    { name: 'Dachgeschoss', elevation: 6 },
+  ];
+  const kennzahlen = (w: { aussen: unknown[]; alle: unknown[] }) => ({ aussen: w.aussen as never[], alle: w.alle as never[] });
+
+  it('a Kniestock of 1.20 m (≤ 1.50 m) stays a Dachgeschoss and carries the measured value', () => {
+    const r = klassiereGeschosse({
+      storeys: geschosse,
+      nullpunktUeberTerrain: 0,
+      groundRenderY: 0,
+      kniestockSoll: 1.5,
+      waende: (s) => (s.name === 'Dachgeschoss' ? kennzahlen({ aussen: [], alle: [dgWand(7.2)] }) : undefined),
+    });
+    const dg = r.find((s) => s.name === 'Dachgeschoss');
+    assert.equal(dg?.art, 'Dachgeschoss');
+    nahe(dg?.kniestockHoehe, 1.2, 1e-6, 'Kniestockhöhe');
+    assert.equal(dg?.umgestuftNachKniestock, false);
+  });
+
+  it('a Kniestock of 1.80 m (> 1.50 m): no Dachgeschoss, it counts as Vollgeschoss (IVHB 6.3), with the reason', () => {
+    const r = klassiereGeschosse({
+      storeys: geschosse,
+      nullpunktUeberTerrain: 0,
+      groundRenderY: 0,
+      kniestockSoll: 1.5,
+      waende: (s) => (s.name === 'Dachgeschoss' ? kennzahlen({ aussen: [], alle: [dgWand(7.8)] }) : undefined),
+    });
+    const dg = r.find((s) => s.name === 'Dachgeschoss');
+    assert.equal(dg?.art, 'Vollgeschoss');
+    assert.equal(dg?.umgestuftNachKniestock, true);
+    assert.equal(dg?.kniestockHoehe, undefined, 'the rule targets Dachgeschosse only');
+    assert.match(dg?.grund ?? '', /1\.80 m.*1\.50 m/);
+  });
+
+  it('the external walls decide where the model marks them: an inner knee wall of 2.5 m does not count', () => {
+    const r = klassiereGeschosse({
+      storeys: geschosse,
+      nullpunktUeberTerrain: 0,
+      groundRenderY: 0,
+      kniestockSoll: 1.5,
+      waende: (s) => (s.name === 'Dachgeschoss' ? kennzahlen({ aussen: [dgWand(7.2, 1)], alle: [dgWand(7.2, 1), dgWand(8.5, 2)] }) : undefined),
+    });
+    nahe(r.find((s) => s.name === 'Dachgeschoss')?.kniestockHoehe, 1.2, 1e-6, 'Kniestockhöhe');
+  });
+
+  it('without a permitted measure nothing is reclassified, the measured value is still reported', () => {
+    const r = klassiereGeschosse({
+      storeys: geschosse,
+      nullpunktUeberTerrain: 0,
+      groundRenderY: 0,
+      kniestockSoll: undefined,
+      waende: (s) => (s.name === 'Dachgeschoss' ? kennzahlen({ aussen: [], alle: [dgWand(8.5)] }) : undefined),
+    });
+    const dg = r.find((s) => s.name === 'Dachgeschoss');
+    assert.equal(dg?.art, 'Dachgeschoss');
+    nahe(dg?.kniestockHoehe, 2.5, 1e-6, 'Kniestockhöhe');
+  });
+
+  it('without walls (no geometry) there is no Kniestock value and no guess', () => {
+    const r = klassiereGeschosse({ storeys: geschosse, nullpunktUeberTerrain: 0, groundRenderY: 0, kniestockSoll: 1.5, waende: () => undefined });
+    assert.equal(r.find((s) => s.name === 'Dachgeschoss')?.kniestockHoehe, undefined);
+  });
+
+  it('the floor of the Dachgeschoss is measured from the ground reference of the model (render Y of ±0.00)', () => {
+    // Model zero level at render Y = 100: floor at 106, eaves wall top at 107.2 -> still 1.20 m.
+    const wand = { ifcType: 'IfcWall', expressId: 1, positions: [0, 106, 0, 0, 107.2, 0, 5, 106, 0, 5, 107.2, 0, 10, 106, 0, 10, 107.2, 0] };
+    const r = klassiereGeschosse({
+      storeys: geschosse,
+      nullpunktUeberTerrain: 0,
+      groundRenderY: 100,
+      kniestockSoll: 1.5,
+      waende: (s) => (s.name === 'Dachgeschoss' ? kennzahlen({ aussen: [], alle: [wand] }) : undefined),
+    });
+    nahe(r.find((s) => s.name === 'Dachgeschoss')?.kniestockHoehe, 1.2, 1e-6, 'Kniestockhöhe');
+  });
+
+  it('a storey far below the ground-floor level and named Untergeschoss is one; the terrain relation is used only when the zero level is plausible', () => {
+    const mitKeller = [{ name: 'Untergeschoss', elevation: -3 }, ...geschosse];
+    const plausibel = klassiereGeschosse({ storeys: mitKeller, nullpunktUeberTerrain: 0.2, groundRenderY: 0, kniestockSoll: 1.5, waende: () => undefined });
+    assert.equal(plausibel[0].art, 'Untergeschoss');
+    assert.notEqual(plausibel[0].bodenUeberTerrainM, undefined);
+    const unplausibel = klassiereGeschosse({ storeys: mitKeller, nullpunktUeberTerrain: 40, groundRenderY: 0, kniestockSoll: 1.5, waende: () => undefined });
+    assert.equal(unplausibel[0].bodenUeberTerrainM, undefined, 'a zero level 40 m above the terrain says nothing about the storeys');
+    assert.equal(unplausibel[0].art, 'Untergeschoss', 'by name and position nevertheless');
+  });
+});

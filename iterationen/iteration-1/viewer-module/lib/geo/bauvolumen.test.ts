@@ -4,7 +4,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeEnvelopeVolume, type VolumeMeshLike } from './bauvolumen.js';
+import { computeEnvelopeVolume, computeRoofColumns, type VolumeMeshLike } from './bauvolumen.js';
 
 /** Axis-aligned box as a closed 12-triangle mesh; Y is up. */
 function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, ifcType = 'IfcWall'): VolumeMeshLike {
@@ -74,5 +74,18 @@ describe('computeEnvelopeVolume', () => {
     assert.ok(r);
     // true volume 60 m3; cells are at least 0.1 m so the wall stays visible
     assert.ok(r.volume > 40 && r.volume < 120, `thin wall volume ${r.volume}`);
+  });
+});
+
+describe('computeRoofColumns', () => {
+  it('a column lies where the building is: never outside the footprint, even when the edge falls on a cell boundary', () => {
+    // 10 x 8 m roof; the east edge x = 10 lies on the boundary of the 2 m cells, whose centre would be x = 11.
+    const r = computeRoofColumns([box(0, 0, 0, 10, 9, 8)], NONE, 0);
+    assert.ok(r);
+    for (const c of r.columns) {
+      assert.ok(c.x >= -1e-6 && c.x <= 10 + 1e-6 && c.z >= -1e-6 && c.z <= 8 + 1e-6, `column (${c.x}, ${c.z}) outside the building`);
+    }
+    assert.ok(r.columns.some((c) => Math.abs(c.x) < 1e-6), 'the west edge is sampled itself');
+    assert.ok(r.columns.some((c) => Math.abs(c.x - 10) < 1e-6), 'the east edge is sampled itself');
   });
 });

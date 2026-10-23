@@ -355,6 +355,7 @@ export function BaurechtCheckDialog({
             grundstuecksflaeche: input.grundstuecksflaeche ?? aux.grundstuecksflaeche,
             zone: input.zone ?? aux.zone,
             rechtsgrundlage: input.rechtsgrundlage ?? aux.rechtsgrundlage,
+            ohneGrenzwert: input.ohneGrenzwert ?? aux.ohneGrenzwert,
             untergeschossAngerechnet:
               text.trim() === '' && aux.untergeschossAngerechnet !== undefined
                 ? aux.untergeschossAngerechnet

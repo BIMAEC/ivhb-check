@@ -204,3 +204,17 @@ test('a zone sliver below 1 % is not named and does not turn the parcel into a s
   assert.ok(!p.includes('Landwirtschaftszone'));
   assert.ok(!p.includes('mehreren Zonen:'));
 });
+
+test('the prompt asks for a short reason for every limit the Baurechtsbot leaves out, and the answer is read back', () => {
+  for (const format of ['jsonld', 'turtle'] as const) {
+    assert.match(buildTriplesPrompt(ADRESSE, format), /ohneGrenzwert/);
+  }
+  const grund = 'Vollgeschosse: Art. 12 BZO regelt nur die Fassadenhöhe; Gesamthöhe: nur Firsthöhe';
+  const json = JSON.stringify({
+    '@context': { sh: 'http://www.w3.org/ns/shacl#', ivhb: 'http://example.org/ivhb#' },
+    '@graph': [{ '@id': 'ivhb:Eingabedaten', '@type': 'ivhb:Eingabedaten', 'ivhb:adresse': ADRESSE, 'ivhb:ohneGrenzwert': grund }],
+  });
+  assert.equal(extractAuxiliaryInputData(parseShapesAutoDetect(json)).ohneGrenzwert, grund);
+  const turtle = `@prefix ivhb: <http://example.org/ivhb#>.\nivhb:Eingabedaten a ivhb:Eingabedaten; ivhb:adresse "x"; ivhb:ohneGrenzwert "".`;
+  assert.equal(extractAuxiliaryInputData(parseShapesAutoDetect(turtle)).ohneGrenzwert, undefined, 'an empty reason is no reason');
+});

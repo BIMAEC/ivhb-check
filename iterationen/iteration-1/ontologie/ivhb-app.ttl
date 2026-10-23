@@ -80,6 +80,12 @@ ivhb:rechtsgrundlage a owl:DatatypeProperty ;
   rdfs:range xsd:string ;
   rdfs:comment "Artikel der BZO bzw. Paragraph des PBG, auf den sich die Grenzwerte stützen."@de .
 
+ivhb:ohneGrenzwert a owl:DatatypeProperty ;
+  rdfs:label "Ohne Grenzwert"@de ;
+  rdfs:domain ivhb:Eingabedaten ;
+  rdfs:range xsd:string ;
+  rdfs:comment "Zu jeder Grösse, für die der Baurechtsbot kein Shape liefert, ein kurzer Grund (z. B. «Vollgeschosse: Art. 12 BZO regelt nur die Fassadenhöhe»), getrennt mit Strichpunkt. Nur Anzeige, kein Grenzwert."@de .
+
 
 # ----------------------------------------------------------------------------
 # 2. Gebaeudeseiten (Grenzabstand)
@@ -157,14 +163,14 @@ ivhb:vollgeschossZahl a ivhb:Abfragebegriff ;
 ivhb:gesamtHoehe a ivhb:Abfragebegriff ;
   ivhb:abfrageLabel "Maximale Gesamthöhe"@de ;
   ivhb:abfrageDefinition "Grösster Höhenunterschied zwischen dem höchsten Punkt der Dachkonstruktion und den lotrecht darunter liegenden Punkten auf dem massgebenden Terrain (IVHB Ziffer 5.1, § 281 PBG)."@de ;
-  ivhb:nichtGemeint "die Fassadenhöhe"@de, "ein Zuschlag für Attikageschosse, auch wenn die BZO sagt, dieses Mass gelte «zugleich als Gesamthöhe»"@de ;
-  ivhb:weglassenWenn "Auch Fussnoten und Sonderbestimmungen der Zone beachten. Legt die Zone keine Gesamthöhe fest, weglassen."@de .
+  ivhb:nichtGemeint "die Fassadenhöhe"@de, "ein Zuschlag für Attikageschosse, auch wenn die BZO sagt, dieses Mass gelte «zugleich als Gesamthöhe»"@de, "der ältere BZO-Begriff «Gebäudehöhe», ausser die BZO setzt ihn ausdrücklich mit der Gesamthöhe (bis First) gleich"@de ;
+  ivhb:weglassenWenn "Auch Fussnoten und Sonderbestimmungen der Zone beachten; sonst weglassen."@de .
 
 ivhb:fassadenHoehe a ivhb:Abfragebegriff ;
   ivhb:abfrageLabel "Maximale Fassadenhöhe"@de ;
   ivhb:abfrageDefinition "Grösster Höhenunterschied zwischen der Schnittlinie der Fassadenflucht mit der Oberkante der Dachkonstruktion und der dazugehörigen Fassadenlinie (IVHB Ziffer 5.2, § 278 PBG), traufseitig bzw. bei Flachdach."@de ;
-  ivhb:nichtGemeint "die giebelseitige Fassadenhöhe"@de, "die Gesamthöhe (auch «bis First»)"@de, "ein Zuschlag für Attikageschosse oder Absturzsicherungen"@de ;
-  ivhb:weglassenWenn "Nennt die BZO für die Zone nur eine Gesamthöhe, aber keine Fassadenhöhe, weglassen."@de .
+  ivhb:nichtGemeint "die giebelseitige Fassadenhöhe"@de, "die Gesamthöhe (auch «bis First»)"@de, "ein Zuschlag für Attikageschosse oder Absturzsicherungen"@de, "der ältere BZO-Begriff «Gebäudehöhe», ausser die BZO setzt ihn ausdrücklich mit der traufseitigen Fassadenhöhe gleich"@de ;
+  ivhb:weglassenWenn "Nennt die BZO nur eine Gesamthöhe, weglassen."@de .
 
 
 # ----------------------------------------------------------------------------
@@ -717,7 +723,7 @@ ivhb:kniestockHoehe a ivhb:Abfragebegriff ;
   ivhb:abfrageLabel "Maximale Kniestockhöhe"@de ;
   ivhb:abfrageDefinition "Höhenunterschied von der Oberkante des Dachgeschossbodens (Rohbau) bis zur Schnittlinie von Fassadenflucht und Oberkante Dachkonstruktion, IVHB 5.3"@de ;
   ivhb:nichtGemeint "die Fassadenhöhe"@de, "die Gesamthöhe"@de, "die lichte Höhe oder die Geschosshöhe des Dachgeschosses"@de ;
-  ivhb:weglassenWenn "Nur nennen, wenn die BZO oder das PBG ein Höchstmass der Kniestockhöhe für die Zone ausdrücklich festlegt; sonst weglassen."@de .
+  ivhb:weglassenWenn "Suche im Artikel der BZO zur Dachgestaltung; nur nennen, wenn die BZO selbst ein Höchstmass festlegt (das kantonale Mass des PBG meldest du nicht); sonst weglassen."@de .
 
 ivhb:dachgeschossZahl a ivhb:Abfragebegriff ;
   ivhb:abfrageLabel "Zulässige Anzahl Dachgeschosse"@de ;

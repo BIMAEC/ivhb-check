@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGraphs, validateAgainstShapes, type BaurechtGraphInput } from './baurechtCompliance.js';
-import { shapesToTurtle, shapesFromTurtle, shapesToJsonLd, shapesFromJsonLd, parseShapesAutoDetect, extractAuxiliaryInputData } from './shaclSerialize.js';
+import { shapesToTurtle, shapesFromTurtle, shapesToJsonLd, shapesFromJsonLd, parseShapesAutoDetect, extractAuxiliaryInputData, repairSurplusClosers } from './shaclSerialize.js';
 
 const SAMPLE_INPUT: BaurechtGraphInput = {
   vollgeschossZahl: { ist: 8, soll: 6 },
@@ -153,4 +153,15 @@ test('parseShapesAutoDetect picks JSON-LD for JSON input and Turtle for everythi
 
 test('parseShapesAutoDetect surfaces the JSON-LD-specific error for JSON that just has the wrong shape, instead of a confusing Turtle error', () => {
   assert.throws(() => parseShapesAutoDetect('{"foo": "bar"}'), /@graph/);
+});
+
+test('an answer with one closing brace too many (as the Baurechtsbot sometimes ends it) is read; other broken JSON still fails', () => {
+  const head = '{"@context":{"sh":"http://www.w3.org/ns/shacl#","ivhb":"http://example.org/ivhb#"},"@graph":[{"@id":"ivhb:VollgeschosszahlShape","@type":"sh:NodeShape","sh:targetClass":"ivhb:Gebaeude","sh:property":{"sh:path":"ivhb:vollgeschossZahl","sh:maxInclusive":3}},{"@id":"ivhb:Eingabedaten","@type":"ivhb:Eingabedaten","ivhb:adresse":"x","ivhb:ohneGrenzwert":"Gesamthöhe: nicht festgelegt; Text mit } und ] im String"';
+  const ok = `${head}} ]}`;
+  assert.deepEqual(extractAuxiliaryInputData(parseShapesAutoDetect(ok)).ohneGrenzwert, 'Gesamthöhe: nicht festgelegt; Text mit } und ] im String');
+  const zuviel = `${head}}}]}`;
+  const aux = extractAuxiliaryInputData(parseShapesAutoDetect(zuviel));
+  assert.equal(aux.ohneGrenzwert, 'Gesamthöhe: nicht festgelegt; Text mit } und ] im String', 'brackets inside strings are kept');
+  assert.equal(repairSurplusClosers(ok), undefined, 'a valid document needs no repair');
+  assert.throws(() => parseShapesAutoDetect(`${head}} `), /Ungültiges JSON/, 'a missing bracket is not guessed');
 });
