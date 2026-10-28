@@ -17,7 +17,7 @@ export type Pt = [number, number];
 
 /** Clamped projection of `p` onto segment `[a, b]`, i.e. the closest point on
  *  the segment (not the infinite line) to `p`. */
-function closestPointOnSegment2D(p: Pt, a: Pt, b: Pt): Pt {
+export function closestPointOnSegment2D(p: Pt, a: Pt, b: Pt): Pt {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const lenSq = dx * dx + dy * dy;

@@ -22,11 +22,19 @@ import { istKnapp, PRUEFGROESSEN, type PruefKey } from '@/lib/rdf/ivhbRegistry';
 import type { SollFinding } from '@/lib/rdf/sollPlausibilitaet';
 import type { ParcelZones } from '@/lib/geo/nutzungsplanung';
 import type { Begruendung } from '@/lib/rdf/baurechtCompliance';
+import type { GrenzabstandPlanDaten } from '@/components/viewer/GrenzabstandPlan';
+import type { HoehenschemaDaten } from '@/components/viewer/HoehenSchema';
 
 export interface BaurechtCheckResult {
   adresse: string;
   zone?: string;
   rechtsgrundlage?: string;
+  /** Spaces left out of the area (totals over a storey), when there were any. */
+  flaechenHinweis?: string;
+  /** The ±0.00 level came from the lowest storey, not from the IFC origin (models with absolute heights). */
+  hoehenbezugHinweis?: string;
+  /** Why the heights could not be measured against the terrain (absent when they were). */
+  terrainFehler?: string;
   /** What the Baurechtsbot says about the limits it left out. */
   ohneGrenzwert?: string;
   /** Plausibility findings about the Soll-Graph itself (SHACL rules in `ontologie/ivhb-regeln.ttl`). */
@@ -86,6 +94,8 @@ export interface BaurechtCheckResult {
     actualCount: number;
     conforming: boolean;
     excessCount: number;
+    /** Every storey with its kind, why, and whether it counts toward the Vollgeschosszahl. */
+    geschosse?: { name: string; art: string; zaehlt: boolean; grund: string; gebaeude?: string }[];
   };
   /** Absent when the pasted rule carried no `baurecht:grundstuecksflaeche`. */
   ausnuetzung?: {
@@ -142,12 +152,19 @@ export interface BaurechtCheckResult {
      *  excess is a facade-flush Attikageschoss (§ 280 Abs. 2 PBG). */
     attikaZuschlagMoeglich: boolean;
   };
+  /** Side view of the heights (Gesamt-, Fassaden-, Kniestockhöhe against their limits), see `HoehenSchema`. */
+  hoehenschema?: HoehenschemaDaten;
   /** Minimum-area oriented bounding box of the above-ground footprint — a
    *  pure measurement, no "soll"/conforming verdict. Absent when no
    *  footprint could be derived from the loaded geometry. */
   gebaeudeLaengeBreite?: {
     laenge: number;
     breite: number;
+    /** Limits of the zone (the Baurechtsbot names one only where the BZO sets a Höchstmass), and the verdicts. */
+    laengeSoll?: number;
+    breiteSoll?: number;
+    laengeConforming?: boolean;
+    breiteConforming?: boolean;
   };
   /** IVHB Raumhöhen check (fixed 2.40 m threshold, unlike the other three
    *  criteria) — merged in from the former standalone "Höhenprüfung"
@@ -173,6 +190,8 @@ export interface BaurechtCheckResult {
     kleinSoll: number;
     conforming: boolean;
     insideOwnParcel: boolean;
+    /** Site plan: footprint, parcels and the measuring line of each neighbour (LV95), see `GrenzabstandPlan`. */
+    plan?: GrenzabstandPlanDaten;
   };
   /** RDF triples backing this result (N-Triples), for display/verification —
    *  real data, not illustrative filler. See `lib/rdf/baurechtCompliance.ts`. */
@@ -234,6 +253,8 @@ export const useBaurechtCheckGraphStore = create<BaurechtCheckGraphState>((set, 
     const baumassenzifferSoll = extractShapeThreshold(compliance.shapes, 'BaumassenzifferShape');
     const gebaeudehoeheSoll = extractShapeThreshold(compliance.shapes, 'GesamtHoeheShape');
     const fassadenhoeheSoll = extractShapeThreshold(compliance.shapes, 'FassadenHoeheShape');
+    const laengeSoll = extractShapeThreshold(compliance.shapes, 'GebaeudeLaengeShape');
+    const breiteSoll = extractShapeThreshold(compliance.shapes, 'GebaeudeBreiteShape');
     const grossSoll = extractShapeThreshold(compliance.shapes, 'HauptwohnseiteShape');
     const kleinSoll = extractShapeThreshold(compliance.shapes, 'AndereGebaeudeseiteShape');
     const lichteHoeheSoll = extractShapeThreshold(compliance.shapes, 'LichteHoeheShape');
@@ -271,6 +292,26 @@ export const useBaurechtCheckGraphStore = create<BaurechtCheckGraphState>((set, 
               knapp: (fassadenhoeheSoll ?? result.fassadenhoehe.soll) !== undefined && istKnapp(PRUEFGROESSEN.fassadenHoehe, result.fassadenhoehe.ist, (fassadenhoeheSoll ?? result.fassadenhoehe.soll) as number),
             }
           : result.fassadenhoehe,
+        hoehenschema: result.hoehenschema
+          ? {
+              ...result.hoehenschema,
+              gesamt: result.hoehenschema.gesamt
+                ? { ...result.hoehenschema.gesamt, soll: gebaeudehoeheSoll ?? result.hoehenschema.gesamt.soll, conforming: compliance.gebaeudehoeheConforming }
+                : undefined,
+              fassade: result.hoehenschema.fassade
+                ? { ...result.hoehenschema.fassade, soll: fassadenhoeheSoll ?? result.hoehenschema.fassade.soll, conforming: compliance.fassadenhoeheConforming }
+                : undefined,
+            }
+          : result.hoehenschema,
+        gebaeudeLaengeBreite: result.gebaeudeLaengeBreite
+          ? {
+              ...result.gebaeudeLaengeBreite,
+              laengeSoll: laengeSoll ?? result.gebaeudeLaengeBreite.laengeSoll,
+              breiteSoll: breiteSoll ?? result.gebaeudeLaengeBreite.breiteSoll,
+              laengeConforming: compliance.grenzen.gebaeudeLaenge,
+              breiteConforming: compliance.grenzen.gebaeudeBreite,
+            }
+          : result.gebaeudeLaengeBreite,
         raumhoehen: result.raumhoehen
           ? { ...result.raumhoehen, nonConformingCount, thresholdMeters: lichteHoeheSoll ?? result.raumhoehen.thresholdMeters }
           : result.raumhoehen,

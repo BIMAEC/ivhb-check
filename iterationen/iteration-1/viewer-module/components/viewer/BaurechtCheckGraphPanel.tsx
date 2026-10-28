@@ -15,9 +15,12 @@
  * part of this one check.
  */
 
-import { X, Download, Pencil } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { X, Download, Pencil, ChevronDown, ChevronRight } from 'lucide-react';
 import { useBaurechtCheckGraphStore } from '@/hooks/baurechtCheckGraphStore';
 import { RdfGraphView } from './RdfGraphView';
+import { GrenzabstandPlan } from './GrenzabstandPlan';
+import { HoehenSchema } from './HoehenSchema';
 import { suggestCanvasSize } from '@/lib/rdf/graphLayout';
 import { SollGraphEditorDialog } from './SollGraphEditorDialog';
 import { Button } from '@/components/ui/button';
@@ -26,6 +29,39 @@ const RED = '#ef4444';
 const GREEN = '#22c55e';
 const NEUTRAL = '#818cf8';
 const AMBER = '#f59e0b';
+
+/** A title that folds its content away (the graphs take much room). `extra` stays visible next to the title. */
+function Einklappbar({
+  titel,
+  offen = true,
+  extra,
+  children,
+}: {
+  titel: string;
+  offen?: boolean;
+  extra?: ReactNode;
+  children: ReactNode;
+}) {
+  const [auf, setAuf] = useState(offen);
+  const Pfeil = auf ? ChevronDown : ChevronRight;
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          className="flex items-center gap-1 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
+          aria-expanded={auf}
+          onClick={() => setAuf(!auf)}
+        >
+          <Pfeil className="h-3 w-3 shrink-0" />
+          {titel}
+        </button>
+        {extra}
+      </div>
+      {auf && children}
+    </div>
+  );
+}
 
 /** Compact ist/soll stat card for a whole-building aggregate metric — no
  *  single element to anchor a node-link diagram to, unlike Geschosszahl's
@@ -145,56 +181,84 @@ export function BaurechtCheckGraphPanel() {
         )}
         {result.rdf.rechtGraph.nodes.length > 0 && (
           <div className="border-b px-3 py-2">
-            <div className="mb-1 text-xs font-medium text-muted-foreground">
-              Recht — Zonen mit Grenzwerten und ihre Beziehung zur Parzelle (ziehbar)
-            </div>
-            <p className="mb-1 text-[11px] text-muted-foreground">
-              Die Grenzwerte hängen an der Zone, nicht an der Regel. Der Grenzwert gilt für ein Gebäude über die Kette
-              Gebäude → steht auf → Grundstück → massgebende Zone.
-            </p>
-            <div className="max-h-64 overflow-auto">
-              <RdfGraphView graph={result.rdf.rechtGraph} {...suggestCanvasSize(result.rdf.rechtGraph)} />
-            </div>
+            <Einklappbar titel="Recht — Zonen mit Grenzwerten und ihre Beziehung zur Parzelle (ziehbar)" offen={false}>
+              <p className="mb-1 text-[11px] text-muted-foreground">
+                Die Grenzwerte hängen an der Zone, nicht an der Regel. Der Grenzwert gilt für ein Gebäude über die Kette
+                Gebäude → steht auf → Grundstück → massgebende Zone.
+              </p>
+              <div className="max-h-64 overflow-auto">
+                <RdfGraphView graph={result.rdf.rechtGraph} {...suggestCanvasSize(result.rdf.rechtGraph)} />
+              </div>
+            </Einklappbar>
           </div>
         )}
 
         <div className="border-b px-3 py-2">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <div className="text-xs font-medium text-muted-foreground">Soll-Graph — Atlas-Format: SHACL-Shapes mit Zahlen (ziehbar)</div>
-            <SollGraphEditorDialog
-              trigger={
-                <Button type="button" variant="outline" size="sm" className="h-6 gap-1 px-2 text-xs">
-                  <Pencil className="h-3 w-3" />
-                  Bearbeiten
-                </Button>
-              }
-            />
-          </div>
-          <div className="max-h-64 overflow-auto">
-            <RdfGraphView graph={result.rdf.shapeGraph} {...suggestCanvasSize(result.rdf.shapeGraph)} />
-          </div>
+          <Einklappbar
+            titel="Soll-Graph — Atlas-Format: SHACL-Shapes mit Zahlen (ziehbar)"
+            offen={false}
+            extra={
+              <SollGraphEditorDialog
+                trigger={
+                  <Button type="button" variant="outline" size="sm" className="h-6 gap-1 px-2 text-xs">
+                    <Pencil className="h-3 w-3" />
+                    Bearbeiten
+                  </Button>
+                }
+              />
+            }
+          >
+            <div className="max-h-64 overflow-auto">
+              <RdfGraphView graph={result.rdf.shapeGraph} {...suggestCanvasSize(result.rdf.shapeGraph)} />
+            </div>
+          </Einklappbar>
         </div>
 
         <div className="border-b px-3 py-2">
-          <div className="mb-1 text-xs font-medium text-muted-foreground">
-            Ist-Graph — geprüftes Gebäude/Grundstück (ziehbar)
-          </div>
-          <div className="max-h-64 overflow-auto">
-            <RdfGraphView graph={result.rdf.dataGraph} {...suggestCanvasSize(result.rdf.dataGraph)} />
-          </div>
-          {!result.geschosszahl.conforming && (
-            <p className="mt-1 text-xs text-destructive">
-              {result.geschosszahl.excessCount} Geschoss{result.geschosszahl.excessCount === 1 ? '' : 'e'} zu viel.
-            </p>
-          )}
-          {result.geschossHinweise?.map((h) => (
-            <p key={h} className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-              {h}
-            </p>
-          ))}
+          <Einklappbar titel="Ist-Graph — geprüftes Gebäude/Grundstück (ziehbar)" offen={false}>
+            <div className="max-h-64 overflow-auto">
+              <RdfGraphView graph={result.rdf.dataGraph} {...suggestCanvasSize(result.rdf.dataGraph)} />
+            </div>
+          </Einklappbar>
         </div>
 
         <div className="grid grid-cols-1 gap-2 px-3 py-2 sm:grid-cols-2">
+          {(() => {
+            const gz = result.geschosszahl;
+            const color = gz.conforming ? GREEN : RED;
+            return (
+              <div className="rounded-md border px-3 py-2 sm:col-span-2" style={{ borderColor: `${color}55` }}>
+                <div className="text-xs font-medium text-muted-foreground">Vollgeschosse</div>
+                <div className="mt-0.5 flex items-baseline gap-1.5">
+                  <span className="text-lg font-semibold" style={{ color }}>
+                    {gz.actualCount}
+                  </span>
+                  <span className="text-xs text-muted-foreground">/ {gz.zulaessigeVollgeschosse} zulässig</span>
+                  <span className="text-xs font-medium" style={{ color }}>
+                    {gz.conforming ? '✓' : `✗ (${gz.excessCount} zu viel)`}
+                  </span>
+                </div>
+                {gz.geschosse && gz.geschosse.length > 0 && (
+                  <ul className="mt-1 space-y-0.5 text-xs">
+                    {gz.geschosse.map((g, i) => (
+                      <li key={`${g.gebaeude ?? ''}${g.name}${i}`} className={g.zaehlt ? undefined : 'text-muted-foreground'}>
+                        {g.gebaeude ? `${g.gebaeude}: ` : ''}«{g.name}» — {g.art}, {g.zaehlt ? 'zählt' : 'zählt nicht'}{' '}
+                        <span className="text-muted-foreground">({g.grund})</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-1 text-[11px] text-muted-foreground">
+                  Untergeschoss {gz.untergeschossAngerechnet ? 'angerechnet' : 'nicht angerechnet'}.
+                </div>
+                {result.geschossHinweise?.map((h) => (
+                  <p key={h} className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                    {h}
+                  </p>
+                ))}
+              </div>
+            );
+          })()}
           {result.ausnuetzung ? (
             <StatCard
               label="Ausnützungsziffer"
@@ -245,7 +309,7 @@ export function BaurechtCheckGraphPanel() {
               unit="m"
               note={
                 result.gebaeudehoehe.approximate
-                  ? 'Näherung: kein Terrainbezug ermittelbar, Bounding-Box-Höhe verwendet.'
+                  ? `Näherung: kein Terrainbezug ermittelbar, Bounding-Box-Höhe verwendet.${result.terrainFehler ? ` ${result.terrainFehler}` : ''}`
                   : undefined
               }
             />
@@ -265,7 +329,7 @@ export function BaurechtCheckGraphPanel() {
               unit="m"
               note={
                 [
-                  result.fassadenhoehe.approximate ? 'Näherung: kein Terrainbezug ermittelbar.' : null,
+                  result.fassadenhoehe.approximate ? `Näherung: kein Terrainbezug ermittelbar.${result.terrainFehler ? ` ${result.terrainFehler}` : ''}` : null,
                   result.fassadenhoehe.parapetsApplied > 0
                     ? `Brüstung/Geländer (< 1 m zurückversetzt) eingerechnet: ${result.fassadenhoehe.parapetsApplied}.`
                     : null,
@@ -295,8 +359,20 @@ export function BaurechtCheckGraphPanel() {
 
           {result.gebaeudeLaengeBreite ? (
             <>
-              <StatCard label="Gebäudelänge" ist={result.gebaeudeLaengeBreite.laenge} unit="m" />
-              <StatCard label="Gebäudebreite" ist={result.gebaeudeLaengeBreite.breite} unit="m" />
+              <StatCard
+                label="Gebäudelänge"
+                ist={result.gebaeudeLaengeBreite.laenge}
+                soll={result.gebaeudeLaengeBreite.laengeSoll}
+                conforming={result.gebaeudeLaengeBreite.laengeConforming}
+                unit="m"
+              />
+              <StatCard
+                label="Gebäudebreite"
+                ist={result.gebaeudeLaengeBreite.breite}
+                soll={result.gebaeudeLaengeBreite.breiteSoll}
+                conforming={result.gebaeudeLaengeBreite.breiteConforming}
+                unit="m"
+              />
             </>
           ) : (
             <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground sm:col-span-2">
@@ -363,6 +439,16 @@ export function BaurechtCheckGraphPanel() {
                     </span>
                   )}
                 </div>
+                {grenzabstand.plan && (
+                  <div className="mt-2">
+                    <Einklappbar titel="Lageplan Grenzabstand">
+                      <GrenzabstandPlan daten={grenzabstand.plan} />
+                      <div className="mt-0.5 text-[11px] text-muted-foreground">
+                        Norden oben: Zielparzelle gestrichelt, Gebäude blau, Nachbarparzellen grau; grün = Grenzabstand eingehalten, rot = zu klein.
+                      </div>
+                    </Einklappbar>
+                  </div>
+                )}
                 {grenzabstand.andereSeiten.length > 0 && (
                   <ul className="mt-1 space-y-0.5 text-xs">
                     {grenzabstand.andereSeiten.map((nb) => (
@@ -381,6 +467,18 @@ export function BaurechtCheckGraphPanel() {
             </div>
           )}
         </div>
+
+        {result.hoehenschema && (result.hoehenschema.gesamt || result.hoehenschema.fassade) && (
+          <div className="px-3 pb-2">
+            <Einklappbar titel="Höhenschema — Gesamt-, Fassaden- und Kniestockhöhe">
+              <HoehenSchema daten={result.hoehenschema} />
+              <div className="mt-0.5 text-[11px] text-muted-foreground">
+                Seitenansicht: Mass über dem {result.hoehenschema.bezug === 'terrain' ? 'massgebenden Terrain' : 'Modell-Nullpunkt ±0.00'};
+                durchgezogen = gemessen, gestrichelt = zulässig; grün = eingehalten, rot = überschritten.
+              </div>
+            </Einklappbar>
+          </div>
+        )}
 
         {result.gebaeude && result.gebaeude.length > 1 && (
           <div className="px-3 pb-2 text-xs">
@@ -441,6 +539,9 @@ export function BaurechtCheckGraphPanel() {
             anderen Parzellen): {result.ausgeschlosseneGebaeude.join(', ')}.
           </p>
         )}
+
+        {result.flaechenHinweis && <p className="px-3 pb-2 text-xs text-muted-foreground">{result.flaechenHinweis}</p>}
+        {result.hoehenbezugHinweis && <p className="px-3 pb-2 text-xs text-muted-foreground">{result.hoehenbezugHinweis}</p>}
 
         {result.umfang && result.umfang.length > 0 && (
           <details className="px-3 pb-2 text-xs" open>

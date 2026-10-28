@@ -329,19 +329,57 @@ ivhb:raumName a owl:DatatypeProperty ;
   rdfs:range xsd:string ;
   rdfs:comment "Name des Raums (IfcSpace) im Modell. Nur zur Anzeige im Graphen."@de .
 
-ivhb:GebaeudeLaenge_Messung a ivhb:Messgroesse ;
+# Gebäudelänge und -breite sind Prüfgrössen, sobald die BZO ein Höchstmass nennt (Wert je Gebäude, Grenzwert aus
+# der Zone). Nennt die BZO keines, bleiben sie reine Messwerte im Panel.
+ivhb:Gebaeudelaenge_Pruefung a ivhb:Pruefgroesse ;
   ivhb:eingabeSchluessel "gebaeudeLaenge" ;
   ivhb:pruftEigenschaft ivhb:gebaeudeLaenge ;
   ivhb:zielklasse ivhb:Gebaeude ;
   ivhb:knotenArt "gebaeude" ;
-  ivhb:dezimalstellen 2 .
+  ivhb:shapeName "GebaeudeLaengeShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Gebäudelänge"@de ;
+  ivhb:meldung "Die Gebäudelänge darf {soll} m nicht überschreiten."@de ;
+  ivhb:grenzwertEigenschaft ivhb:zonenGebaeudelaengeMax .
 
-ivhb:GebaeudeBreite_Messung a ivhb:Messgroesse ;
+ivhb:Gebaeudebreite_Pruefung a ivhb:Pruefgroesse ;
   ivhb:eingabeSchluessel "gebaeudeBreite" ;
   ivhb:pruftEigenschaft ivhb:gebaeudeBreite ;
   ivhb:zielklasse ivhb:Gebaeude ;
   ivhb:knotenArt "gebaeude" ;
-  ivhb:dezimalstellen 2 .
+  ivhb:shapeName "GebaeudeBreiteShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Gebäudebreite"@de ;
+  ivhb:meldung "Die Gebäudebreite darf {soll} m nicht überschreiten."@de ;
+  ivhb:grenzwertEigenschaft ivhb:zonenGebaeudebreiteMax .
+
+ivhb:gebaeudeLaenge a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Maximale Gebäudelänge"@de ;
+  ivhb:abfrageDefinition "längere Seite des flächenkleinsten Rechtecks um die projizierte Fassadenlinie, IVHB 4.1"@de ;
+  ivhb:nichtGemeint "die Länge einer einzelnen Fassade"@de, "die Fassadenhöhe"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO selbst ein Höchstmass der Gebäudelänge für die Zone festlegt; sonst weglassen."@de .
+
+ivhb:gebaeudeBreite a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Maximale Gebäudebreite"@de ;
+  ivhb:abfrageDefinition "kürzere Seite des flächenkleinsten Rechtecks um die projizierte Fassadenlinie, IVHB 4.2"@de ;
+  ivhb:nichtGemeint "die Gebäudelänge"@de, "die Tiefe eines Gebäudeteils"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO selbst ein Höchstmass der Gebäudebreite für die Zone festlegt; sonst weglassen."@de .
+
+ivhb:zonenGebaeudelaengeMax a owl:DatatypeProperty ;
+  rdfs:label "Gebäudelänge der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ; skos:notation "[m]" .
+ivhb:zonenGebaeudebreiteMax a owl:DatatypeProperty ;
+  rdfs:label "Gebäudebreite der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ; skos:notation "[m]" .
+ivhb:geltendeGebaeudelaengeMax a owl:DatatypeProperty ; rdfs:label "geltende Gebäudelänge"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:decimal .
+ivhb:geltendeGebaeudebreiteMax a owl:DatatypeProperty ; rdfs:label "geltende Gebäudebreite"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:decimal .
+
+ivhb:Gebaeudelaenge_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenGebaeudelaengeMax ; ivhb:ableitungNach ivhb:geltendeGebaeudelaengeMax .
+ivhb:Gebaeudebreite_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenGebaeudebreiteMax ; ivhb:ableitungNach ivhb:geltendeGebaeudebreiteMax .
 
 
 # ----------------------------------------------------------------------------
@@ -361,7 +399,7 @@ ivhb:zaehltZurVollgeschosszahl a owl:AnnotationProperty ;
 # Label und altLabel in ivhb.ttl).
 ivhb:Vollgeschoss skos:altLabel "Erdgeschoss"@de, "EG"@de, "Obergeschoss"@de, "OG"@de .
 ivhb:Untergeschoss skos:altLabel "Kellergeschoss"@de, "KG"@de, "Keller"@de .
-ivhb:Dachgeschoss skos:altLabel "Dach"@de .
+ivhb:Dachgeschoss skos:altLabel "Dach"@de, "Estrich"@de, "Dachstock"@de, "Dachraum"@de, "Spitzboden"@de .
 ivhb:Attikageschoss skos:altLabel "Attika"@de .
 
 ivhb:Vollgeschoss ivhb:zaehltZurVollgeschosszahl "immer" .
@@ -847,14 +885,8 @@ ivhb:messunsicherheit a owl:AnnotationProperty ;
   rdfs:label "Messunsicherheit"@de ;
   rdfs:comment "Genauigkeit des gemessenen Werts in der Einheit der Prüfgrösse. Innerhalb dieses Abstands zum Grenzwert ist das Urteil nicht entscheidbar."@de .
 
-# Höhen gegen das Gelände: swissALTI3D hat 0.3 bis 0.5 m Genauigkeit (1 Sigma, LiDAR-Gebiet), Raster 2 m.
-ivhb:Gesamthoehe_Pruefung ivhb:messunsicherheit 0.5 .
-ivhb:Fassadenhoehe_Pruefung ivhb:messunsicherheit 0.5 .
-# Kniestockhöhe: die Geschosshöhe des Modells ist meist die Oberkante des fertigen, nicht des rohen Bodens (einige Zentimeter).
-ivhb:Kniestockhoehe_Pruefung ivhb:messunsicherheit 0.1 .
-# Grenzabstand: Genauigkeit der Georeferenzierung des Modells gegenüber dem Kataster.
-ivhb:GrenzabstandHauptwohnseite_Pruefung ivhb:messunsicherheit 0.25 .
-ivhb:GrenzabstandAndereSeite_Pruefung ivhb:messunsicherheit 0.25 .
+# Keine Prüfgrösse trägt zurzeit eine Messunsicherheit: alle Urteile werden ohne «knapp» gegeben. Eine Angabe
+# `ivhb:<Name>_Pruefung ivhb:messunsicherheit <Wert> .` schaltet den Hinweis für diese Prüfgrösse wieder ein.
 
 # ----------------------------------------------------------------------------
 # 12. Kantonale Normen

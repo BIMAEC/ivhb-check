@@ -303,6 +303,15 @@ export function repairSurplusClosers(text: string): string | undefined {
   return removed > 0 ? out : undefined;
 }
 
+/**
+ * Whether a pasted answer is a Soll-Graph (SHACL shapes of the `ivhb:` pattern, or its `ivhb:Eingabedaten` node)
+ * and not the classic `baurecht:` JSON-LD. Decided on the text, not on a successful parse: an answer with a
+ * broken bracket is still a Soll-Graph.
+ */
+export function looksLikeSollGraph(text: string): boolean {
+  return /sh:NodeShape|ivhb:Eingabedaten|www\.w3\.org\/ns\/shacl#/.test(text);
+}
+
 /** Auto-detects Turtle vs. JSON-LD (tries `JSON.parse` first — a Turtle
  *  document is essentially never also valid JSON) and parses accordingly.
  *  Used where the user pastes a Soll-Graph directly into "Baurecht

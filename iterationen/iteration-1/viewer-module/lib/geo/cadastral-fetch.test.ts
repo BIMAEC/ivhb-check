@@ -107,3 +107,58 @@ describe('fetchParcelGeoJsonText (live geo.admin.ch API)', () => {
     }
   });
 });
+
+describe('parcel of an EGRID as target', () => {
+  it('names the parcel as the cadastre does (canton + number), with its own outline', async () => {
+    const { rawParcelOfEgrid } = await import('./cadastral-fetch.js');
+    const raw = rawParcelOfEgrid({ egrid: 'CH1', nummer: '2575', kanton: 'ZH', ring: [[0, 0], [10, 0], [10, 20], [0, 0]], punkt: { e: 5, n: 7 } });
+    assert.strictEqual(raw.label, 'ZH 2575');
+    assert.strictEqual(raw.egrid, 'CH1');
+    assert.strictEqual(raw.geometry.type, 'Polygon');
+  });
+
+  it('the search square covers the whole parcel plus the neighbour buffer', async () => {
+    const { suchfeldUmParzelle } = await import('./cadastral-fetch.js');
+    const f = suchfeldUmParzelle([[100, 200], [160, 200], [160, 230], [100, 230], [100, 200]]);
+    assert.strictEqual(f.e, 130);
+    assert.strictEqual(f.n, 215);
+    assert.strictEqual(f.halbM, 30 + CADASTRAL_NEIGHBOR_BUFFER_M, 'half of the longer edge (60 m) plus the buffer');
+  });
+});
+
+describe('only the parcels that touch the target are neighbours', () => {
+  const quadrat = (x: number, y: number, kante = 10) => ({
+    type: 'Polygon',
+    coordinates: [[[x, y], [x + kante, y], [x + kante, y + kante], [x, y + kante], [x, y]]],
+  });
+  const parzelle = (egrid: string, x: number, y: number, kante?: number) => ({ egrid, label: egrid, geometry: quadrat(x, y, kante) });
+
+  it('keeps the parcels sharing a boundary, also by corner or a T-junction, and drops the ones further away', async () => {
+    const { nurAngrenzende } = await import('./cadastral-fetch.js');
+    const ziel = parzelle('Z', 0, 0);
+    const nachbarn = [
+      parzelle('OST', 10, 0), // shared edge
+      parzelle('NORD', 0, 10), // shared edge
+      parzelle('ECKE', 10, 10), // corner only
+      parzelle('T', 10, 3, 4), // its edge lies on the target's east edge, vertices on the boundary
+      parzelle('WEIT', 30, 0), // 20 m away: not adjacent
+      parzelle('DAHINTER', 10, 20), // behind a neighbour
+      parzelle('LUECKE', 13, 0), // 3 m gap: not touching
+    ];
+    const egrids = nurAngrenzende(ziel, [ziel, ...nachbarn]).map((p) => p.egrid).sort();
+    assert.deepStrictEqual(egrids, ['ECKE', 'NORD', 'OST', 'T']);
+  });
+
+  it('never returns the target itself, whatever the order', async () => {
+    const { nurAngrenzende } = await import('./cadastral-fetch.js');
+    const ziel = parzelle('Z', 0, 0);
+    assert.deepStrictEqual(nurAngrenzende(ziel, [parzelle('Z', 0, 0)]), []);
+  });
+
+  it('a large parcel with a neighbour touching only a part of its edge is found', async () => {
+    const { nurAngrenzende } = await import('./cadastral-fetch.js');
+    const ziel = parzelle('GROSS', 0, 0, 100);
+    const klein = parzelle('KLEIN', 100, 40, 10); // vertices on the target's east edge
+    assert.deepStrictEqual(nurAngrenzende(ziel, [klein]).map((p) => p.egrid), ['KLEIN']);
+  });
+});

@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTriplesPrompt } from './baurechtPrompts.js';
+import { buildBaurechtPrompt, buildTriplesPrompt, parzellenBezeichnung } from './baurechtPrompts.js';
 import { parseShapesAutoDetect, extractShapeThreshold, extractAuxiliaryInputData } from './shaclSerialize.js';
 
 const ADRESSE = 'Im Boden 3, 8353 Elgg';
@@ -16,6 +16,8 @@ function fillPlaceholders(example: string): string {
     .replace(/<Zahl Gebäudehöhe in m>/g, '15.5')
     .replace(/<Zahl Fassadenhöhe traufseitig in m>/g, '8.1')
     .replace(/<Zahl Kniestockhöhe in m>/g, '1.5')
+    .replace(/<Zahl Gebäudelänge in m>/g, '25')
+    .replace(/<Zahl Gebäudebreite in m>/g, '12')
     .replace(/<Zahl Dachgeschosse>/g, '1')
     .replace(/<Zahl Attikageschosse>/g, '1')
     .replace(/<Zahl anrechenbare Untergeschosse>/g, '0.5')
@@ -54,7 +56,8 @@ function expandRows(example: string, format: 'jsonld' | 'turtle'): string {
 /** The example block of the prompt, rows written out: from the first `{` (JSON-LD) or `@prefix` (Turtle). */
 function exampleOf(prompt: string, format: 'jsonld' | 'turtle'): string {
   const start = format === 'jsonld' ? prompt.indexOf('\n{"@context"') + 1 : prompt.indexOf('@prefix sh:');
-  const end = prompt.lastIndexOf('\n\nFindest du die Adresse nicht');
+  // The paragraph after the example starts with the address advice, or (parcel only) with the not-found rule.
+  const end = prompt.search(/\n\n(Findest du die Adresse nicht|Nur wenn die Parzelle)/);
   return expandRows(prompt.slice(start, end), format);
 }
 
@@ -73,6 +76,8 @@ for (const format of ['jsonld', 'turtle'] as const) {
     assert.equal(extractShapeThreshold(ds, 'AusnuetzungszifferShape'), 0.4);
     assert.equal(extractShapeThreshold(ds, 'BaumassenzifferShape'), 2.3);
     assert.equal(extractShapeThreshold(ds, 'KniestockHoeheShape'), 1.5);
+    assert.equal(extractShapeThreshold(ds, 'GebaeudeLaengeShape'), 25);
+    assert.equal(extractShapeThreshold(ds, 'GebaeudeBreiteShape'), 12);
     assert.equal(extractShapeThreshold(ds, 'DachgeschosszahlShape'), 1);
     assert.equal(extractShapeThreshold(ds, 'AttikageschosszahlShape'), 1);
     assert.equal(extractShapeThreshold(ds, 'UntergeschosszahlShape'), 0.5, '«1/2» is a valid anrechenbare Untergeschosszahl');
@@ -94,6 +99,10 @@ test('the prompt asks for the Kniestockhöhe and the numbers of Dach-/Attika-/Un
     assert.match(prompt, /Zulässige Anzahl Dachgeschosse/);
     assert.match(prompt, /nie schätzen, nie aus anderen Grössen ableiten/);
     assert.ok(prompt.includes('ivhb:Dachgeschoss'), 'the Kniestock shape targets the Dachgeschoss');
+    assert.match(prompt, /Maximale Gebäudelänge/);
+    assert.match(prompt, /Maximale Gebäudebreite/);
+    assert.ok(prompt.includes('GebaeudeLaengeShape') && prompt.includes('GebaeudeBreiteShape'), 'the shapes of Länge and Breite are asked for');
+    assert.match(prompt, /Gebäudelänge, Gebäudebreite, Zahl der Dach-/, 'both are named in the omit rule («ohneGrenzwert»)');
   }
 });
 
@@ -217,4 +226,49 @@ test('the prompt asks for a short reason for every limit the Baurechtsbot leaves
   assert.equal(extractAuxiliaryInputData(parseShapesAutoDetect(json)).ohneGrenzwert, grund);
   const turtle = `@prefix ivhb: <http://example.org/ivhb#>.\nivhb:Eingabedaten a ivhb:Eingabedaten; ivhb:adresse "x"; ivhb:ohneGrenzwert "".`;
   assert.equal(extractAuxiliaryInputData(parseShapesAutoDetect(turtle)).ohneGrenzwert, undefined, 'an empty reason is no reason');
+});
+
+test('without an address the prompt asks about the parcel: number, municipality, EGRID and coordinates, nothing about an address', () => {
+  const parcel = { nummer: '2575', egrid: 'CH771077879906', gemeinde: 'Buchs (ZH)', lv95: { e: 2675695, n: 1256408 } };
+  for (const format of ['jsonld', 'turtle'] as const) {
+    const prompt = buildTriplesPrompt('', format, parcel);
+    assert.match(prompt, /für folgende Parzelle \(es gibt keine Adresse\):\n\nParzelle Nr\. 2575, Gemeinde Buchs \(ZH\), EGRID CH771077879906/);
+    assert.match(prompt, /Es gibt keine Adresse: bestimme die Parzelle allein anhand dieser Angaben/);
+    assert.match(prompt, /E 2675695\.0 \/ N 1256408\.0/);
+    assert.ok(!/Findest du die Adresse nicht/.test(prompt), 'no advice about address variants');
+    assert.ok(!/Politische Gemeinde/.test(prompt), 'the municipality is part of the subject');
+    assert.ok(prompt.length < 9800, `${format}: ${prompt.length}`);
+  }
+  // The example stays parseable and the display name in Eingabedaten is the parcel.
+  const ds = parseShapesAutoDetect(fillPlaceholders(exampleOf(buildTriplesPrompt('', 'jsonld', parcel), 'jsonld')));
+  assert.equal(extractAuxiliaryInputData(ds).adresse, 'Parzelle Nr. 2575, Gemeinde Buchs (ZH), EGRID CH771077879906');
+});
+
+test('with an address nothing changes, and without address and parcel the old behaviour stays', () => {
+  const mit = buildTriplesPrompt(ADRESSE, 'jsonld', { nummer: '1', egrid: 'CH1' });
+  assert.match(mit, /für folgende Adresse:/);
+  assert.match(mit, /Findest du die Adresse nicht/);
+  assert.equal(parzellenBezeichnung(undefined), '');
+  assert.equal(parzellenBezeichnung({}), '');
+  assert.match(parzellenBezeichnung({ lv95: { e: 2600000.4, n: 1200000.6 } }), /Parzelle bei LV95 E 2600000 \/ N 1200001/);
+});
+
+test('the classic JSON prompt carries the same parcel information as the Turtle/JSON-LD prompts (EGRID, coordinates, zone)', () => {
+  const parcel = {
+    nummer: 'IQ7061',
+    egrid: 'CH349199788776',
+    lv95: { e: 2681452.4, n: 1248936.8 },
+    zonen: [{ code: 'Z7', bezeichnung: 'siebengeschossige Zentrumszone', anteilProzent: 100 }],
+  };
+  const p = buildBaurechtPrompt(ADRESSE, parcel);
+  assert.match(p, /EGRID CH349199788776/);
+  assert.match(p, /E 2681452\.4 \/ N 1248936\.8/);
+  assert.match(p, /Zone laut kantonaler Nutzungsplanung \(GIS-ZH\): siebengeschossige Zentrumszone \(Z7\) 100 %/);
+  assert.match(p, /für folgende Adresse:/);
+  // Without parcel information the text is the old one.
+  assert.ok(!/EGRID/.test(buildBaurechtPrompt(ADRESSE)));
+  // Without an address the parcel is the subject, also in the classic prompt and in its JSON example.
+  const ohne = buildBaurechtPrompt('', { ...parcel, gemeinde: 'Zürich' });
+  assert.match(ohne, /für folgende Parzelle \(es gibt keine Adresse\):\n\nParzelle Nr\. IQ7061, Gemeinde Zürich, EGRID CH349199788776/);
+  assert.match(ohne, /"baurecht:adresse": "Parzelle Nr\. IQ7061, Gemeinde Zürich, EGRID CH349199788776"/);
 });

@@ -32,11 +32,15 @@ import { fetchZonesForRing, type ParcelZones } from '@/lib/geo/nutzungsplanung';
 import { selectAnchorGeoref } from '@/lib/geo/useAnchorGeoreference';
 import { totalYupOffset } from '@/lib/geo/ifc-origin';
 import { viewerPointToProjected } from '@/lib/geo/pick-to-geo';
-import { reprojectPointToLv95 } from '@/lib/geo/reproject';
+import { reprojectModelCenterToLv95, reprojectPointToLv95 } from '@/lib/geo/reproject';
 import { fetchParcelGeoJsonText } from '@/lib/geo/cadastral-fetch';
 import { fetchAddressNearPoint } from '@/lib/geo/address-fetch';
-import { parseShapesAutoDetect, extractAuxiliaryInputData } from '@/lib/rdf/shaclSerialize';
-import { buildBaurechtPrompt, buildTriplesPrompt, type PromptParcelInfo } from '@/lib/rdf/baurechtPrompts';
+import { parseShapesAutoDetect, extractAuxiliaryInputData, looksLikeSollGraph } from '@/lib/rdf/shaclSerialize';
+import { buildBaurechtPrompt, buildTriplesPrompt, parzellenBezeichnung, type PromptParcelInfo } from '@/lib/rdf/baurechtPrompts';
+import { fetchGemeindeAt } from '@/lib/geo/gemeinde-fetch';
+import { fetchParcelByEgrid, parseEgrid, type EgridParcel } from '@/lib/geo/egrid-fetch';
+import { fetchParcelGeoJsonTextForEgrid } from '@/lib/geo/cadastral-fetch';
+import { isInSwitzerlandLv95 } from '@/lib/geo/swisstopo-height';
 import {
   AtlasIvhbError,
   describeSollGraph,
@@ -64,6 +68,16 @@ const PLACEHOLDER = `{
 // "baurecht:grenzabstandGross"/"baurecht:grenzabstandKlein" (m, Default 6/3)
 // sind ebenfalls optional und aus Platzgründen nicht im Placeholder oben.
 
+/** The anchor lies outside Switzerland (e.g. a map conversion of E 0 / N 0): no parcel, no address can be found there. */
+class GeorefAusserhalbError extends Error {
+  constructor(lv95: { e: number; n: number }) {
+    super(
+      `Das Modell ist nicht in der Schweiz georeferenziert (LV95 E ${Math.round(lv95.e)} / N ${Math.round(lv95.n)}). ` +
+        'Parzelle und Adresse lassen sich daraus nicht ermitteln: bitte Adresse oder EGRID eingeben oder im Modell die Georeferenz (IfcMapConversion) setzen.',
+    );
+  }
+}
+
 /** The model's georeferenced anchor origin in LV95 — shared by the parcel and
  *  the address lookup. Throws German, user-facing messages. */
 async function resolveAnchorLv95(): Promise<{ e: number; n: number }> {
@@ -77,6 +91,16 @@ async function resolveAnchorLv95(): Promise<{ e: number; n: number }> {
   });
   if (!anchor) throw new Error('Keine Georeferenzierung im Modell gefunden.');
 
+  // The parcel is the one the BUILDING stands on: the geometry centre, not the IFC origin (which is often a survey
+  // point or a project zero some metres or hundreds of metres away, on another parcel).
+  const mitte = await reprojectModelCenterToLv95(
+    anchor.eff.mapConversion,
+    anchor.eff.projectedCRS,
+    anchor.coordinateInfo,
+    anchor.eff.lengthUnitScale,
+  );
+  if (mitte && isInSwitzerlandLv95(mitte)) return mitte;
+
   const off = totalYupOffset(anchor.coordinateInfo);
   const originViewer = { x: -off.x, y: -off.y, z: -off.z };
   const proj = viewerPointToProjected(originViewer, anchor.eff, originViewer);
@@ -84,7 +108,8 @@ async function resolveAnchorLv95(): Promise<{ e: number; n: number }> {
     proj.eastings, proj.northings, anchor.eff.projectedCRS, anchor.eff.lengthUnitScale,
   );
   if (!lv95) throw new Error('Anker-Punkt konnte nicht nach LV95 (EPSG:2056) reprojiziert werden.');
-  return lv95;
+  if (isInSwitzerlandLv95(lv95)) return lv95;
+  throw new GeorefAusserhalbError(lv95);
 }
 
 /** Parcel number (without canton) and EGRID of the target parcel, if any. */
@@ -95,7 +120,7 @@ function targetParcelOf(parcelGeoJson: string | null): { nummer?: string; egrid?
       features?: { properties?: { is_target_parcel?: unknown; egrid?: unknown; label?: unknown } }[];
     };
     const target = fc.features?.find((f) => f.properties?.is_target_parcel === true)?.properties;
-    const label = typeof target?.label === 'string' ? target.label.replace(/^[A-Z]{2}s+/, '') : undefined;
+    const label = typeof target?.label === 'string' ? target.label.replace(/^[A-Z]{2}\s+/, '') : undefined;
     return { nummer: label, egrid: typeof target?.egrid === 'string' ? target.egrid : undefined };
   } catch {
     return {};
@@ -141,12 +166,17 @@ export function BaurechtCheckDialog({
   const isApi = variant === 'api';
   const { runBaurechtCheck, isRunning } = useBaurechtCheck();
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
+  const [antwortText, setText] = useState('');
+  // A pasted ivhb: answer (shapes + Eingabedaten) is a Soll-Graph, whichever field it was pasted into: it is checked
+  // as one, and the classic field counts as empty.
+  const textIstSollGraph = looksLikeSollGraph(antwortText);
+  const text = textIstSollGraph ? '' : antwortText;
   const [error, setError] = useState<string | null>(null);
   const [parcelText, setParcelText] = useState('');
   const [parcelError, setParcelError] = useState<string | null>(null);
   const [fetchingParcels, setFetchingParcels] = useState(false);
   const [sollGraphText, setSollGraphText] = useState('');
+  const sollGraphEffektiv = sollGraphText.trim() !== '' ? sollGraphText : textIstSollGraph ? antwortText : '';
   const [sollGraphError, setSollGraphError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Atlas API variant: address in, Soll-Graph out (replaces the copy-paste
@@ -166,6 +196,25 @@ export function BaurechtCheckDialog({
   const [promptCopied, setPromptCopied] = useState(false);
   const [anchorLv95, setAnchorLv95] = useState<{ e: number; n: number } | null>(null);
   const [anchorGemeinde, setAnchorGemeinde] = useState<string | null>(null);
+  // Municipality from the official boundaries, used to name the parcel when there is no address.
+  const [gemeindeAmtlich, setGemeindeAmtlich] = useState<string | null>(null);
+  // The georeference of the model is unusable (outside Switzerland): said once, inline, instead of a toast per attempt.
+  const [georefHinweis, setGeorefHinweis] = useState<string | null>(null);
+  // An EGRID typed instead of an address: the parcel, its municipality and zones come from the cadastre.
+  const [egridParcel, setEgridParcel] = useState<EgridParcel | null>(null);
+  const [egridGemeinde, setEgridGemeinde] = useState<string | null>(null);
+  const [egridZonen, setEgridZonen] = useState<ParcelZones | null>(null);
+  const [egridStatus, setEgridStatus] = useState<{ art: 'sucht' | 'fehler'; text: string } | null>(null);
+  const lastToastRef = useRef<string | null>(null);
+  /** The same message at most once every 5 s (several lookups fail for the same reason at once). */
+  const toastOnce = (message: string) => {
+    if (lastToastRef.current === message) return;
+    lastToastRef.current = message;
+    toast.error(message);
+    setTimeout(() => {
+      lastToastRef.current = null;
+    }, 5000);
+  };
   // Zones of the land-use plan for the loaded target parcel (for the prompt).
   const [parcelZones, setParcelZones] = useState<ParcelZones | null>(null);
   useEffect(() => {
@@ -185,6 +234,47 @@ export function BaurechtCheckDialog({
       cancelled = true;
     };
   }, [parcelText]);
+  const eingabeEgrid = parseEgrid(atlasAddress);
+  useEffect(() => {
+    setEgridParcel(null);
+    setEgridGemeinde(null);
+    setEgridZonen(null);
+    if (!eingabeEgrid) {
+      setEgridStatus(null);
+      return;
+    }
+    let cancelled = false;
+    setEgridStatus({ art: 'sucht', text: `EGRID ${eingabeEgrid} wird im Kataster gesucht…` });
+    void (async () => {
+      try {
+        const parcel = await fetchParcelByEgrid(eingabeEgrid);
+        if (cancelled) return;
+        setEgridParcel(parcel);
+        setEgridStatus(null);
+        void fetchGemeindeAt(parcel.punkt)
+          .then((g) => !cancelled && setEgridGemeinde(g.name))
+          .catch(() => undefined);
+        void fetchZonesForRing(parcel.ring)
+          .then((z) => !cancelled && setEgridZonen(z))
+          .catch(() => undefined);
+        // The check uses exactly this parcel (and its neighbours), not the one under the model's location.
+        void fetchParcelGeoJsonTextForEgrid(eingabeEgrid, parcel)
+          .then((text) => {
+            if (cancelled) return;
+            setParcelText(text);
+            setParcelError(null);
+          })
+          .catch((err) => {
+            if (!cancelled) toastOnce(err instanceof Error ? err.message : 'Parzellen der EGRID konnten nicht geladen werden.');
+          });
+      } catch (err) {
+        if (!cancelled) setEgridStatus({ art: 'fehler', text: err instanceof Error ? err.message : 'EGRID konnte nicht aufgelöst werden.' });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [eingabeEgrid]);
   const [atlasAddressNote, setAtlasAddressNote] = useState<string | null>(null);
   const [atlasAddressLooking, setAtlasAddressLooking] = useState(false);
   const atlasAbortRef = useRef<AbortController | null>(null);
@@ -198,13 +288,22 @@ export function BaurechtCheckDialog({
     setFetchingParcels(true);
     const promise = (async (): Promise<string | null> => {
       try {
+        // An EGRID in the field is THE target parcel; the model's position only decides whether the building stands on it.
+        const egrid = parseEgrid(atlasAddressRef.current);
+        if (egrid) {
+          const egridText = await fetchParcelGeoJsonTextForEgrid(egrid);
+          setParcelText(egridText);
+          setParcelError(null);
+          return egridText;
+        }
         const lv95 = await resolveAnchorLv95();
         const fetchedText = await fetchParcelGeoJsonText({ e: lv95.e, n: lv95.n });
         setParcelText(fetchedText);
         setParcelError(null);
         return fetchedText;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Unbekannter Fehler beim automatischen Laden.');
+        if (err instanceof GeorefAusserhalbError) setGeorefHinweis(err.message);
+        else toastOnce(err instanceof Error ? err.message : 'Unbekannter Fehler beim automatischen Laden.');
         return null;
       } finally {
         setFetchingParcels(false);
@@ -229,6 +328,24 @@ export function BaurechtCheckDialog({
     try {
       const lv95 = await resolveAnchorLv95();
       setAnchorLv95(lv95);
+      setGeorefHinweis(null);
+      // Prompt variant: the EGRID of the parcel under the building is the only thing that names the parcel (an
+      // address can lead the bot to another one). The field is filled with it; the user can overwrite it.
+      const egridAmModell = targetEgridOf(options.parcelGeoJson ?? parcelText);
+      if (!isApi && egridAmModell) {
+        const { nummer } = targetParcelOf(options.parcelGeoJson ?? parcelText);
+        setAtlasAddress(egridAmModell);
+        setAtlasError(null);
+        setAtlasAddressNote(
+          `EGRID der Parzelle${nummer ? ` ${nummer}` : ''} am Modellstandort (LV95 E ${Math.round(lv95.e)} / N ${Math.round(lv95.n)}). ` +
+            'Stimmt sie nicht, die EGRID hier überschreiben.',
+        );
+        return;
+      }
+      // Not needed with an address; without one it names the municipality of the parcel.
+      void fetchGemeindeAt(lv95)
+        .then((g) => setGemeindeAmtlich(g.name))
+        .catch(() => undefined);
       const found = await fetchAddressNearPoint(lv95, {
         targetEgrid: targetEgridOf(options.parcelGeoJson ?? parcelText),
       });
@@ -242,7 +359,8 @@ export function BaurechtCheckDialog({
       setAtlasAddressNote(parts.join(' — '));
     } catch (err) {
       setAtlasAddressNote(null);
-      if (!options.auto) toast.error(err instanceof Error ? err.message : 'Adresse konnte nicht ermittelt werden.');
+      if (err instanceof GeorefAusserhalbError) setGeorefHinweis(err.message);
+      else if (!options.auto) toastOnce(err instanceof Error ? err.message : 'Adresse konnte nicht ermittelt werden.');
     } finally {
       setAtlasAddressLooking(false);
     }
@@ -273,7 +391,7 @@ export function BaurechtCheckDialog({
   }, [open]);
 
   const handleSubmit = async (overrides?: { sollGraphText?: string }) => {
-    const effectiveSollGraphText = overrides?.sollGraphText ?? sollGraphText;
+    const effectiveSollGraphText = overrides?.sollGraphText ?? sollGraphEffektiv;
     let input: BaurechtInput;
     if (text.trim() === '') {
       // No classic JSON-LD pasted — only reachable together with a
@@ -310,6 +428,9 @@ export function BaurechtCheckDialog({
       let effectiveParcelText = parcelText;
       if (fetchPromiseRef.current) {
         effectiveParcelText = (await fetchPromiseRef.current) ?? parcelText;
+      } else if (eingabeEgrid && targetEgridOf(effectiveParcelText) !== eingabeEgrid) {
+        // The parcels loaded belong to another parcel (the one under the model): load those of the EGRID.
+        effectiveParcelText = (await handleFetchParcels()) ?? effectiveParcelText;
       } else if (effectiveParcelText.trim() === '') {
         effectiveParcelText = (await handleFetchParcels()) ?? '';
       }
@@ -389,6 +510,10 @@ export function BaurechtCheckDialog({
   };
 
   const handleFetchAtlas = async (thenCheck: boolean) => {
+    if (eingabeEgrid) {
+      setAtlasError('Die Atlas-API nimmt nur Adressen. Mit einer EGRID den Prompt für den Chat verwenden («Prompt & Prüfung»).');
+      return;
+    }
     const address = atlasAddress.trim() || addressFromClassicJsonLd();
     if (address === '') {
       setAtlasError('Bitte eine Adresse eingeben (z. B. «Im Boden 3, 8353 Elgg»).');
@@ -427,23 +552,37 @@ export function BaurechtCheckDialog({
     setOpen(next);
   };
 
-  const effectiveAddress = atlasAddress.trim() || addressFromClassicJsonLd();
+  // An EGRID in the field is no address: the parcel (from the cadastre) is the subject of the prompt.
+  const effectiveAddress = eingabeEgrid ? '' : atlasAddress.trim() || addressFromClassicJsonLd();
   const promptParcel: PromptParcelInfo | undefined = (() => {
+    if (eingabeEgrid) {
+      if (egridParcel?.egrid !== eingabeEgrid) return undefined;
+      return {
+        nummer: egridParcel.nummer,
+        egrid: egridParcel.egrid,
+        lv95: { e: Math.round(egridParcel.punkt.e * 10) / 10, n: Math.round(egridParcel.punkt.n * 10) / 10 },
+        gemeinde: egridGemeinde ?? undefined,
+        zonen: egridZonen?.zonen.map((z) => ({ code: z.code, bezeichnung: z.bezeichnung, anteilProzent: z.anteil * 100 })),
+      };
+    }
     const p = targetParcelOf(parcelText);
     if (!p.nummer && !p.egrid && !anchorLv95 && !anchorGemeinde && !parcelZones) return undefined;
     return {
       nummer: p.nummer,
       egrid: p.egrid,
       lv95: anchorLv95 ?? undefined,
-      gemeinde: anchorGemeinde ?? undefined,
+      gemeinde: anchorGemeinde ?? (effectiveAddress ? undefined : gemeindeAmtlich ?? undefined),
       zonen: parcelZones?.zonen.map((z) => ({ code: z.code, bezeichnung: z.bezeichnung, anteilProzent: z.anteil * 100 })),
     };
   })();
-  const generatedPrompt = effectiveAddress
-    ? promptFormat === 'json'
-      ? buildBaurechtPrompt(effectiveAddress)
-      : buildTriplesPrompt(effectiveAddress, promptFormat, promptParcel)
-    : '';
+  // No address (vacant lot, new building): the prompt names the parcel instead (number, municipality, EGRID).
+  const parcelOnlyLabel = effectiveAddress ? '' : parzellenBezeichnung(promptParcel);
+  const generatedPrompt =
+    effectiveAddress || parcelOnlyLabel
+      ? promptFormat === 'json'
+        ? buildBaurechtPrompt(effectiveAddress, promptParcel)
+        : buildTriplesPrompt(effectiveAddress, promptFormat, promptParcel)
+      : '';
   const handleCopyPrompt = async () => {
     if (!generatedPrompt) return;
     try {
@@ -464,7 +603,7 @@ export function BaurechtCheckDialog({
             setAtlasAddress(e.target.value);
             setAtlasAddressNote(null);
           }}
-          placeholder={addressFromClassicJsonLd() || 'z. B. Im Boden 3, 8353 Elgg'}
+          placeholder={addressFromClassicJsonLd() || 'Adresse (z. B. Im Boden 3, 8353 Elgg) oder EGRID (CH…)'}
           disabled={atlasFetching}
         />
         <Button
@@ -479,6 +618,21 @@ export function BaurechtCheckDialog({
           {atlasAddressLooking ? 'Sucht…' : 'Aus Georeferenz'}
         </Button>
       </div>
+      {/^[A-Za-zÄÖÜäöü]{1,3}\s?\d{1,6}[A-Za-z]?$/.test(atlasAddress.trim()) && (
+        <p className="text-xs text-amber-600">
+          «{atlasAddress.trim()}» sieht nach einer Parzellennummer aus. Der Baurechtsbot findet Parzellen über die EGRID (CH…) oder die
+          Adresse, nicht über die Nummer allein: das Feld leeren (die EGRID kommt dann aus der Georeferenz) oder die EGRID eingeben.
+        </p>
+      )}
+      {egridStatus && (
+        <p className={`text-xs ${egridStatus.art === 'fehler' ? 'text-destructive' : 'text-muted-foreground'}`}>{egridStatus.text}</p>
+      )}
+      {georefHinweis && !eingabeEgrid && atlasAddress.trim() === '' && <p className="text-xs text-amber-600">{georefHinweis}</p>}
+      {parcelOnlyLabel && !atlasAddressLooking && !egridStatus && (
+        <p className="text-xs text-muted-foreground">
+          {eingabeEgrid ? 'EGRID erkannt' : 'Keine Adresse vorhanden oder gefunden'}: Der Prompt nennt stattdessen die Parzelle ({parcelOnlyLabel}) mit Koordinaten.
+        </p>
+      )}
       {atlasAddressNote && atlasAddress.trim() !== '' && (
         <p className="text-xs text-muted-foreground">Adresse {atlasAddressNote}. Bitte kurz gegenprüfen.</p>
       )}
@@ -523,7 +677,7 @@ export function BaurechtCheckDialog({
               <textarea
                 value={generatedPrompt}
                 readOnly
-                placeholder="Prompt erscheint hier, sobald eine Adresse vorliegt…"
+                placeholder="Prompt erscheint hier, sobald eine Adresse oder Parzelle vorliegt…"
                 rows={6}
                 spellCheck={false}
                 className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -544,7 +698,7 @@ export function BaurechtCheckDialog({
                 </span>
               </label>
               <textarea
-                value={text}
+                value={antwortText}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={PLACEHOLDER}
                 rows={promptFormat === 'json' ? 10 : 4}
@@ -552,7 +706,13 @@ export function BaurechtCheckDialog({
                 className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               />
               {error && <p className="text-sm text-destructive">{error}</p>}
-              {text.trim() === '' && sollGraphText.trim() !== '' && (
+              {textIstSollGraph && (
+                <p className="text-xs text-muted-foreground">
+                  Das ist eine Antwort im neuen Format (Shapes mit <code>ivhb:</code>): Sie wird als Soll-Graph geprüft, das Feld oben muss nicht
+                  zusätzlich ausgefüllt werden.
+                </p>
+              )}
+              {text.trim() === '' && sollGraphEffektiv.trim() !== '' && !textIstSollGraph && (
                 <p className="text-xs text-muted-foreground">
                   Kein JSON-LD angegeben — Adresse/Geschosszahl werden nicht geprüft, nur der eingefügte Soll-Graph.
                 </p>
@@ -654,7 +814,7 @@ export function BaurechtCheckDialog({
           </Button>
           <Button
             onClick={() => void handleSubmit()}
-            disabled={(text.trim() === '' && sollGraphText.trim() === '') || isRunning || submitting}
+            disabled={(text.trim() === '' && sollGraphEffektiv.trim() === '') || isRunning || submitting}
             title={fetchingParcels ? 'Parzellen werden noch geladen (geo.admin.ch)…' : undefined}
           >
             {submitting && fetchingParcels ? 'Parzellen laden…' : 'Prüfen'}

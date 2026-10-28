@@ -41,14 +41,12 @@ import type { DatasetCore, NamedNode, Term } from '@rdfjs/types';
 import { datasetToGraph, prefixedLabel, type RdfGraphData } from './graphLayout';
 import {
   GESCHOSSARTEN,
-  MESSGROESSEN,
   PRUEFGROESSEN,
   PRUEF_KEYS,
   meldungFuer,
   istKnapp,
   type GeschossartName,
   type Kantonsnorm,
-  type MessKey,
   type PruefKey,
   type Pruefgroesse,
 } from './ivhbRegistry';
@@ -318,18 +316,15 @@ const ADAPTER: Record<PruefKey, Adapter> = {
   kniestockHoehe: { art: 'geschoss' },
   gesamtHoehe: { art: 'skalar', wert: (g) => g.gesamtHoehe },
   fassadenHoehe: { art: 'skalar', wert: (g) => g.fassadenHoehe },
+  // Measured on the footprint (smallest enclosing rectangle of the above-ground envelope), checked where the BZO names a limit.
+  gebaeudeLaenge: { art: 'skalar', wert: (g) => (g.gebaeudeLaengeBreite ? { ist: g.gebaeudeLaengeBreite.laenge } : undefined) },
+  gebaeudeBreite: { art: 'skalar', wert: (g) => (g.gebaeudeLaengeBreite ? { ist: g.gebaeudeLaengeBreite.breite } : undefined) },
   // Values of the parcel: the sum over all buildings, not a value of one building.
   ausnuetzungsziffer: { art: 'skalar', wert: (_g, i) => i.ausnuetzungsziffer },
   baumassenziffer: { art: 'skalar', wert: (_g, i) => i.baumassenziffer },
   lichteHoehe: { art: 'raeume' },
   grenzAbstandHauptwohnseite: { art: 'seite', gruppe: 'haupt' },
   grenzAbstandAndereSeite: { art: 'seite', gruppe: 'andere' },
-};
-
-/** Where the pure measurements sit in a building. */
-const MESSUNG: Record<MessKey, (gebaeude: BaurechtGraphGebaeude) => number | undefined> = {
-  gebaeudeLaenge: (g) => g.gebaeudeLaengeBreite?.laenge,
-  gebaeudeBreite: (g) => g.gebaeudeLaengeBreite?.breite,
 };
 
 /** The buildings of the input; the top-level fields describe one building when `gebaeude` is absent. */
@@ -650,12 +645,6 @@ export function buildGraphs(input: BaurechtGraphInput): { data: DatasetCore; sha
       data.add(rdf.quad(node, ivhb.terrainHoeheMax, rdf.literal(t.hoeheMax.toFixed(2), dec)));
       if (t.rasterweiteM !== undefined) data.add(rdf.quad(node, ivhb.terrainRasterweite, rdf.literal(t.rasterweiteM.toFixed(2), dec)));
       if (t.modellNullUeberTerrainM !== undefined) data.add(rdf.quad(node, ivhb.modellnullUeberTerrain, rdf.literal(t.modellNullUeberTerrainM.toFixed(2), dec)));
-    }
-
-    // Pure measurements (no limit): Gebäudelänge/-breite.
-    for (const key of Object.keys(MESSGROESSEN) as MessKey[]) {
-      const value = MESSUNG[key](g);
-      if (value !== undefined) addWert(data, knoten, MESSGROESSEN[key], value);
     }
   }
 
@@ -1106,7 +1095,7 @@ function erklaere(
       vergleich: 'min',
       verletzt: grenzabstandDetails.get(seite.schluessel) === false,
       knapp: istKnapp(def, ist, grenze),
-      unsicherheit: def.messunsicherheit,
+      unsicherheit: (def as Pruefgroesse).messunsicherheit,
       ...chain,
     });
   }
@@ -1370,6 +1359,8 @@ const STANDARD_MESSGRUND: Record<PruefKey, string> = {
   kniestockHoehe: 'Kein Dachgeschoss mit traufseitigen Wänden im Modell gefunden.',
   gesamtHoehe: 'Keine Höhe ermittelbar (keine Geometrie).',
   fassadenHoehe: 'Keine Fassadenhöhe ermittelbar (keine Wände).',
+  gebaeudeLaenge: 'Keine Gebäudelänge ermittelbar (keine Geometrie über dem Gelände).',
+  gebaeudeBreite: 'Keine Gebäudebreite ermittelbar (keine Geometrie über dem Gelände).',
   ausnuetzungsziffer: 'Keine anrechenbaren Räume (IfcSpace) oder keine Grundstücksfläche.',
   baumassenziffer: 'Kein Hüllvolumen über dem Gelände berechenbar oder keine Grundstücksfläche.',
   lichteHoehe: 'Keine Räume (IfcSpace) mit auswertbarer Höhe im Modell.',

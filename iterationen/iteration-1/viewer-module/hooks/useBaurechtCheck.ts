@@ -59,7 +59,9 @@ import { useCallback, useState } from 'react';
 import { useViewerStore } from '@/store';
 import { toast } from '@/components/ui/toast';
 import type { IfcDataStore, ProjectedCRS } from '@ifc-lite/parser';
-import { extractClassificationsOnDemand } from '@ifc-lite/parser';
+import { extractAllEntityAttributes, extractClassificationsOnDemand } from '@ifc-lite/parser';
+import { ausnutzbarLautModell, auszulassendeSammelraeume, istFlaechenEigenschaft } from '@/lib/geo/raumflaeche';
+import { berechneMasslinien, type Masslinie } from '@/lib/geo/grenzabstand-masslinie';
 import type { Renderer } from '@ifc-lite/renderer';
 import type { MeshData } from '@ifc-lite/geometry';
 import {
@@ -82,6 +84,8 @@ import {
   klassiereGeschosse,
   messeGeometrie,
   meshHeightRange,
+  terrainGrundText,
+  bestimmeBezugsebene,
   type TerrainFns,
 } from '@/lib/geo/gebaeudeMessung';
 import { convexHull, footprintOBB } from '@/lib/wall-rects-from-meshes';
@@ -198,10 +202,9 @@ export function parseBaurechtJsonLd(raw: string): BaurechtInput {
   }
   const obj = data as Record<string, unknown>;
 
-  const adresse = obj['baurecht:adresse'];
-  if (typeof adresse !== 'string' || adresse.trim() === '') {
-    throw new Error('Feld "baurecht:adresse" fehlt oder ist kein String.');
-  }
+  // The address may be missing (vacant lot, parcel only): it is a label for the display, not an input of the check.
+  const adresseRoh = obj['baurecht:adresse'];
+  const adresse = typeof adresseRoh === 'string' && adresseRoh.trim() !== '' ? adresseRoh : '(ohne Adresse)';
 
   const zulaessig = readNumber(obj, 'baurecht:zulaessigeVollgeschosse');
   if (zulaessig === undefined || zulaessig < 0) {
@@ -265,12 +268,8 @@ function gatherStoreys(modelStores: Array<{ modelId: string; store: IfcDataStore
   return entries;
 }
 
-function isAreaPropertyName(name: string): boolean {
-  const lower = name.toLowerCase();
-  return lower.includes('area') || lower.includes('fläche') || lower.includes('flaeche');
-}
-
 function toFiniteNumber(value: unknown): number | null {
+  if (typeof value === 'boolean' || (typeof value === 'string' && value.trim() === '')) return null;
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -290,8 +289,8 @@ function resolveSpaceAreaSqm(
 ): number | null {
   for (const pset of store.getProperties(expressId)) {
     for (const prop of pset.properties) {
-      if (!isAreaPropertyName(prop.name)) continue;
-      const value = toFiniteNumber(prop.value);
+      if (!istFlaechenEigenschaft(prop.name, prop.value)) continue;
+      const value = toFiniteNumber(typeof prop.value === 'string' ? prop.value.replace(',', '.') : prop.value);
       if (value !== null) return value * lengthUnitScale * lengthUnitScale;
     }
   }
@@ -341,6 +340,10 @@ const NICHT_ANRECHENBAR_NAME_PATTERN = /keller|technik|abstellraum|treppenhaus|s
  * the pre-refinement behaviour of counting every space.
  */
 function isAnrechenbareNutzflaeche(store: IfcDataStore, expressId: number): boolean {
+  // The model's own yes/no («Ausnutzbare Geschossfläche», Pset_Ausnuetzung) beats every guess below.
+  const lautModell = ausnutzbarLautModell(store.getProperties(expressId));
+  if (lautModell !== undefined) return lautModell;
+
   for (const info of extractClassificationsOnDemand(store, expressId)) {
     const system = (info.system ?? '').toUpperCase().replace(/\s+/g, '');
     if (!system.includes('SIA416')) continue;
@@ -575,6 +578,8 @@ export interface GrenzabstandResolution {
   stehtAufNachbar?: string;
   /** neighborId -> human-readable label (egrid/Nummer), for the report. */
   labelById: Map<string, string>;
+  /** What the site plan draws: footprint, parcels and the line each distance is measured along. */
+  plan: { gebaeude: Pt[]; eigene: Pt[]; nachbarn: { id: string; label: string; ring: Pt[] }[]; masslinien: Masslinie[] };
 }
 
 /**
@@ -614,7 +619,13 @@ async function resolveGrenzabstand(
   // that holds the centre while the target parcel does not counts as «steht auf Nachbarparzelle».
   const stehtAuf = parcelOfFootprint(hullLv95, ownParcel.ring, neighbors);
   const stehtAufNachbar = typeof stehtAuf === 'object' ? stehtAuf.nachbar : undefined;
-  return { computation, labelById, stehtAufNachbar };
+  const plan = {
+    gebaeude: hullLv95,
+    eigene: ownParcel.ring,
+    nachbarn: neighbors.map((nb) => ({ id: nb.id, label: labelById.get(nb.id) ?? nb.id, ring: nb.ring })),
+    masslinien: berechneMasslinien(hullLv95, ownParcel.ring, neighbors),
+  };
+  return { computation, labelById, stehtAufNachbar, plan };
 }
 
 /**
@@ -893,10 +904,16 @@ export function useBaurechtCheck() {
         const coordInfo = firstModel?.geometryResult?.coordinateInfo;
         const rtc = coordInfo?.wasmRtcOffset ?? { x: 0, y: 0, z: 0 };
         const shift = coordInfo?.originShift ?? { x: 0, y: 0, z: 0 };
-        const groundRenderY = -(rtc.z + shift.y);
         const allMeshes = firstModel?.geometryResult?.meshes ?? [];
         const firstModelId = [...state.models.keys()][0];
         const firstStore = modelStores.find((m) => m.modelId === firstModelId)?.store;
+        // ±0.00: the IFC origin, or (absolute heights in the placements, storey elevations at 0) the floor of the lowest storey.
+        const bezugsebene = bestimmeBezugsebene({
+          nullpunktRenderY: -(rtc.z + shift.y),
+          storeys: gatherStoreys(modelStores, state).filter((s) => s.modelId === firstModelId),
+          meshes: allMeshes,
+        });
+        const groundRenderY = bezugsebene.renderY;
 
         // A model often holds more than the building to check (neighbouring buildings of the
         // surroundings). Each IfcBuilding is assigned to the parcel its footprint stands on;
@@ -1054,12 +1071,23 @@ export function useBaurechtCheck() {
           //    (per-room) — one pass over every IfcSpace resolves both. ──
           let unresolvedAreas = 0;
           let unresolvedHeights = 0;
+          let sammelraeumeAusgelassen = 0;
           const flaecheJeGeschoss = new Map<string, number>();
           const raeume: RaumEntry[] = [];
           for (const { modelId, store } of modelStores) {
             const scale = getModelLengthUnitScale(store);
-            for (const entity of store.getEntitiesByType('IfcSpace')) {
+            // «Geschossraum»-spaces (type GFA) are totals over a storey, not rooms: counted too they double the area.
+            const alleRaeume = store.getEntitiesByType('IfcSpace');
+            const raumTypen = new Map<number, string | undefined>(
+              alleRaeume.map((e) => [e.expressId, String(extractAllEntityAttributes(store, e.expressId).find((a) => a.name === 'PredefinedType')?.value ?? '')]),
+            );
+            const sammelraeume = auszulassendeSammelraeume(raumTypen);
+            for (const entity of alleRaeume) {
               if (!imGebaeude(b, modelId, entity.expressId)) continue;
+              if (sammelraeume.has(entity.expressId)) {
+                sammelraeumeAusgelassen++;
+                continue;
+              }
               const globalId = state.toGlobalId(modelId, entity.expressId);
               if (isAnrechenbareNutzflaeche(store, entity.expressId)) {
                 const area = resolveSpaceAreaSqm(store, entity.expressId, scale, renderer, globalId);
@@ -1131,8 +1159,10 @@ export function useBaurechtCheck() {
             anrechenbareUntergeschosse: anr.untergeschosse,
             unresolvedAreas,
             unresolvedHeights,
+            sammelraeumeAusgelassen,
             gebaeudehoeheIst,
             gebaeudehoeheApproximate,
+            terrainFehler: geo.terrainAware.ok ? undefined : terrainGrundText(geo.terrainAware),
             terrainInfo,
             fassadenhoeheIst,
             gebaeudeLaengeBreite,
@@ -1172,11 +1202,13 @@ export function useBaurechtCheck() {
         const totalFlaeche = messungen.reduce((sum, m) => sum + m.totalFlaeche, 0);
         const flaecheGekuerzt = messungen.reduce((sum, m) => sum + m.flaecheGekuerzt, 0);
         const unresolvedAreas = messungen.reduce((sum, m) => sum + m.unresolvedAreas, 0);
+        const sammelraeumeAusgelassen = messungen.reduce((sum, m) => sum + m.sammelraeumeAusgelassen, 0);
         const unresolvedHeights = messungen.reduce((sum, m) => sum + m.unresolvedHeights, 0);
         const volumina = messungen.map((m) => m.bauvolumen?.volume).filter((v): v is number => v !== undefined);
         const bauvolumenSumme = volumina.length > 0 ? volumina.reduce((sum, v) => sum + v, 0) : undefined;
         const gebaeudehoeheIst = max(messungen.map((m) => m.gebaeudehoeheIst));
         const gebaeudehoeheApproximate = messungen.some((m) => m.gebaeudehoeheApproximate);
+        const terrainFehler = messungen.map((m) => m.terrainFehler).find((t) => t !== undefined);
         const fassadenhoeheIst = max(messungen.map((m) => m.fassadenhoeheIst));
         const fassadeMax = messungen.find((m) => m.fassadenhoeheIst !== undefined && m.fassadenhoeheIst === fassadenhoeheIst);
         const facade = fassadeMax?.facade ?? messungen[0].facade;
@@ -1347,6 +1379,8 @@ export function useBaurechtCheck() {
           grossSoll: extractShapeThreshold(effectiveShapes, 'HauptwohnseiteShape') ?? input.grenzabstandGross,
           kleinSoll: extractShapeThreshold(effectiveShapes, 'AndereGebaeudeseiteShape') ?? input.grenzabstandKlein,
           lichteHoehe: extractShapeThreshold(effectiveShapes, 'LichteHoeheShape') ?? LICHTE_HOEHE_THRESHOLD_M,
+          laenge: extractShapeThreshold(effectiveShapes, 'GebaeudeLaengeShape') ?? geltenderGrenzwert(compliance.facts, 'gebaeudeLaenge'),
+          breite: extractShapeThreshold(effectiveShapes, 'GebaeudeBreiteShape') ?? geltenderGrenzwert(compliance.facts, 'gebaeudeBreite'),
         };
         const geschosszahlConforming = compliance.geschosszahlConforming;
         const raumhoehenConforming = raeume.every((r) => compliance.raumConformance.get(r.guid) !== false);
@@ -1429,6 +1463,31 @@ export function useBaurechtCheck() {
               // The summary shows the building closest to a boundary; the verdict is over all of them.
               conforming: compliance.grenzabstandConforming ?? true,
               insideOwnParcel: grenzabstandResolution.computation.insideOwnParcel,
+              plan: (() => {
+                const haupt = grenzabstandResolution.computation.hauptwohnseite;
+                const seiten = new Map(
+                  [...(haupt ? [haupt] : []), ...grenzabstandResolution.computation.andereSeiten].map((s) => [s.neighborId, s] as const),
+                );
+                const p = grenzabstandResolution.plan;
+                return {
+                  gebaeude: p.gebaeude,
+                  eigene: p.eigene,
+                  nachbarn: p.nachbarn,
+                  linien: p.masslinien.map((l) => {
+                    const istHaupt = haupt?.neighborId === l.neighborId;
+                    return {
+                      neighborId: l.neighborId,
+                      von: l.von,
+                      nach: l.nach,
+                      // The number shown is the computed distance; the line only shows where it is measured.
+                      laenge: seiten.get(l.neighborId)?.distance ?? l.laenge,
+                      soll: istHaupt ? displaySoll.grossSoll : displaySoll.kleinSoll,
+                      ok: istHaupt || compliance.grenzabstandDetails.get(schluesselDerSeite(l.neighborId)) !== false,
+                      haupt: istHaupt,
+                    };
+                  }),
+                };
+              })(),
             }
           : undefined;
 
@@ -1500,6 +1559,33 @@ export function useBaurechtCheck() {
             conforming: compliance.grenzen.kniestockHoehe,
           });
         }
+        // Side view of the heights, for the building that reaches highest (the worst case the tiles show).
+        const hoehenschema: BaurechtCheckResult['hoehenschema'] = (() => {
+          if (!gebaeudehoehe && !fassadenhoehe) return undefined;
+          const hoechstes = [...messungen].sort((p, q) => (q.gebaeudehoeheIst ?? 0) - (p.gebaeudehoeheIst ?? 0))[0];
+          const storeys = [...hoechstes.klassierteStoreys].sort((p, q) => p.elevation - q.elevation);
+          const mitTerrain = storeys.length > 0 && storeys.every((s) => s.bodenUeberTerrainM !== undefined);
+          const boden = (s: (typeof storeys)[number]) => (mitTerrain ? (s.bodenUeberTerrainM as number) : s.elevation);
+          const dg = storeys.find((s) => s.kniestockHoehe !== undefined);
+          const kniestockGrenze = geschossgrenzen.find((g) => g.label === PRUEFGROESSEN.kniestockHoehe.anzeigeLabel);
+          return {
+            gesamt: gebaeudehoehe ? { ist: gebaeudehoehe.ist, soll: gebaeudehoehe.soll, conforming: gebaeudehoehe.conforming } : undefined,
+            fassade: fassadenhoehe ? { ist: fassadenhoehe.ist, soll: fassadenhoehe.soll, conforming: fassadenhoehe.conforming } : undefined,
+            kniestock:
+              dg && dg.kniestockHoehe !== undefined
+                ? { ist: dg.kniestockHoehe, soll: kniestockGrenze?.soll, conforming: kniestockGrenze?.conforming, boden: boden(dg) }
+                : undefined,
+            geschosse: storeys.map((s) => ({
+              name: s.name,
+              boden: boden(s),
+              art: s.art,
+              zaehlt: zaehltZurVollgeschosszahl(s.art, input.untergeschossAngerechnet),
+            })),
+            // Without a terrain relation of the storeys (or of the height itself) the heights are those of the model.
+            bezug: mitTerrain && !gebaeudehoeheApproximate ? 'terrain' : 'modell',
+          };
+        })();
+
         // A storey taken for a Dachgeschoss whose Kniestockhöhe exceeds the measure counts as a Vollgeschoss.
         const geschossHinweise = alleStoreys
           .filter((s) => s.umgestuftNachKniestock)
@@ -1568,9 +1654,19 @@ export function useBaurechtCheck() {
           begruendungen: compliance.begruendungen,
           umfang: pruefumfang(compliance.facts, compliance.begruendungen, umfangGruende, parseOhneGrenzwert(input.ohneGrenzwert)),
           umfangGruende,
+          terrainFehler,
+          flaechenHinweis:
+            sammelraeumeAusgelassen > 0
+              ? `${sammelraeumeAusgelassen} Geschossraum-Räume (Typ GFA, Summe über das ganze Geschoss) wurden nicht zur Ausnützung gezählt; sonst würde die Fläche doppelt gezählt.`
+              : undefined,
+          hoehenbezugHinweis:
+            bezugsebene.aus === 'geschoss'
+              ? `Höhenbezug: Die Geschosse des Modells liegen ${bezugsebene.abweichungM.toFixed(1)} m über dem IFC-Nullpunkt (absolute Höhen in den Platzierungen); ±0.00 wurde aus dem untersten Geschoss bestimmt.`
+              : undefined,
           ohneGrenzwert: input.ohneGrenzwert,
           ausgeschlosseneGebaeude: ausgeschlosseneGebaeude.length > 0 ? ausgeschlosseneGebaeude : undefined,
           geschossgrenzen: geschossgrenzen.length > 0 ? geschossgrenzen : undefined,
+          hoehenschema,
           geschossHinweise: geschossHinweise.length > 0 ? geschossHinweise : undefined,
           gebaeudeOhneGeschosse: gebaeudeOhneGeschosse.length > 0 ? gebaeudeOhneGeschosse : undefined,
           gebaeude: gebaeudeErgebnisse,
@@ -1581,12 +1677,31 @@ export function useBaurechtCheck() {
             actualCount,
             conforming: geschosszahlConforming,
             excessCount,
+            geschosse: messungen.flatMap((m) =>
+              [...m.klassierteStoreys]
+                .sort((p, q) => p.elevation - q.elevation)
+                .map((s) => ({
+                  name: s.name,
+                  art: s.art,
+                  zaehlt: zaehltZurVollgeschosszahl(s.art, input.untergeschossAngerechnet),
+                  grund: s.grund,
+                  gebaeude: messungen.length > 1 ? m.name : undefined,
+                })),
+            ),
           },
           ausnuetzung,
           baumassenziffer,
           gebaeudehoehe,
           fassadenhoehe,
-          gebaeudeLaengeBreite,
+          gebaeudeLaengeBreite: gebaeudeLaengeBreite
+            ? {
+                ...gebaeudeLaengeBreite,
+                laengeSoll: displaySoll.laenge,
+                breiteSoll: displaySoll.breite,
+                laengeConforming: compliance.grenzen.gebaeudeLaenge,
+                breiteConforming: compliance.grenzen.gebaeudeBreite,
+              }
+            : undefined,
           grenzabstand,
           raumhoehen:
             raeume.length > 0

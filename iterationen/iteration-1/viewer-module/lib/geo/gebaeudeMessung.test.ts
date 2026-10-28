@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import type { MeshData } from '@ifc-lite/geometry';
 import {
   HOEHENBEZUG_TOLERANZ_M,
+  bestimmeBezugsebene,
   klassiereGeschosse,
   messeGeometrie,
   meshHeightRange,
@@ -304,5 +305,83 @@ describe('storey kinds and the Kniestockhöhe', () => {
     const unplausibel = klassiereGeschosse({ storeys: mitKeller, nullpunktUeberTerrain: 40, groundRenderY: 0, kniestockSoll: 1.5, waende: () => undefined });
     assert.equal(unplausibel[0].bodenUeberTerrainM, undefined, 'a zero level 40 m above the terrain says nothing about the storeys');
     assert.equal(unplausibel[0].art, 'Untergeschoss', 'by name and position nevertheless');
+  });
+});
+
+describe('Bezugsebene ±0.00', () => {
+  /** A wall as a mesh with an express id, from y0 to y1. */
+  const wand = (id: number, y0: number, y1: number, origin?: number[]): MeshData =>
+    ({ ...box('IfcWall', 0, y0, 0, 5, y1, 0.3, id), ...(origin ? { origin } : {}) }) as unknown as MeshData;
+
+  it('a model built at local heights keeps the IFC origin as ±0.00', () => {
+    const r = bestimmeBezugsebene({
+      nullpunktRenderY: 0,
+      storeys: [{ elevation: 0, elementIds: [1] }, { elevation: 3, elementIds: [2] }],
+      meshes: [wand(1, 0, 3), wand(2, 3, 6)],
+    });
+    assert.deepEqual({ y: r.renderY, aus: r.aus }, { y: 0, aus: 'nullpunkt' });
+  });
+
+  it('absolute heights in the placements (storey elevation 0, walls at 466.2 m): ±0.00 is the floor of the lowest storey', () => {
+    const r = bestimmeBezugsebene({
+      nullpunktRenderY: 0,
+      storeys: [{ elevation: 0, elementIds: [1] }, { elevation: 3, elementIds: [2] }],
+      meshes: [wand(1, 466.2, 469.2), wand(2, 469.2, 472.2)],
+    });
+    assert.equal(r.aus, 'geschoss');
+    nahe(r.renderY, 466.2, 1e-3, '±0.00');
+    nahe(r.abweichungM, 466.2, 1e-3, 'Abweichung');
+  });
+
+  it('a basement is the lowest storey: its walls start at its own elevation, so nothing changes at local heights, and at absolute heights the reference is still the ±0.00 floor', () => {
+    const lokal = bestimmeBezugsebene({
+      nullpunktRenderY: 0,
+      storeys: [{ elevation: -2.8, elementIds: [1] }, { elevation: 0, elementIds: [2] }],
+      meshes: [wand(1, -2.8, 0), wand(2, 0, 3)],
+    });
+    assert.equal(lokal.aus, 'nullpunkt');
+    const absolut = bestimmeBezugsebene({
+      nullpunktRenderY: 0,
+      storeys: [{ elevation: -2.8, elementIds: [1] }, { elevation: 0, elementIds: [2] }],
+      meshes: [wand(1, 463.4, 466.2), wand(2, 466.2, 469.2)],
+    });
+    nahe(absolut.renderY, 466.2, 1e-3, '±0.00');
+  });
+
+  it('a mesh origin offset is applied, and without walls or storeys the origin stays', () => {
+    const mitOrigin = bestimmeBezugsebene({
+      nullpunktRenderY: 0,
+      storeys: [{ elevation: 0, elementIds: [1] }],
+      meshes: [wand(1, 0, 3, [0, 466.2, 0])],
+    });
+    nahe(mitOrigin.renderY, 466.2, 1e-3, '±0.00 mit Mesh-Ursprung');
+    assert.equal(bestimmeBezugsebene({ nullpunktRenderY: 7, storeys: [{ elevation: 0, elementIds: [1] }], meshes: [] }).renderY, 7);
+    assert.equal(bestimmeBezugsebene({ nullpunktRenderY: 7, storeys: [], meshes: [wand(1, 0, 3)] }).renderY, 7);
+  });
+
+  it('with the reference from the storey the terrain check passes: the height is measured against the terrain at 466 m', async () => {
+    // House 10 x 8 x 9 m standing on the terrain at 466.2 m; the model has absolute heights, IFC origin at 0 m a.s.l.
+    const haus = flachdachhaus(0, 0, 10, 8, 9, 1).map((m) => ({ ...m, positions: m.positions.map((v, i) => (i % 3 === 1 ? v + 466.2 : v)) })) as unknown as MeshData[];
+    const absProject: ProjectFn = async ({ x, y, z }) => ({ e: 2_600_000 + x, n: 1_200_000 - z, h: y });
+    const bezug = bestimmeBezugsebene({ nullpunktRenderY: 0, storeys: [{ elevation: 0, elementIds: [1, 2, 3, 4] }], meshes: haus });
+    const r = await messeGeometrie({
+      footprintMeshes: haus,
+      groundRenderY: bezug.renderY,
+      fns: { project: absProject, terrain: gelaende(466.2) },
+      bboxHeight: meshHeightRange(haus),
+      einzelpunkt: KEIN_FALLBACK,
+    });
+    assert.equal(r.terrainAware.ok, true);
+    nahe(r.gebaeudehoeheIst, 9, 0.05, 'Gesamthöhe');
+    // With the IFC origin as ±0.00 it fails, as before: the origin lies 466 m below the terrain.
+    const alt = await messeGeometrie({
+      footprintMeshes: haus,
+      groundRenderY: 0,
+      fns: { project: absProject, terrain: gelaende(466.2) },
+      bboxHeight: meshHeightRange(haus),
+      einzelpunkt: async () => ({ ist: undefined, approximate: true }),
+    });
+    assert.equal(alt.terrainAware.ok, false);
+    assert.equal(alt.terrainAware.ok ? '' : alt.terrainAware.reason, 'hoehenbezug');
   });
 });

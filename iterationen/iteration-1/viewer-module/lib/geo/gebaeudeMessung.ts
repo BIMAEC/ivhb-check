@@ -19,7 +19,7 @@
 import type { MeshData } from '@ifc-lite/geometry';
 import { collectFootprintPoints2D, findHighestPoint } from '../../utils/viewportUtils';
 import { footprintOBB } from '../wall-rects-from-meshes';
-import { computeFacadeTops, type FacadeHeightResult, type FacadeMeshLike, type FacadeTop } from './fassadenhoehe';
+import { computeFacadeTops, FACADE_WALL_TYPES, type FacadeHeightResult, type FacadeMeshLike, type FacadeTop } from './fassadenhoehe';
 import { computeEnvelopeVolume, computeRoofColumns, type GroundFn } from './bauvolumen';
 import { facadeSamplePoints, fitTerrainPlane, heightOverTerrain, type ProjectFn, type TerrainFn } from './hoehe-ueber-terrain';
 import { computeKniestockHoehe } from './kniestock';
@@ -63,7 +63,20 @@ export interface TerrainAware {
 export type TerrainAwareOutcome =
   | { ok: true; value: TerrainAware }
   /** hoehenbezug: the height datum of the model is not tied to the terrain (heights differ by tens of metres). */
-  | { ok: false; reason: 'kein-bezug' | 'keine-daten' | 'hoehenbezug' };
+  | { ok: false; reason: 'kein-bezug' | 'keine-daten'; abweichungM?: undefined }
+  | { ok: false; reason: 'hoehenbezug'; abweichungM: number };
+
+/** Why no terrain reference came out, in one German sentence for the report. */
+export function terrainGrundText(t: Extract<TerrainAwareOutcome, { ok: false }>): string {
+  switch (t.reason) {
+    case 'kein-bezug':
+      return 'Das Modell hat keine brauchbare Georeferenz.';
+    case 'keine-daten':
+      return 'Das Geländemodell (swissALTI3D) lieferte für das Gebäude keine ausreichenden Höhen (ausserhalb der Schweiz oder Dienst nicht erreichbar).';
+    case 'hoehenbezug':
+      return `Die Höhen des Modells passen nicht zum Gelände: der Nullpunkt des Modells liegt rund ${Math.round(Math.abs(t.abweichungM))} m neben dem Gelände (Höhenbezug der Georeferenz prüfen, z. B. orthogonale Höhe der Koordinatenoperation).`;
+  }
+}
 
 /**
  * Heights against the terrain directly BELOW each part of the building (IVHB
@@ -91,7 +104,7 @@ export async function messeHoehenUeberTerrain(args: {
   const mid = roof.columns[Math.floor(roof.columns.length / 2)];
   const ground0 = await project({ x: mid.x, y: groundRenderY, z: mid.z });
   const meanTerrain = gesamt.samples.reduce((sum, q) => sum + q.terrainH, 0) / gesamt.samples.length;
-  if (ground0 && Math.abs(meanTerrain - ground0.h) > HOEHENBEZUG_TOLERANZ_M) return { ok: false, reason: 'hoehenbezug' };
+  if (ground0 && Math.abs(meanTerrain - ground0.h) > HOEHENBEZUG_TOLERANZ_M) return { ok: false, reason: 'hoehenbezug', abweichungM: meanTerrain - ground0.h };
 
   const flachFassaden = facades.filter((f) => !f.sloped).map((f) => ({ topY: f.topY, ends: f.ends }));
   const fassade = flachFassaden.length > 0 ? await heightOverTerrain(facadeSamplePoints(flachFassaden), project, terrain) : null;
@@ -217,6 +230,51 @@ export async function messeGeometrie(args: {
     footprintPoints,
     terrainAware,
   };
+}
+
+// ── Bezugsebene ±0.00 ────────────────────────────────────────────────────────
+
+export interface Bezugsebene {
+  /** Render Y of the storey elevation 0. */
+  renderY: number;
+  /** `nullpunkt`: the IFC origin (the usual case); `geschoss`: derived from the lowest storey's walls. */
+  aus: 'nullpunkt' | 'geschoss';
+  /** How far the storeys sit above the IFC origin (m), when they do not sit at it. */
+  abweichungM: number;
+}
+
+/** Up to this much the storeys may sit off the IFC origin before the reference is taken from them (slab thickness, rounding). */
+export const BEZUGSEBENE_TOLERANZ_M = 3;
+
+/**
+ * The height of «Erdgeschoss ±0.00» in render space. The IFC origin (z = 0) is right for models built at local
+ * heights. Models with absolute heights (the building at 466.2 m a.s.l. in its placements) keep the storey
+ * `Elevation` attribute at 0: the storeys then sit hundreds of metres above the origin. The reference is then the
+ * floor of the lowest storey: the lowest wall vertex of that storey minus its elevation.
+ */
+export function bestimmeBezugsebene(args: {
+  nullpunktRenderY: number;
+  storeys: ReadonlyArray<{ elevation: number; elementIds: readonly number[] }>;
+  meshes: readonly MeshData[];
+}): Bezugsebene {
+  const { nullpunktRenderY, meshes } = args;
+  const behalte: Bezugsebene = { renderY: nullpunktRenderY, aus: 'nullpunkt', abweichungM: 0 };
+  const waende = meshes.filter((m) => FACADE_WALL_TYPES.has(m.ifcType ?? ''));
+  if (waende.length === 0) return behalte;
+  for (const s of [...args.storeys].sort((a, b) => a.elevation - b.elevation)) {
+    const ids = new Set(s.elementIds);
+    let minY = Infinity;
+    for (const m of waende) {
+      if (!ids.has(m.expressId)) continue;
+      const oy = m.origin ? m.origin[1] : 0;
+      for (let i = 1; i < m.positions.length; i += 3) minY = Math.min(minY, m.positions[i] + oy);
+    }
+    if (!Number.isFinite(minY)) continue;
+    const kandidat = minY - s.elevation;
+    const abweichung = kandidat - nullpunktRenderY;
+    return Math.abs(abweichung) <= BEZUGSEBENE_TOLERANZ_M ? behalte : { renderY: kandidat, aus: 'geschoss', abweichungM: abweichung };
+  }
+  return behalte;
 }
 
 // ── Geschossarten ────────────────────────────────────────────────────────────

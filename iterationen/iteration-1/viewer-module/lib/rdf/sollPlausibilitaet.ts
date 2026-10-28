@@ -50,6 +50,8 @@ const FACT_PROPERTIES: ReadonlyArray<readonly [shapeName: string, property: stri
   [PRUEFGROESSEN.gesamtHoehe.shapeName, 'gesamtHoeheMax'],
   [PRUEFGROESSEN.fassadenHoehe.shapeName, 'fassadenHoeheMax'],
   [PRUEFGROESSEN.kniestockHoehe.shapeName, 'kniestockHoeheMax'],
+  [PRUEFGROESSEN.gebaeudeLaenge.shapeName, 'gebaeudeLaengeMax'],
+  [PRUEFGROESSEN.gebaeudeBreite.shapeName, 'gebaeudeBreiteMax'],
   [PRUEFGROESSEN.dachgeschossZahl.shapeName, 'dachgeschossZahlMax'],
   [PRUEFGROESSEN.attikageschossZahl.shapeName, 'attikageschossZahlMax'],
   [PRUEFGROESSEN.untergeschossZahl.shapeName, 'untergeschossZahlMax'],

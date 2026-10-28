@@ -27,6 +27,11 @@ ivhb:SollFaktenShape a sh:NodeShape ;
     sh:message "Die Fassadenhöhe ist grösser als die Gesamthöhe: vermutlich sind die Begriffe vertauscht."@de
   ] ;
   sh:property [
+    sh:path ivhb:gebaeudeBreiteMax ;
+    sh:lessThanOrEquals ivhb:gebaeudeLaengeMax ;
+    sh:message "Die zulässige Gebäudebreite ist grösser als die zulässige Gebäudelänge: vermutlich sind die Begriffe vertauscht."@de
+  ] ;
+  sh:property [
     sh:path ivhb:grenzAbstandKleinMin ;
     sh:lessThanOrEquals ivhb:grenzAbstandGrossMin ;
     sh:message "Der kleine Grenzabstand ist grösser als der grosse."@de
@@ -57,6 +62,16 @@ ivhb:SollFaktenShape a sh:NodeShape ;
     sh:path ivhb:gesamtHoeheMax ;
     sh:minExclusive 0 ; sh:maxInclusive 80 ;
     sh:message "Die Gesamthöhe liegt ausserhalb von 0 bis 80 m."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeLaengeMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 500 ;
+    sh:message "Die zulässige Gebäudelänge liegt ausserhalb von 0 bis 500 m."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeBreiteMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 500 ;
+    sh:message "Die zulässige Gebäudebreite liegt ausserhalb von 0 bis 500 m."@de
   ] ;
   sh:property [
     sh:path ivhb:grenzAbstandGrossMin ;

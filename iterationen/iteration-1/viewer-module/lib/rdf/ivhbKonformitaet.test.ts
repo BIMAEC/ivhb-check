@@ -20,7 +20,7 @@ import type { Quad } from '@rdfjs/types';
 import { assembleFacts, buildGraphs, type BaurechtGraphInput } from './baurechtCompliance.js';
 import { shapesFromJsonLd } from './shaclSerialize.js';
 import { buildTriplesPrompt } from './baurechtPrompts.js';
-import { ABLEITUNGEN, KANTONSNORMEN, MESSGROESSEN, PRUEFGROESSEN, PRUEF_KEYS } from './ivhbRegistry.js';
+import { ABLEITUNGEN, KANTONSNORMEN, PRUEFGROESSEN, PRUEF_KEYS } from './ivhbRegistry.js';
 import { generateIvhbPruefgroessen, generateIvhbRegeln } from './ivhbRegistryCodegen.js';
 import { generateIvhbTerms } from './ivhbTermsCodegen.js';
 
@@ -169,9 +169,9 @@ test(
   },
 );
 
-test('every Pruefgroesse and Messgroesse of the registry points to a defined property and class', { skip }, () => {
+test('every Pruefgroesse of the registry points to a defined property and class', { skip }, () => {
   const defined = new Set(load().map((q) => q.subject.value));
-  for (const def of [...Object.values(PRUEFGROESSEN), ...Object.values(MESSGROESSEN)]) {
+  for (const def of Object.values(PRUEFGROESSEN)) {
     assert.ok(defined.has(def.eigenschaft), `${def.key}: ${def.eigenschaft} is not defined`);
     assert.ok(defined.has(def.zielklasse) || def.zielklasse.startsWith(BOT), `${def.key}: ${def.zielklasse} is not defined`);
   }

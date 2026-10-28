@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGraphs, validateAgainstShapes, type BaurechtGraphInput } from './baurechtCompliance.js';
-import { shapesToTurtle, shapesFromTurtle, shapesToJsonLd, shapesFromJsonLd, parseShapesAutoDetect, extractAuxiliaryInputData, repairSurplusClosers } from './shaclSerialize.js';
+import { shapesToTurtle, shapesFromTurtle, shapesToJsonLd, shapesFromJsonLd, parseShapesAutoDetect, extractAuxiliaryInputData, repairSurplusClosers, looksLikeSollGraph } from './shaclSerialize.js';
 
 const SAMPLE_INPUT: BaurechtGraphInput = {
   vollgeschossZahl: { ist: 8, soll: 6 },
@@ -164,4 +164,13 @@ test('an answer with one closing brace too many (as the Baurechtsbot sometimes e
   assert.equal(aux.ohneGrenzwert, 'Gesamthöhe: nicht festgelegt; Text mit } und ] im String', 'brackets inside strings are kept');
   assert.equal(repairSurplusClosers(ok), undefined, 'a valid document needs no repair');
   assert.throws(() => parseShapesAutoDetect(`${head}} `), /Ungültiges JSON/, 'a missing bracket is not guessed');
+});
+
+test('an ivhb: answer is recognised as a Soll-Graph, the classic baurecht: JSON-LD is not (also with a broken bracket)', () => {
+  const soll = '{"@context":{"sh":"http://www.w3.org/ns/shacl#"},"@graph":[{"@id":"ivhb:Eingabedaten","@type":"ivhb:Eingabedaten"}]}';
+  assert.equal(looksLikeSollGraph(soll), true);
+  assert.equal(looksLikeSollGraph(`${soll}}`), true);
+  assert.equal(looksLikeSollGraph('@prefix sh: <http://www.w3.org/ns/shacl#>.\nivhb:X a sh:NodeShape.'), true);
+  assert.equal(looksLikeSollGraph('{"@type":"bot:Building","baurecht:adresse":"x","baurecht:zulaessigeVollgeschosse":3}'), false);
+  assert.equal(looksLikeSollGraph(''), false);
 });

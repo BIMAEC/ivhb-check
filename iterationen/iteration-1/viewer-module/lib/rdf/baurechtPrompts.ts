@@ -17,13 +17,13 @@
 
 import { LIMIT_TERMS, termBullet } from './ivhbTerms';
 
-/** One short bullet for the four limits that only few BZO name: the Kniestockhöhe and the numbers of Dach-,
- *  Attika- and Untergeschosse (labels and definition from the ontology). Short on purpose: the Atlas chat takes
+/** One short bullet for the limits that only few BZO name: the Kniestockhöhe, the numbers of Dach-, Attika- and
+ *  Untergeschosse and the Gebäudelänge/-breite (labels and definition from the ontology). Short on purpose: the Atlas chat takes
  *  at most 10 000 characters per message. */
 function geschossBullet(): string {
   const k = LIMIT_TERMS.kniestockHoehe;
   const zahlen = [LIMIT_TERMS.dachgeschossZahl, LIMIT_TERMS.attikageschossZahl, LIMIT_TERMS.untergeschossZahl].map((t) => t.label).join('; ');
-  return `- Nur was die BZO der Gemeinde selbst festlegt (auch durch ausdrücklichen Verweis auf das PBG); kantonale Masse, die die BZO nicht erwähnt, meldest du nicht (die App kennt sie). Sonst weglassen, nie schätzen, nie aus anderen Grössen ableiten: ${k.label} (in ${k.unit}; ${k.definition}); ${zahlen} (Dach- und Attikageschosse als ganze Zahl; die anrechenbare Untergeschosszahl als Dezimalzahl, «1/2» = 0.5).`;
+  return `- Nur was die BZO der Gemeinde selbst festlegt (auch durch ausdrücklichen Verweis auf das PBG); kantonale Masse, die die BZO nicht erwähnt, meldest du nicht (die App kennt sie). Sonst weglassen, nie schätzen, nie aus anderen Grössen ableiten: ${k.label} (in ${k.unit}; ${k.definition}); ${zahlen} (Dach- und Attikageschosse als ganze Zahl; die anrechenbare Untergeschosszahl als Dezimalzahl, «1/2» = 0.5); ${LIMIT_TERMS.gebaeudeLaenge.label} und ${LIMIT_TERMS.gebaeudeBreite.label} (in m).`;
 }
 
 // Same underlying questions as `buildBaurechtPrompt`'s bullets below, plus
@@ -33,9 +33,9 @@ function geschossBullet(): string {
 // rather than shared, so editing one doesn't silently change the other.
 const TRIPLES_INFO_BULLETS = `- Zone gemäss Zonenplan (genaue Bezeichnung der Gemeinde). Liegt die Parzelle in mehreren Bauzonen, wähle GENAU EINE Zone, die mit dem grössten Flächenanteil, und nimm ALLE Werte nur aus ihr (nie mischen). Feld zone: zuerst diese Zone, danach die übrigen mit Anteil in %, z. B. «WG3 (52 %); K1 (48 %)»
 ${termBullet(LIMIT_TERMS.vollgeschossZahl)}
-- Ob Untergeschosse zur Vollgeschosszahl zählen. Standardwert ist false (nach § 275 PBG sind Untergeschosse keine Vollgeschosse). Setze true nur, wenn die BZO Untergeschosse ausdrücklich zu den Vollgeschossen zählt, und nenne dann den Artikel im Feld rechtsgrundlage
+- Ob Untergeschosse zur Vollgeschosszahl zählen. Standardwert ist false (§ 275 PBG: Untergeschosse sind keine Vollgeschosse); true nur, wenn die BZO sie ausdrücklich zu den Vollgeschossen zählt (Artikel im Feld rechtsgrundlage)
 - Fläche der Parzelle gemäss amtlicher Vermessung/Kataster (in m²)
-- Art der Ausnützungsbeschränkung, die für diese Parzelle (Zone) gilt: entweder die Ausnützungsziffer (Verhältnis der anrechenbaren Geschossfläche zur Grundstücksfläche, Dezimalzahl) ODER die Baumassenziffer (in m³/m², Verhältnis des Bauvolumens über dem massgebenden Terrain zur anrechenbaren Grundstücksfläche, § 258 PBG). Welche der beiden gilt, steht in der Grundmasse-Tabelle der Zone in der BZO der Gemeinde (je nach Gemeinde gilt die Baumassenziffer auch in Wohnzonen, die Ausnützungsziffer auch in Gewerbezonen); nenne nur die geltende mit ihrem Wert.
+- Art der Ausnützungsbeschränkung, die für diese Parzelle (Zone) gilt: entweder die Ausnützungsziffer (Verhältnis der anrechenbaren Geschossfläche zur Grundstücksfläche, Dezimalzahl) ODER die Baumassenziffer (in m³/m², Verhältnis des Bauvolumens über dem massgebenden Terrain zur anrechenbaren Grundstücksfläche, § 258 PBG). Welche gilt, steht in der Grundmasse-Tabelle der Zone (die Baumassenziffer kann auch in Wohnzonen gelten, die Ausnützungsziffer in Gewerbezonen); nenne nur die geltende.
 ${termBullet(LIMIT_TERMS.gesamtHoehe)}
 ${termBullet(LIMIT_TERMS.fassadenHoehe)}
 ${geschossBullet()}
@@ -75,7 +75,22 @@ function zonenSatz(alle: PromptParcelInfo['zonen']): string {
   return `\nZone laut kantonaler Nutzungsplanung (GIS-ZH): ${liste}.${mehrere} Verwende die Werte dieser Zone aus der BZO.`;
 }
 
-function parcelLine(parcel: PromptParcelInfo | undefined, adresse: string): string {
+/**
+ * How the parcel is named when there is no address (vacant lot, new building, address unknown): number,
+ * municipality and EGRID. The number alone is ambiguous across municipalities; the EGRID and the
+ * coordinates in the parcel line make it unique. Empty without any parcel information.
+ */
+export function parzellenBezeichnung(parcel: PromptParcelInfo | undefined): string {
+  if (!parcel) return '';
+  const teile: string[] = [];
+  if (parcel.nummer) teile.push(`Parzelle Nr. ${parcel.nummer}`);
+  if (parcel.gemeinde) teile.push(`Gemeinde ${parcel.gemeinde}`);
+  if (parcel.egrid) teile.push(`EGRID ${parcel.egrid}`);
+  if (teile.length === 0 && parcel.lv95) teile.push(`Parzelle bei LV95 E ${parcel.lv95.e.toFixed(0)} / N ${parcel.lv95.n.toFixed(0)}`);
+  return teile.join(', ');
+}
+
+function parcelLine(parcel: PromptParcelInfo | undefined, adresse: string, keineAdresse = false): string {
   if (!parcel) return '';
   const parts: string[] = [];
   if (parcel.nummer) parts.push(`Parzelle Nr. ${parcel.nummer}`);
@@ -84,9 +99,9 @@ function parcelLine(parcel: PromptParcelInfo | undefined, adresse: string): stri
   if (parts.length === 0 && !parcel.gemeinde && !(parcel.zonen && parcel.zonen.length > 0)) return '';
   const amtlich = parts.length > 0
     ? `
-Amtliche Vermessung: ${parts.join(', ')}. Nutze diese Angaben (zusätzlich zur Adresse), um die Parzelle eindeutig zu bestimmen — auch wenn die Adresse allein nicht auffindbar ist.`
+Amtliche Vermessung: ${parts.join(', ')}. ${keineAdresse ? 'Es gibt keine Adresse: bestimme die Parzelle allein anhand dieser Angaben (EGRID und Koordinaten sind eindeutig, die Parzellennummer gilt nur innerhalb der Gemeinde).' : 'Nutze sie zusätzlich zur Adresse, um die Parzelle eindeutig zu bestimmen.'}`
     : '';
-  const gemeinde = parcel.gemeinde && !adresse.includes(parcel.gemeinde)
+  const gemeinde = !keineAdresse && parcel.gemeinde && !adresse.includes(parcel.gemeinde)
     ? `
 Politische Gemeinde: ${parcel.gemeinde}. Der Ort in der Adresse ist ein Ortsteil bzw. Postort; suche die Adresse im Zweifel auch mit «${parcel.gemeinde}» als Ort.`
     : '';
@@ -102,6 +117,8 @@ const EXAMPLE_SHAPES: ReadonlyArray<readonly [string, string, string, 'maxInclus
   ['GesamtHoeheShape', 'Gebaeude', 'gesamtHoehe', 'maxInclusive', 'Zahl Gebäudehöhe in m'],
   ['FassadenHoeheShape', 'Gebaeude', 'fassadenHoehe', 'maxInclusive', 'Zahl Fassadenhöhe traufseitig in m'],
   ['KniestockHoeheShape', 'Dachgeschoss', 'kniestockHoehe', 'maxInclusive', 'Zahl Kniestockhöhe in m'],
+  ['GebaeudeLaengeShape', 'Gebaeude', 'gebaeudeLaenge', 'maxInclusive', 'Zahl Gebäudelänge in m'],
+  ['GebaeudeBreiteShape', 'Gebaeude', 'gebaeudeBreite', 'maxInclusive', 'Zahl Gebäudebreite in m'],
   ['DachgeschosszahlShape', 'Gebaeude', 'dachgeschossZahl', 'maxInclusive', 'Zahl Dachgeschosse'],
   ['AttikageschosszahlShape', 'Gebaeude', 'attikageschossZahl', 'maxInclusive', 'Zahl Attikageschosse'],
   ['UntergeschosszahlShape', 'Gebaeude', 'untergeschossZahl', 'maxInclusive', 'Zahl anrechenbare Untergeschosse'],
@@ -128,6 +145,9 @@ export function buildTriplesPrompt(
   parcel?: PromptParcelInfo,
 ): string {
   const syntaxLabel = format === 'turtle' ? 'Turtle (.ttl)' : 'JSON-LD';
+  // Without an address the parcel is the subject of the question (see `parzellenBezeichnung`).
+  const keineAdresse = adresse.trim() === '' && parzellenBezeichnung(parcel) !== '';
+  const ziel = keineAdresse ? parzellenBezeichnung(parcel) : adresse;
   const example =
     format === 'turtle'
       ? `@prefix sh: <http://www.w3.org/ns/shacl#>.
@@ -139,7 +159,7 @@ ${EXAMPLE_SHAPES.filter(([id]) => EXAMPLE_FULL.includes(id)).map(([id, cls, path
 ${weitereShapes()}
 
 ivhb:Eingabedaten a ivhb:Eingabedaten;
-    ivhb:adresse "${adresse}";
+    ivhb:adresse "${ziel}";
     ivhb:ohneGrenzwert "<je weggelassene Grösse ein Kurzgrund, mit ; getrennt>";
     ivhb:grundstuecksflaeche <Zahl Grundstücksfläche in m²>;
     ivhb:untergeschossAngerechnet <true/false>;
@@ -149,7 +169,7 @@ ivhb:Eingabedaten a ivhb:Eingabedaten;
 ${EXAMPLE_SHAPES.filter(([id]) => EXAMPLE_FULL.includes(id)).map(([id, cls, path, cmp, what]) => `{"@id":"ivhb:${id}","@type":"sh:NodeShape","sh:targetClass":"ivhb:${cls}","sh:property":{"sh:path":"ivhb:${path}","sh:${cmp}":<${what}>}},`).join('\n')}
 ${weitereShapes()}
 {"@id":"ivhb:Eingabedaten","@type":"ivhb:Eingabedaten",
-"ivhb:adresse":"${adresse}",
+"ivhb:adresse":"${ziel}",
 "ivhb:ohneGrenzwert":"<je weggelassene Grösse ein Kurzgrund, mit ; getrennt>",
 "ivhb:grundstuecksflaeche":<Zahl Grundstücksfläche in m²>,
 "ivhb:untergeschossAngerechnet":<true/false>,
@@ -158,35 +178,39 @@ ${weitereShapes()}
 }
 ]}`;
 
-  return `Ich benötige Angaben zu den geltenden Bauvorschriften gemäss der Bau- und Zonenordnung für folgende Adresse:
+  return `Ich benötige Angaben zu den geltenden Bauvorschriften gemäss der Bau- und Zonenordnung für folgende ${keineAdresse ? 'Parzelle (es gibt keine Adresse)' : 'Adresse'}:
 
-${adresse}
-${parcelLine(parcel, adresse)}
+${ziel}
+${parcelLine(parcel, adresse, keineAdresse)}
 Bitte ermittle folgende Informationen:
 ${TRIPLES_INFO_BULLETS}
 
 Gib die Antwort AUSSCHLIESSLICH als gültiges ${syntaxLabel} zurück, ohne Erklärtext ausserhalb davon. Bilde dabei GENAU dieses Muster nach (Namespace ivhb: http://example.org/ivhb#, sh: http://www.w3.org/ns/shacl#) — ersetze nur die spitzen Klammern <...> durch die recherchierten Werte, Struktur und Feldnamen unverändert lassen. Wichtig:
 - Ausnützungsziffer als Dezimalzahl (0.5 für «50 %»), nicht als Prozentwert.
-- Für jede Grösse (Vollgeschosszahl, Gesamthöhe, Fassadenhöhe, Kniestockhöhe, Zahl der Dach-, Attika- oder Untergeschosse, Ausnützungsziffer bzw. Baumassenziffer, grosser/kleiner Grenzabstand), für die du keinen Wert in genau dieser Form nennst, LASS das Shape-Objekt komplett WEG (Erfinde nichts: keine Zahl, keine 0, keine Standard- oder Richtwerte; eine 0 würde jedes Gebäude durchfallen lassen) UND schreibe in «ohneGrenzwert» genau einen Eintrag «Grösse: Grund», mit ; getrennt. Der Grund hat immer eine dieser Formen: «nicht geregelt (Art. …)» wenn der einschlägige Artikel die Grösse nicht begrenzt (Artikel nennen, auch wenn er sie nur nicht erwähnt); «anderer Begriff: <BZO-Begriff> <Wert> (Art. …)» wenn die BZO ein anderes Mass nennt, das du nicht sicher mit der Grösse gleichsetzt (z. B. Gebäudehöhe, Firsthöhe, Attikazuschlag, Überbauungsziffer); «nicht gefunden» NUR, wenn du gar keinen einschlägigen Artikel findest. Suche stets in der Grundmasse-Tabelle der Zone und in den Artikeln zu Geschossen, Dach- und Attikageschossen und Höhen. Der BZO-Begriff «Gebäudehöhe» ist nie stillschweigend Gesamt- oder Fassadenhöhe.
-- Die Fassadenhöhe (\`FassadenHoeheShape\`) und die Ziffern sind die Grundmasse der BZO ohne Zuschläge und Boni (z. B. für Attikageschosse oder Arealüberbauungen).
-- Für die Ausnützungsbeschränkung nimm GENAU EINES der beiden Shapes \`AusnuetzungszifferShape\` (Ausnützungsziffer gilt) oder \`BaumassenzifferShape\` (Baumassenziffer in m³/m², z. B. 3.0); das andere lässt du komplett weg, auch wenn du dafür einen Wert kennst.
-- Das letzte Objekt (\`ivhb:Eingabedaten\`) ist KEINE Shape, sondern trägt Zusatzwerte (Grundstücksfläche, Anrechnung der Untergeschosse, Adresse, Zone, Rechtsgrundlage, Gründe für weggelassene Grenzwerte) — Struktur beibehalten, nur die Werte ersetzen.
+- Für jede Grösse (Vollgeschosszahl, Gesamthöhe, Fassadenhöhe, Kniestockhöhe, Gebäudelänge, Gebäudebreite, Zahl der Dach-, Attika- oder Untergeschosse, Ausnützungsziffer bzw. Baumassenziffer, grosser/kleiner Grenzabstand), für die du keinen Wert in genau dieser Form nennst, LASS das Shape-Objekt komplett WEG (Erfinde nichts: keine Zahl, keine 0, keine Richtwerte) UND schreibe in «ohneGrenzwert» genau einen Eintrag «Grösse: Grund», mit ; getrennt. Der Grund hat immer eine dieser Formen: «nicht geregelt (Art. …)» wenn der einschlägige Artikel die Grösse nicht begrenzt (Artikel nennen, auch wenn er sie nur nicht erwähnt); «anderer Begriff: <BZO-Begriff> <Wert> (Art. …)» wenn die BZO ein anderes Mass nennt, das du nicht sicher mit der Grösse gleichsetzt (z. B. Gebäudehöhe, Firsthöhe, Attikazuschlag, Überbauungsziffer); «nicht gefunden» NUR, wenn du gar keinen einschlägigen Artikel findest. Suche in der Grundmasse-Tabelle der Zone und den Artikeln zu Geschossen, Dach, Attika und Höhen. Der BZO-Begriff «Gebäudehöhe» ist nie stillschweigend Gesamt- oder Fassadenhöhe.
+- Fassadenhöhe und Ziffern sind die Grundmasse der BZO ohne Zuschläge und Boni (z. B. für Attikageschosse oder Arealüberbauungen).
+- Für die Ausnützungsbeschränkung nimm GENAU EINES der beiden Shapes \`AusnuetzungszifferShape\` oder \`BaumassenzifferShape\` (in m³/m², z. B. 3.0); das andere lässt du komplett weg, auch wenn du dafür einen Wert kennst.
+- Das letzte Objekt (\`ivhb:Eingabedaten\`) ist KEINE Shape, sondern trägt Zusatzwerte (Grundstücksfläche, Untergeschosse, Adresse, Zone, Rechtsgrundlage, Gründe für weggelassene Grenzwerte) — Struktur beibehalten.
 - Zahlen ohne Einheit und Anführungszeichen (11.4, nicht "11.4 m"), Dezimalpunkt.
 
 ${example}
 
-Findest du die Adresse nicht, versuche Schreibvarianten. Nur wenn die Parzelle wirklich nicht auffindbar ist: alle Shapes weg, grundstuecksflaeche null, zone "Adresse nicht gefunden".
+${keineAdresse ? '' : 'Findest du die Adresse nicht, versuche Schreibvarianten. '}Nur wenn die Parzelle wirklich nicht auffindbar ist: alle Shapes weg, grundstuecksflaeche null, zone "Adresse nicht gefunden".
 
 Kontrolle vor der Ausgabe: (1) höchstens eines der beiden Shapes Ausnützungs-/Baumassenziffer, (2) kein Shape mit dem Wert 0 oder null, (3) gültige Syntax: jede Klammer genau einmal geschlossen, die Antwort endet mit genau einer Klammer «}» für Eingabedaten und dann «]}».
 
 Gib ausser dem ${syntaxLabel === 'Turtle (.ttl)' ? 'Turtle-Code' : 'JSON-LD'} keinen weiteren Text aus (keine Erklärung, kein Kommentar).`;
 }
 
-export function buildBaurechtPrompt(adresse: string): string {
-  return `Ich benötige Angaben zu den geltenden Bauvorschriften gemäss der Bau- und Zonenordnung für folgende Adresse:
+export function buildBaurechtPrompt(adresse: string, parcel?: PromptParcelInfo): string {
+  // Same parcel information as the Turtle/JSON-LD prompts: EGRID and coordinates pin the parcel down, the
+  // zone of the land-use plan names the zone; without an address the parcel is the subject.
+  const keineAdresse = adresse.trim() === '' && parzellenBezeichnung(parcel) !== '';
+  const ziel = keineAdresse ? parzellenBezeichnung(parcel) : adresse;
+  return `Ich benötige Angaben zu den geltenden Bauvorschriften gemäss der Bau- und Zonenordnung für folgende ${keineAdresse ? 'Parzelle (es gibt keine Adresse)' : 'Adresse'}:
 
-${adresse}
-
+${ziel}
+${parcelLine(parcel, adresse, keineAdresse)}
 Bitte liefere folgende Informationen:
 - Zone gemäss Zonenplan
 - Zulässige Anzahl Vollgeschosse
@@ -207,7 +231,7 @@ Gib die Antwort AUSSCHLIESSLICH als JSON-LD im folgenden Format zurück, ohne Er
   },
   "@id": "baurecht:<Kurzbezeichnung>",
   "@type": "bot:Building",
-  "baurecht:adresse": "${adresse}",
+  "baurecht:adresse": "${ziel}",
   "baurecht:zone": "<Zonenbezeichnung>",
   "baurecht:zulaessigeVollgeschosse": <Zahl>,
   "baurecht:attikageschossZulaessig": <true/false>,

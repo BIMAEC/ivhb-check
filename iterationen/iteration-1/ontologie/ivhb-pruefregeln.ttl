@@ -33,6 +33,16 @@ ivhb:GebaeudeGrenzwertRegel a sh:NodeShape ;
     sh:message "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."@de
   ] ;
   sh:property [
+    sh:path ivhb:gebaeudeLaenge ;
+    sh:lessThanOrEquals ivhb:geltendeGebaeudelaengeMax ;
+    sh:message "Die Gebäudelänge überschreitet den Grenzwert der massgebenden Zone."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeBreite ;
+    sh:lessThanOrEquals ivhb:geltendeGebaeudebreiteMax ;
+    sh:message "Die Gebäudebreite überschreitet den Grenzwert der massgebenden Zone."@de
+  ] ;
+  sh:property [
     sh:path ivhb:dachgeschossZahl ;
     sh:lessThanOrEquals ivhb:geltendeDachgeschosseMax ;
     sh:message "Die Zahl der Dachgeschosse überschreitet den Grenzwert der massgebenden Zone."@de

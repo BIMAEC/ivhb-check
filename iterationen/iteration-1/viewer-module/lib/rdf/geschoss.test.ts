@@ -94,3 +94,10 @@ test('nothing changes without a measure or without a measured value, or for othe
   const og = klassiereGeschossMitGrund('1.OG', 3);
   assert.equal(stufeNachKniestock(og, 9, 1.5).art, 'Vollgeschoss');
 });
+
+test('an «Estrich» is a Dachgeschoss, also high above the terrain where the terrain rule alone would say Vollgeschoss', () => {
+  for (const name of ['Estrich', 'Dachstock', 'Dachraum', 'Spitzboden', 'DG']) {
+    assert.equal(klassiereGeschoss(name, 6, 6.2), 'Dachgeschoss', name);
+  }
+  assert.equal(zaehltZurVollgeschosszahl('Dachgeschoss', true), false);
+});
