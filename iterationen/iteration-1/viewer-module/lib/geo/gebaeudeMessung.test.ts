@@ -18,6 +18,8 @@ import {
   HOEHENBEZUG_TOLERANZ_M,
   bestimmeBezugsebene,
   klassiereGeschosse,
+  messeUntergeschossAusragung,
+  bauartUnterTerrain,
   messeGeometrie,
   meshHeightRange,
   type EinzelpunktHoehe,
@@ -305,6 +307,248 @@ describe('storey kinds and the Kniestockhöhe', () => {
     const unplausibel = klassiereGeschosse({ storeys: mitKeller, nullpunktUeberTerrain: 40, groundRenderY: 0, kniestockSoll: 1.5, waende: () => undefined });
     assert.equal(unplausibel[0].bodenUeberTerrainM, undefined, 'a zero level 40 m above the terrain says nothing about the storeys');
     assert.equal(unplausibel[0].art, 'Untergeschoss', 'by name and position nevertheless');
+  });
+});
+
+describe('Dach- and Attikageschoss from the geometry', () => {
+  const haus = [
+    { name: 'Erdgeschoss', elevation: 0 },
+    { name: '1. Obergeschoss', elevation: 3 },
+    { name: 'Geschoss 3', elevation: 6 },
+  ];
+  const dgWand = { ifcType: 'IfcWall', expressId: 1, positions: [0, 6, 0, 0, 7.2, 0, 5, 6, 0, 5, 7.2, 0, 10, 6, 0, 10, 7.2, 0] };
+  const mitWand = (s: { name: string }) => (s.name === 'Geschoss 3' ? { aussen: [] as never[], alle: [dgWand as never] } : undefined);
+  const basis = { storeys: haus, nullpunktUeberTerrain: 0, groundRenderY: 0, kniestockSoll: 1.5, waende: mitWand };
+
+  it('without the geometry question the storey stays what its name and position make of it', () => {
+    assert.equal(klassiereGeschosse(basis).find((s) => s.name === 'Geschoss 3')?.art, 'Vollgeschoss');
+  });
+
+  it('the topmost storey becomes a Dachgeschoss, with the Kniestock measured and the reason kept', () => {
+    const fragen: unknown[] = [];
+    const r = klassiereGeschosse({
+      ...basis,
+      dachform: (frage) => {
+        fragen.push(frage);
+        return { art: 'Dachgeschoss', grund: 'Geometrie: Schrägdach darüber' };
+      },
+    });
+    const oben = r.find((s) => s.name === 'Geschoss 3');
+    assert.equal(oben?.art, 'Dachgeschoss');
+    nahe(oben?.kniestockHoehe, 1.2, 1e-6, 'Kniestockhöhe');
+    assert.match(oben?.grund ?? '', /Schrägdach/);
+    assert.equal(fragen.length, 1, 'asked for the topmost storey only');
+    assert.equal((fragen[0] as { darunter: { name: string } }).darunter.name, '1. Obergeschoss');
+    assert.equal(r.find((s) => s.name === '1. Obergeschoss')?.art, 'Vollgeschoss');
+  });
+
+  it('the Kniestock rule still applies to a Dachgeschoss found by geometry', () => {
+    const r = klassiereGeschosse({
+      ...basis,
+      kniestockSoll: 1.0,
+      dachform: () => ({ art: 'Dachgeschoss', grund: 'Geometrie: Schrägdach darüber' }),
+    });
+    const oben = r.find((s) => s.name === 'Geschoss 3');
+    assert.equal(oben?.art, 'Vollgeschoss');
+    assert.equal(oben?.umgestuftNachKniestock, true);
+  });
+
+  it('an Attikageschoss found by geometry carries no Kniestock', () => {
+    const r = klassiereGeschosse({ ...basis, dachform: () => ({ art: 'Attikageschoss', grund: 'Geometrie: zurückversetzt' }) });
+    const oben = r.find((s) => s.name === 'Geschoss 3');
+    assert.equal(oben?.art, 'Attikageschoss');
+    assert.equal(oben?.kniestockHoehe, undefined);
+  });
+
+  it('where the geometry decides nothing the storey stays a Vollgeschoss and carries the finding as the reason', () => {
+    const r = klassiereGeschosse({ ...basis, dachform: () => ({ grund: 'Geometrie: Flachdach darüber, Grundriss 98 % des Geschosses darunter: kein Attikageschoss' }) });
+    const oben = r.find((s) => s.name === 'Geschoss 3');
+    assert.equal(oben?.art, 'Vollgeschoss');
+    assert.match(oben?.grund ?? '', /Terrain|Name|Lage/);
+    assert.match(oben?.grund ?? '', /98 %/);
+    assert.equal(r.find((s) => s.name === '1. Obergeschoss')?.grund.includes('Geometrie'), false, 'only the top storey is looked at');
+  });
+
+  it('wings at the same top level are each asked, against the storey below', () => {
+    const fluegel = [
+      { name: 'Erdgeschoss', elevation: 0 },
+      { name: 'Geschoss 2 Nord', elevation: 3 },
+      { name: 'Geschoss 2 Süd', elevation: 3.02 },
+    ];
+    const gefragt: string[] = [];
+    const r = klassiereGeschosse({
+      ...basis,
+      storeys: fluegel,
+      nullpunktUeberTerrain: undefined, // a floor at the terrain would count as a Untergeschoss
+      dachform: ({ geschoss, darunter }) => {
+        gefragt.push(`${geschoss.name}>${darunter.name}`);
+        return { art: 'Attikageschoss', grund: 'Geometrie' };
+      },
+    });
+    assert.deepEqual(gefragt.sort(), ['Geschoss 2 Nord>Erdgeschoss', 'Geschoss 2 Süd>Erdgeschoss']);
+    assert.equal(r.filter((s) => s.art === 'Attikageschoss').length, 2);
+  });
+
+  it('a storey called Attika by its name but standing flush on all sides is none by the definition (IVHB 6.4)', () => {
+    const r = klassiereGeschosse({
+      ...basis,
+      storeys: [haus[0], haus[1], { name: 'Attika', elevation: 6 }],
+      nullpunktUeberTerrain: undefined,
+      dachform: () => ({ grund: 'Geometrie: Flachdach darüber, ganze Fassade 0.00 m zurückversetzt, nötig 1.00 m: kein Attikageschoss (6.4)', attikaWiderlegt: true }),
+    });
+    assert.equal(r[2].art, 'Vollgeschoss');
+    assert.match(r[2].grund, /Name «Attika», aber Geometrie/);
+  });
+
+  it('a storey called Attika that stands back keeps its kind, with the finding of the geometry', () => {
+    const r = klassiereGeschosse({
+      ...basis,
+      storeys: [haus[0], haus[1], { name: 'Attika', elevation: 6 }],
+      nullpunktUeberTerrain: undefined,
+      dachform: () => ({ art: 'Attikageschoss', grund: 'Definition 6.4: Flachdach darüber, ganze Fassade 2.00 m zurückversetzt' }),
+    });
+    assert.equal(r[2].art, 'Attikageschoss');
+    assert.match(r[2].grund, /Definition 6\.4/);
+  });
+
+  describe('a name is checked against the definition, not taken on its word', () => {
+    const mitName = (name: string) => [haus[0], haus[1], { name, elevation: 6 }];
+    // The eaves wall of the top storey (1.20 m above its floor), whatever the storey is called.
+    const waendeOben = (s: { elevation: number }) => (s.elevation === 6 ? { aussen: [] as never[], alle: [dgWand as never] } : undefined);
+
+    it('«Estrich» stays a Dachgeschoss where the geometry confirms it; both reasons are kept', () => {
+      const r = klassiereGeschosse({
+        ...basis,
+        kniestockSoll: 1.5,
+        storeys: mitName('Estrich'),
+        waende: waendeOben,
+        dachform: () => ({ art: 'Dachgeschoss', grund: 'Definition 6.3: Kniestockhöhe 1.20 m ≤ zulässig 1.50 m' }),
+      });
+      assert.equal(r[2].art, 'Dachgeschoss');
+      assert.match(r[2].grund, /Name «Estrich»/);
+      assert.match(r[2].grund, /Definition 6\.3: Kniestockhöhe 1\.20 m/);
+      nahe(r[2].kniestockHoehe, 1.2, 1e-6, 'Kniestockhöhe');
+    });
+
+    it('where the geometry cannot confirm it the name stands, with the finding as an addition', () => {
+      const r = klassiereGeschosse({
+        ...basis,
+        storeys: mitName('Dachgeschoss'),
+        dachform: () => ({ grund: 'Geometrie: Schrägdach darüber, Traufwände nicht messbar: nicht als Dachgeschoss erkannt' }),
+      });
+      assert.equal(r[2].art, 'Dachgeschoss');
+      assert.match(r[2].grund, /Name «Dachgeschoss».*nicht messbar/);
+    });
+
+    it('a «Dachgeschoss» that is an Attikageschoss by the definition (flat roof, set back) becomes one', () => {
+      const r = klassiereGeschosse({
+        ...basis,
+        storeys: mitName('Dachgeschoss'),
+        dachform: () => ({ art: 'Attikageschoss', grund: 'Definition § 275 Abs. 4 PBG: Flachdach darüber, Traufseiten 2.00 m zurückversetzt' }),
+      });
+      assert.equal(r[2].art, 'Attikageschoss');
+      assert.match(r[2].grund, /Name «Dachgeschoss», aber Definition § 275 Abs\. 4/);
+      assert.equal(r[2].kniestockHoehe, undefined);
+    });
+
+    it('a «Dachgeschoss» over the permitted Kniestock is none, as before', () => {
+      const r = klassiereGeschosse({
+        ...basis,
+        kniestockSoll: 1.0,
+        storeys: mitName('Dachgeschoss'),
+        waende: waendeOben,
+        dachform: () => ({ grund: 'Geometrie: Kniestockhöhe 1.20 m über dem zulässigen Mass 1.00 m: kein Dachgeschoss (6.3)' }),
+      });
+      assert.equal(r[2].art, 'Vollgeschoss');
+      assert.equal(r[2].umgestuftNachKniestock, true);
+    });
+  });
+
+  it('a building of one storey above ground has nothing below to compare with: not asked', () => {
+    let gefragt = false;
+    klassiereGeschosse({
+      ...basis,
+      storeys: [{ name: 'Untergeschoss', elevation: -3 }, { name: 'Erdgeschoss', elevation: 0 }],
+      dachform: () => {
+        gefragt = true;
+        return undefined;
+      },
+    });
+    assert.equal(gefragt, false);
+  });
+});
+
+describe('Untergeschoss by its definition (IVHB 6.2, § 275 Abs. 3 PBG)', () => {
+  const haus = [
+    { name: 'Untergeschoss', elevation: -3 },
+    { name: 'Erdgeschoss', elevation: 0 },
+    { name: 'Obergeschoss', elevation: 3 },
+  ];
+  const mit = (mass: Record<string, { mittel: number; maximum: number }>) =>
+    klassiereGeschosse({ storeys: haus, nullpunktUeberTerrain: 0, groundRenderY: 0, kniestockSoll: undefined, waende: () => undefined, untergeschoss: (s) => mass[s.name] });
+
+  it('a storey whose facade reaches 1.2 m (max 1.8 m) over the Fassadenlinie is a Untergeschoss, with the reason', () => {
+    const r = mit({ Untergeschoss: { mittel: 0.4, maximum: 1.0 }, Erdgeschoss: { mittel: 2.9, maximum: 3.0 } });
+    assert.equal(r[0].art, 'Untergeschoss');
+    assert.match(r[0].grund, /Definition 6\.2.*0\.40 m.*1\.00 m/);
+    assert.equal(r[1].art, 'Vollgeschoss', 'a mean of 2.9 m is over 2.5 m');
+    assert.match(r[1].grund, /kein Untergeschoss/);
+  });
+
+  it('the mean of 2.5 m counts, a point above 3 m does not', () => {
+    assert.equal(mit({ Erdgeschoss: { mittel: 2.5, maximum: 3.0 } })[1].art, 'Untergeschoss');
+    assert.equal(mit({ Erdgeschoss: { mittel: 2.0, maximum: 3.2 } })[1].art, 'Vollgeschoss');
+  });
+
+  it('the definition overrides the name: a storey called Untergeschoss that reaches 3.5 m out of the ground is none', () => {
+    const r = mit({ Untergeschoss: { mittel: 3.5, maximum: 3.9 } });
+    assert.equal(r[0].art, 'Vollgeschoss');
+  });
+
+  it('without a measurement name and terrain relation decide, as before', () => {
+    const r = mit({});
+    assert.deepEqual(r.map((s) => s.art), ['Untergeschoss', 'Untergeschoss', 'Vollgeschoss']);
+  });
+
+  it('measured on terrain: flat terrain 2.0 m under the floor above gives 2.0 m everywhere', async () => {
+    const umriss: [number, number][] = [[0, 0], [10, 0], [10, 8], [0, 8]];
+    const fns = { project: async (p: { x: number; y: number; z: number }) => ({ e: p.x, n: p.z, h: p.y }), terrain: async (pts: ReadonlyArray<{ e: number; n: number }>) => pts.map(() => 100) };
+    const r = await messeUntergeschossAusragung({ umriss, obereMessebeneY: 102, fns });
+    nahe(r?.mittel, 2, 1e-9, 'mittel');
+    nahe(r?.maximum, 2, 1e-9, 'maximum');
+  });
+
+  it('on a slope the facade shows more on the downhill side; where the terrain lies above the plane it shows nothing', async () => {
+    const umriss: [number, number][] = [[0, 0], [12, 0], [12, 6], [0, 6]];
+    // Terrain 99 m at e = 0 falling to 105 m at e = 12 (above the plane of 102 m for e > 6).
+    const fns = { project: async (p: { x: number; y: number; z: number }) => ({ e: p.x, n: p.z, h: p.y }), terrain: async (pts: ReadonlyArray<{ e: number; n: number }>) => pts.map((p) => 99 + p.e * 0.5) };
+    const r = await messeUntergeschossAusragung({ umriss, obereMessebeneY: 102, fns });
+    nahe(r?.maximum, 3, 1e-9, 'maximum at the low side');
+    assert.ok(r!.mittel > 0 && r!.mittel < 3, 'the high side counts as 0 m, not negative');
+  });
+
+  it('a storey reaching at most 0.5 m out of the ground is an Unterniveaubaute, one wholly below it unterirdisch (§§ 2c, 2b ABV)', () => {
+    const r = mit({ Untergeschoss: { mittel: 0.2, maximum: 0.4 } });
+    assert.equal(r[0].art, 'Untergeschoss');
+    assert.match(r[0].grund, /Unterniveaubaute \(§ 2c ABV\)/);
+    const unterirdisch = mit({ Untergeschoss: { mittel: 0, maximum: 0 } });
+    assert.match(unterirdisch[0].grund, /unterirdisch \(§ 2b ABV\)/);
+    assert.doesNotMatch(mit({ Untergeschoss: { mittel: 1.2, maximum: 1.8 } })[0].grund, /Unterniveaubaute|unterirdisch/);
+  });
+
+  it('a building by its highest point over the terrain: unterirdisch, Unterniveaubaute or an ordinary building', () => {
+    assert.equal(bauartUnterTerrain(-0.3)?.art, 'Unterirdische Baute');
+    assert.equal(bauartUnterTerrain(0.04)?.art, 'Unterirdische Baute');
+    assert.equal(bauartUnterTerrain(0.3)?.art, 'Unterniveaubaute');
+    assert.equal(bauartUnterTerrain(0.5)?.art, 'Unterniveaubaute');
+    assert.equal(bauartUnterTerrain(0.6), undefined);
+    assert.equal(bauartUnterTerrain(8.2), undefined);
+    assert.equal(bauartUnterTerrain(Number.NaN), undefined);
+  });
+
+  it('no terrain, no measurement', async () => {
+    const fns = { project: async () => null, terrain: async () => [] };
+    assert.equal(await messeUntergeschossAusragung({ umriss: [[0, 0], [1, 0], [1, 1]], obereMessebeneY: 1, fns }), null);
   });
 });
 

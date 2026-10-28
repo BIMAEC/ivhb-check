@@ -3,16 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Paste-in entry point for the Baurecht check: the user pastes a
- * Baurechtsbot JSON-LD answer (Geschosszahl / Ausnützungsziffer /
- * Gebäudehöhe rules for one address) and the dialog parses it, then hands
- * it to `useBaurechtCheck` — which also checks every room's Raumhöhe
- * against the fixed 2.40 m IVHB threshold, and measures Gebäudelänge/-breite,
- * in the same run.
+ * Entry point of the Baurecht check, with ONE start button: the parcel is taken from the georeference of the model (or
+ * typed in as an address / EGRID), the Soll-Graph is fetched from the Atlas API with the app's own prompt, and the
+ * model is checked against it by `useBaurechtCheck` — which also checks every room's Raumhöhe against the fixed
+ * 2.40 m IVHB threshold and measures Gebäudelänge/-breite, in the same run. The Soll-Graph can be looked at and
+ * edited below; ticking «vorhandenen Soll-Graph verwenden» checks that text instead of asking Atlas again.
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -26,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/toast';
 import { useViewerStore } from '@/store';
-import { parseBaurechtJsonLd, useBaurechtCheck, type BaurechtInput } from '@/hooks/useBaurechtCheck';
+import { useBaurechtCheck, type BaurechtInput } from '@/hooks/useBaurechtCheck';
 import { parseParcelGeoJson } from '@/lib/geo/parcel-geojson';
 import { fetchZonesForRing, type ParcelZones } from '@/lib/geo/nutzungsplanung';
 import { selectAnchorGeoref } from '@/lib/geo/useAnchorGeoreference';
@@ -35,8 +33,8 @@ import { viewerPointToProjected } from '@/lib/geo/pick-to-geo';
 import { reprojectModelCenterToLv95, reprojectPointToLv95 } from '@/lib/geo/reproject';
 import { fetchParcelGeoJsonText } from '@/lib/geo/cadastral-fetch';
 import { fetchAddressNearPoint } from '@/lib/geo/address-fetch';
-import { parseShapesAutoDetect, extractAuxiliaryInputData, looksLikeSollGraph } from '@/lib/rdf/shaclSerialize';
-import { buildBaurechtPrompt, buildTriplesPrompt, parzellenBezeichnung, type PromptParcelInfo } from '@/lib/rdf/baurechtPrompts';
+import { parseShapesAutoDetect, extractAuxiliaryInputData } from '@/lib/rdf/shaclSerialize';
+import { buildTriplesPrompt, parzellenBezeichnung, type PromptParcelInfo } from '@/lib/rdf/baurechtPrompts';
 import { fetchGemeindeAt } from '@/lib/geo/gemeinde-fetch';
 import { fetchParcelByEgrid, parseEgrid, type EgridParcel } from '@/lib/geo/egrid-fetch';
 import { fetchParcelGeoJsonTextForEgrid } from '@/lib/geo/cadastral-fetch';
@@ -48,25 +46,6 @@ import {
   loadAtlasApiKey,
   saveAtlasApiKey,
 } from '@/lib/atlas/ivhbApi';
-
-const PLACEHOLDER = `{
-  "@context": { "bot": "https://w3id.org/bot#", "baurecht": "http://example.org/baurecht#" },
-  "@id": "baurecht:Beispiel",
-  "@type": "bot:Building",
-  "baurecht:adresse": "Musterstrasse 1, 8000 Zürich",
-  "baurecht:zone": "...",
-  "baurecht:zulaessigeVollgeschosse": 5,
-  "baurecht:attikageschossZulaessig": true,
-  "baurecht:untergeschossAngerechnet": true,
-  "baurecht:grundstuecksflaeche": 450,
-  "baurecht:zulaessigeAusnuetzungsziffer": 1.2,
-  "baurecht:zulaessigeBaumassenziffer": null,
-  "baurecht:maximaleGebaeudehoehe": 18.5,
-  "baurecht:rechtsgrundlage": "..."
-}`;
-// "baurecht:massgebendesTerrainHoehe" (m ü. M.) und
-// "baurecht:grenzabstandGross"/"baurecht:grenzabstandKlein" (m, Default 6/3)
-// sind ebenfalls optional und aus Platzgründen nicht im Placeholder oben.
 
 /** The anchor lies outside Switzerland (e.g. a map conversion of E 0 / N 0): no parcel, no address can be found there. */
 class GeorefAusserhalbError extends Error {
@@ -141,46 +120,22 @@ function targetEgridOf(parcelGeoJson: string | null): string | undefined {
   }
 }
 
-type PromptFormat = 'json' | 'turtle' | 'jsonld';
-
-const PROMPT_FORMAT_LABELS: Record<PromptFormat, string> = {
-  json: 'Klassisch (JSON)',
-  turtle: 'Direkt als Turtle',
-  jsonld: 'Direkt als JSON-LD',
-};
-
-/**
- * Two entry points share this dialog:
- *  - `variant="prompt"` ("Prompt & Prüfung"): generate the Baurechtsbot
- *    prompt for the address, paste the bot's answer, check.
- *  - `variant="api"` ("Atlas-API"): fetch the Soll-Graph straight from the
- *    Atlas API for the address (taken from the georeference), check.
- */
-export function BaurechtCheckDialog({
-  trigger,
-  variant = 'prompt',
-}: {
-  trigger: React.ReactElement;
-  variant?: 'prompt' | 'api';
-}) {
-  const isApi = variant === 'api';
+/** The check with one start button: parcel from the georeference, Soll-Graph from the Atlas API, model check. */
+export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }) {
   const { runBaurechtCheck, isRunning } = useBaurechtCheck();
   const [open, setOpen] = useState(false);
-  const [antwortText, setText] = useState('');
-  // A pasted ivhb: answer (shapes + Eingabedaten) is a Soll-Graph, whichever field it was pasted into: it is checked
-  // as one, and the classic field counts as empty.
-  const textIstSollGraph = looksLikeSollGraph(antwortText);
-  const text = textIstSollGraph ? '' : antwortText;
-  const [error, setError] = useState<string | null>(null);
   const [parcelText, setParcelText] = useState('');
   const [parcelError, setParcelError] = useState<string | null>(null);
   const [fetchingParcels, setFetchingParcels] = useState(false);
   const [sollGraphText, setSollGraphText] = useState('');
-  const sollGraphEffektiv = sollGraphText.trim() !== '' ? sollGraphText : textIstSollGraph ? antwortText : '';
+  const sollGraphEffektiv = sollGraphText;
+  /** Check the Soll-Graph in the field as it stands (looked at, edited) instead of asking Atlas again. */
+  const [vorhandenenSollGraphVerwenden, setVorhandenenSollGraphVerwenden] = useState(false);
   const [sollGraphError, setSollGraphError] = useState<string | null>(null);
+  /** Strict reading of the Fassadenflucht: Dachvorsprünge and Vorbauten count in full (default: overhangs up to 2 m stay out). */
+  const [fassadenfluchtStreng, setFassadenfluchtStreng] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  // Atlas API variant: address in, Soll-Graph out (replaces the copy-paste
-  // round trip through the Atlas chat).
+  // Address or EGRID the parcel is named by; the Atlas API takes the Soll-Graph for it.
   const [atlasAddress, setAtlasAddress] = useState('');
   const [atlasApiKey, setAtlasApiKey] = useState(() => loadAtlasApiKey());
   const [atlasFetching, setAtlasFetching] = useState(false);
@@ -192,8 +147,6 @@ export function BaurechtCheckDialog({
     requestId?: string;
     seconds: number;
   } | null>(null);
-  const [promptFormat, setPromptFormat] = useState<PromptFormat>('jsonld');
-  const [promptCopied, setPromptCopied] = useState(false);
   const [anchorLv95, setAnchorLv95] = useState<{ e: number; n: number } | null>(null);
   const [anchorGemeinde, setAnchorGemeinde] = useState<string | null>(null);
   // Municipality from the official boundaries, used to name the parcel when there is no address.
@@ -323,16 +276,16 @@ export function BaurechtCheckDialog({
    *  building nearest to the anchor point). `auto` never overwrites text the
    *  user typed or a classic JSON-LD address; the button always does. */
   const fillAddressFromGeoreference = async (options: { auto: boolean; parcelGeoJson?: string | null }) => {
-    if (options.auto && (atlasAddressRef.current.trim() !== '' || addressFromClassicJsonLd() !== '')) return;
+    if (options.auto && atlasAddressRef.current.trim() !== '') return;
     setAtlasAddressLooking(true);
     try {
       const lv95 = await resolveAnchorLv95();
       setAnchorLv95(lv95);
       setGeorefHinweis(null);
-      // Prompt variant: the EGRID of the parcel under the building is the only thing that names the parcel (an
-      // address can lead the bot to another one). The field is filled with it; the user can overwrite it.
+      // The EGRID of the parcel under the building is the only thing that names the parcel (an address can lead the
+      // bot to another one). The field is filled with it; the user can overwrite it with another EGRID or an address.
       const egridAmModell = targetEgridOf(options.parcelGeoJson ?? parcelText);
-      if (!isApi && egridAmModell) {
+      if (egridAmModell) {
         const { nummer } = targetParcelOf(options.parcelGeoJson ?? parcelText);
         setAtlasAddress(egridAmModell);
         setAtlasError(null);
@@ -342,7 +295,7 @@ export function BaurechtCheckDialog({
         );
         return;
       }
-      // Not needed with an address; without one it names the municipality of the parcel.
+      // Without a parcel from the cadastre: the address of the building (GWR); it also names the municipality.
       void fetchGemeindeAt(lv95)
         .then((g) => setGemeindeAmtlich(g.name))
         .catch(() => undefined);
@@ -392,30 +345,15 @@ export function BaurechtCheckDialog({
 
   const handleSubmit = async (overrides?: { sollGraphText?: string }) => {
     const effectiveSollGraphText = overrides?.sollGraphText ?? sollGraphEffektiv;
-    let input: BaurechtInput;
-    if (text.trim() === '') {
-      // No classic JSON-LD pasted — only reachable together with a
-      // non-empty Soll-Graph (see the "Prüfen" button's disabled
-      // condition below, which requires at least one of the two).
-      // `zulaessigeVollgeschosse` stays unset so `runBaurechtCheck`
-      // defaults it to the model's own storey count, instead of forcing a
-      // throwaway number here for a field the Soll-Graph test doesn't need.
-      input = {
-        adresse: '(kein JSON-LD angegeben — nur Soll-Graph geprüft)',
-        untergeschossAngerechnet: true,
-        grenzabstandGross: 6,
-        grenzabstandKlein: 3,
-      };
-      setError(null);
-    } else {
-      try {
-        input = parseBaurechtJsonLd(text);
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unbekannter Fehler beim Einlesen.');
-        return;
-      }
-    }
+    // Everything the check needs comes from the Soll-Graph (shapes and the Eingabedaten node). `zulaessigeVollgeschosse`
+    // stays unset so `runBaurechtCheck` defaults it to the model's own storey count where the Soll-Graph names no limit.
+    let input: BaurechtInput = {
+      adresse: atlasAddress.trim() || '(Adresse nicht angegeben)',
+      fassadenfluchtStreng,
+      untergeschossAngerechnet: true,
+      grenzabstandGross: 6,
+      grenzabstandKlein: 3,
+    };
 
     setSubmitting(true);
     try {
@@ -465,22 +403,16 @@ export function BaurechtCheckDialog({
           // The Soll-Graph may carry the handful of non-threshold values
           // ("Direkt als Turtle/JSON-LD" prompt's ivhb:Eingabedaten node —
           // grundstuecksflaeche, untergeschossAngerechnet, adresse) that a
-          // SHACL shape can't express. Only fills in what the classic
-          // JSON-LD field left unset — an explicit classic value always
-          // wins, this is purely a fallback for the empty-classic-field
-          // "test the bot's whole answer in one paste" flow.
+          // SHACL shape can't express.
           const aux = extractAuxiliaryInputData(customShapes);
           input = {
             ...input,
-            adresse: text.trim() === '' && aux.adresse !== undefined ? aux.adresse : input.adresse,
+            adresse: aux.adresse !== undefined ? aux.adresse : input.adresse,
             grundstuecksflaeche: input.grundstuecksflaeche ?? aux.grundstuecksflaeche,
             zone: input.zone ?? aux.zone,
             rechtsgrundlage: input.rechtsgrundlage ?? aux.rechtsgrundlage,
             ohneGrenzwert: input.ohneGrenzwert ?? aux.ohneGrenzwert,
-            untergeschossAngerechnet:
-              text.trim() === '' && aux.untergeschossAngerechnet !== undefined
-                ? aux.untergeschossAngerechnet
-                : input.untergeschossAngerechnet,
+            untergeschossAngerechnet: aux.untergeschossAngerechnet !== undefined ? aux.untergeschossAngerechnet : input.untergeschossAngerechnet,
           };
         } catch (err) {
           const message = err instanceof Error ? err.message : 'Unbekannter Fehler beim Einlesen des Soll-Graphen.';
@@ -498,25 +430,25 @@ export function BaurechtCheckDialog({
     }
   };
 
-  /** Address from the classic JSON-LD field, if one was pasted — a sensible default for the Atlas call. */
-  const addressFromClassicJsonLd = (): string => {
-    if (text.trim() === '') return '';
-    try {
-      const parsed = parseBaurechtJsonLd(text);
-      return typeof parsed.adresse === 'string' ? parsed.adresse : '';
-    } catch {
-      return '';
-    }
+  /**
+   * The EGRID the API is given: one typed into the field, else the one of the parcel under the building. The parcel is
+   * pinned down by it, not by the address (a postal address often names another parcel, or none).
+   */
+  const atlasEgrid = (): string | undefined => {
+    const kandidat = (eingabeEgrid || promptParcel?.egrid || '').trim().toUpperCase();
+    return /^CH\d{12}$/.test(kandidat) ? kandidat : undefined;
   };
 
-  const handleFetchAtlas = async (thenCheck: boolean) => {
-    if (eingabeEgrid) {
-      setAtlasError('Die Atlas-API nimmt nur Adressen. Mit einer EGRID den Prompt für den Chat verwenden («Prompt & Prüfung»).');
-      return;
-    }
-    const address = atlasAddress.trim() || addressFromClassicJsonLd();
-    if (address === '') {
-      setAtlasError('Bitte eine Adresse eingeben (z. B. «Im Boden 3, 8353 Elgg»).');
+  /**
+   * Asks the Atlas API with the app's own prompt (all Prüfgrössen of the app, as JSON-LD), enters the answer into the
+   * Soll-Graph field and, with `thenCheck`, checks the model against it. The parcel is named by its EGRID where there
+   * is one; an address goes along only without it (an address can lead the bot to another parcel).
+   */
+  const askAtlas = async (opts: { thenCheck: boolean; prompt?: string }) => {
+    const egrid = atlasEgrid();
+    const address = egrid ? '' : atlasAddress.trim();
+    if (address === '' && !egrid) {
+      setAtlasError('Bitte eine Adresse (z. B. «Im Boden 3, 8353 Elgg») oder eine EGRID eingeben.');
       return;
     }
     if (atlasFetching) return;
@@ -527,17 +459,18 @@ export function BaurechtCheckDialog({
     setAtlasInfo(null);
     try {
       saveAtlasApiKey(atlasApiKey);
-      const result = await fetchAtlasSollGraph(address, { apiKey: atlasApiKey, signal: controller.signal });
+      const result = await fetchAtlasSollGraph(address, { apiKey: atlasApiKey, egrid, prompt: opts.prompt, signal: controller.signal });
       setSollGraphText(result.jsonLd);
       setSollGraphError(null);
+      setVorhandenenSollGraphVerwenden(false);
       setAtlasInfo({
-        address: result.address,
-        summary: describeSollGraph(result.jsonLd),
+        address: result.address || egrid || '',
+        summary: describeSollGraph(result.jsonLd) || `Antwort auf den Prompt (${result.jsonLd.length} Zeichen) übernommen`,
         promptVersion: result.promptVersion,
         requestId: result.requestId,
         seconds: Math.round(result.durationMs / 1000),
       });
-      if (thenCheck) await handleSubmit({ sollGraphText: result.jsonLd });
+      if (opts.thenCheck) await handleSubmit({ sollGraphText: result.jsonLd });
     } catch (err) {
       if (err instanceof AtlasIvhbError && err.kind === 'cancelled') return;
       setAtlasError(err instanceof Error ? err.message : 'Unbekannter Fehler beim Abruf bei Atlas.');
@@ -553,7 +486,7 @@ export function BaurechtCheckDialog({
   };
 
   // An EGRID in the field is no address: the parcel (from the cadastre) is the subject of the prompt.
-  const effectiveAddress = eingabeEgrid ? '' : atlasAddress.trim() || addressFromClassicJsonLd();
+  const effectiveAddress = eingabeEgrid ? '' : atlasAddress.trim();
   const promptParcel: PromptParcelInfo | undefined = (() => {
     if (eingabeEgrid) {
       if (egridParcel?.egrid !== eingabeEgrid) return undefined;
@@ -577,21 +510,20 @@ export function BaurechtCheckDialog({
   })();
   // No address (vacant lot, new building): the prompt names the parcel instead (number, municipality, EGRID).
   const parcelOnlyLabel = effectiveAddress ? '' : parzellenBezeichnung(promptParcel);
-  const generatedPrompt =
-    effectiveAddress || parcelOnlyLabel
-      ? promptFormat === 'json'
-        ? buildBaurechtPrompt(effectiveAddress, promptParcel)
-        : buildTriplesPrompt(effectiveAddress, promptFormat, promptParcel)
-      : '';
-  const handleCopyPrompt = async () => {
-    if (!generatedPrompt) return;
-    try {
-      await navigator.clipboard.writeText(generatedPrompt);
-      setPromptCopied(true);
-      setTimeout(() => setPromptCopied(false), 1500);
-    } catch {
-      // clipboard unavailable — the prompt stays selectable in the textarea
+  // The prompt sent to the API: the JSON-LD one, whose answer is the Soll-Graph the check reads.
+  const apiPrompt = effectiveAddress || parcelOnlyLabel ? buildTriplesPrompt(effectiveAddress, 'jsonld', promptParcel) : '';
+  /** The one start button: ask Atlas and check the model, or check the Soll-Graph in the field when asked to. */
+  const handleStart = async () => {
+    if (vorhandenenSollGraphVerwenden && sollGraphEffektiv.trim() !== '') {
+      await handleSubmit();
+      return;
     }
+    if (!apiPrompt) {
+      // The prompt names the parcel; until the cadastre has answered there is nothing to ask for.
+      setAtlasError(egridStatus?.text ?? 'Die Parzelle wird noch ermittelt — einen Moment warten und erneut starten, oder Adresse bzw. EGRID eingeben.');
+      return;
+    }
+    await askAtlas({ thenCheck: true, prompt: apiPrompt });
   };
 
   const addressRow = (
@@ -603,7 +535,7 @@ export function BaurechtCheckDialog({
             setAtlasAddress(e.target.value);
             setAtlasAddressNote(null);
           }}
-          placeholder={addressFromClassicJsonLd() || 'Adresse (z. B. Im Boden 3, 8353 Elgg) oder EGRID (CH…)'}
+          placeholder="EGRID (CH…) oder Adresse (z. B. Im Boden 3, 8353 Elgg)"
           disabled={atlasFetching}
         />
         <Button
@@ -630,7 +562,7 @@ export function BaurechtCheckDialog({
       {georefHinweis && !eingabeEgrid && atlasAddress.trim() === '' && <p className="text-xs text-amber-600">{georefHinweis}</p>}
       {parcelOnlyLabel && !atlasAddressLooking && !egridStatus && (
         <p className="text-xs text-muted-foreground">
-          {eingabeEgrid ? 'EGRID erkannt' : 'Keine Adresse vorhanden oder gefunden'}: Der Prompt nennt stattdessen die Parzelle ({parcelOnlyLabel}) mit Koordinaten.
+          {eingabeEgrid ? 'EGRID erkannt' : 'Keine Adresse vorhanden oder gefunden'}: Atlas wird nach der Parzelle ({parcelOnlyLabel}) gefragt, nicht nach einer Adresse.
         </p>
       )}
       {atlasAddressNote && atlasAddress.trim() !== '' && (
@@ -639,92 +571,27 @@ export function BaurechtCheckDialog({
     </>
   );
 
+  const startGesperrt = atlasFetching || isRunning || submitting || atlasAddressLooking;
+  const hatSollGraph = sollGraphEffektiv.trim() !== '';
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{isApi ? 'Baurecht prüfen · Atlas-API' : 'Baurecht prüfen · Prompt & Prüfung'}</DialogTitle>
+          <DialogTitle>Baurecht prüfen</DialogTitle>
           <DialogDescription>
-            {isApi
-              ? 'Die Adresse wird aus der Georeferenz des Modells ermittelt, der Soll-Graph direkt von Atlas abgerufen und gegen das Modell geprüft.'
-              : '1. Adresse prüfen und Prompt kopieren, 2. Prompt an den Baurechtsbot schicken, 3. Antwort unten einfügen und prüfen.'}{' '}
-            Geprüft werden Geschosszahl, Ausnützungs- und Baumassenziffer (nur mit Grundstücksfläche),
-            Gebäude- und Fassadenhöhe, Raumhöhen (2.40 m), Gebäudelänge/-breite (reine Messwerte) sowie
-            der Grenzabstand zu den Nachbarparzellen.
+            Die Parzelle wird aus der Georeferenz des Modells bestimmt (EGRID), der Soll-Graph von Atlas abgerufen und das Modell dagegen
+            geprüft. Geprüft werden Geschosszahl und Geschossarten, Ausnützungs- und Baumassenziffer (mit Grundstücksfläche), Gebäude- und
+            Fassadenhöhe, Raumhöhen (2.40 m), Gebäudelänge/-breite, Grenzabstand, Baulinien sowie Wald- und Gewässerabstand.
           </DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
-          {!isApi && (
-            <div className="space-y-2 rounded-md border border-input p-3">
-              <label className="text-xs font-medium">1. Prompt für den Baurechtsbot</label>
-              {addressRow}
-              <div className="flex items-center gap-1 rounded-md border p-0.5 w-fit">
-                {(Object.keys(PROMPT_FORMAT_LABELS) as PromptFormat[]).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setPromptFormat(f)}
-                    className={`rounded px-2.5 py-1 text-xs font-medium ${
-                      promptFormat === f ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'
-                    }`}
-                  >
-                    {PROMPT_FORMAT_LABELS[f]}
-                  </button>
-                ))}
-              </div>
-              <textarea
-                value={generatedPrompt}
-                readOnly
-                placeholder="Prompt erscheint hier, sobald eine Adresse oder Parzelle vorliegt…"
-                rows={6}
-                spellCheck={false}
-                className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
-              <Button type="button" size="sm" variant="outline" disabled={!generatedPrompt} onClick={() => void handleCopyPrompt()}>
-                {promptCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                {promptCopied ? 'Kopiert' : 'Prompt kopieren'}
-              </Button>
-            </div>
-          )}
-
-          {!isApi && (
-            <div className="space-y-1">
-              <label className="text-xs font-medium">
-                2. Antwort des Baurechtsbots einfügen{' '}
-                <span className="font-normal text-muted-foreground">
-                  ({promptFormat === 'json' ? 'JSON-LD hier' : 'Turtle/JSON-LD im Soll-Graph-Feld unten'})
-                </span>
-              </label>
-              <textarea
-                value={antwortText}
-                onChange={(e) => setText(e.target.value)}
-                placeholder={PLACEHOLDER}
-                rows={promptFormat === 'json' ? 10 : 4}
-                spellCheck={false}
-                className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
-              {error && <p className="text-sm text-destructive">{error}</p>}
-              {textIstSollGraph && (
-                <p className="text-xs text-muted-foreground">
-                  Das ist eine Antwort im neuen Format (Shapes mit <code>ivhb:</code>): Sie wird als Soll-Graph geprüft, das Feld oben muss nicht
-                  zusätzlich ausgefüllt werden.
-                </p>
-              )}
-              {text.trim() === '' && sollGraphEffektiv.trim() !== '' && !textIstSollGraph && (
-                <p className="text-xs text-muted-foreground">
-                  Kein JSON-LD angegeben — Adresse/Geschosszahl werden nicht geprüft, nur der eingefügte Soll-Graph.
-                </p>
-              )}
-            </div>
-          )}
-
-          {isApi && (
           <div className="space-y-2 rounded-md border border-input p-3">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-medium">Atlas-API (Soll-Graph direkt abrufen)</label>
-              <span className="text-[10px] text-muted-foreground">dauert ca. 40 s</span>
+              <label className="text-xs font-medium">Parzelle</label>
+              <span className="text-[10px] text-muted-foreground">Abruf bei Atlas dauert 10–40 s</span>
             </div>
             {addressRow}
             <details className="text-xs text-muted-foreground">
@@ -740,19 +607,19 @@ export function BaurechtCheckDialog({
               />
               <p className="mt-1">Wird nur in diesem Browser gespeichert und nur an die eigene Relay-Route gesendet.</p>
             </details>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" size="sm" variant="outline" disabled={atlasFetching} onClick={() => void handleFetchAtlas(false)}>
-                {atlasFetching ? 'Atlas wird abgefragt…' : 'Von Atlas abrufen'}
-              </Button>
-              <Button type="button" size="sm" disabled={atlasFetching || isRunning || submitting} onClick={() => void handleFetchAtlas(true)}>
-                Abrufen &amp; prüfen
-              </Button>
-              {atlasFetching && (
-                <Button type="button" size="sm" variant="ghost" onClick={() => atlasAbortRef.current?.abort()}>
-                  Abbrechen
-                </Button>
-              )}
-            </div>
+            <label className="flex items-start gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={fassadenfluchtStreng}
+                onChange={(e) => setFassadenfluchtStreng(e.target.checked)}
+                disabled={atlasFetching}
+              />
+              <span>
+                Dachvorsprünge und Vorbauten immer mitrechnen (strenge Lesart). Sonst gilt der Leitfaden: Vorsprünge bis 2 m zählen für
+                Grenzabstand, Baulinien und Länge/Breite nicht (§ 6c ABV); Dach und Bauteile, die weiter hinausragen, schon.
+              </span>
+            </label>
             {atlasError && <p className="text-sm text-destructive">{atlasError}</p>}
             {atlasInfo && (
               <p className="text-xs text-muted-foreground">
@@ -762,7 +629,6 @@ export function BaurechtCheckDialog({
               </p>
             )}
           </div>
-          )}
 
           <div className="flex items-center justify-between gap-2 rounded-md border border-input px-3 py-2 text-xs text-muted-foreground">
             <span>
@@ -786,24 +652,31 @@ export function BaurechtCheckDialog({
             </Button>
           </div>
 
-          <details open={!isApi} className="space-y-1">
-            <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
-              {isApi ? 'Soll-Graph von Atlas (einsehbar und bearbeitbar)' : 'Soll-Graph (Turtle oder JSON-LD)'}
-            </summary>
+          <details className="space-y-1">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Soll-Graph von Atlas (einsehbar und bearbeitbar)</summary>
             <label className="text-xs font-medium text-muted-foreground">
-              Soll-Graph (optional, Turtle oder JSON-LD) — ersetzt automatisch generierte SHACL-Shapes. Kann zusätzlich
-              ein <code>ivhb:Eingabedaten</code>-Objekt mit <code>grundstuecksflaeche</code>/
-              <code>untergeschossAngerechnet</code>/<code>adresse</code> enthalten, falls das JSON-LD-Feld oben leer
-              bleibt.
+              Soll-Graph (Turtle oder JSON-LD) — ersetzt automatisch generierte SHACL-Shapes. Enthält auch das <code>ivhb:Eingabedaten</code>
+              -Objekt mit <code>grundstuecksflaeche</code>/<code>untergeschossAngerechnet</code>/<code>adresse</code>.
             </label>
             <textarea
               value={sollGraphText}
               onChange={(e) => setSollGraphText(e.target.value)}
-              placeholder={`@prefix sh: <http://www.w3.org/ns/shacl#>.\n@prefix ivhb: <http://example.org/ivhb#>.\n\nivhb:VollgeschosszahlShape a sh:NodeShape;\n    sh:targetClass ivhb:Gebaeude;\n    sh:property [ sh:path ivhb:vollgeschossZahl; sh:maxInclusive 6; sh:message "..." ].\n\nivhb:Eingabedaten a ivhb:Eingabedaten;\n    ivhb:adresse "Musterstrasse 1, 8000 Zürich";\n    ivhb:grundstuecksflaeche 450;\n    ivhb:untergeschossAngerechnet true.`}
+              placeholder="Erscheint nach dem Start; hier kann der Soll-Graph auch von Hand eingetragen oder angepasst werden."
               rows={7}
               spellCheck={false}
               className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             />
+            {hatSollGraph && (
+              <label className="flex items-start gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={vorhandenenSollGraphVerwenden}
+                  onChange={(e) => setVorhandenenSollGraphVerwenden(e.target.checked)}
+                />
+                <span>Vorhandenen Soll-Graph verwenden (Atlas nicht erneut fragen), z. B. nach einer eigenen Änderung.</span>
+              </label>
+            )}
             {sollGraphError && <p className="text-sm text-destructive">{sollGraphError}</p>}
           </details>
         </div>
@@ -813,11 +686,17 @@ export function BaurechtCheckDialog({
             Abbrechen
           </Button>
           <Button
-            onClick={() => void handleSubmit()}
-            disabled={(text.trim() === '' && sollGraphEffektiv.trim() === '') || isRunning || submitting}
+            onClick={() => void handleStart()}
+            disabled={startGesperrt}
             title={fetchingParcels ? 'Parzellen werden noch geladen (geo.admin.ch)…' : undefined}
           >
-            {submitting && fetchingParcels ? 'Parzellen laden…' : 'Prüfen'}
+            {atlasFetching
+              ? 'Atlas wird abgefragt…'
+              : submitting && fetchingParcels
+                ? 'Parzellen laden…'
+                : vorhandenenSollGraphVerwenden && hatSollGraph
+                  ? 'Prüfen'
+                  : 'Baurecht prüfen'}
           </Button>
         </DialogFooter>
       </DialogContent>

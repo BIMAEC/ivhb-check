@@ -128,6 +128,53 @@ describe('fetchAtlasSollGraph', () => {
     assert.deepStrictEqual(JSON.parse(String(seen!.body)), { address: 'Im Boden 3, 8353 Elgg' });
   });
 
+  it('sends the EGRID and the prompt along; the answer comes back as the bot gave it, without a wrapping code fence', async () => {
+    let seen: RequestInit | undefined;
+    const spy = (async (_url: unknown, init?: RequestInit) => {
+      seen = init;
+      return new Response('```json\n{"@graph": []}\n```', { status: 200, headers: { 'content-type': 'text/plain', 'x-prompt-version': 'p1' } });
+    }) as unknown as typeof fetch;
+    const res = await fetchAtlasSollGraph('Im Boden 3, 8353 Elgg', { fetchImpl: spy, egrid: ' ch478277927021', prompt: ' Frage ' });
+    assert.deepStrictEqual(JSON.parse(String(seen!.body)), { address: 'Im Boden 3, 8353 Elgg', egrid: 'CH478277927021', prompt: 'Frage' });
+    assert.strictEqual(res.modus, 'prompt');
+    assert.strictEqual(res.jsonLd, '{"@graph": []}');
+    assert.strictEqual(res.promptVersion, 'p1');
+  });
+
+  it('with an EGRID no address is needed; with a prompt any text is an answer, an empty one is not', async () => {
+    let seen: RequestInit | undefined;
+    const spy = (async (_url: unknown, init?: RequestInit) => {
+      seen = init;
+      return new Response('Die Parzelle liegt in der WG3.', { status: 200 });
+    }) as unknown as typeof fetch;
+    const res = await fetchAtlasSollGraph('', { fetchImpl: spy, egrid: 'CH478277927021', prompt: 'Zone?' });
+    assert.deepStrictEqual(JSON.parse(String(seen!.body)), { egrid: 'CH478277927021', prompt: 'Zone?' });
+    assert.strictEqual(res.jsonLd, 'Die Parzelle liegt in der WG3.');
+    assert.strictEqual(res.address, '');
+    await assert.rejects(
+      fetchAtlasSollGraph('', { fetchImpl: fakeFetch(200, '  \n'), egrid: 'CH478277927021', prompt: 'Zone?' }),
+      (err: unknown) => err instanceof AtlasIvhbError && err.kind === 'invalid-response',
+    );
+  });
+
+  it('without a prompt the fixed Soll-Graph is expected, also for an EGRID', async () => {
+    const res = await fetchAtlasSollGraph('', { fetchImpl: fakeFetch(200, ELGG_RESPONSE), egrid: 'CH478277927021' });
+    assert.strictEqual(res.modus, 'sollgraph');
+    assert.ok(res.jsonLd.includes('VollgeschosszahlShape'));
+    await assert.rejects(fetchAtlasSollGraph('', { fetchImpl: fakeFetch(200, 'Text, kein Graph'), egrid: 'CH478277927021' }), AtlasIvhbError);
+  });
+
+  it('refuses a malformed EGRID and a missing address without a request', async () => {
+    let called = false;
+    const spy = (async () => {
+      called = true;
+      return new Response('{}');
+    }) as unknown as typeof fetch;
+    await assert.rejects(fetchAtlasSollGraph('Im Boden 3, 8353 Elgg', { fetchImpl: spy, egrid: 'CH123' }), AtlasIvhbError);
+    await assert.rejects(fetchAtlasSollGraph('', { fetchImpl: spy, prompt: 'Frage' }), AtlasIvhbError);
+    assert.strictEqual(called, false);
+  });
+
   it('refuses a too-short address without a request', async () => {
     let called = false;
     const spy = (async () => {
@@ -178,6 +225,26 @@ describe('atlas-ivhb relay', () => {
     assert.strictEqual(res.headers.get('cache-control'), 'no-store');
   });
 
+  it('forwards the EGRID and the prompt, trimmed and validated, and nothing else; the EGRID alone is enough', async () => {
+    const bodies: unknown[] = [];
+    const handler = createAtlasIvhbRelayHandler(config, {
+      fetchImpl: (async (_u: unknown, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init!.body)));
+        return new Response('Antwort', { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      }) as unknown as typeof fetch,
+    });
+    const prompt = 'Welche Zone gilt?\n\nAntworte als JSON-LD mit „Grenzabständen“.';
+    const res = await handler(post({ address: ' Im Boden 3, 8353 Elgg ', egrid: ' ch478277927021 ', prompt: `  ${prompt}  `, evil: 'x' }));
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get('content-type'), 'text/plain; charset=utf-8');
+    assert.strictEqual(await res.text(), 'Antwort');
+    await handler(post({ egrid: 'CH478277927021', prompt }));
+    assert.deepStrictEqual(bodies, [
+      { address: 'Im Boden 3, 8353 Elgg', egrid: 'CH478277927021', prompt },
+      { egrid: 'CH478277927021', prompt },
+    ]);
+  });
+
   it('prefers the caller key, and answers 401 without any key', async () => {
     let usedKey = '';
     const handler = createAtlasIvhbRelayHandler(loadAtlasIvhbRelayConfig({}), {
@@ -205,7 +272,16 @@ describe('atlas-ivhb relay', () => {
     assert.strictEqual((await handler(post({ address: 'ab' }))).status, 400);
     assert.strictEqual((await handler(post({ address: 'x'.repeat(201) }))).status, 400);
     assert.strictEqual((await handler(post({ address: 'Im Boden\n3' }))).status, 400);
-    assert.strictEqual((await handler(post({ address: 'x'.repeat(5000) }))).status, 413);
+    assert.strictEqual((await handler(post({ address: 'x'.repeat(5000) }))).status, 400, 'an address of 5000 characters is no address');
+    assert.strictEqual((await handler(post({ address: 'x'.repeat(60_000) }))).status, 413);
+    assert.strictEqual((await handler(post({}))).status, 400, 'neither address nor EGRID');
+    assert.strictEqual((await handler(post({ prompt: 'Frage' }))).status, 400, 'a prompt alone names no parcel');
+    assert.strictEqual((await handler(post({ egrid: 'CH12' }))).status, 400);
+    assert.strictEqual((await handler(post({ egrid: 478277927021 }))).status, 400);
+    assert.strictEqual((await handler(post({ address: 'Im Boden 3, 8353 Elgg', prompt: '   ' }))).status, 400);
+    assert.strictEqual((await handler(post({ address: 'Im Boden 3, 8353 Elgg', prompt: 'x'.repeat(12_001) }))).status, 400);
+    assert.strictEqual((await handler(post({ address: 'Im Boden 3, 8353 Elgg', prompt: 'Frage\u0007' }))).status, 400);
+    assert.strictEqual((await handler(post({ address: 'Im Boden 3, 8353 Elgg', prompt: 5 }))).status, 400);
     assert.strictEqual((await handler(post({ address: 'Im Boden 3, 8353 Elgg' }, { origin: 'https://evil.example' }))).status, 403);
     assert.strictEqual(calls, 0);
   });

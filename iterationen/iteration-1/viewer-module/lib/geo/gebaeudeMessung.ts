@@ -24,7 +24,7 @@ import { computeEnvelopeVolume, computeRoofColumns, type GroundFn } from './bauv
 import { facadeSamplePoints, fitTerrainPlane, heightOverTerrain, type ProjectFn, type TerrainFn } from './hoehe-ueber-terrain';
 import { computeKniestockHoehe } from './kniestock';
 import { SWISSTOPO_GRID_M, SWISSTOPO_SOURCE_LABEL } from './swisstopo-height';
-import { klassiereGeschossMitGrund, stufeNachKniestock } from '../rdf/geschoss';
+import { klassiereGeschossMitGrund, stufeNachKniestock, type Einstufung } from '../rdf/geschoss';
 import type { GeschossartName } from '../rdf/ivhbRegistry';
 
 /** Not part of the building envelope: the site and the room volumes. */
@@ -34,6 +34,8 @@ export const FOOTPRINT_EXCLUDE_TYPES: ReadonlySet<string> = new Set(['IfcSite', 
 export const HOEHENBEZUG_TOLERANZ_M = 30;
 /** A model zero level farther than this (m) from the terrain makes the terrain relation of storeys unusable. */
 export const NULLPUNKT_TOLERANZ_M = 2.5;
+/** Storeys whose floors differ by less than this (m) are at the same level (wings of one building). */
+const TOP_TOLERANZ_M = 0.05;
 
 export interface TerrainFns {
   project: ProjectFn;
@@ -277,6 +279,83 @@ export function bestimmeBezugsebene(args: {
   return behalte;
 }
 
+// ── Untergeschoss (IVHB 6.2, § 275 Abs. 3 PBG, § 29 ABV) ───────────────────────
+
+/** Canton of Zurich: the upper measuring plane may stand this far (m) above the Fassadenlinie on average … */
+export const UG_AUSRAGUNG_MITTEL_MAX_M = 2.5;
+/** … and at no point farther than this (m). */
+export const UG_AUSRAGUNG_MAX_M = 3.0;
+/** Distance (m) between the points on the facade line at which the terrain is read. */
+const FASSADENLINIE_SCHRITT_M = 3;
+
+/** Unterniveaubaute (§ 2c ABV): the building reaches no farther than this (m) above the terrain. */
+export const UNTERNIVEAU_MAX_M = 0.5;
+/** Unterirdische Baute (§ 2b ABV): wholly below the terrain; a little noise (m) is allowed. */
+export const UNTERIRDISCH_TOLERANZ_M = 0.05;
+
+export interface BauartUnterTerrain {
+  art: 'Unterniveaubaute' | 'Unterirdische Baute';
+  grund: string;
+}
+
+/**
+ * Whether a building (or part) that reaches `ueberTerrain` metres above the terrain at its highest point is an
+ * unterirdische Baute (§ 2b ABV: wholly below the massgebende Terrain, apart from access and railings) or an
+ * Unterniveaubaute (§ 2c ABV: nowhere more than 0.5 m above it). `undefined` for an ordinary building.
+ */
+export function bauartUnterTerrain(ueberTerrain: number): BauartUnterTerrain | undefined {
+  if (!Number.isFinite(ueberTerrain)) return undefined;
+  if (ueberTerrain <= UNTERIRDISCH_TOLERANZ_M) {
+    return { art: 'Unterirdische Baute', grund: `höchster Punkt ${ueberTerrain.toFixed(2)} m über dem Terrain: ganz unter dem Terrain (§ 2b ABV)` };
+  }
+  if (ueberTerrain <= UNTERNIVEAU_MAX_M) {
+    return { art: 'Unterniveaubaute', grund: `höchster Punkt ${ueberTerrain.toFixed(2)} m über dem Terrain, höchstens ${UNTERNIVEAU_MAX_M.toFixed(1)} m (§ 2c ABV)` };
+  }
+  return undefined;
+}
+
+export interface UgAusragung {
+  /** Mean height of the facade above the Fassadenlinie up to the measuring plane (facade area ÷ length), m. */
+  mittel: number;
+  /** Greatest such height, m. */
+  maximum: number;
+  punkte: number;
+}
+
+/** Points along the closed outline `ring` at most `schritt` metres apart (corners included). */
+export function punkteEntlang(ring: readonly [number, number][], schritt: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / schritt));
+    for (let k = 0; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  }
+  return out;
+}
+
+/**
+ * How far the facades of a storey reach above the Fassadenlinie (the terrain at the facade) up to the upper
+ * measuring plane, the finished floor of the storey above (§ 275 Abs. 3 PBG): the mean over the facade line is
+ * the facade area above the line divided by its length (§ 29 ABV); where the terrain lies above the plane the
+ * facade shows nothing. `null` where the terrain cannot be read at enough points of the outline.
+ */
+export async function messeUntergeschossAusragung(args: {
+  /** Outline of the storey (render x, z). */
+  umriss: readonly [number, number][];
+  /** Render Y of the finished floor of the storey above. */
+  obereMessebeneY: number;
+  fns: TerrainFns;
+}): Promise<UgAusragung | null> {
+  const { umriss, obereMessebeneY, fns } = args;
+  if (umriss.length < 3) return null;
+  const punkte = punkteEntlang(umriss, FASSADENLINIE_SCHRITT_M);
+  const r = await heightOverTerrain(punkte.map(([x, z]) => ({ x, y: obereMessebeneY, z })), fns.project, fns.terrain);
+  if (!r) return null;
+  const hoehen = r.samples.map((s) => Math.max(0, s.height));
+  return { mittel: hoehen.reduce((s, h) => s + h, 0) / hoehen.length, maximum: Math.max(...hoehen), punkte: hoehen.length };
+}
+
 // ── Geschossarten ────────────────────────────────────────────────────────────
 
 export interface GeschossBasis {
@@ -316,16 +395,79 @@ export function klassiereGeschosse<S extends GeschossBasis>(args: {
   kniestockSoll: number | undefined;
   /** The walls of a storey; `undefined` when there is no geometry for it. */
   waende: (storey: S) => WandMeshes | undefined;
+  /**
+   * How far the facade of a storey reaches above the Fassadenlinie up to the finished floor of the storey above
+   * (`messeUntergeschossAusragung`), `undefined` where it could not be measured: the terrain relation and the
+   * storey name decide then, as before.
+   */
+  untergeschoss?: (storey: S) => { mittel: number; maximum: number } | undefined;
+  /**
+   * Dach- or Attikageschoss from the geometry (roof form, footprint against the storey below), asked for the
+   * topmost storey above ground that its name and position leave a Vollgeschoss (`lib/geo/dachform.ts`).
+   * Without it only the storey name makes a Dach- or Attikageschoss.
+   */
+  dachform?: (frage: {
+    geschoss: S;
+    darunter: S;
+    kniestockHoehe: number | undefined;
+  }) => { art?: 'Dachgeschoss' | 'Attikageschoss'; grund: string; attikaWiderlegt?: boolean } | undefined;
 }): Array<KlassiertesGeschoss<S>> {
-  const { nullpunktUeberTerrain, groundRenderY, kniestockSoll, waende } = args;
+  const { nullpunktUeberTerrain, groundRenderY, kniestockSoll, waende, dachform } = args;
   const terrainVerwendbar = nullpunktUeberTerrain !== undefined && Math.abs(nullpunktUeberTerrain) <= NULLPUNKT_TOLERANZ_M;
-  return args.storeys.map((s) => {
+  const kniestockVon = (s: S): number | undefined => {
+    const w = waende(s);
+    return w ? computeKniestockHoehe(w.aussen.length > 0 ? w.aussen : w.alle, groundRenderY + s.elevation) : undefined;
+  };
+  const vorlaeufig = args.storeys.map((s) => {
     const boden = terrainVerwendbar ? nullpunktUeberTerrain + s.elevation : undefined;
-    const einstufung = klassiereGeschossMitGrund(s.name, s.elevation, boden);
+    let einstufung = klassiereGeschossMitGrund(s.name, s.elevation, boden);
+    // IVHB 6.2 Untergeschoss by its definition where the terrain at the facade was read: the facade reaches above the
+    // Fassadenlinie on average no farther than 2.5 m and nowhere farther than 3 m. Dach- and Attikageschosse
+    // (named so, always at the top) are not asked.
+    const ug = args.untergeschoss?.(s);
+    if (ug && einstufung.art !== 'Dachgeschoss' && einstufung.art !== 'Attikageschoss') {
+      const istUG = ug.mittel <= UG_AUSRAGUNG_MITTEL_MAX_M + 0.005 && ug.maximum <= UG_AUSRAGUNG_MAX_M + 0.005;
+      const text = `Definition 6.2: Fassade ragt im Mittel ${ug.mittel.toFixed(2)} m (≤ ${UG_AUSRAGUNG_MITTEL_MAX_M.toFixed(1)} m), höchstens ${ug.maximum.toFixed(2)} m (≤ ${UG_AUSRAGUNG_MAX_M.toFixed(1)} m) über die Fassadenlinie`;
+      if (istUG) {
+        // A storey that reaches out of the ground by 0.5 m at most is an Unterniveaubaute, one wholly below it unterirdisch.
+        const bauart = bauartUnterTerrain(ug.maximum);
+        einstufung = { art: 'Untergeschoss', grund: bauart ? `${text}; ${bauart.art === 'Unterirdische Baute' ? 'ganz unter dem Terrain: unterirdisch (§ 2b ABV)' : `höchstens ${UNTERNIVEAU_MAX_M.toFixed(1)} m über dem Terrain: Unterniveaubaute (§ 2c ABV)`}` : text };
+      }
+      else einstufung = { art: 'Vollgeschoss', grund: `${text}: kein Untergeschoss` };
+    }
+    return { s, boden, einstufung };
+  });
+  // The storeys at the top above ground (several where wings stand at the same level), when only their position and
+  // name make them Vollgeschosse and a storey lies below to compare with.
+  const oberirdisch = vorlaeufig.filter((g) => g.einstufung.art !== 'Untergeschoss');
+  const spitze = oberirdisch.reduce((m, g) => Math.max(m, g.s.elevation), -Infinity);
+  const gleicheHoehe = (g: (typeof vorlaeufig)[number]) => g.s.elevation >= spitze - TOP_TOLERANZ_M;
+  const darunter = oberirdisch
+    .filter((g) => !gleicheHoehe(g))
+    .reduce<(typeof vorlaeufig)[number] | undefined>((m, g) => (!m || g.s.elevation > m.s.elevation ? g : m), undefined);
+
+  return vorlaeufig.map((g) => {
+    const { s, boden } = g;
+    let einstufung = g.einstufung;
     let kniestockHoehe: number | undefined;
-    if (einstufung.art === 'Dachgeschoss') {
-      const w = waende(s);
-      if (w) kniestockHoehe = computeKniestockHoehe(w.aussen.length > 0 ? w.aussen : w.alle, groundRenderY + s.elevation);
+    // A storey that its name calls Dach- or Attikageschoss is checked against the definitions too (IVHB 6.3, 6.4), not
+    // taken on its word: the geometry confirms it (both reasons are kept) or says it is the other kind or none.
+    if (dachform && darunter && gleicheHoehe(g) && einstufung.art !== 'Untergeschoss') {
+      kniestockHoehe = kniestockVon(s);
+      const befund = dachform({ geschoss: s, darunter: darunter.s, kniestockHoehe });
+      const nameSagtDachOderAttika = einstufung.art === 'Dachgeschoss' || einstufung.art === 'Attikageschoss';
+      if (befund?.art === einstufung.art && nameSagtDachOderAttika) {
+        einstufung = { art: befund.art, grund: `${einstufung.grund}; ${befund.grund}` };
+      } else if (befund?.art) {
+        einstufung = { art: befund.art, grund: nameSagtDachOderAttika ? `${einstufung.grund}, aber ${befund.grund}` : befund.grund };
+      } else if (befund?.attikaWiderlegt && einstufung.art === 'Attikageschoss') {
+        einstufung = { art: 'Vollgeschoss', grund: `${einstufung.grund}, aber ${befund.grund}` };
+      }
+      // Where the definitions make it neither, the finding still stands with the storey: it shows that it was looked at.
+      else if (befund) einstufung = { art: einstufung.art, grund: `${einstufung.grund}; ${befund.grund}` };
+      if (einstufung.art !== 'Dachgeschoss') kniestockHoehe = undefined;
+    } else if (einstufung.art === 'Dachgeschoss') {
+      kniestockHoehe = kniestockVon(s);
     }
     const endgueltig = stufeNachKniestock(einstufung, kniestockHoehe, kniestockSoll);
     const umgestuft = endgueltig.art !== einstufung.art;

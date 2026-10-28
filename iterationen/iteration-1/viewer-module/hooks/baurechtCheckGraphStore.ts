@@ -193,6 +193,53 @@ export interface BaurechtCheckResult {
     /** Site plan: footprint, parcels and the measuring line of each neighbour (LV95), see `GrenzabstandPlan`. */
     plan?: GrenzabstandPlanDaten;
   };
+  /**
+   * The footprint (Fassadenflucht, § 6 ABV) was taken from the walls, without the vorspringenden and the
+   * unbedeutend rückspringenden Gebäudeteile counted here; absent where no walls gave an outline (the convex
+   * hull of all parts of the model is used then, balconies and roof overhangs included).
+   */
+  fassadenflucht?: {
+    vorspruenge: number;
+    ruecksprunge: number;
+    /** Roof overhangs up to 2 m left out. */
+    dachvorspruenge: number;
+    /** Roof parts and other parts that reach beyond the walls and count (deeper than 2 m, or too wide). */
+    bauteileEingerechnet: number;
+    /** Other parts (balconies and the like) left out as Vorsprünge. */
+    teileAusgenommen: number;
+    /** Strict reading: everything counts. */
+    streng: boolean;
+  };
+  /**
+   * The building is an unterirdische Baute (§ 2b ABV) or an Unterniveaubaute (§ 2c ABV): it reaches at most 0.5 m
+   * above the terrain. Information only: the verdicts are not changed by it.
+   */
+  bauart?: { art: string; grund: string };
+  /**
+   * Baulinien (GIS-ZH) near the building: geometry against geometry, no Soll-Graph. Absent where the
+   * service covers no area / is unreachable or the footprint cannot be placed in LV95.
+   */
+  baulinien?: {
+    quelle: string;
+    /** The footprint reaches over a Baulinie onto the side with the building ban. */
+    verletzt: boolean;
+    /** Lines within reach of the building (violated first, then nearest); empty = none near. */
+    linien: {
+      art: string;
+      /** `baulinie`, `wald` (Waldabstandslinie), `waldgrenze`, `gewaesser` (Gewässerabstandslinie) or `gewaesserraum` (area). */
+      kategorie: string;
+      wirksamkeit?: 'rechts' | 'links' | 'beidseitig';
+      gemeinde?: string;
+      dokument?: string;
+      /** Shortest distance footprint ↔ line, m. */
+      abstand: number;
+      /** How far the footprint reaches onto the banned side, m. */
+      eindringtiefe: number;
+      verletzt: boolean;
+    }[];
+    /** What the site plan draws. */
+    plan: { gebaeude: [number, number][]; eigene: [number, number][]; linien: { punkte: [number, number][]; verletzt: boolean; abstand: number; kategorie: string }[] };
+  };
   /** RDF triples backing this result (N-Triples), for display/verification —
    *  real data, not illustrative filler. See `lib/rdf/baurechtCompliance.ts`. */
   rdf: {

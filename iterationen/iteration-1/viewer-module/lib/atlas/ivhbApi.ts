@@ -18,6 +18,11 @@
  *   401  `{"detail":"Missing X-API-Key header"}` (or invalid key)
  *   400/422  body not parseable / `address` missing
  *
+ * With a `prompt` (and optionally an `egrid` instead of an address) the API answers that question itself,
+ * as `text/plain`: the answer of the Baurecht bot to the prompt the app built — the same text a user would
+ * paste from the Atlas chat. It is handed on as it is (`modus: 'prompt'`) for the existing paste path
+ * (`parseShapesAutoDetect` / the classic JSON-LD parser), which knows every format the prompts ask for.
+ *
  * The browser cannot call the upstream directly (no CORS, preflight rejects
  * `X-API-Key`), so the call goes through the same-origin relay
  * `/api/atlas-ivhb` (`server/sources/atlas-ivhb-relay.ts`).
@@ -55,9 +60,14 @@ export class AtlasIvhbError extends Error {
 }
 
 export interface AtlasSollGraph {
-  /** The address as sent. */
+  /** The address as sent (empty where only an EGRID was sent). */
   readonly address: string;
-  /** Pretty-printed JSON-LD, ready for the Soll-Graph field. */
+  /** `sollgraph`: the API's fixed Soll-Graph; `prompt`: the answer to the prompt sent along. */
+  readonly modus: 'sollgraph' | 'prompt';
+  /**
+   * `sollgraph`: pretty-printed JSON-LD, ready for the Soll-Graph field.
+   * `prompt`: the answer text as the bot gave it (a surrounding code fence removed).
+   */
   readonly jsonLd: string;
   readonly promptVersion?: string;
   readonly requestId?: string;
@@ -66,6 +76,10 @@ export interface AtlasSollGraph {
 
 export interface FetchAtlasSollGraphOptions {
   readonly apiKey?: string;
+  /** The parcel by its EGRID (`CH` and twelve digits): exact, needs no address. */
+  readonly egrid?: string;
+  /** The question to the bot, e.g. `buildTriplesPrompt(…)`: the API then answers it instead of returning its fixed Soll-Graph. */
+  readonly prompt?: string;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly fetchImpl?: typeof fetch;
@@ -86,12 +100,28 @@ function detailOf(body: unknown): string | null {
   return null;
 }
 
+/** The answer text without a code fence that wraps all of it (chat answers often come as ```json … ```). */
+export function ohneCodeZaun(text: string): string {
+  const t = text.trim();
+  if (t.length < 6 || !t.startsWith('```') || !t.endsWith('```')) return t;
+  const innen = t.slice(3, -3);
+  // The line after the opening fence is the language tag («json»), if there is one.
+  const umbruch = innen.indexOf('\n');
+  const sprache = umbruch >= 0 ? innen.slice(0, umbruch).trim() : '';
+  return (umbruch >= 0 && /^[A-Za-z0-9_-]*$/.test(sprache) ? innen.slice(umbruch + 1) : innen).trim();
+}
+
 export async function fetchAtlasSollGraph(
   address: string,
   options: FetchAtlasSollGraphOptions = {},
 ): Promise<AtlasSollGraph> {
   const trimmed = address.trim();
-  if (trimmed.length < 3) throw new AtlasIvhbError('bad-request', 'Bitte eine Adresse eingeben (z. B. «Im Boden 3, 8353 Elgg»).');
+  const egrid = options.egrid?.trim().toUpperCase() || undefined;
+  const prompt = options.prompt?.trim() || undefined;
+  if (egrid !== undefined && !/^CH\d{12}$/.test(egrid)) {
+    throw new AtlasIvhbError('bad-request', 'Die EGRID ist ungültig (erwartet: CH und zwölf Ziffern).');
+  }
+  if (trimmed.length < 3 && !egrid) throw new AtlasIvhbError('bad-request', 'Bitte eine Adresse eingeben (z. B. «Im Boden 3, 8353 Elgg»).');
 
   // An already-aborted signal never fires its 'abort' event, so check it here.
   if (options.signal?.aborted) throw new AtlasIvhbError('cancelled', 'Abfrage abgebrochen.');
@@ -116,7 +146,7 @@ export async function fetchAtlasSollGraph(
       response = await fetchImpl(options.relayPath ?? ATLAS_IVHB_RELAY_PATH, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ address: trimmed }),
+        body: JSON.stringify({ ...(trimmed.length >= 3 ? { address: trimmed } : {}), ...(egrid ? { egrid } : {}), ...(prompt ? { prompt } : {}) }),
         signal: controller.signal,
       });
     } catch (err) {
@@ -149,6 +179,20 @@ export async function fetchAtlasSollGraph(
       throw new AtlasIvhbError('upstream', `Atlas-API Fehler (HTTP ${status})${detail ? `: ${detail}` : ''}`, status);
     }
 
+    // The answer to a prompt is the bot's text, in whatever format the prompt asked for: handed on as it is.
+    if (prompt) {
+      const antwort = ohneCodeZaun(text);
+      if (antwort === '') throw new AtlasIvhbError('invalid-response', 'Atlas hat eine leere Antwort geliefert.', response.status);
+      return {
+        address: trimmed,
+        modus: 'prompt',
+        jsonLd: antwort,
+        promptVersion: response.headers.get('x-prompt-version') ?? undefined,
+        requestId: response.headers.get('x-request-id') ?? undefined,
+        durationMs,
+      };
+    }
+
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
@@ -162,6 +206,7 @@ export async function fetchAtlasSollGraph(
 
     return {
       address: trimmed,
+      modus: 'sollgraph',
       jsonLd: JSON.stringify(parsed, null, 2),
       promptVersion: response.headers.get('x-prompt-version') ?? undefined,
       requestId: response.headers.get('x-request-id') ?? undefined,

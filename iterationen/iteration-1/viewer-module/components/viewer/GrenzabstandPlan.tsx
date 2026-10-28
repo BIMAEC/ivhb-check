@@ -19,15 +19,40 @@ export interface GrenzabstandPlanDaten {
   eigene: Pt[];
   nachbarn: { id: string; label: string; ring: Pt[] }[];
   linien: { neighborId: string; von: Pt; nach: Pt; laenge: number; soll: number; ok: boolean; haupt: boolean }[];
+  /** Baulinien near the building (orange; red where the building reaches over them). */
+  baulinien?: { punkte: Pt[]; verletzt: boolean; abstand: number; kategorie?: string }[];
 }
 
 const BREITE = 640;
 /** Metres around the target parcel shown in the plan. */
 const RAND_M = 8;
+/** Vertices of a Baulinie this near (m) to the parcel and building widen the map. */
+const BAULINIE_REICHWEITE_M = 25;
+const ORANGE = '#f97316';
+/** Colours of the lines by category; a violated one is red. Baulinie orange, forest violet, water cyan. */
+const LINIENFARBE: Record<string, string> = {
+  baulinie: ORANGE,
+  wald: '#a855f7',
+  waldgrenze: '#7e22ce',
+  gewaesser: '#06b6d4',
+  gewaesserraum: '#0891b2',
+};
 
 /** The part of the map shown: the target parcel (and what the lines reach) plus a margin. */
 export function planAusschnitt(daten: GrenzabstandPlanDaten): { minE: number; maxE: number; minN: number; maxN: number } {
-  const punkte: Pt[] = [...daten.eigene, ...daten.gebaeude, ...daten.linien.flatMap((l) => [l.von, l.nach])];
+  const kern: Pt[] = [...daten.eigene, ...daten.gebaeude];
+  const kernE = kern.map((p) => p[0]);
+  const kernN = kern.map((p) => p[1]);
+  const nah = (p: Pt) =>
+    p[0] >= Math.min(...kernE) - BAULINIE_REICHWEITE_M &&
+    p[0] <= Math.max(...kernE) + BAULINIE_REICHWEITE_M &&
+    p[1] >= Math.min(...kernN) - BAULINIE_REICHWEITE_M &&
+    p[1] <= Math.max(...kernN) + BAULINIE_REICHWEITE_M;
+  const punkte: Pt[] = [
+    ...kern,
+    ...daten.linien.flatMap((l) => [l.von, l.nach]),
+    ...(daten.baulinien ?? []).flatMap((b) => b.punkte.filter(nah)),
+  ];
   const es = punkte.map((p) => p[0]);
   const ns = punkte.map((p) => p[1]);
   return { minE: Math.min(...es) - RAND_M, maxE: Math.max(...es) + RAND_M, minN: Math.min(...ns) - RAND_M, maxN: Math.max(...ns) + RAND_M };
@@ -38,7 +63,7 @@ function schwerpunkt(ring: Pt[]): Pt {
 }
 
 export function GrenzabstandPlan({ daten }: { daten: GrenzabstandPlanDaten }) {
-  if (daten.eigene.length < 3 || daten.gebaeude.length < 3) return null;
+  if (daten.gebaeude.length < 3) return null;
   const a = planAusschnitt(daten);
   const massstab = BREITE / (a.maxE - a.minE);
   const hoehe = Math.max(80, (a.maxN - a.minN) * massstab);
@@ -73,7 +98,19 @@ export function GrenzabstandPlan({ daten }: { daten: GrenzabstandPlanDaten }) {
             </g>
           );
         })}
-        <path d={pfad(daten.eigene)} fill="none" className="stroke-foreground" strokeWidth="2" strokeDasharray="6 3" />
+        {(daten.baulinien ?? []).map((b, i) => (
+          <polyline
+            key={`bl${i}`}
+            points={b.punkte.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}
+            fill="none"
+            stroke={b.verletzt ? RED : (LINIENFARBE[b.kategorie ?? ''] ?? ORANGE)}
+            strokeWidth={b.verletzt ? 3 : 2}
+            strokeDasharray="10 4 2 4"
+          />
+        ))}
+        {daten.eigene.length >= 3 && (
+          <path d={pfad(daten.eigene)} fill="none" className="stroke-foreground" strokeWidth="2" strokeDasharray="6 3" />
+        )}
         <path d={pfad(daten.gebaeude)} fill="#818cf8" fillOpacity="0.35" stroke="#818cf8" strokeWidth="1.5" />
         {daten.linien.map((l) => {
           const farbe = l.ok ? GREEN : RED;

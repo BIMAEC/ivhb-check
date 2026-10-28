@@ -444,11 +444,30 @@ export function BaurechtCheckGraphPanel() {
                     <Einklappbar titel="Lageplan Grenzabstand">
                       <GrenzabstandPlan daten={grenzabstand.plan} />
                       <div className="mt-0.5 text-[11px] text-muted-foreground">
-                        Norden oben: Zielparzelle gestrichelt, Gebäude blau, Nachbarparzellen grau; grün = Grenzabstand eingehalten, rot = zu klein.
+                        Norden oben: Zielparzelle gestrichelt, Gebäude blau, Nachbarparzellen grau; grün = Grenzabstand eingehalten, rot = zu klein
+                        {grenzabstand.plan.baulinien && grenzabstand.plan.baulinien.length > 0 ? '; Baulinien orange, Waldabstand violett, Gewässer türkis strichpunktiert (rot = überschritten)' : ''}.
                       </div>
                     </Einklappbar>
                   </div>
                 )}
+                <div className="mt-1 text-[11px] text-muted-foreground">
+                  {result.fassadenflucht
+                    ? result.fassadenflucht.streng
+                      ? 'Gemessen am ganzen Baukörper (strenge Lesart): Dach, Dachvorsprünge, Balkone und Vorbauten zählen voll mit.'
+                      : `Gemessen an der Fassadenflucht (§ 6 ABV) aus Wänden, Dach und übrigen Bauteilen: ${[
+                          result.fassadenflucht.dachvorspruenge > 0 ? 'Dachvorsprünge bis 2 m' : '',
+                          result.fassadenflucht.teileAusgenommen > 0 ? `${result.fassadenflucht.teileAusgenommen} Vorbau/Balkon (bis 2 m, höchstens halbe Fassade)` : '',
+                          result.fassadenflucht.vorspruenge > 0 ? `${result.fassadenflucht.vorspruenge} vorspringende Gebäudeteile` : '',
+                          result.fassadenflucht.ruecksprunge > 0 ? `${result.fassadenflucht.ruecksprunge} unbedeutende Rücksprünge` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(', ') || 'nichts'} nicht berücksichtigt (§§ 6c, 6d ABV)${
+                          result.fassadenflucht.bauteileEingerechnet > 0
+                            ? `; ${result.fassadenflucht.bauteileEingerechnet} Dach-/Bauteil(e) ragen weiter hinaus und zählen mit`
+                            : ''
+                        }.`
+                    : 'Fassadenflucht nicht bestimmbar (keine Wände): konvexe Hülle aller Bauteile, Balkone und Dachvorsprünge zählen mit.'}
+                </div>
                 {grenzabstand.andereSeiten.length > 0 && (
                   <ul className="mt-1 space-y-0.5 text-xs">
                     {grenzabstand.andereSeiten.map((nb) => (
@@ -466,7 +485,79 @@ export function BaurechtCheckGraphPanel() {
               Grenzabstand nicht geprüft — das Modell hat keine Georeferenzierung oder die Parzellen konnten nicht aus geo.admin.ch geladen werden.
             </div>
           )}
+
+          {result.baulinien ? (() => {
+            const bl = result.baulinien;
+            return (
+              <div
+                className="rounded-md border px-3 py-2 sm:col-span-2"
+                style={{ borderColor: `${bl.verletzt ? RED : GREEN}55` }}
+              >
+                <div className="text-xs font-medium text-muted-foreground">Baulinien und Abstandslinien (Wald, Gewässer)</div>
+                <div className="mt-0.5 text-xs">
+                  {bl.linien.length === 0 ? (
+                    <span>Keine Baulinie, Waldabstands- oder Gewässerlinie im Umkreis von 25 m um das Gebäude ({bl.quelle}).</span>
+                  ) : bl.verletzt ? (
+                    <span className="font-medium" style={{ color: RED }}>
+                      Das Gebäude ragt über eine Linie auf die Seite mit Bauverbot oder in den Gewässerraum.
+                    </span>
+                  ) : (
+                    <span className="font-medium" style={{ color: GREEN }}>
+                      Keine Linie überschritten — nächste in {Math.min(...bl.linien.map((l) => l.abstand)).toFixed(2)} m.
+                    </span>
+                  )}
+                </div>
+                {bl.linien.length > 0 && (
+                  <ul className="mt-1 space-y-0.5 text-xs">
+                    {bl.linien.slice(0, 6).map((l, i) => (
+                      <li key={`${l.art}${i}`} style={{ color: l.verletzt ? RED : undefined }}>
+                        {l.art}
+                        {l.gemeinde ? ` (${l.gemeinde})` : ''}: {l.abstand.toFixed(2)} m{' '}
+                        {l.verletzt ? `✗ (Gebäude ${l.eindringtiefe > 0 ? `${l.eindringtiefe.toFixed(2)} m ` : ''}${l.kategorie === 'gewaesserraum' ? 'im Gewässerraum' : 'über der Linie'})` : '✓'}
+                        {l.dokument && (
+                          <>
+                            {' '}
+                            <a href={l.dokument} target="_blank" rel="noreferrer" className="underline">
+                              Plan
+                            </a>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!result.grenzabstand?.plan && bl.plan.gebaeude.length >= 3 && (
+                  <div className="mt-2">
+                    <Einklappbar titel="Lageplan Baulinien">
+                      <GrenzabstandPlan
+                        daten={{ gebaeude: bl.plan.gebaeude, eigene: bl.plan.eigene, nachbarn: [], linien: [], baulinien: bl.plan.linien }}
+                      />
+                      <div className="mt-0.5 text-[11px] text-muted-foreground">
+                        Norden oben: Gebäude blau, Zielparzelle gestrichelt; strichpunktiert: Baulinien orange, Waldabstand violett, Gewässer türkis (rot = überschritten).
+                      </div>
+                    </Einklappbar>
+                  </div>
+                )}
+                <div className="mt-1 text-[11px] text-muted-foreground">
+                  Geometrie gegen die Linien und den Gewässerraum ({bl.quelle}); Ausnahmen (Näherbaurecht, Baubereich, Ausnahmen im Gewässerraum) sind nicht berücksichtigt.
+                </div>
+              </div>
+            );
+          })() : (
+            <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground sm:col-span-2">
+              Baulinien, Waldabstand und Gewässerlinien nicht geprüft — nur im Kanton Zürich verfügbar und nur mit Georeferenzierung des Modells.
+            </div>
+          )}
         </div>
+
+        {result.bauart && (
+          <div className="px-3 pb-2 text-xs">
+            <div className="rounded-md border px-3 py-2" style={{ borderColor: `${AMBER}66` }}>
+              <span className="font-medium">{result.bauart.art}:</span> {result.bauart.grund}. Für solche Bauten gelten andere Regeln (Abstände,
+              Zahl der Geschosse, Höhen); die Prüfung rechnet das Gebäude hier trotzdem wie ein gewöhnliches.
+            </div>
+          </div>
+        )}
 
         {result.hoehenschema && (result.hoehenschema.gesamt || result.hoehenschema.fassade) && (
           <div className="px-3 pb-2">
