@@ -37,6 +37,7 @@ function schluesselVon(kopf: string): PruefKey[] {
   if (/untergeschoss/.test(k)) out.add('untergeschossZahl');
   if (/ausnützungsziffer/.test(k)) out.add('ausnuetzungsziffer');
   if (/baumassenziffer/.test(k)) out.add('baumassenziffer');
+  if (/überbauungsziffer|ueberbauungsziffer/.test(k)) out.add('ueberbauungsziffer');
   // «Ausnützung», «Baumasse» without «-ziffer»: the density in general.
   if (/ausnützung(?!sziffer)/.test(k)) {
     out.add('ausnuetzungsziffer');

@@ -30,6 +30,9 @@ import type { GeschossartName } from '../rdf/ivhbRegistry';
 /** Not part of the building envelope: the site and the room volumes. */
 export const FOOTPRINT_EXCLUDE_TYPES: ReadonlySet<string> = new Set(['IfcSite', 'IfcSpace']);
 
+/** What encloses a space: walls, curtain walls, doors and windows. Covered areas bordered by none of them are open (§ 258 Abs. 3 PBG). */
+export const UMSCHLIESSENDE_TYPEN: ReadonlySet<string> = new Set([...FACADE_WALL_TYPES, 'IfcDoor', 'IfcWindow']);
+
 /** The vertical datum of the model may differ at most this much (m) from the terrain under it. */
 export const HOEHENBEZUG_TOLERANZ_M = 30;
 /** A model zero level farther than this (m) from the terrain makes the terrain relation of storeys unusable. */
@@ -57,6 +60,8 @@ export interface GelaendeAngabe {
 export interface TerrainAware {
   gesamtHoehe: number;
   fassadenHoehe?: number;
+  /** Height of the ridge over the terrain at each gable-sided wall, with the width of the wall (m). */
+  giebelHoehen: Array<{ ist: number; breiteM: number }>;
   /** Plane through the terrain under the building, render Y (for the Baumassenziffer). */
   ground: GroundFn;
   terrain: GelaendeAngabe;
@@ -111,6 +116,17 @@ export async function messeHoehenUeberTerrain(args: {
   const flachFassaden = facades.filter((f) => !f.sloped).map((f) => ({ topY: f.topY, ends: f.ends }));
   const fassade = flachFassaden.length > 0 ? await heightOverTerrain(facadeSamplePoints(flachFassaden), project, terrain) : null;
 
+  // Giebelseitige Fassaden (§ 280 Abs. 1 PBG): the ridge of the wall, taken at the middle of the wall, over the terrain below it.
+  const giebelWaende = facades.filter((f) => f.sloped);
+  const giebelProben = await Promise.all(
+    giebelWaende.map(async (f) => {
+      const mitte = { x: (f.ends[0][0] + f.ends[1][0]) / 2, y: f.topY, z: (f.ends[0][1] + f.ends[1][1]) / 2 };
+      const r = await heightOverTerrain([mitte], project, terrain);
+      return r ? { ist: r.value, breiteM: f.span } : null;
+    }),
+  );
+  const giebelHoehen = giebelProben.filter((g): g is { ist: number; breiteM: number } => g !== null);
+
   const alle = [...gesamt.samples, ...(fassade?.samples ?? [])];
   return {
     ok: true,
@@ -118,6 +134,7 @@ export async function messeHoehenUeberTerrain(args: {
       // A facade top is a point of the building too, so it bounds the Gesamthoehe from below.
       gesamtHoehe: Math.max(gesamt.value, fassade?.value ?? Number.NEGATIVE_INFINITY),
       fassadenHoehe: fassade?.value,
+      giebelHoehen,
       ground: fitTerrainPlane(gesamt.samples),
       terrain: {
         quelle: manualTerrainHeight !== undefined ? 'manuell eingegebene Geländehöhe' : SWISSTOPO_SOURCE_LABEL,
@@ -175,6 +192,8 @@ export interface GebaeudeGeometrie {
  */
 export async function messeGeometrie(args: {
   footprintMeshes: MeshData[];
+  /** The parts that count for the heights (default: all): `footprintMeshes` without the technical roof structures. */
+  hoehenMeshes?: MeshData[];
   groundRenderY: number;
   fns: TerrainFns | null;
   manualTerrainHeight?: number;
@@ -184,12 +203,14 @@ export async function messeGeometrie(args: {
   einzelpunkt: (highestPoint: { x: number; y: number; z: number } | null) => Promise<EinzelpunktHoehe>;
 }): Promise<GebaeudeGeometrie> {
   const { footprintMeshes, groundRenderY, fns, manualTerrainHeight, bboxHeight, einzelpunkt } = args;
+  // The heights leave out the technically required roof structures (chimneys, solar, ventilation); the volume keeps them.
+  const hoehenMeshes = args.hoehenMeshes ?? footprintMeshes;
   const facade = computeFacadeTops(footprintMeshes);
   const terrainAware: TerrainAwareOutcome = fns
-    ? await messeHoehenUeberTerrain({ meshes: footprintMeshes, groundRenderY, facades: facade.facades, fns, manualTerrainHeight })
+    ? await messeHoehenUeberTerrain({ meshes: hoehenMeshes, groundRenderY, facades: facade.facades, fns, manualTerrainHeight })
     : { ok: false, reason: 'kein-bezug' };
 
-  const highestPoint = findHighestPoint(footprintMeshes, FOOTPRINT_EXCLUDE_TYPES);
+  const highestPoint = findHighestPoint(hoehenMeshes, FOOTPRINT_EXCLUDE_TYPES);
   let gebaeudehoeheIst: number | undefined;
   let gebaeudehoeheApproximate: boolean;
   let terrainInfo: GelaendeAngabe | undefined;
@@ -219,7 +240,10 @@ export async function messeGeometrie(args: {
   const obb = footprintPoints.length >= 3 ? footprintOBB(footprintPoints) : null;
   // Baumassenziffer (IVHB 8.3): volume over the terrain plane under the building (slope considered),
   // without terrain relation over the model's ±0.00 level.
-  const bauvolumen = computeEnvelopeVolume(footprintMeshes, FOOTPRINT_EXCLUDE_TYPES, terrainAware.ok ? terrainAware.value.ground : groundRenderY);
+  // Open building parts (less than half enclosed by walls) do not count (§ 258 Abs. 3 PBG).
+  const bauvolumen = computeEnvelopeVolume(footprintMeshes, FOOTPRINT_EXCLUDE_TYPES, terrainAware.ok ? terrainAware.value.ground : groundRenderY, {
+    umschliessendeTypen: UMSCHLIESSENDE_TYPEN,
+  });
 
   return {
     facade,

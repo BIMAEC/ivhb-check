@@ -106,12 +106,30 @@ describe('volume and roof columns on a slope', () => {
 });
 
 describe('facadeSamplePoints', () => {
-  it('samples both ends and the middle of every facade at its top edge', () => {
-    const pts = facadeSamplePoints([{ topY: 9, ends: [[0, 0], [10, 0]] }]);
-    assert.deepEqual(pts, [
+  it('samples both ends, the middle and a point at least every 3 m of every facade at its top edge', () => {
+    const kurz = facadeSamplePoints([{ topY: 9, ends: [[0, 0], [4, 0]] }]);
+    assert.deepEqual(kurz, [
       { x: 0, y: 9, z: 0 },
-      { x: 5, y: 9, z: 0 },
-      { x: 10, y: 9, z: 0 },
+      { x: 2, y: 9, z: 0 },
+      { x: 4, y: 9, z: 0 },
     ]);
+    const lang = facadeSamplePoints([{ topY: 9, ends: [[0, 0], [24, 0]] }]);
+    assert.equal(lang.length, 9, '24 m: eight steps of 3 m');
+    assert.deepEqual(lang[0], { x: 0, y: 9, z: 0 });
+    assert.deepEqual(lang[4], { x: 12, y: 9, z: 0 });
+    assert.deepEqual(lang[8], { x: 24, y: 9, z: 0 });
+    for (let i = 1; i < lang.length; i++) assert.ok(lang[i].x - lang[i - 1].x <= 3 + 1e-9);
+  });
+
+  it('finds the largest height on a slope between the old three places', async () => {
+    // A 30 m facade, top edge 100 m; terrain 99 m except a hollow of 90 m at x = 7.5 (between the end and the middle).
+    const projekt = async (p: { x: number; y: number; z: number }) => ({ e: p.x, n: p.z, h: p.y });
+    const gelaende = async (pts: ReadonlyArray<{ e: number; n: number }>) => pts.map((p) => (Math.abs(p.e - 7.5) < 1.6 ? 90 : 99));
+    const alt = [0, 15, 30].map((x) => ({ x, y: 100, z: 0 }));
+    const dicht = facadeSamplePoints([{ topY: 100, ends: [[0, 0], [30, 0]] }]);
+    const mitAlt = await heightOverTerrain(alt, projekt, gelaende);
+    const mitDicht = await heightOverTerrain(dicht, projekt, gelaende);
+    assert.equal(mitAlt?.value, 1);
+    assert.equal(mitDicht?.value, 10, 'the hollow shows only with the denser sampling');
   });
 });

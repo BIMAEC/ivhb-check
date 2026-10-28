@@ -77,6 +77,7 @@ function StatCard({
   unit,
   fractionDigits = 2,
   note,
+  minimum = false,
 }: {
   label: string;
   ist: number;
@@ -86,6 +87,8 @@ function StatCard({
   unit: string;
   fractionDigits?: number;
   note?: string;
+  /** The Soll is a minimum (Gebäudeabstand, Grünflächenziffer): «erforderlich» instead of «zulässig». */
+  minimum?: boolean;
 }) {
   const color = knapp ? AMBER : conforming === undefined ? NEUTRAL : conforming ? GREEN : RED;
   return (
@@ -97,7 +100,7 @@ function StatCard({
         </span>
         {soll !== undefined && (
           <span className="text-xs text-muted-foreground">
-            / {soll.toFixed(fractionDigits)} {unit} zulässig
+            / {soll.toFixed(fractionDigits)} {unit} {minimum ? 'erforderlich' : 'zulässig'}
           </span>
         )}
         {conforming !== undefined && (
@@ -295,9 +298,60 @@ export function BaurechtCheckGraphPanel() {
               soll={result.baumassenziffer.soll}
               conforming={result.baumassenziffer.conforming}
               unit="m³/m²"
-              note={`Näherung: Hüllvolumen ${result.baumassenziffer.volumen.toFixed(0)} m³ über Modell-Höhe ±0.00 / ${result.baumassenziffer.grundstuecksflaeche.toFixed(0)} m² Grundstücksfläche. Offene Gebäudeteile nicht abgezogen.`}
+              note={`Näherung: Hüllvolumen ${result.baumassenziffer.volumen.toFixed(0)} m³ über dem Gelände / ${result.baumassenziffer.grundstuecksflaeche.toFixed(0)} m² Grundstücksfläche. ${
+                result.baumassenziffer.offeneTeile
+                  ? `Offene Gebäudeteile (weniger als zur Hälfte umschlossen, § 258 Abs. 3 PBG) nicht angerechnet: ${result.baumassenziffer.offeneTeile.volumen.toFixed(0)} m³ auf ${result.baumassenziffer.offeneTeile.flaeche.toFixed(0)} m².`
+                  : result.baumassenziffer.offeneTeileVerworfen
+                    ? 'Offene Gebäudeteile nicht abgezogen: das Modell hat dafür zu wenige Wände (der abzuziehende Anteil wäre über 40 %).'
+                    : 'Keine offenen Gebäudeteile erkannt.'
+              }`}
             />
           ) : null}
+
+          {result.ueberbauungsziffer ? (
+            <StatCard
+              label="Überbauungsziffer (§ 256 PBG)"
+              ist={result.ueberbauungsziffer.ist}
+              soll={result.ueberbauungsziffer.soll}
+              conforming={result.ueberbauungsziffer.conforming}
+              unit=""
+              note={`Gebäudefläche ${result.ueberbauungsziffer.gebaeudeflaeche.toFixed(0)} m² (innerhalb der projizierten Fassadenlinie${
+                result.ueberbauungsziffer.ausFassadenflucht ? '' : '; ohne Wände: konvexe Hülle, tendenziell zu gross'
+              }) / ${result.ueberbauungsziffer.grundstuecksflaeche.toFixed(0)} m² Grundstücksfläche.`}
+            />
+          ) : null}
+
+          {result.gruenflaechenziffer ? (
+            <StatCard
+              label="Grünflächenziffer (IVHB 8.5)"
+              ist={result.gruenflaechenziffer.ist}
+              soll={result.gruenflaechenziffer.soll}
+              conforming={result.gruenflaechenziffer.conforming}
+              minimum
+              unit=""
+              note={`Grünfläche ${result.gruenflaechenziffer.gruenflaeche.toFixed(0)} m² / ${result.gruenflaechenziffer.grundstuecksflaeche.toFixed(0)} m² Parzelle, ohne die vom Gebäude überdeckte Fläche. Näherung aus der heutigen Bodenbedeckung.`}
+            />
+          ) : null}
+
+          {result.gebaeudeabstand ? (
+            <StatCard
+              label="Gebäudeabstand (IVHB 5.3)"
+              ist={result.gebaeudeabstand.ist}
+              soll={result.gebaeudeabstand.soll}
+              conforming={result.gebaeudeabstand.conforming}
+              minimum
+              unit="m"
+              note={`Zum nächsten Nachbargebäude «${result.gebaeudeabstand.nachbar}»${
+                result.gebaeudeabstand.weitere > 0 ? ` (${result.gebaeudeabstand.weitere} weitere im Umkreis)` : ''
+              }; Bestand der amtlichen Vermessung.`}
+            />
+          ) : null}
+
+          {result.umgebungsHinweise?.map((h) => (
+            <div key={h} className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+              {h}
+            </div>
+          ))}
 
           {result.gebaeudehoehe ? (
             <StatCard
@@ -343,6 +397,29 @@ export function BaurechtCheckGraphPanel() {
             />
           ) : null}
 
+          {result.giebelfassade ? (
+            <StatCard
+              label="Fassadenhöhe giebelseitig (§ 280 Abs. 1 PBG)"
+              ist={result.giebelfassade.ist}
+              soll={result.giebelfassade.soll}
+              conforming={result.giebelfassade.conforming}
+              unit="m"
+              note={`First der Giebelwand (${result.giebelfassade.breiteM.toFixed(1)} m breit) über dem Gelände darunter, gemessen in der Wandmitte. Zulässig: Fassadenhöhe ${result.giebelfassade.fassadenSoll.toFixed(2)} m + ${result.giebelfassade.zuschlag.toFixed(2)} m (45°, höchstens 7 m). Gilt nur, wenn die BZO für die Giebelseite nichts anderes bestimmt.`}
+            />
+          ) : null}
+
+          {result.kleinbauten?.map((k) => (
+            <StatCard
+              key={k.name}
+              label={`Grenzabstand ${k.art === 'kleinbaute' ? 'Kleinbaute' : 'Anbaute'} «${k.name}»`}
+              ist={k.ist}
+              soll={k.soll}
+              conforming={k.conforming}
+              minimum
+              unit="m"
+              note={`Kleinster Abstand zur Grenze; ${k.flaeche.toFixed(0)} m² Grundfläche, gegen das Mass der BZO für Kleinbauten und Anbauten (§ 2a ABV). Gilt nur, wenn das Gebäude ausschliesslich Nebennutzflächen enthält; das ist aus dem Modell nicht prüfbar.`}
+            />
+          ))}
 
           {result.geschossgrenzen?.map((g) => (
             <StatCard
@@ -566,6 +643,9 @@ export function BaurechtCheckGraphPanel() {
               <div className="mt-0.5 text-[11px] text-muted-foreground">
                 Seitenansicht: Mass über dem {result.hoehenschema.bezug === 'terrain' ? 'massgebenden Terrain' : 'Modell-Nullpunkt ±0.00'};
                 durchgezogen = gemessen, gestrichelt = zulässig; grün = eingehalten, rot = überschritten.
+                {result.dachaufbautenAusgenommen
+                  ? ` ${result.dachaufbautenAusgenommen} technisch bedingte(r) Dachaufbau(ten) (Kamin, Solar, Lüftung) nicht mitgemessen (IVHB 5.1).`
+                  : ''}
               </div>
             </Einklappbar>
           </div>

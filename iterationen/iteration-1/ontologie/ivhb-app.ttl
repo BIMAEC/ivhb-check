@@ -289,6 +289,95 @@ ivhb:Baumassenziffer_Pruefung a ivhb:Pruefgroesse ;
   ivhb:anzeigeLabel "Baumassenziffer"@de ;
   ivhb:meldung "Die Baumassenziffer darf {soll} m³/m² nicht überschreiten."@de .
 
+# Überbauungsziffer (IVHB 8.4, § 256 PBG): Fläche innerhalb der projizierten Fassadenlinie (aller Gebäude auf der Parzelle)
+# geteilt durch die anrechenbare Grundstücksfläche. Eine Prüfgrösse, sobald die BZO eine Überbauungsziffer nennt.
+ivhb:Ueberbauungsziffer_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "ueberbauungsziffer" ;
+  ivhb:pruftEigenschaft ivhb:ueberbauungsziffer ;
+  ivhb:zielklasse ivhb:Grundstueck ;
+  ivhb:knotenArt "grundstueck" ;
+  ivhb:shapeName "UeberbauungszifferShape" ;
+  ivhb:vergleich "max" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Überbauungsziffer"@de ;
+  ivhb:meldung "Die Überbauungsziffer darf {soll} nicht überschreiten."@de ;
+  ivhb:grenzwertEigenschaft ivhb:zonenUeberbauungszifferMax .
+
+ivhb:ueberbauungsziffer a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Maximale Überbauungsziffer"@de ;
+  ivhb:abfrageDefinition "Fläche innerhalb der projizierten Fassadenlinie geteilt durch die anrechenbare Grundstücksfläche, Dezimalzahl (IVHB 8.4)"@de ;
+  ivhb:nichtGemeint "die Ausnützungsziffer"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO selbst eine festlegt; sonst weglassen."@de .
+
+ivhb:zonenUeberbauungszifferMax a owl:DatatypeProperty ;
+  rdfs:label "Überbauungsziffer der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal .
+ivhb:geltendeUeberbauungszifferMax a owl:DatatypeProperty ; rdfs:label "geltende Überbauungsziffer"@de ; rdfs:domain ivhb:Grundstueck ; rdfs:range xsd:decimal .
+ivhb:Ueberbauungsziffer_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Grundstueck ; ivhb:ableitungPfad ( ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenUeberbauungszifferMax ; ivhb:ableitungNach ivhb:geltendeUeberbauungszifferMax .
+
+# Gebäudeabstand (IVHB 7.2, § 260 Abs. 2 PBG): kleinste Entfernung zwischen den projizierten Fassadenlinien des Gebäudes und
+# eines Nachbargebäudes (Gebäude der amtlichen Vermessung). Ein Mindestmass; Prüfgrösse, sobald die BZO eines nennt.
+ivhb:Gebaeudeabstand_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "gebaeudeAbstand" ;
+  ivhb:pruftEigenschaft ivhb:gebaeudeAbstand ;
+  ivhb:zielklasse ivhb:Gebaeude ;
+  ivhb:knotenArt "gebaeude" ;
+  ivhb:shapeName "GebaeudeabstandShape" ;
+  ivhb:vergleich "min" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Gebäudeabstand"@de ;
+  ivhb:meldung "Der Gebäudeabstand muss mindestens {soll} m betragen."@de ;
+  ivhb:grenzwertEigenschaft ivhb:zonenGebaeudeabstandMin .
+
+ivhb:gebaeudeAbstand a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Mindest-Gebäudeabstand"@de ;
+  ivhb:abfrageDefinition "kleinste Entfernung zwischen den Fassadenlinien zweier Gebäude (IVHB 7.2, § 260 PBG)"@de ;
+  ivhb:nichtGemeint "der Grenzabstand"@de, "ein aus den Grenzabständen berechneter Wert"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO selbst ein Mindestmass in m festlegt; sonst weglassen."@de .
+
+ivhb:zonenGebaeudeabstandMin a owl:DatatypeProperty ;
+  rdfs:label "Gebäudeabstand der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ; skos:notation "[m]" .
+ivhb:geltendeGebaeudeabstandMin a owl:DatatypeProperty ; rdfs:label "geltender Gebäudeabstand"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:decimal .
+ivhb:Gebaeudeabstand_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenGebaeudeabstandMin ; ivhb:ableitungNach ivhb:geltendeGebaeudeabstandMin .
+
+# Grünflächenziffer (IVHB 8.5, § 257 PBG): anrechenbare Grünfläche (natürliche, bepflanzte, nicht versiegelte Flächen, keine
+# Abstellflächen) geteilt durch die anrechenbare Grundstücksfläche. Ein Mindestwert.
+ivhb:Gruenflaechenziffer_Pruefung a ivhb:Pruefgroesse ;
+  ivhb:eingabeSchluessel "gruenflaechenziffer" ;
+  ivhb:pruftEigenschaft ivhb:gruenflaechenziffer ;
+  ivhb:zielklasse ivhb:Grundstueck ;
+  ivhb:knotenArt "grundstueck" ;
+  ivhb:shapeName "GruenflaechenzifferShape" ;
+  ivhb:vergleich "min" ;
+  ivhb:dezimalstellen 2 ;
+  ivhb:anzeigeLabel "Grünflächenziffer"@de ;
+  ivhb:meldung "Die Grünflächenziffer muss mindestens {soll} betragen."@de ;
+  ivhb:grenzwertEigenschaft ivhb:zonenGruenflaechenzifferMin .
+
+ivhb:gruenflaechenziffer a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Mindest-Grünflächenziffer"@de ;
+  ivhb:abfrageDefinition "Verhältnis der anrechenbaren Grünfläche (nicht versiegelte, bepflanzte Flächen) zur anrechenbaren Grundstücksfläche, Dezimalzahl (IVHB 8.5, § 257 PBG)"@de ;
+  ivhb:nichtGemeint "die frühere «Freiflächenziffer»"@de, "die Überbauungsziffer"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO selbst einen Mindestwert festlegt; sonst weglassen."@de .
+
+ivhb:zonenGruenflaechenzifferMin a owl:DatatypeProperty ;
+  rdfs:label "Grünflächenziffer der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal .
+ivhb:geltendeGruenflaechenzifferMin a owl:DatatypeProperty ; rdfs:label "geltende Grünflächenziffer"@de ; rdfs:domain ivhb:Grundstueck ; rdfs:range xsd:decimal .
+ivhb:Gruenflaechenziffer_Ableitung a ivhb:Ableitung ;
+  ivhb:ableitungZielklasse ivhb:Grundstueck ; ivhb:ableitungPfad ( ivhb:massgebendeZone ) ;
+  ivhb:ableitungVon ivhb:zonenGruenflaechenzifferMin ; ivhb:ableitungNach ivhb:geltendeGruenflaechenzifferMin .
+
+# Grenzabstand der Kleinbauten und Anbauten (§ 2a ABV, BZO): eigenes Mindestmass, nur als Abfragebegriff (die Prüfung
+# vergleicht den Abstand dieser Gebäude im Programm, nicht über den Graphen).
+ivhb:kleinbautenGrenzabstand a ivhb:Abfragebegriff ;
+  ivhb:abfrageLabel "Grenzabstand für Kleinbauten und Anbauten"@de ;
+  ivhb:abfrageDefinition "Mindestabstand von Kleinbauten und Anbauten (§ 2a ABV: höchstens 50 m² Grundfläche, nur Nebennutzflächen) zur Parzellengrenze, in m"@de ;
+  ivhb:nichtGemeint "der Grenzabstand der Hauptgebäude"@de, "der Abstand von Gartenhäusern oder Schöpfen, wenn die BZO diese getrennt nennt"@de ;
+  ivhb:weglassenWenn "Nur nennen, wenn die BZO selbst ein Mass für Kleinbauten und Anbauten festlegt; sonst weglassen."@de .
+
 ivhb:LichteHoehe_Pruefung a ivhb:Pruefgroesse ;
   ivhb:eingabeSchluessel "lichteHoehe" ;
   ivhb:pruftEigenschaft ivhb:lichteHoehe ;

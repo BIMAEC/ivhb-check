@@ -49,6 +49,21 @@ ivhb:SollFaktenShape a sh:NodeShape ;
     sh:message "Die Baumassenziffer liegt ausserhalb von 0 bis 15 m³/m²."@de
   ] ;
   sh:property [
+    sh:path ivhb:ueberbauungszifferMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "Die Überbauungsziffer liegt ausserhalb von 0 bis 1: vermutlich als Prozentwert statt als Dezimalzahl angegeben."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gruenflaechenzifferMin ;
+    sh:minExclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "Die Grünflächenziffer liegt ausserhalb von 0 bis 1: vermutlich als Prozentwert statt als Dezimalzahl angegeben."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeAbstandMin ;
+    sh:minExclusive 0 ; sh:maxInclusive 30 ;
+    sh:message "Der Gebäudeabstand liegt ausserhalb von 0 bis 30 m."@de
+  ] ;
+  sh:property [
     sh:path ivhb:vollgeschossZahlMax ;
     sh:minInclusive 1 ; sh:maxInclusive 12 ;
     sh:message "Die Vollgeschosszahl liegt ausserhalb von 1 bis 12."@de
@@ -181,6 +196,16 @@ ivhb:IstGrundstueckShape a sh:NodeShape ;
     sh:path ivhb:baumassenziffer ;
     sh:minInclusive 0 ; sh:maxInclusive 30 ;
     sh:message "Die gemessene Baumassenziffer liegt ausserhalb von 0 bis 30 m³/m²: Grundstücksfläche oder Bezugsniveau prüfen."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:ueberbauungsziffer ;
+    sh:minInclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "Die gemessene Überbauungsziffer liegt ausserhalb von 0 bis 1: Grundstücksfläche oder Gebäudeumriss prüfen."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gruenflaechenziffer ;
+    sh:minInclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "Die gemessene Grünflächenziffer liegt ausserhalb von 0 bis 1: Grundstücksfläche oder Bodenbedeckung prüfen."@de
   ] .
 
 ivhb:IstRaumShape a sh:NodeShape ;

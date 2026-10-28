@@ -79,6 +79,25 @@ ivhb:GrundstueckGrenzwertRegel a sh:NodeShape ;
     sh:path ivhb:baumassenziffer ;
     sh:lessThanOrEquals ivhb:geltendeBaumassenzifferMax ;
     sh:message "Die Baumassenziffer überschreitet den Grenzwert der massgebenden Zone."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:ueberbauungsziffer ;
+    sh:lessThanOrEquals ivhb:geltendeUeberbauungszifferMax ;
+    sh:message "Die Überbauungsziffer überschreitet den Grenzwert der massgebenden Zone."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:geltendeGruenflaechenzifferMin ;
+    sh:lessThanOrEquals ivhb:gruenflaechenziffer ;
+    sh:message "Die Grünflächenziffer unterschreitet den Mindestwert der massgebenden Zone."@de
+  ] .
+
+# Ein Mindestwert je Gebäude: der Grenzwert liegt am Gebäude und darf den Messwert nicht übersteigen.
+ivhb:GebaeudeAbstandRegel a sh:NodeShape ;
+  sh:targetClass ivhb:Gebaeude ;
+  sh:property [
+    sh:path ivhb:geltendeGebaeudeabstandMin ;
+    sh:lessThanOrEquals ivhb:gebaeudeAbstand ;
+    sh:message "Der Gebäudeabstand unterschreitet den Mindestwert der massgebenden Zone."@de
   ] .
 
 # Ein Mindestwert: der Grenzwert liegt am Ding und darf den Messwert nicht uebersteigen.

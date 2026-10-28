@@ -46,6 +46,7 @@ import {
   loadAtlasApiKey,
   saveAtlasApiKey,
 } from '@/lib/atlas/ivhbApi';
+import { fetchAtlasZweiteilig } from '@/lib/atlas/atlasZweiteilig';
 
 /** The anchor lies outside Switzerland (e.g. a map conversion of E 0 / N 0): no parcel, no address can be found there. */
 class GeorefAusserhalbError extends Error {
@@ -146,6 +147,8 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
     promptVersion?: string;
     requestId?: string;
     seconds: number;
+    /** Notes on a part of the query that failed. */
+    warnungen?: string[];
   } | null>(null);
   const [anchorLv95, setAnchorLv95] = useState<{ e: number; n: number } | null>(null);
   const [anchorGemeinde, setAnchorGemeinde] = useState<string | null>(null);
@@ -444,7 +447,7 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
    * Soll-Graph field and, with `thenCheck`, checks the model against it. The parcel is named by its EGRID where there
    * is one; an address goes along only without it (an address can lead the bot to another parcel).
    */
-  const askAtlas = async (opts: { thenCheck: boolean; prompt?: string }) => {
+  const askAtlas = async (opts: { thenCheck: boolean; prompts?: string[] }) => {
     const egrid = atlasEgrid();
     const address = egrid ? '' : atlasAddress.trim();
     if (address === '' && !egrid) {
@@ -459,7 +462,11 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
     setAtlasInfo(null);
     try {
       saveAtlasApiKey(atlasApiKey);
-      const result = await fetchAtlasSollGraph(address, { apiKey: atlasApiKey, egrid, prompt: opts.prompt, signal: controller.signal });
+      // Several prompts (the limits do not fit into one message) are asked at the same time and joined.
+      const result =
+        opts.prompts && opts.prompts.length > 0
+          ? await fetchAtlasZweiteilig(address, opts.prompts, { apiKey: atlasApiKey, egrid, signal: controller.signal })
+          : { ...(await fetchAtlasSollGraph(address, { apiKey: atlasApiKey, egrid, signal: controller.signal })), warnungen: [] as string[] };
       setSollGraphText(result.jsonLd);
       setSollGraphError(null);
       setVorhandenenSollGraphVerwenden(false);
@@ -469,7 +476,10 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
         promptVersion: result.promptVersion,
         requestId: result.requestId,
         seconds: Math.round(result.durationMs / 1000),
+        warnungen: result.warnungen.length > 0 ? result.warnungen : undefined,
       });
+      // The dialog closes with the check: a part that failed is told in a toast as well.
+      for (const w of result.warnungen) toast.info(w);
       if (opts.thenCheck) await handleSubmit({ sollGraphText: result.jsonLd });
     } catch (err) {
       if (err instanceof AtlasIvhbError && err.kind === 'cancelled') return;
@@ -511,19 +521,23 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
   // No address (vacant lot, new building): the prompt names the parcel instead (number, municipality, EGRID).
   const parcelOnlyLabel = effectiveAddress ? '' : parzellenBezeichnung(promptParcel);
   // The prompt sent to the API: the JSON-LD one, whose answer is the Soll-Graph the check reads.
-  const apiPrompt = effectiveAddress || parcelOnlyLabel ? buildTriplesPrompt(effectiveAddress, 'jsonld', promptParcel) : '';
+  // Two requests (the limits do not fit into one message of the chat), asked at the same time and joined.
+  const apiPrompts: string[] =
+    effectiveAddress || parcelOnlyLabel
+      ? ([1, 2] as const).map((teil) => buildTriplesPrompt(effectiveAddress, 'jsonld', promptParcel, teil))
+      : [];
   /** The one start button: ask Atlas and check the model, or check the Soll-Graph in the field when asked to. */
   const handleStart = async () => {
     if (vorhandenenSollGraphVerwenden && sollGraphEffektiv.trim() !== '') {
       await handleSubmit();
       return;
     }
-    if (!apiPrompt) {
+    if (apiPrompts.length === 0) {
       // The prompt names the parcel; until the cadastre has answered there is nothing to ask for.
       setAtlasError(egridStatus?.text ?? 'Die Parzelle wird noch ermittelt — einen Moment warten und erneut starten, oder Adresse bzw. EGRID eingeben.');
       return;
     }
-    await askAtlas({ thenCheck: true, prompt: apiPrompt });
+    await askAtlas({ thenCheck: true, prompts: apiPrompts });
   };
 
   const addressRow = (
@@ -626,6 +640,11 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
                 Atlas ({atlasInfo.seconds} s{atlasInfo.promptVersion ? `, Prompt ${atlasInfo.promptVersion}` : ''}
                 {atlasInfo.requestId ? `, Request ${atlasInfo.requestId}` : ''}): {atlasInfo.summary || 'Soll-Graph geladen.'} — im
                 Soll-Graph-Feld unten eingetragen.
+                {atlasInfo.warnungen?.map((w) => (
+                  <span key={w} className="mt-0.5 block text-amber-600">
+                    {w}
+                  </span>
+                ))}
               </p>
             )}
           </div>

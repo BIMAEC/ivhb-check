@@ -256,6 +256,26 @@ export function clearZoneCache(): void {
   cache.clear();
 }
 
+/**
+ * Zones that are no Bauzone: their share of the parcel is not anrechenbare Grundstücksfläche (aGSF, IVHB 10.1 /
+ * § 255 PBG: only land in the Bauzone counts). Recognised by the municipal name; an unknown zone counts as Bauzone,
+ * so the parcel area is only reduced where the plan says clearly that part of it is not buildable.
+ */
+const KEINE_BAUZONE = /freihalte|landwirtschaft|erholung|reserve|wald|gew(ä|ae)sser|(ü|ue)briges\s+gemeindegebiet|kantonale\s+freihalte|naturschutz/i;
+
+export function istBauzone(zone: Pick<ZoneInfo, 'code' | 'bezeichnung' | 'kategorie'>): boolean {
+  return !KEINE_BAUZONE.test(`${zone.bezeichnung} ${zone.kategorie ?? ''}`);
+}
+
+/** The share of the parcel that lies in a Bauzone, 0…1 (1 where the plan names no zone). */
+export function bauzonenAnteil(zones: ParcelZones | null | undefined): number {
+  if (!zones || zones.zonen.length === 0) return 1;
+  const gesamt = zones.zonen.reduce((s, z) => s + z.anteil, 0);
+  if (gesamt <= 0) return 1;
+  const bau = zones.zonen.filter(istBauzone).reduce((s, z) => s + z.anteil, 0);
+  return Math.min(1, bau / gesamt);
+}
+
 /** The zone that decides: the one with the largest share of the parcel. */
 export function mainZone(zones: ParcelZones | null | undefined): ParcelZone | undefined {
   return zones?.zonen[0];

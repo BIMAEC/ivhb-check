@@ -128,12 +128,25 @@ export interface FacadeLine {
   ends: [[number, number], [number, number]];
 }
 
-/** Sample points on the upper edge of each facade: both ends and the middle. */
+/** Distance (m) between the points sampled along a facade. */
+export const FASSADEN_ABTASTUNG_M = 3;
+
+/**
+ * Sample points on the upper edge of each facade: both ends, the middle and a point at least every
+ * `FASSADEN_ABTASTUNG_M` in between, so the largest height over the terrain below is found along the whole
+ * Fassadenlinie and not only at three places (on a slope it lies between them).
+ */
 export function facadeSamplePoints(facades: readonly FacadeLine[]): Point3[] {
   const out: Point3[] = [];
   for (const f of facades) {
     const [[x0, z0], [x1, z1]] = f.ends;
-    out.push({ x: x0, y: f.topY, z: z0 }, { x: (x0 + x1) / 2, y: f.topY, z: (z0 + z1) / 2 }, { x: x1, y: f.topY, z: z1 });
+    const laenge = Math.hypot(x1 - x0, z1 - z0);
+    // An even number of steps, so that the middle is always one of the points.
+    const schritte = Math.max(2, 2 * Math.ceil(laenge / FASSADEN_ABTASTUNG_M / 2));
+    for (let i = 0; i <= schritte; i++) {
+      const t = i / schritte;
+      out.push({ x: x0 + (x1 - x0) * t, y: f.topY, z: z0 + (z1 - z0) * t });
+    }
   }
   return out;
 }

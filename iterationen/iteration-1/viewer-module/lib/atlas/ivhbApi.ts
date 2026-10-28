@@ -253,6 +253,14 @@ export function describeSollGraph(jsonLd: string): string {
   if (ug !== undefined) parts.push(`Untergeschosse ≤ ${ug}`);
   if (az !== undefined) parts.push(`AZ ≤ ${az}`);
   if (bmz !== undefined) parts.push(`BMZ ≤ ${bmz}`);
+  const uz = num('UeberbauungszifferShape', 'sh:maxInclusive');
+  if (uz !== undefined) parts.push(`ÜZ ≤ ${uz}`);
+  const ga = num('GebaeudeabstandShape', 'sh:minInclusive');
+  const gz = num('GruenflaechenzifferShape', 'sh:minInclusive');
+  if (ga !== undefined) parts.push(`Gebäudeabstand ≥ ${ga} m`);
+  if (gz !== undefined) parts.push(`Grünflächenziffer ≥ ${gz}`);
+  const kb = num('KleinbauteGrenzabstandShape', 'sh:minInclusive');
+  if (kb !== undefined) parts.push(`Kleinbauten ≥ ${kb} m`);
   if (gr !== undefined || kl !== undefined) parts.push(`Grenzabstand ≥ ${gr ?? '–'} / ${kl ?? '–'} m`);
   const aux = graph.find((n) => String(n['@id'] ?? '').replace(/^ivhb:/, '') === 'Eingabedaten');
   const area = aux?.['ivhb:grundstuecksflaeche'];

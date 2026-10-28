@@ -129,9 +129,12 @@ import {
 } from '@/lib/rdf/baurechtCompliance';
 import { extractShapeThreshold } from '@/lib/rdf/shaclSerialize';
 import { checkSollPlausibilitaet, type SollFinding } from '@/lib/rdf/sollPlausibilitaet';
-import { fetchZonesForRing, type ParcelZones } from '@/lib/geo/nutzungsplanung';
-import { dachNeigung, erkenneDachform, geschossGrundriss } from '@/lib/geo/dachform';
+import { bauzonenAnteil, fetchZonesForRing, type ParcelZones } from '@/lib/geo/nutzungsplanung';
+import { kleinbauteHinweis, kleinbauteKandidat, type KleinbauteKandidat, type KleinbauteMerkmale } from '@/lib/geo/kleinbauten';
+import { massgebendeGiebelwand } from '@/lib/geo/giebelfassade';
+import { dachNeigung, erkenneDachform, geschossGrundriss, polygonFlaeche } from '@/lib/geo/dachform';
 import { berechneFassadenflucht, grundrissDreiecke, grundrissPolygone } from '@/lib/geo/fassadenflucht';
+import { istTechnischerDachaufbau } from '@/lib/geo/dachaufbauten';
 import {
   BAULINIEN_SOURCE_LABEL,
   fasseBaulinienZusammen,
@@ -140,6 +143,15 @@ import {
   type Baulinie,
   type BaulinienZusammenfassung,
 } from '@/lib/geo/baulinien';
+import {
+  BODENBEDECKUNG_SOURCE_LABEL,
+  fetchBodenbedeckung,
+  gruenanteilDerParzelle,
+  nachbargebaeude,
+  type BodenFlaeche,
+  type Nachbargebaeude,
+} from '@/lib/geo/av-bodenbedeckung';
+import { fetchUeberlagerungen, ueberlagerungenHinweis } from '@/lib/geo/ueberlagerungen';
 import { pruefeMitRegeln } from '@/lib/rdf/sollPlausibilitaet';
 import { zaehltZurVollgeschosszahl } from '@/lib/rdf/geschoss';
 import { parseOhneGrenzwert } from '@/lib/rdf/ohneGrenzwert';
@@ -985,7 +997,13 @@ export function useBaurechtCheck() {
         const gisZonen: ParcelZones | null = targetRing ? await fetchZonesForRing(targetRing) : null;
         const planZone = gisZonen?.zonen[0];
         // The plot area of the bot; the cadastre stands in where the bot names none.
-        const grundstuecksflaeche = input.grundstuecksflaeche ?? gisZonen?.parzellenFlaecheM2;
+        // Anrechenbare Grundstücksfläche (IVHB 10.1): only the part of the parcel in a Bauzone counts for the plot ratios.
+        const grundstuecksflaecheGesamt = input.grundstuecksflaeche ?? gisZonen?.parzellenFlaecheM2;
+        const bauzonenFaktor = bauzonenAnteil(gisZonen);
+        const grundstuecksflaeche =
+          grundstuecksflaecheGesamt !== undefined && bauzonenFaktor < 0.995 ? grundstuecksflaecheGesamt * bauzonenFaktor : grundstuecksflaecheGesamt;
+        // Plans overlaying the zone (Gestaltungsplan, Quartierplan, Baubegrenzungslinien …): a hint only, never blocks.
+        const ueberlagerungen = gisZonen && targetRing ? await fetchUeberlagerungen(targetRing) : [];
 
         // The limits of the parcel are the same for every building on it.
         // The Soll-Graph's own limit (Atlas API / pasted shapes) is what the
@@ -1053,8 +1071,12 @@ export function useBaurechtCheck() {
           const bboxHeight = mehrereGebaeude ? meshHeightRange(footprintMeshes) : wholeModelBboxHeight;
           // Heights against the terrain below each part, Länge/Breite, Hüllvolumen: `lib/geo/gebaeudeMessung.ts`.
           const terrainFns = resolveTerrainFns(state, input.massgebendesTerrainHoehe);
+          // Technically required roof structures (chimneys, solar, ventilation) do not count for the heights (IVHB 5.1).
+          const hoehenMeshes = footprintMeshes.filter((m) => !istTechnischerDachaufbau(m.ifcType, firstStore?.entities.getName(m.expressId)));
+          const dachaufbautenAusgenommen = new Set(footprintMeshes.filter((m) => !hoehenMeshes.includes(m)).map((m) => m.expressId)).size;
           const geo = await messeGeometrie({
             footprintMeshes,
+            hoehenMeshes,
             groundRenderY,
             fns: terrainFns,
             manualTerrainHeight: input.massgebendesTerrainHoehe,
@@ -1285,6 +1307,18 @@ export function useBaurechtCheck() {
             return { hull, linien, zusammenfassung: fasseBaulinienZusammen(pruefeBaulinien(hull, linien)) };
           })();
 
+          // ── Umgebung aus der amtlichen Vermessung (Bodenbedeckung): the nearest neighbouring building (Gebäudeabstand,
+          //    IVHB 5.3) and the green areas of the parcel (Grünflächenziffer, IVHB 8.5). A today's survey, not the
+          //    state after the project; where the service has no answer both stay unmeasured. ──
+          const umgebung = await (async (): Promise<{ hull: Pt[]; nachbarn: Nachbargebaeude[]; flaechen: BodenFlaeche[] } | undefined> => {
+            if (!gisZonen || !targetRing) return undefined;
+            const hull = baulinien?.hull ?? grenzabstandResolution?.plan.gebaeude ?? (await hullInLv95(state, umrissPunkte, groundRenderY, umrissKonvex));
+            if (!hull || hull.length < 3) return undefined;
+            const flaechen = await fetchBodenbedeckung([...targetRing, ...hull]);
+            if (!flaechen) return undefined;
+            return { hull, nachbarn: nachbargebaeude(flaechen, hull), flaechen };
+          })();
+
           return {
             id,
             name,
@@ -1312,8 +1346,14 @@ export function useBaurechtCheck() {
             bauvolumen,
             grenzabstandResolution,
             baulinien,
+            umgebung,
+            giebelHoehen: geo.terrainAware.ok ? geo.terrainAware.value.giebelHoehen : [],
             fassadenflucht,
             bauart,
+            dachaufbautenAusgenommen,
+            // anrechenbare Gebäudefläche (IVHB 8.4): the area inside the projizierte Fassadenlinie, m²; without walls the hull.
+            gebaeudeFlaeche: polygonFlaeche(fassadenflucht ? fassadenflucht.ring : convexHull(footprintPoints)),
+            gebaeudeFlaecheAusFassadenflucht: fassadenflucht !== null,
           };
         };
 
@@ -1352,6 +1392,8 @@ export function useBaurechtCheck() {
         const unresolvedHeights = messungen.reduce((sum, m) => sum + m.unresolvedHeights, 0);
         const volumina = messungen.map((m) => m.bauvolumen?.volume).filter((v): v is number => v !== undefined);
         const bauvolumenSumme = volumina.length > 0 ? volumina.reduce((sum, v) => sum + v, 0) : undefined;
+        // Anrechenbare Gebäudefläche (IVHB 8.4): the areas inside the projizierte Fassadenlinie of all buildings on the parcel.
+        const gebaeudeFlaecheSumme = messungen.reduce((s, m) => s + m.gebaeudeFlaeche, 0);
         const gebaeudehoeheIst = max(messungen.map((m) => m.gebaeudehoeheIst));
         const gebaeudehoeheApproximate = messungen.some((m) => m.gebaeudehoeheApproximate);
         const terrainFehler = messungen.map((m) => m.terrainFehler).find((t) => t !== undefined);
@@ -1370,9 +1412,26 @@ export function useBaurechtCheck() {
               ...(m.grenzabstandResolution?.computation.andereSeiten ?? []),
             ].map((s) => s.distance),
           );
+        // Kleinbauten / Anbauten (§ 2a ABV): the measures are read from the model, whether the building holds only
+        // Nebennutzflächen is not. Where the bot names a Grenzabstand for Kleinbauten, a candidate is measured against that
+        // one instead of the Hauptgebäude's (and says so); without it the building is examined as a Hauptgebäude.
+        const kleinbauteSoll = customShapes ? extractShapeThreshold(customShapes, 'KleinbauteGrenzabstandShape') : undefined;
+        const kleinbautenKandidaten = new Map<string, { merkmale: KleinbauteMerkmale; kandidat: KleinbauteKandidat }>();
+        for (const m of messungen) {
+          if (m.gebaeudehoeheApproximate) continue;
+          const merkmale: KleinbauteMerkmale = {
+            grundflaecheM2: m.gebaeudeFlaeche,
+            gesamtHoeheM: m.gebaeudehoeheIst,
+            beruehrtAnderes: (m.umgebung?.nachbarn[0]?.abstand ?? Infinity) < 0.3,
+          };
+          const kandidat = kleinbauteKandidat(merkmale);
+          if (kandidat) kleinbautenKandidaten.set(m.id, { merkmale, kandidat });
+        }
+        const alsKleinbaute = (id: string): boolean => kleinbauteSoll !== undefined && kleinbautenKandidaten.has(id);
+
         // The building closest to a boundary stands for the Grenzabstand in the summary.
         const grenzabstandGebaeude = messungen
-          .filter((m) => m.grenzabstandResolution)
+          .filter((m) => m.grenzabstandResolution && !alsKleinbaute(m.id))
           .sort((p, q) => kleinsterAbstand(p) - kleinsterAbstand(q))[0];
         const grenzabstandResolution = grenzabstandGebaeude?.grenzabstandResolution ?? null;
 
@@ -1398,6 +1457,24 @@ export function useBaurechtCheck() {
           grundstuecksflaeche && azSollStated !== undefined ? totalFlaeche / grundstuecksflaeche : undefined;
         const baumassenzifferIst =
           grundstuecksflaeche && bauvolumenSumme !== undefined && bmzSollStated !== undefined ? bauvolumenSumme / grundstuecksflaeche : undefined;
+        // The Überbauungsziffer is measured whenever the parcel area is known: an independent limit, checked where the bot names one.
+        const ueberbauungszifferIst = grundstuecksflaeche && gebaeudeFlaecheSumme > 0 ? gebaeudeFlaecheSumme / grundstuecksflaeche : undefined;
+        // Grünflächenziffer: the green share of the parcel from the survey, without what the buildings cover. The cadastre
+        // area stands in the denominator (the survey's own parcel area), so it is independent of the bot's figure.
+        const gruenanteil = (() => {
+          const quelle = messungen.find((m) => m.umgebung);
+          if (!quelle?.umgebung || !targetRing) return undefined;
+          return gruenanteilDerParzelle(
+            targetRing,
+            quelle.umgebung.flaechen,
+            messungen.flatMap((m) => (m.umgebung ? [m.umgebung.hull] : [])),
+          );
+        })();
+        const gruenflaechenzifferIst = gruenanteil?.anteil;
+        // Gebäudeabstand: the nearest neighbour over all buildings (each building is checked on its own in the graph).
+        const naechsterNachbar = messungen
+          .flatMap((m) => (m.umgebung?.nachbarn[0] ? [{ m, n: m.umgebung.nachbarn[0], weitere: m.umgebung.nachbarn.length - 1 }] : []))
+          .sort((p, q) => p.n.abstand - q.n.abstand)[0];
 
         // ── Kataster 3D overlay: parcel boundaries drawn into the viewport
         //    (issue: "terrain and Katasterplan visualization"). Same gate as
@@ -1453,9 +1530,10 @@ export function useBaurechtCheck() {
             gesamtHoehe: m.gebaeudehoeheIst !== undefined ? { ist: m.gebaeudehoeheIst, soll: input.maximaleGebaeudehoehe } : undefined,
             fassadenHoehe: m.fassadenhoeheIst !== undefined ? { ist: m.fassadenhoeheIst, soll: traufSollInput } : undefined,
             gebaeudeLaengeBreite: m.gebaeudeLaengeBreite,
+            gebaeudeAbstand: m.umgebung?.nachbarn[0]?.abstand,
             terrain: m.terrainInfo,
             raeume: m.raeume.map((r) => ({ guid: r.guid, name: r.name, heightMeters: r.heightMeters, geschossGuid: r.storeyGuid })),
-            grenzabstand: m.grenzabstandResolution
+            grenzabstand: m.grenzabstandResolution && !alsKleinbaute(m.id)
               ? {
                   hauptwohnseite: m.grenzabstandResolution.computation.hauptwohnseite,
                   andereSeiten: m.grenzabstandResolution.computation.andereSeiten,
@@ -1472,6 +1550,8 @@ export function useBaurechtCheck() {
             ausnuetzungIst !== undefined ? { ist: ausnuetzungIst, soll: input.zulaessigeAusnuetzungsziffer } : undefined,
           baumassenziffer:
             baumassenzifferIst !== undefined ? { ist: baumassenzifferIst, soll: input.zulaessigeBaumassenziffer } : undefined,
+          ueberbauungsziffer: ueberbauungszifferIst !== undefined ? { ist: ueberbauungszifferIst } : undefined,
+          gruenflaechenziffer: gruenflaechenzifferIst !== undefined ? { ist: gruenflaechenzifferIst } : undefined,
           raeume: [],
           gis: gisZonen
             ? {
@@ -1514,6 +1594,12 @@ export function useBaurechtCheck() {
             extractShapeThreshold(effectiveShapes, 'BaumassenzifferShape') ??
             input.zulaessigeBaumassenziffer ??
             geltenderGrenzwert(compliance.facts, 'baumassenziffer'),
+          ueberbauungsziffer:
+            extractShapeThreshold(effectiveShapes, 'UeberbauungszifferShape') ?? geltenderGrenzwert(compliance.facts, 'ueberbauungsziffer'),
+          gruenflaechenziffer:
+            extractShapeThreshold(effectiveShapes, 'GruenflaechenzifferShape') ?? geltenderGrenzwert(compliance.facts, 'gruenflaechenziffer'),
+          gebaeudeabstand:
+            extractShapeThreshold(effectiveShapes, 'GebaeudeabstandShape') ?? geltenderGrenzwert(compliance.facts, 'gebaeudeAbstand'),
           gebaeudehoehe:
             extractShapeThreshold(effectiveShapes, 'GesamtHoeheShape') ??
             input.maximaleGebaeudehoehe ??
@@ -1553,8 +1639,98 @@ export function useBaurechtCheck() {
                 ist: baumassenzifferIst,
                 soll: displaySoll.baumassenziffer,
                 conforming: compliance.baumassenzifferConforming,
+                offeneTeile: (() => {
+                  const offen = messungen.flatMap((m) => (m.bauvolumen?.offeneTeile ? [m.bauvolumen.offeneTeile] : []));
+                  return offen.length > 0 ? { volumen: offen.reduce((s, o) => s + o.volume, 0), flaeche: offen.reduce((s, o) => s + o.flaeche, 0) } : undefined;
+                })(),
+                offeneTeileVerworfen: messungen.some((m) => m.bauvolumen?.offeneTeileVerworfen === true) || undefined,
               }
             : undefined;
+
+        const ueberbauungsziffer: BaurechtCheckResult['ueberbauungsziffer'] =
+          grundstuecksflaeche && ueberbauungszifferIst !== undefined
+            ? {
+                gebaeudeflaeche: gebaeudeFlaecheSumme,
+                grundstuecksflaeche,
+                ist: ueberbauungszifferIst,
+                soll: displaySoll.ueberbauungsziffer,
+                conforming: compliance.ueberbauungszifferConforming,
+                ausFassadenflucht: messungen.every((m) => m.gebaeudeFlaecheAusFassadenflucht),
+              }
+            : undefined;
+
+        // Notes on the surroundings that enter no verdict.
+        const umgebungsHinweise: string[] = [];
+        const ueberlagerungHinweis = ueberlagerungenHinweis(ueberlagerungen);
+        if (ueberlagerungHinweis) umgebungsHinweise.push(ueberlagerungHinweis);
+        if (messungen.some((m) => (m.baulinien?.linien.length ?? 0) > 0) && messungen.some((m) => m.grenzabstandResolution)) {
+          umgebungsHinweise.push(
+            'Baulinien (§ 265 PBG) treten dort, wo sie verlaufen, an die Stelle des Grenzabstands: der Grenzabstand gilt nur gegenüber Grenzen ohne Baulinie.',
+          );
+        }
+        if (grundstuecksflaecheGesamt !== undefined && grundstuecksflaeche !== undefined && bauzonenFaktor < 0.995) {
+          umgebungsHinweise.push(
+            `${((1 - bauzonenFaktor) * 100).toFixed(0)} % der Parzelle liegen ausserhalb der Bauzone (Freihalte-, Landwirtschafts- oder ähnliche Zone): für die Ziffern zählt nur die anrechenbare Grundstücksfläche von ${grundstuecksflaeche.toFixed(0)} m² (statt ${grundstuecksflaecheGesamt.toFixed(0)} m²).`,
+          );
+        }
+        // Kleinbauten / Anbauten (§ 2a ABV): the measures can be read from the model, the use of the rooms cannot.
+        for (const m of messungen) {
+          const k = kleinbautenKandidaten.get(m.id);
+          if (k) umgebungsHinweise.push(kleinbauteHinweis(m.name, k.merkmale, k.kandidat, kleinbauteSoll));
+        }
+        // Wintergärten (§ 10 lit. c ABV) can be left out of the Ausnützung up to a share; the model's spaces are counted in full.
+        const wintergaerten = raeume.filter((r) => /winter\s*-?\s*garten/i.test(r.name));
+        if (wintergaerten.length > 0) {
+          umgebungsHinweise.push(
+            `Im Modell ${wintergaerten.length === 1 ? 'steht der Raum' : 'stehen die Räume'} ${wintergaerten.map((r) => `«${r.name}»`).join(', ')}: Wintergärten können nach § 10 lit. c ABV bei der Ausnützungsziffer teilweise (bis 20 % der anrechenbaren Geschossfläche) unberücksichtigt bleiben; die App rechnet sie voll an.`,
+          );
+        }
+        if (naechsterNachbar || gruenanteil) {
+          umgebungsHinweise.push(
+            `Gebäudeabstand und Grünfläche stammen aus der ${BODENBEDECKUNG_SOURCE_LABEL}: sie zeigt den heutigen Bestand, nicht den Zustand nach dem Projekt.`,
+          );
+        }
+
+        const gebaeudeabstand: BaurechtCheckResult['gebaeudeabstand'] = naechsterNachbar
+          ? {
+              ist: naechsterNachbar.n.abstand,
+              soll: displaySoll.gebaeudeabstand,
+              conforming: compliance.grenzen.gebaeudeAbstand,
+              nachbar: naechsterNachbar.n.bezeichnung,
+              weitere: naechsterNachbar.weitere,
+            }
+          : undefined;
+
+        const gruenflaechenziffer: BaurechtCheckResult['gruenflaechenziffer'] = gruenanteil
+          ? {
+              gruenflaeche: gruenanteil.flaecheM2,
+              grundstuecksflaeche: gruenanteil.parzellenFlaecheM2,
+              ist: gruenanteil.anteil,
+              soll: displaySoll.gruenflaechenziffer,
+              conforming: compliance.gruenflaechenzifferConforming,
+            }
+          : undefined;
+
+        // Giebelseitige Fassadenhöhe (§ 280 Abs. 1 PBG), subsidiary rule: Fassadenhöhe of the BZO plus the 45° raise of the wall.
+        const giebelUrteil = massgebendeGiebelwand(
+          messungen.flatMap((m) => m.giebelHoehen),
+          displaySoll.fassadenhoehe,
+        );
+        const giebelfassade: BaurechtCheckResult['giebelfassade'] = giebelUrteil
+          ? { ...giebelUrteil, fassadenSoll: displaySoll.fassadenhoehe as number }
+          : undefined;
+
+        // Kleinbauten against the Grenzabstand the BZO names for them: the smallest distance of the building to a boundary.
+        const kleinbauten: BaurechtCheckResult['kleinbauten'] = (() => {
+          if (kleinbauteSoll === undefined) return undefined;
+          const liste = messungen.flatMap((m) => {
+            const k = kleinbautenKandidaten.get(m.id);
+            if (!k || !m.grenzabstandResolution) return [];
+            const ist = kleinsterAbstand(m);
+            return [{ name: m.name, art: k.kandidat.art, flaeche: k.merkmale.grundflaecheM2, ist, soll: kleinbauteSoll, conforming: ist >= kleinbauteSoll - 0.001 }];
+          });
+          return liste.length > 0 ? liste : undefined;
+        })();
 
         const gebaeudehoehe: BaurechtCheckResult['gebaeudehoehe'] =
           gebaeudehoeheIst !== undefined
@@ -1824,7 +2000,7 @@ export function useBaurechtCheck() {
         const keineFlaeche = 'Die Grundstücksfläche fehlt (weder der Baurechtsbot noch der Kataster nennt sie).';
         const umfangGruende: Partial<Record<PruefKey, string>> = input.grundstuecksflaeche
           ? {}
-          : { ausnuetzungsziffer: keineFlaeche, baumassenziffer: keineFlaeche };
+          : { ausnuetzungsziffer: keineFlaeche, baumassenziffer: keineFlaeche, ueberbauungsziffer: keineFlaeche };
 
         const result: BaurechtCheckResult = {
           adresse: input.adresse,
@@ -1850,6 +2026,7 @@ export function useBaurechtCheck() {
           ausgeschlosseneGebaeude: ausgeschlosseneGebaeude.length > 0 ? ausgeschlosseneGebaeude : undefined,
           geschossgrenzen: geschossgrenzen.length > 0 ? geschossgrenzen : undefined,
           hoehenschema,
+          dachaufbautenAusgenommen: messungen.reduce((s, m) => s + m.dachaufbautenAusgenommen, 0) || undefined,
           geschossHinweise: geschossHinweise.length > 0 ? geschossHinweise : undefined,
           gebaeudeOhneGeschosse: gebaeudeOhneGeschosse.length > 0 ? gebaeudeOhneGeschosse : undefined,
           gebaeude: gebaeudeErgebnisse,
@@ -1874,6 +2051,12 @@ export function useBaurechtCheck() {
           },
           ausnuetzung,
           baumassenziffer,
+          ueberbauungsziffer,
+          gebaeudeabstand,
+          gruenflaechenziffer,
+          giebelfassade,
+          kleinbauten,
+          umgebungsHinweise: umgebungsHinweise.length > 0 ? umgebungsHinweise : undefined,
           gebaeudehoehe,
           fassadenhoehe,
           gebaeudeLaengeBreite: gebaeudeLaengeBreite
@@ -1934,6 +2117,9 @@ export function useBaurechtCheck() {
         const bmzNote = baumassenziffer
           ? ` · BMZ ${baumassenziffer.ist.toFixed(2)}${baumassenziffer.soll !== undefined ? (baumassenziffer.conforming === false ? ' ✗' : ' ✓') : ''}`
           : '';
+        const uzNote = ueberbauungsziffer
+          ? ` · ÜZ ${ueberbauungsziffer.ist.toFixed(2)}${ueberbauungsziffer.soll !== undefined ? (ueberbauungsziffer.conforming === false ? ' ✗' : ' ✓') : ''}`
+          : '';
         const hoeheNote = gebaeudehoehe
           ? ` · Höhe ${gebaeudehoehe.ist.toFixed(2)} m${gebaeudehoehe.soll !== undefined ? (gebaeudehoehe.conforming ? ' ✓' : ' ✗') : ''}`
           : '';
@@ -1953,21 +2139,26 @@ export function useBaurechtCheck() {
         const allConforming = geschosszahlConforming
           && (ausnuetzung?.conforming ?? true)
           && (baumassenziffer?.conforming ?? true)
+          && (ueberbauungsziffer?.conforming ?? true)
+          && (gebaeudeabstand?.conforming ?? true)
+          && (gruenflaechenziffer?.conforming ?? true)
           && (gebaeudehoehe?.conforming ?? true)
           && (fassadenhoehe?.conforming ?? true)
+          && (giebelfassade?.conforming ?? true)
+          && (kleinbauten?.every((k) => k.conforming) ?? true)
           && raumhoehenConforming
           && (grenzabstand?.conforming ?? true)
           && geschossgrenzen.every((g) => g.conforming !== false);
 
         if (allConforming) {
           toast.success(
-            `${actualCount} von ${zulaessigeVollgeschosse} Geschossen${excludedNote}${ausnuetzungNote}${bmzNote}${hoeheNote}${fassadeNote}${raumhoehenNote}${grenzabstandNote}. Alles konform.`,
+            `${actualCount} von ${zulaessigeVollgeschosse} Geschossen${excludedNote}${ausnuetzungNote}${bmzNote}${uzNote}${hoeheNote}${fassadeNote}${raumhoehenNote}${grenzabstandNote}. Alles konform.`,
           );
           return;
         }
 
         if (!renderer) {
-          toast.error(`Prüfung abgeschlossen${ausnuetzungNote}${bmzNote}${hoeheNote}${fassadeNote}${raumhoehenNote}${grenzabstandNote}. Renderer nicht verfügbar — BCF-Report übersprungen.`);
+          toast.error(`Prüfung abgeschlossen${ausnuetzungNote}${bmzNote}${uzNote}${hoeheNote}${fassadeNote}${raumhoehenNote}${grenzabstandNote}. Renderer nicht verfügbar — BCF-Report übersprungen.`);
           return;
         }
 
@@ -2013,6 +2204,7 @@ export function useBaurechtCheck() {
         if (!geschosszahlConforming) violations.push('Geschosszahl überschritten');
         if (ausnuetzung?.conforming === false) violations.push('Ausnützungsziffer überschritten');
         if (baumassenziffer?.conforming === false) violations.push('Baumassenziffer überschritten');
+        if (ueberbauungsziffer?.conforming === false) violations.push('Überbauungsziffer überschritten');
         if (gebaeudehoehe?.conforming === false) violations.push('Gebäudehöhe überschritten');
         if (fassadenhoehe?.conforming === false) violations.push('Fassadenhöhe überschritten');
         if (!raumhoehenConforming) violations.push(`${nonConformingRaeume.length} Raumhöhe(n) unter ${LICHTE_HOEHE_THRESHOLD_M.toFixed(2)} m`);

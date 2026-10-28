@@ -23,6 +23,7 @@ function fillPlaceholders(example: string): string {
     .replace(/<Zahl anrechenbare Untergeschosse>/g, '0.5')
     .replace(/<Zahl Ausnützungsziffer>/g, '0.4')
     .replace(/<Zahl Baumassenziffer in m³\/m²>/g, '2.3')
+    .replace(/<Zahl Überbauungsziffer>/g, '0.3')
     .replace(/<Zahl grosser Grenzabstand in m>/g, '8')
     .replace(/<Zahl kleiner Grenzabstand in m>/g, '5')
     .replace(/<Zahl Grundstücksfläche in m²>/g, '466')

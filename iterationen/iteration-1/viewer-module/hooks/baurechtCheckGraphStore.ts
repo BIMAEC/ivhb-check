@@ -21,6 +21,7 @@ import { parseOhneGrenzwert } from '@/lib/rdf/ohneGrenzwert';
 import { istKnapp, PRUEFGROESSEN, type PruefKey } from '@/lib/rdf/ivhbRegistry';
 import type { SollFinding } from '@/lib/rdf/sollPlausibilitaet';
 import type { ParcelZones } from '@/lib/geo/nutzungsplanung';
+import { giebelUrteil } from '@/lib/geo/giebelfassade';
 import type { Begruendung } from '@/lib/rdf/baurechtCompliance';
 import type { GrenzabstandPlanDaten } from '@/components/viewer/GrenzabstandPlan';
 import type { HoehenschemaDaten } from '@/components/viewer/HoehenSchema';
@@ -121,7 +122,82 @@ export interface BaurechtCheckResult {
     ist: number;
     soll?: number;
     conforming?: boolean;
+    /** Open building parts (less than half enclosed by walls) left out of `volumen` (§ 258 Abs. 3 PBG). */
+    offeneTeile?: { volumen: number; flaeche: number };
+    /** The open parts were so large that the walls of the model are taken to be incomplete: the rule was not applied. */
+    offeneTeileVerworfen?: boolean;
   };
+  /**
+   * Überbauungsziffer (IVHB 8.4 / § 256 PBG): the area inside the projizierte Fassadenlinie of all buildings on the
+   * parcel divided by the plot area. Absent without a plot area. Measured whenever the area is known, checked where
+   * the bot names a limit.
+   */
+  ueberbauungsziffer?: {
+    /** Anrechenbare Gebäudefläche, m². */
+    gebaeudeflaeche: number;
+    grundstuecksflaeche: number;
+    ist: number;
+    soll?: number;
+    conforming?: boolean;
+    /** The areas are those of the Fassadenflucht (walls without Vorsprünge); otherwise of the convex hull of all parts. */
+    ausFassadenflucht: boolean;
+  };
+  /**
+   * Gebäudeabstand (IVHB 5.3): the shortest distance of the building to the nearest neighbouring building of the survey
+   * (Bodenbedeckung der amtlichen Vermessung). Absent without a georeference, outside the canton or with no building within
+   * the search radius. The survey shows today's buildings, not the state after the project.
+   */
+  gebaeudeabstand?: {
+    ist: number;
+    soll?: number;
+    conforming?: boolean;
+    /** Name of the nearest neighbouring building as the survey gives it. */
+    nachbar: string;
+    /** Further buildings within the search radius, nearest first (without the first). */
+    weitere: number;
+  };
+  /**
+   * Grünflächenziffer (IVHB 8.5 / § 257 PBG-ähnlich): the green share of the parcel from the survey's land cover, without
+   * the area the building covers. A today's land cover: a Näherung, as paths and terraces of the project are not in it.
+   */
+  gruenflaechenziffer?: {
+    /** Grünfläche, m². */
+    gruenflaeche: number;
+    grundstuecksflaeche: number;
+    ist: number;
+    soll?: number;
+    conforming?: boolean;
+  };
+  /**
+   * Giebelseitige Fassadenhöhe (§ 280 Abs. 1 PBG): the ridge over the terrain at the gable wall that is worst off, against the
+   * Fassadenhöhe of the BZO plus the raise of 45° (half the wall width, at most 7 m). The subsidiary rule: a limit the
+   * municipality sets itself for the gable side is not known. Absent without gable walls, terrain or Fassadenhöhe limit.
+   */
+  giebelfassade?: {
+    ist: number;
+    soll: number;
+    /** The Fassadenhöhe of the BZO the raise is added to. */
+    fassadenSoll: number;
+    zuschlag: number;
+    breiteM: number;
+    conforming: boolean;
+  };
+  /**
+   * Kleinbauten und Anbauten (§ 2a ABV) against the Grenzabstand the BZO names for them. Only buildings with the measures of
+   * one (≤ 50 m², low) and only where the bot names such a Grenzabstand; whether they hold only Nebennutzflächen is not
+   * known. The Hauptgebäude's Grenzabstand does not apply to these buildings then.
+   */
+  kleinbauten?: Array<{
+    name: string;
+    art: 'kleinbaute' | 'anbaute';
+    flaeche: number;
+    /** Smallest distance of the building to a boundary, m. */
+    ist: number;
+    soll: number;
+    conforming: boolean;
+  }>;
+  /** Notes on the surroundings that do not enter a verdict (overlaying plans, Baulinien at the Grenzabstand): German, ready to show. */
+  umgebungsHinweise?: string[];
   /** Absent when the loaded model has no geometry bounds yet. */
   gebaeudehoehe?: {
     ist: number;
@@ -152,6 +228,8 @@ export interface BaurechtCheckResult {
      *  excess is a facade-flush Attikageschoss (§ 280 Abs. 2 PBG). */
     attikaZuschlagMoeglich: boolean;
   };
+  /** Technically required roof structures (chimneys, solar, ventilation) left out of the heights (IVHB 5.1); absent when none. */
+  dachaufbautenAusgenommen?: number;
   /** Side view of the heights (Gesamt-, Fassaden-, Kniestockhöhe against their limits), see `HoehenSchema`. */
   hoehenschema?: HoehenschemaDaten;
   /** Minimum-area oriented bounding box of the above-ground footprint — a
@@ -323,6 +401,37 @@ export const useBaurechtCheckGraphStore = create<BaurechtCheckGraphState>((set, 
         baumassenziffer: result.baumassenziffer
           ? { ...result.baumassenziffer, conforming: compliance.baumassenzifferConforming, soll: baumassenzifferSoll ?? result.baumassenziffer.soll }
           : result.baumassenziffer,
+        ueberbauungsziffer: result.ueberbauungsziffer
+          ? {
+              ...result.ueberbauungsziffer,
+              conforming: compliance.ueberbauungszifferConforming,
+              soll: extractShapeThreshold(compliance.shapes, 'UeberbauungszifferShape') ?? result.ueberbauungsziffer.soll,
+            }
+          : result.ueberbauungsziffer,
+        gebaeudeabstand: result.gebaeudeabstand
+          ? {
+              ...result.gebaeudeabstand,
+              conforming: compliance.grenzen.gebaeudeAbstand,
+              soll: extractShapeThreshold(compliance.shapes, 'GebaeudeabstandShape') ?? result.gebaeudeabstand.soll,
+            }
+          : result.gebaeudeabstand,
+        kleinbauten: result.kleinbauten?.map((k) => {
+          const soll = extractShapeThreshold(compliance.shapes, 'KleinbauteGrenzabstandShape') ?? k.soll;
+          return { ...k, soll, conforming: k.ist >= soll - 0.001 };
+        }),
+        giebelfassade: result.giebelfassade
+          ? (() => {
+              const fassadenSoll = fassadenhoeheSoll ?? result.giebelfassade.fassadenSoll;
+              return { ...giebelUrteil({ ist: result.giebelfassade.ist, breiteM: result.giebelfassade.breiteM }, fassadenSoll), fassadenSoll };
+            })()
+          : result.giebelfassade,
+        gruenflaechenziffer: result.gruenflaechenziffer
+          ? {
+              ...result.gruenflaechenziffer,
+              conforming: compliance.gruenflaechenzifferConforming,
+              soll: extractShapeThreshold(compliance.shapes, 'GruenflaechenzifferShape') ?? result.gruenflaechenziffer.soll,
+            }
+          : result.gruenflaechenziffer,
         gebaeudehoehe: result.gebaeudehoehe
           ? {
               ...result.gebaeudehoehe,

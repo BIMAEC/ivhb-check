@@ -57,6 +57,9 @@ const FACT_PROPERTIES: ReadonlyArray<readonly [shapeName: string, property: stri
   [PRUEFGROESSEN.untergeschossZahl.shapeName, 'untergeschossZahlMax'],
   [PRUEFGROESSEN.ausnuetzungsziffer.shapeName, 'ausnuetzungszifferMax'],
   [PRUEFGROESSEN.baumassenziffer.shapeName, 'baumassenzifferMax'],
+  [PRUEFGROESSEN.ueberbauungsziffer.shapeName, 'ueberbauungszifferMax'],
+  [PRUEFGROESSEN.gruenflaechenziffer.shapeName, 'gruenflaechenzifferMin'],
+  [PRUEFGROESSEN.gebaeudeAbstand.shapeName, 'gebaeudeAbstandMin'],
   [PRUEFGROESSEN.grenzAbstandHauptwohnseite.shapeName, 'grenzAbstandGrossMin'],
   [PRUEFGROESSEN.grenzAbstandAndereSeite.shapeName, 'grenzAbstandKleinMin'],
 ];

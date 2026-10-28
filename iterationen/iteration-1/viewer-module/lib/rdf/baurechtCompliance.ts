@@ -219,6 +219,8 @@ export interface BaurechtGraphGebaeude {
   gesamtHoehe?: { ist: number; soll?: number };
   fassadenHoehe?: { ist: number; soll?: number };
   gebaeudeLaengeBreite?: { laenge: number; breite: number };
+  /** Smallest distance (m) between the projizierte Fassadenlinie of this building and that of a neighbouring building. */
+  gebaeudeAbstand?: number;
   raeume: BaurechtGraphRoom[];
   grenzabstand?: BaurechtGraphInput['grenzabstand'];
 }
@@ -252,6 +254,11 @@ export interface BaurechtGraphInput {
   /** Baumassenziffer (IVHB 8.3 / § 258 PBG): Bauvolumen über dem massgebenden
    *  Terrain / Grundstücksfläche, in m³/m². Absent without plot area. */
   baumassenziffer?: { ist: number; soll?: number };
+  /** Überbauungsziffer (IVHB 8.4 / § 256 PBG): Fläche innerhalb der projizierten Fassadenlinie / Grundstücksfläche.
+   *  Absent without plot area or footprint. */
+  ueberbauungsziffer?: { ist: number; soll?: number };
+  /** Grünflächenziffer (IVHB 8.5 / § 257 PBG): anrechenbare Grünfläche / Grundstücksfläche. A minimum. Absent without land cover. */
+  gruenflaechenziffer?: { ist: number; soll?: number };
   /** Absent when the loaded model has no geometry bounds yet. */
   gesamtHoehe?: { ist: number; soll?: number };
   /** Fassadenhöhe traufseitig bzw. Flachdach (§ 278 PBG / IVHB 5.2): upper
@@ -322,6 +329,10 @@ const ADAPTER: Record<PruefKey, Adapter> = {
   // Values of the parcel: the sum over all buildings, not a value of one building.
   ausnuetzungsziffer: { art: 'skalar', wert: (_g, i) => i.ausnuetzungsziffer },
   baumassenziffer: { art: 'skalar', wert: (_g, i) => i.baumassenziffer },
+  ueberbauungsziffer: { art: 'skalar', wert: (_g, i) => i.ueberbauungsziffer },
+  gruenflaechenziffer: { art: 'skalar', wert: (_g, i) => i.gruenflaechenziffer },
+  // Smallest distance of the building to a neighbouring building (projizierte Fassadenlinien), a value per building.
+  gebaeudeAbstand: { art: 'skalar', wert: (g) => (g.gebaeudeAbstand !== undefined ? { ist: g.gebaeudeAbstand } : undefined) },
   lichteHoehe: { art: 'raeume' },
   grenzAbstandHauptwohnseite: { art: 'seite', gruppe: 'haupt' },
   grenzAbstandAndereSeite: { art: 'seite', gruppe: 'andere' },
@@ -386,6 +397,10 @@ export interface BaurechtComplianceResult {
   gebaeudehoeheConforming?: boolean;
   /** Baumassenziffer; `undefined` when not measured or no shape. */
   baumassenzifferConforming?: boolean;
+  /** Überbauungsziffer; `undefined` when not measured or no shape. */
+  ueberbauungszifferConforming?: boolean;
+  /** Grünflächenziffer (a minimum); `undefined` when not measured or no shape. */
+  gruenflaechenzifferConforming?: boolean;
   /** Fassadenhöhe traufseitig; `undefined` when not measured or no shape. */
   fassadenhoeheConforming?: boolean;
   /** guid -> conforming, per the real SHACL validation report. */
@@ -1298,6 +1313,8 @@ export async function validateAgainstShapes(data: DatasetCore, shapes: DatasetCo
     geschosszahlConforming: verdict.get('vollgeschossZahl') ?? true,
     ausnuetzungConforming: verdict.get('ausnuetzungsziffer'),
     baumassenzifferConforming: verdict.get('baumassenziffer'),
+    ueberbauungszifferConforming: verdict.get('ueberbauungsziffer'),
+    gruenflaechenzifferConforming: verdict.get('gruenflaechenziffer'),
     gebaeudehoeheConforming: verdict.get('gesamtHoehe'),
     fassadenhoeheConforming: verdict.get('fassadenHoehe'),
     raumConformance,
@@ -1363,6 +1380,9 @@ const STANDARD_MESSGRUND: Record<PruefKey, string> = {
   gebaeudeBreite: 'Keine Gebäudebreite ermittelbar (keine Geometrie über dem Gelände).',
   ausnuetzungsziffer: 'Keine anrechenbaren Räume (IfcSpace) oder keine Grundstücksfläche.',
   baumassenziffer: 'Kein Hüllvolumen über dem Gelände berechenbar oder keine Grundstücksfläche.',
+  ueberbauungsziffer: 'Kein Gebäudeumriss über dem Gelände ermittelbar oder keine Grundstücksfläche.',
+  gruenflaechenziffer: 'Keine Bodenbedeckung der amtlichen Vermessung gefunden (nur Kanton Zürich) oder keine Grundstücksfläche.',
+  gebaeudeAbstand: 'Keine Nachbargebäude der amtlichen Vermessung gefunden (nur Kanton Zürich, braucht die Georeferenz des Modells).',
   lichteHoehe: 'Keine Räume (IfcSpace) mit auswertbarer Höhe im Modell.',
   grenzAbstandHauptwohnseite: 'Das Modell hat keine Georeferenz, oder die Nachbarparzellen konnten nicht geladen werden.',
   grenzAbstandAndereSeite: 'Das Modell hat keine Georeferenz, oder die Nachbarparzellen konnten nicht geladen werden.',

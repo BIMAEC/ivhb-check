@@ -40,15 +40,33 @@ export type Ground = number | GroundFn;
 const groundAt = (g: Ground, x: number, z: number): number => (typeof g === 'number' ? g : g(x, z));
 
 export interface EnvelopeVolumeResult {
-  /** m³ above the terrain. */
+  /** m³ above the terrain, without the open building parts where the rule is applied. */
   volume: number;
   /** m² of plan area covered by building parts above the terrain. */
   footprintArea: number;
   /** Raster cell size used, in metres. */
   cellSize: number;
+  /** Open building parts (less than half enclosed, § 258 Abs. 3 PBG) left out of `volume`. */
+  offeneTeile?: { volume: number; flaeche: number; anzahl: number };
+  /**
+   * The open parts came out so large (more than `MAX_OFFENER_ANTEIL` of the volume) that the walls of the model are taken
+   * to be incomplete: the rule was not applied and `volume` is the full envelope.
+   */
+  offeneTeileVerworfen?: boolean;
 }
 
+/** An «open building part» share above this of the whole volume points at missing walls, not at open parts. */
+export const MAX_OFFENER_ANTEIL = 0.4;
+/** From this share of its outline enclosed by walls a covered area counts as part of the building (§ 258 Abs. 3 PBG). */
+export const MIN_UMSCHLOSSEN = 0.5;
+
 export interface EnvelopeVolumeOptions {
+  /**
+   * IFC types that enclose a space (walls, curtain walls, doors, windows). When given, covered areas that are enclosed by
+   * them on less than half of their outline (canopies, open balconies, carports) are not counted (§ 258 Abs. 3 PBG).
+   * Without walls in the model the rule is not applied.
+   */
+  umschliessendeTypen?: ReadonlySet<string>;
   /** Upper bound of cells per axis (default 1024). */
   maxCellsPerAxis?: number;
   /** Smallest cell edge in metres (default 0.1). */
@@ -218,7 +236,131 @@ export function computeEnvelopeVolume(
       covered++;
     }
   }
-  return { volume, footprintArea: covered * cellArea, cellSize: raster.cell };
+  const result: EnvelopeVolumeResult = { volume, footprintArea: covered * cellArea, cellSize: raster.cell };
+
+  // § 258 Abs. 3 PBG: open building parts (less than half enclosed) are not counted.
+  if (options.umschliessendeTypen && volume > 0) {
+    const waende = markiereZellen(meshes, options.umschliessendeTypen, raster, ground);
+    const offen = waende ? findeOffeneTeile(raster, waende) : null;
+    if (offen && offen.anzahl > 0) {
+      if (offen.volume > volume * MAX_OFFENER_ANTEIL) result.offeneTeileVerworfen = true;
+      else {
+        result.volume = volume - offen.volume;
+        result.offeneTeile = offen;
+      }
+    }
+  }
+  return result;
+}
+
+/** The cells a mesh of one of the `types` touches above the terrain; `null` where there is none (the rule then does not apply). */
+function markiereZellen(
+  meshes: readonly VolumeMeshLike[],
+  types: ReadonlySet<string>,
+  raster: TopRaster,
+  ground: Ground,
+): Uint8Array | null {
+  const mask = new Uint8Array(raster.nx * raster.nz);
+  let any = false;
+  const cellX = (x: number) => Math.min(raster.nx - 1, Math.max(0, Math.floor((x - raster.minX) / raster.cell)));
+  const cellZ = (z: number) => Math.min(raster.nz - 1, Math.max(0, Math.floor((z - raster.minZ) / raster.cell)));
+  const setze = (x: number, z: number) => {
+    mask[cellZ(z) * raster.nx + cellX(x)] = 1;
+    any = true;
+  };
+  for (const mesh of meshes) {
+    if (!mesh.ifcType || !types.has(mesh.ifcType)) continue;
+    const ox = mesh.origin ? Number(mesh.origin[0]) || 0 : 0;
+    const oy = mesh.origin ? Number(mesh.origin[1]) || 0 : 0;
+    const oz = mesh.origin ? Number(mesh.origin[2]) || 0 : 0;
+    const p = mesh.positions;
+    const idxs = mesh.indices;
+    for (let t = 0; t + 2 < idxs.length; t += 3) {
+      const a = idxs[t] * 3, b = idxs[t + 1] * 3, c = idxs[t + 2] * 3;
+      const ax = p[a] + ox, ay = p[a + 1] + oy, az = p[a + 2] + oz;
+      const bx = p[b] + ox, by = p[b + 1] + oy, bz = p[b + 2] + oz;
+      const cx = p[c] + ox, cy = p[c + 1] + oy, cz = p[c + 2] + oz;
+      if (![ax, ay, az, bx, by, bz, cx, cy, cz].every(Number.isFinite)) continue;
+      if (Math.max(ay, by, cy) <= groundAt(ground, (ax + bx + cx) / 3, (az + bz + cz) / 3)) continue;
+      // Edges (a vertical wall face has no plan area, only its trace).
+      for (const [x0, z0, x1, z1] of [[ax, az, bx, bz], [bx, bz, cx, cz], [cx, cz, ax, az]]) {
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / (raster.cell * 0.5)));
+        for (let s = 0; s <= steps; s++) setze(x0 + ((x1 - x0) * s) / steps, z0 + ((z1 - z0) * s) / steps);
+      }
+      // Interior of a horizontal part (a floor, a wall top): cell centres inside the triangle.
+      const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(det) < 1e-9) continue;
+      const i0 = cellX(Math.min(ax, bx, cx)), i1 = cellX(Math.max(ax, bx, cx));
+      const j0 = cellZ(Math.min(az, bz, cz)), j1 = cellZ(Math.max(az, bz, cz));
+      for (let j = j0; j <= j1; j++) {
+        const pz = raster.minZ + (j + 0.5) * raster.cell;
+        for (let i = i0; i <= i1; i++) {
+          const px = raster.minX + (i + 0.5) * raster.cell;
+          const l1 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / det;
+          const l2 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / det;
+          if (l1 < -1e-6 || l2 < -1e-6 || 1 - l1 - l2 < -1e-6) continue;
+          mask[j * raster.nx + i] = 1;
+        }
+      }
+    }
+  }
+  return any ? mask : null;
+}
+
+/**
+ * The covered areas without walls of their own (connected cells under a roof or slab), each with the share of its outline
+ * that borders walls. Those below `MIN_UMSCHLOSSEN` are open building parts: their volume, area and number.
+ */
+function findeOffeneTeile(raster: TopRaster, waende: Uint8Array): { volume: number; flaeche: number; anzahl: number } | null {
+  const { nx, nz } = raster;
+  const cellArea = raster.cell * raster.cell;
+  const ueberGelaende = (k: number) => raster.top[k] - raster.ground[k] > 0;
+  const besucht = new Uint8Array(nx * nz);
+  let volume = 0;
+  let flaeche = 0;
+  let anzahl = 0;
+  const stack: number[] = [];
+  for (let start = 0; start < nx * nz; start++) {
+    if (besucht[start] || waende[start] || !ueberGelaende(start)) continue;
+    // Flood fill (4 neighbours) over covered cells that hold no wall.
+    const zellen: number[] = [];
+    let umschlossen = 0;
+    let kanten = 0;
+    besucht[start] = 1;
+    stack.push(start);
+    while (stack.length > 0) {
+      const k = stack.pop() as number;
+      zellen.push(k);
+      const i = k % nx;
+      const j = (k - i) / nx;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + di;
+        const nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) {
+          kanten++;
+          continue;
+        }
+        const nk = nj * nx + ni;
+        if (waende[nk]) {
+          kanten++;
+          umschlossen++;
+        } else if (ueberGelaende(nk)) {
+          if (!besucht[nk]) {
+            besucht[nk] = 1;
+            stack.push(nk);
+          }
+        } else {
+          kanten++; // open ground beside it
+        }
+      }
+    }
+    if (kanten > 0 && umschlossen / kanten < MIN_UMSCHLOSSEN) {
+      anzahl++;
+      flaeche += zellen.length * cellArea;
+      for (const k of zellen) volume += (raster.top[k] - raster.ground[k]) * cellArea;
+    }
+  }
+  return { volume, flaeche, anzahl };
 }
 
 /** One column of the building: the highest point above a plan position. */
