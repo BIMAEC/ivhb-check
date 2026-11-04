@@ -1,0 +1,79 @@
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix ivhb: <http://example.org/ivhb#> .
+
+# ============================================================================
+# IVHB-Ontologie, Erweiterung Kanton Zuerich
+#
+# Enthaelt, was das Zuercher Recht (PBG, ABV) zusaetzlich zu oder abweichend
+# vom IVHB-Anhang 1 regelt. Die Basis steht in ivhb.ttl und wird importiert.
+#
+# Die Begriffe behalten vorerst ihre bisherigen IRIs im Namespace
+# http://example.org/ivhb# (Atlas-API und Viewer verwenden sie so); eine
+# Umstellung auf einen eigenen Zuercher Namespace ist noch nicht erfolgt.
+#
+# Konkrete Zuercher Masse (z. B. Kniestockhoehe 1.5 m, Kleinbaute 50 m2) sind
+# bewusst noch nicht modelliert.
+# ============================================================================
+
+<http://example.org/ivhb-zh> a owl:Ontology ;
+  owl:imports <http://example.org/ivhb> ;
+  rdfs:label "IVHB-Ontologie, Erweiterung Kanton Zürich"@de ;
+  owl:versionInfo "0.1" .
+
+
+# ----------------------------------------------------------------------------
+# Kantonale Abweichungen (Art. 2 IVHB)
+#
+# Ein Kanton muss nicht alle 30 Begriffe unveraendert uebernehmen: Art. 2
+# Abs. 1 IVHB bindet die Uebernahme an die verfassungsmaessige Zustaendigkeit
+# des Kantons, Abs. 2 verbietet nur WIDERSPRECHENDE Ergaenzungen. Ein Kanton
+# kann daher einen eigenen Begriff anstelle eines harmonisierten
+# Regelungsgegenstands beibehalten, solange er ihm nicht widerspricht.
+# ivhb:KantonaleAbweichung dokumentiert genau diesen Fall; die zugehoerige
+# Annotation-Property ivhb:kantonaleAbweichungVon verweist auf den IVHB-
+# Begriff, den der kantonale Begriff ersetzt.
+# ----------------------------------------------------------------------------
+
+ivhb:KantonaleAbweichung a owl:Class ;
+  rdfs:label "Kantonale Abweichung"@de ;
+  rdfs:comment """Ein kantonaler Begriff, der anstelle eines harmonisierten IVHB-Regelungsgegenstands verwendet wird, ohne diesem zu widersprechen (Art. 2 Abs. 1-2 IVHB)."""@de .
+
+ivhb:kantonaleAbweichungVon a owl:AnnotationProperty ;
+  rdfs:label "kantonale Abweichung von"@de ;
+  rdfs:comment "Verknüpft einen kantonalen Begriff (ivhb:KantonaleAbweichung) mit dem IVHB-Regelungsgegenstand, den er im betreffenden Kanton ersetzt."@de .
+
+ivhb:Ausnuetzungsziffer a owl:DatatypeProperty, ivhb:KantonaleAbweichung ;
+  rdfs:label "Ausnützungsziffer"@de ;
+  rdfs:domain ivhb:Grundstueck ;
+  rdfs:range xsd:decimal ;
+  skos:altLabel "AZ"@de ;
+  ivhb:kantonaleAbweichungVon ivhb:geschossflaechenziffer ;
+  skos:closeMatch ivhb:geschossflaechenziffer ;
+  rdfs:comment """Kanton Zürich: Von den 30 IVHB-Begriffen übernimmt der Kanton Zürich 29; nicht übernommen wird die Geschossflächenziffer, welche die Ausnützungsziffer ersetzen würde. Das Festhalten an der Ausnützungsziffer ist IVHB-konform (Art. 2 IVHB). ivhb:Ausnuetzungsziffer ist daher bewusst NICHT als owl:equivalentProperty zu ivhb:geschossflaechenziffer modelliert (skos:closeMatch statt Gleichsetzung), da die kantonale Berechnungsmethodik von der GFZ-Definition abweichen kann."""@de ;
+  dct:source "Kanton Zürich; IVHB-Konformität gemäss Angabe des Auftraggebers, genaue PBG-Fundstelle noch zu ergänzen"@de .
+
+
+# ----------------------------------------------------------------------------
+# Wortlaut der Zuercher BZO (Synonyme zu IVHB-Begriffen)
+#
+# Die Gemeinden verwenden fuer dieselben Begriffe oft eigene Bezeichnungen.
+# Sie stehen hier als skos:altLabel an den Basisbegriffen, damit die Suche nach
+# Begriffen (z. B. in Prompts oder Abfragen) beide Schreibweisen kennt.
+# ----------------------------------------------------------------------------
+
+ivhb:grenzAbstand
+  skos:altLabel "Grundabstand"@de, "grosser Grundabstand"@de, "kleiner Grundabstand"@de .
+
+ivhb:gesamtHoehe
+  skos:altLabel "Gesamthöhe bis First"@de, "Gesamthöhe (GH)"@de, "grösste Höhe"@de .
+
+ivhb:fassadenHoehe
+  skos:altLabel "Traufseitige Fassadenhöhe"@de, "Fassadenhöhe traufseitig"@de, "Fassadenhöhe (generelles Mass)"@de .
+
+ivhb:vollgeschossZahl
+  skos:altLabel "Vollgeschosszahl"@de, "Geschosszahl"@de, "Vollgeschosse max."@de .
