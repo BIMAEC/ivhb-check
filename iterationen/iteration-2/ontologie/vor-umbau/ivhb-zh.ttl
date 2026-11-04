@@ -16,8 +16,12 @@
 # http://example.org/ivhb# (Atlas-API und Viewer verwenden sie so); eine
 # Umstellung auf einen eigenen Zuercher Namespace ist noch nicht erfolgt.
 #
-# Konkrete Zuercher Masse (z. B. Kniestockhoehe 1.5 m, Kleinbaute 50 m2) sind
-# bewusst noch nicht modelliert.
+# Zuercher Masse (Referenz): am Ende dieser Datei stehen die Zahlenwerte, die der
+# Leitfaden Harmonisierung der Baubegriffe (Baudirektion ZH, 1. Maerz 2017) nennt,
+# als ivhb:ZuercherMass. Sie sind Dokumentation und Referenz fuer Auswertungen.
+# Sie sind KEINE Grenzwerte der Pruefung: kein Generator und kein Code liest sie,
+# jeder gepruefte Grenzwert stammt von Atlas (ivhb-app.ttl, Abschnitt 12).
+# Stand des Leitfadens: 2017; spaetere Gesetzesaenderungen sind nicht geprueft.
 # ============================================================================
 
 <http://example.org/ivhb-zh> a owl:Ontology ;
@@ -54,8 +58,8 @@ ivhb:Ausnuetzungsziffer a owl:DatatypeProperty, ivhb:KantonaleAbweichung ;
   skos:altLabel "AZ"@de ;
   ivhb:kantonaleAbweichungVon ivhb:geschossflaechenziffer ;
   skos:closeMatch ivhb:geschossflaechenziffer ;
-  rdfs:comment """Kanton Zürich: Von den 30 IVHB-Begriffen übernimmt der Kanton Zürich 29; nicht übernommen wird die Geschossflächenziffer, welche die Ausnützungsziffer ersetzen würde. Das Festhalten an der Ausnützungsziffer ist IVHB-konform (Art. 2 IVHB). ivhb:Ausnuetzungsziffer ist daher bewusst NICHT als owl:equivalentProperty zu ivhb:geschossflaechenziffer modelliert (skos:closeMatch statt Gleichsetzung), da die kantonale Berechnungsmethodik von der GFZ-Definition abweichen kann."""@de ;
-  dct:source "Kanton Zürich; IVHB-Konformität gemäss Angabe des Auftraggebers, genaue PBG-Fundstelle noch zu ergänzen"@de .
+  rdfs:comment """Kanton Zürich: Von den 30 IVHB-Begriffen übernimmt der Kanton Zürich 29; nicht übernommen wird die Geschossflächenziffer, welche die Ausnützungsziffer ersetzen würde. Rechtsgrundlage laut Leitfaden Baudirektion ZH (2017, S. 45): Beschluss des Interkantonalen Organs (IOHB) vom 15. Januar 2009, der die Konkordatskantone von der Übernahme der Geschossflächenziffer befreit (nicht Art. 2 IVHB, wie früher an dieser Stelle angenommen). Die Zürcher AZ rechnet nur dem Wohnen, Arbeiten oder dauernden Aufenthalt dienende Räume in Vollgeschossen an, in Dach-, Attika- und Untergeschossen nur oberhalb der Normalgeschossfläche (§ 255 Abs. 2 und 3 PBG). ivhb:Ausnuetzungsziffer ist daher bewusst NICHT als owl:equivalentProperty zu ivhb:geschossflaechenziffer modelliert (skos:closeMatch statt Gleichsetzung), da die kantonale Berechnungsmethodik von der GFZ-Definition abweichen kann."""@de ;
+  dct:source "Kanton Zürich, § 255 PBG (Ausnützungsziffer); Nichtübernahme der Geschossflächenziffer: Beschluss des Interkantonalen Organs (IOHB) vom 15. Januar 2009, Konkordatskantone sind von der Übernahme der GFZ befreit (Leitfaden Harmonisierung der Baubegriffe, Baudirektion ZH, 1. März 2017, S. 45)"@de .
 
 
 # ----------------------------------------------------------------------------
@@ -77,3 +81,128 @@ ivhb:fassadenHoehe
 
 ivhb:vollgeschossZahl
   skos:altLabel "Vollgeschosszahl"@de, "Geschosszahl"@de, "Vollgeschosse max."@de .
+
+
+# ----------------------------------------------------------------------------
+# Zuercher Masse (Referenz, keine Grenzwerte der Pruefung)
+#
+# Quelle aller Werte: Kanton Zuerich, Baudirektion, Harmonisierung der Baubegriffe,
+# Leitfaden vom 1. Maerz 2017 (S. = Seite im Leitfaden). Die IVHB selbst nennt nur
+# «zulaessiges Mass»; die Zahl legt der Kanton fest. Spaetere Aenderungen des
+# Gesetzes sind nicht eingearbeitet. Der Code liest diese Eintraege nicht.
+# ----------------------------------------------------------------------------
+
+ivhb:ZuercherMass a owl:Class ;
+  rdfs:label "Zürcher Mass"@de ;
+  rdfs:comment "Ein Zahlenwert, den das Zürcher Recht (PBG, ABV) für ein «zulässiges Mass» der IVHB festlegt. Referenz und Dokumentation; nicht Grenzwert der Prüfung (die kommen von Atlas)."@de .
+
+ivhb:massBegriff a owl:AnnotationProperty ;
+  rdfs:comment "Der IVHB-Begriff, zu dem das Mass gehört."@de .
+ivhb:massArt a owl:AnnotationProperty ;
+  rdfs:comment "max (Höchstmass), min (Mindestmass), Anteil max (Höchstanteil), Zuschlag (Erhöhung eines anderen Masses)."@de .
+ivhb:massWert a owl:AnnotationProperty ;
+  rdfs:comment "Zahlenwert in der Einheit ivhb:massEinheit."@de .
+ivhb:massEinheit a owl:AnnotationProperty ;
+  rdfs:comment "m, m2 oder Anteil (0 bis 1, bezogen auf ivhb:massBezug)."@de .
+ivhb:massBezug a owl:AnnotationProperty ;
+  rdfs:comment "Wofür oder worauf sich der Wert bezieht (Messweise, Bezugsgrösse)."@de .
+ivhb:massRechtsstand a owl:AnnotationProperty ;
+  rdfs:comment "neues Recht (harmonisierte BZO) oder bisheriges Recht (vor der Harmonisierung)."@de .
+
+# 2.2 Kleinbauten, 2.3 Anbauten (§ 2a ABV, S. 8)
+ivhb:ZH_KleinAnbaute_Grundflaeche a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Kleinbaute, ivhb:Anbaute ; ivhb:massArt "max" ; ivhb:massWert 50 ; ivhb:massEinheit "m2" ;
+  ivhb:massBezug "Grundfläche" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 2a Abs. 1 und 2 ABV; Leitfaden S. 8"@de .
+ivhb:ZH_KleinAnbaute_GesamthoeheFlach a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Kleinbaute, ivhb:Anbaute ; ivhb:massArt "max" ; ivhb:massWert 4.0 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Gesamthöhe (Flachdach)" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 2a Abs. 1 und 2 ABV; Leitfaden S. 8"@de .
+ivhb:ZH_KleinAnbaute_GesamthoeheSchraegdach a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Kleinbaute, ivhb:Anbaute ; ivhb:massArt "max" ; ivhb:massWert 5.0 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Gesamthöhe bei Schrägdächern" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 2a Abs. 1 und 2 ABV; Leitfaden S. 8"@de .
+
+# 2.5 Unterniveaubauten (§ 2c ABV, S. 11)
+ivhb:ZH_Unterniveaubaute_Ueberragen a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Unterniveaubaute ; ivhb:massArt "max" ; ivhb:massWert 0.5 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Überragen des massgebenden bzw. tiefer gelegten Terrains in der Fassadenflucht, an keiner Stelle; im Bereich der Erschliessung ab massgebendem Terrain" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 2c ABV; Leitfaden S. 11"@de .
+
+# 3.4 Vorspringende Gebäudeteile (§ 6c ABV, S. 17)
+ivhb:ZH_VorspringenderTeil_Tiefe a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:VorspringenderGebaeudeteil ; ivhb:massArt "max" ; ivhb:massWert 2 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Tiefe über die Fassadenflucht (auch Dachvorsprünge)" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 6c Abs. 1 ABV; Leitfaden S. 17"@de .
+ivhb:ZH_VorspringenderTeil_Anteil a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:VorspringenderGebaeudeteil ; ivhb:massArt "Anteil max" ; ivhb:massWert 0.5 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "zugehöriger Fassadenabschnitt, mehrere Teile auf verschiedenen Stockwerken zusammengezählt; Dachvorsprünge ausgenommen (bisher ein Drittel)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 6c Abs. 1 und 2 ABV; Leitfaden S. 17"@de .
+
+# 3.5 Rückspringende Gebäudeteile (§ 6d ABV, S. 19)
+ivhb:ZH_UnbedeutendRueckspringend_Tiefe a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:RueckspringenderGebaeudeteil ; ivhb:massArt "max" ; ivhb:massWert 1.5 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Zurückversetzung gegenüber der Fassadenflucht (unbedeutend rückspringend)" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 6d Abs. 2 ABV; Leitfaden S. 19"@de .
+ivhb:ZH_UnbedeutendRueckspringend_Anteil a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:RueckspringenderGebaeudeteil ; ivhb:massArt "Anteil max" ; ivhb:massWert 0.2 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "zugehöriger Fassadenabschnitt (ein Fünftel)" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 6d Abs. 2 ABV; Leitfaden S. 19"@de .
+
+# 5.2 Fassadenhöhe (§ 278 PBG S. 23; § 280 PBG S. 24)
+ivhb:ZH_Fassadenhoehe_FlachdachBruestung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:fassadenHoehe ; ivhb:massArt "min" ; ivhb:massWert 1 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Zurückversetzung der Brüstung oder des Geländers gegenüber der Fassadenflucht; sonst wird bei Flachdächern bis Oberkante Brüstung gemessen" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 278 Abs. 2 PBG; Leitfaden S. 23"@de .
+ivhb:ZH_Fassadenhoehe_GiebelseiteZuschlag a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:fassadenHoehe ; ivhb:massArt "Zuschlag" ; ivhb:massWert 7 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Erhöhung des zulässigen Masses giebelseitig um die Höhe aus einer Dachneigung von 45 Grad, höchstens 7 m, sofern die BZO nichts anderes bestimmt" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 280 Abs. 1 PBG; Leitfaden S. 24"@de .
+ivhb:ZH_Fassadenhoehe_AttikaZuschlag a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:fassadenHoehe ; ivhb:massArt "Zuschlag" ; ivhb:massWert 3.3 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Erhöhung der Fassadenhöhe auf den fassadenbündigen Seiten bei Attikageschossen, sofern die BZO nichts anderes bestimmt" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 280 Abs. 2 PBG; Leitfaden S. 24"@de .
+
+# 5.3 Kniestockhöhe, 6.3 Dachgeschosse (§ 275 PBG, S. 27 und 32)
+ivhb:ZH_Kniestockhoehe_Dachgeschoss a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:kniestockHoehe ; ivhb:massArt "max" ; ivhb:massWert 1.5 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Kniestockhöhe eines Dachgeschosses; Messweise § 275 Abs. 5 PBG (Oberkante Dachgeschossboden im Rohbau bis Schnittlinie Fassadenflucht mit Oberkante Dachkonstruktion)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 275 Abs. 2 und 5 PBG; Leitfaden S. 27 und 32"@de .
+ivhb:ZH_Kniestockhoehe_Dachgeschoss_bisher a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:kniestockHoehe ; ivhb:massArt "max" ; ivhb:massWert 0.9 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "bisher gemessen 0.4 m hinter der Fassade, ab fertigem Dachgeschossboden bis Unterkante Dachverkleidung (Fertigmass); 1.3 m bei vor dem 1. Juli 1978 bewilligten Gebäuden" ;
+  ivhb:massRechtsstand "bisheriges Recht" ; dct:source "Leitfaden S. 27 und 32"@de .
+
+# 5.4 Lichte Höhe (§ 304 PBG, S. 28)
+ivhb:ZH_LichteHoehe_Wohnen a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:lichteHoehe ; ivhb:massArt "min" ; ivhb:massWert 2.4 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "auch für Einfamilienhäuser und vergleichbare Wohnungsarten" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 304 Abs. 2 PBG; Leitfaden S. 28"@de .
+
+# 6.2 Untergeschosse (§ 275 Abs. 3 PBG, § 29 ABV, S. 30)
+ivhb:ZH_Untergeschoss_Mittel a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Untergeschoss ; ivhb:massArt "max" ; ivhb:massWert 2.5 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Oberkante des fertigen Bodens des darüber liegenden Geschosses, gemessen in der Fassadenflucht, im Mittel über der Fassadenlinie (Summe der Fassadenflächen über der Fassadenlinie geteilt durch die Länge der projizierten Fassadenlinie)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 275 Abs. 3 PBG, § 29 ABV; Leitfaden S. 30"@de .
+ivhb:ZH_Untergeschoss_Maximum a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Untergeschoss ; ivhb:massArt "max" ; ivhb:massWert 3 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "dasselbe Mass, an keiner Stelle überschritten" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 275 Abs. 3 PBG; Leitfaden S. 30"@de .
+
+# 6.4 Attikageschosse (§ 275 Abs. 4 PBG, S. 34)
+ivhb:ZH_Attikageschoss_Rueckversetzung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Attikageschoss ; ivhb:massArt "min" ; ivhb:massWert 0.5 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "Rückversetzung gegenüber dem darunter liegenden Geschoss an den fiktiven Traufseiten, als Anteil der Höhe des Attikageschosses (bisher faktisch die ganze Geschosshöhe); die kürzere Fassade gilt in der Regel als Giebelseite" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 275 Abs. 4 PBG; Leitfaden S. 34"@de .
+
+# Dachaufbauten (§ 292 PBG, S. 46)
+ivhb:ZH_Dachaufbauten_Breite a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Gebaeude ; ivhb:massArt "Anteil max" ; ivhb:massWert 0.5 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "Gesamtbreite der Dachaufbauten an der betreffenden Fassadenlänge (ausgenommen Kamine, Solaranlagen, kleinere technisch bedingte Aufbauten); bisher ein Drittel; die BZO kann abweichen" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 292 PBG; Leitfaden S. 46"@de .
+
+# Energiesparende Gebäudeteile, Wintergärten (§ 10 lit. c, § 11, § 13 Abs. 2 ABV, S. 47 bis 49)
+ivhb:ZH_Wintergarten_Ausnuetzung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Ausnuetzungsziffer ; ivhb:massArt "Anteil max" ; ivhb:massWert 0.2 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "nicht anrechenbar bis zu 20 % der Summe aller anrechenbaren Geschossflächen (verglaste Balkone, Veranden, Loggien, Wintergärten, Windfänge ohne heiztechnische Installationen, soweit energiesparend; bisher 10 %)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 10 lit. c ABV; Leitfaden S. 47"@de .
+ivhb:ZH_Wintergarten_Ueberbauung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:ueberbauungsziffer ; ivhb:massArt "Zuschlag" ; ivhb:massWert 0.2 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "Erhöhung der zonengemässen Überbauungsziffer um bis zu 20 % der Grundziffer für energiesparende Gebäudeteile" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 11 ABV; Leitfaden S. 42 und 48"@de .
+ivhb:ZH_Wintergarten_Baumasse a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:baumassenziffer ; ivhb:massArt "Zuschlag" ; ivhb:massWert 0.2 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "zusätzliche Baumassenziffer von 20 % der zonengemässen Grundziffer für energiesparende Gebäudeteile" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 13 Abs. 2 ABV; Leitfaden S. 40 und 49"@de .

@@ -787,7 +787,7 @@ ivhb:innerhalbParzelle a owl:DatatypeProperty ;
 
 ivhb:bodenUeberTerrain a owl:DatatypeProperty ;
   rdfs:label "Boden über Terrain"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:decimal ; skos:notation "[m]" ;
-  rdfs:comment "Höhe der Oberkante des fertigen Bodens des Geschosses über dem mittleren Gelände unter dem Gebäude. Negativ: im Boden."@de .
+  rdfs:comment "Höhe der Oberkante des fertigen Bodens des Geschosses über dem mittleren Gelände unter dem Gebäude. Negativ: im Boden. ACHTUNG, weicht von der Rechtsnorm ab: IVHB 6.2 und § 275 Abs. 3 PBG ZH messen die Oberkante des fertigen Bodens des DARÜBER liegenden Geschosses, in der Fassadenflucht, im Mittel höchstens 2.5 m und an keiner Stelle mehr als 3 m über der Fassadenlinie (Leitfaden Baudirektion ZH 2017, S. 30; Messweise § 29 ABV). Diese Eigenschaft misst den Boden des Geschosses selbst und das Gelände unter dem Gebäude; sie ist eine Näherung. Offen: Messung auf den Boden des darüber liegenden Geschosses und die Fassadenlinie umstellen (Code, nicht Ontologie)."@de .
 
 ivhb:einstufungGrund a owl:DatatypeProperty ;
   rdfs:label "Grund der Einstufung"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:string ;
@@ -795,11 +795,11 @@ ivhb:einstufungGrund a owl:DatatypeProperty ;
 
 ivhb:sicherUntergeschossBis a owl:AnnotationProperty ;
   rdfs:label "sicher Untergeschoss bis"@de ;
-  rdfs:comment "Liegt der Boden höchstens so hoch über dem Terrain (m), ist das Geschoss in jedem Fall ein Untergeschoss: Boden im oder unter dem Gelände."@de .
+  rdfs:comment "Liegt der Boden höchstens so hoch über dem Terrain (m), ist das Geschoss in jedem Fall ein Untergeschoss: Boden im oder unter dem Gelände. Einschränkung: nach IVHB 6.2 zählt der Boden des darüber liegenden Geschosses; ein hohes Geschoss mit Boden auf Geländehöhe kann ein Vollgeschoss sein. Die Annahme gilt also nur näherungsweise."@de .
 
 ivhb:sicherKeinUntergeschossAb a owl:AnnotationProperty ;
   rdfs:label "sicher kein Untergeschoss ab"@de ;
-  rdfs:comment "Liegt der Boden mindestens so hoch über dem Terrain (m), ist das Geschoss in keiner Regelung ein Untergeschoss. Das zulässige Mass dazwischen ist kantonal und kommunal verschieden (z. B. 1.5 m nach § 293 PBG ZH für nicht anrechenbare Untergeschosse, 2.5 m in der BZO Bassersdorf); dort entscheidet Name oder Lage."@de .
+  rdfs:comment "Liegt der Boden mindestens so hoch über dem Terrain (m), ist das Geschoss in keiner Regelung ein Untergeschoss. Kanton Zürich: § 275 Abs. 3 PBG legt das Mass einheitlich fest (Boden des darüber liegenden Geschosses im Mittel höchstens 2.5 m, an keiner Stelle mehr als 3 m über der Fassadenlinie; Leitfaden Baudirektion ZH 2017, S. 30). Frühere Angaben an dieser Stelle (1.5 m nach § 293 PBG; 2.5 m BZO Bassersdorf) sind durch den Leitfaden nicht belegt. Dazwischen entscheidet weiterhin Name oder Lage."@de .
 
 ivhb:ableitungNachrangig a owl:AnnotationProperty ;
   rdfs:label "nachrangig"@de ;
@@ -982,7 +982,7 @@ ivhb:kandidatMerkmal a owl:AnnotationProperty ; rdfs:label "Kandidatenmerkmal"@d
 ivhb:massEigenschaft a owl:AnnotationProperty ; rdfs:label "gemessene Eigenschaft"@de ;
   rdfs:comment "Das am Geschoss gemessene Mass, das mit dem geltenden Grenzwert verglichen wird."@de .
 ivhb:massGrenze a owl:AnnotationProperty ; rdfs:label "Grenzwert-Eigenschaft"@de ;
-  rdfs:comment "Die abgeleitete Eigenschaft, die das geltende Mass liefert (BZO-Wert, sonst Kantonsnorm)."@de .
+  rdfs:comment "Die abgeleitete Eigenschaft, die das geltende Mass liefert (Wert des Baurechtsbots, sonst des Nutzungsplans)."@de .
 ivhb:umstufungBeiUeberschreitung a owl:AnnotationProperty ; rdfs:label "Umstufung bei Überschreitung"@de ;
   rdfs:comment "Geschossart, in die das Geschoss fällt, wenn das Mass überschritten ist. Zählt in der Vollgeschosszahl mit und wird mit ivhb:meldung sichtbar gemeldet, nie stillschweigend."@de .
 
@@ -994,7 +994,7 @@ ivhb:Dachgeschoss_Einstufung a ivhb:Einstufungsregel ;
   ivhb:vergleich "max" ;
   ivhb:umstufungBeiUeberschreitung ivhb:Vollgeschoss ;
   ivhb:meldung "Die Kniestockhöhe überschreitet das Mass für Dachgeschosse ({soll} m); das Geschoss wird als Vollgeschoss gezählt."@de ;
-  rdfs:comment "§ 275 Abs. 2 PBG ZH (Stand 1.10.2026, harmonisiert): «Dachgeschosse sind Geschosse mit einer Kniestockhöhe bis 1,5 m.» Abs. 5: Kniestockhöhe = Oberkante Dachgeschossboden im Rohbau bis Schnittlinie Fassadenflucht/Oberkante Dachkonstruktion. Abs. 1: Vollgeschosse sind alle Geschosse ausser Unter-, Dach- und Attikageschosse. § 276 Abs. 2: Voll- dürfen durch Dach-, Attika- oder Untergeschosse nur ersetzt werden, solange zusammengerechnet die erlaubte Vollgeschosszahl nicht überschritten wird. Das Mass ist der BZO-Wert (Atlas), sonst die Kantonsnorm (Kniestockhoehe_ZH bzw. Kniestockhoehe_ZH_bisherigesRecht). Die Erkennung über die geneigte Dachfläche ist Auslegung der Masterarbeit, nicht Wortlaut."@de .
+  rdfs:comment "§ 275 Abs. 2 PBG ZH (Stand 1.10.2026, harmonisiert): «Dachgeschosse sind Geschosse mit einer Kniestockhöhe bis 1,5 m.» Abs. 5: Kniestockhöhe = Oberkante Dachgeschossboden im Rohbau bis Schnittlinie Fassadenflucht/Oberkante Dachkonstruktion. Abs. 1: Vollgeschosse sind alle Geschosse ausser Unter-, Dach- und Attikageschosse. § 276 Abs. 2: Voll- dürfen durch Dach-, Attika- oder Untergeschosse nur ersetzt werden, solange zusammengerechnet die erlaubte Vollgeschosszahl nicht überschritten wird. Das Mass ist der Wert von Atlas; nennt Atlas keinen, wird die Kniestockhöhe nicht bewertet und das Geschoss nicht umgestuft. Die Erkennung über die geneigte Dachfläche ist Auslegung der Masterarbeit, nicht Wortlaut."@de .
 
 ivhb:Attikageschoss_Einstufung a ivhb:Einstufungsregel ;
   ivhb:kandidatFuer ivhb:Attikageschoss ;
@@ -1047,113 +1047,12 @@ ivhb:messunsicherheit a owl:AnnotationProperty ;
 # `ivhb:<Name>_Pruefung ivhb:messunsicherheit <Wert> .` schaltet den Hinweis für diese Prüfgrösse wieder ein.
 
 # ----------------------------------------------------------------------------
-# 12. Kantonale Normen
+# 12. Grenzwerte kommen nur von Atlas
 #
-# Manche Grenzwerte stehen nicht in der BZO der Zone, sondern im kantonalen Gesetz und gelten für alle Zonen
-# gleich (z. B. die Kniestockhöhe: § 275 Abs. 2 PBG, Dachgeschosse sind Geschosse mit einer Kniestockhöhe bis
-# 1.5 m). Sie sind Rechtsnormen im Graphen, keine Frage an den Baurechtsbot: dessen Antwort darauf schwankt
-# (er nennt das PBG-Mass nur in manchen Läufen), die Norm selbst nicht. Sie gelten nachrangig: nennt der Bot
-# ein Mass, gilt dieses. Im Kanton Zürich gelten sie nur in Gemeinden mit harmonisierter BZO (neues PBG); in
-# den übrigen bleiben nach § ÜB1 Abs. 2 PBG bestimmte Bestimmungen in der früheren Fassung anwendbar.
+# Rechtswerte (Zahlen aus PBG, ABV, BZO) stehen in dieser Ontologie nicht. Jeder Grenzwert, der geprüft wird,
+# stammt aus der Antwort des Baurechtsbots (Atlas); der Nutzungsplan füllt nachrangig und dient als Gegenprobe
+# (Abschnitt 10). Hier stand bis 2026-11-04 ein Abschnitt «Kantonale Normen» (ivhb:Kantonsnorm: Kniestockhöhe
+# 1.5 m, Grenzabstand 3.5 m, bisheriges Recht 0.9 m) als Ersatz für Atlas-Lücken; er wurde entfernt, weil er die
+# Messung von Methode A und B verfälscht (Wert aus Handpflege statt aus Atlas) und nicht skaliert. Die Zürcher
+# Masse aus dem Leitfaden stehen als Referenz in ivhb-zh.ttl und werden vom Code nicht als Grenzwert gelesen.
 # ----------------------------------------------------------------------------
-
-ivhb:Kantonsnorm a owl:Class ;
-  rdfs:subClassOf ivhb:Rechtsnorm ;
-  rdfs:label "Kantonale Norm"@de ;
-  rdfs:comment "Eine Bestimmung des kantonalen Gesetzes, die einen Grenzwert für alle Zonen gleich festlegt."@de .
-
-ivhb:kantonRecht a owl:ObjectProperty ;
-  rdfs:label "kantonales Recht"@de ; rdfs:domain ivhb:Grundstueck ; rdfs:range ivhb:Bauzone ;
-  rdfs:comment "Das kantonale Recht, das für das Grundstück gilt: ein Zonenknoten, der nur die kantonsweiten Grenzwerte trägt."@de .
-
-ivhb:kanton a owl:AnnotationProperty ; rdfs:label "Kanton"@de .
-ivhb:nurHarmonisierteBzo a owl:AnnotationProperty ; rdfs:label "nur harmonisierte BZO"@de ;
-  rdfs:comment "true: die Norm gilt nur in Gemeinden mit harmonisierter BZO (neues Recht)."@de .
-ivhb:legtFest a owl:AnnotationProperty ; rdfs:label "legt fest"@de ;
-  rdfs:comment "Die Zonen-Eigenschaft, deren Grenzwert die Norm festlegt."@de .
-ivhb:festerWert a owl:AnnotationProperty ; rdfs:label "fester Wert"@de .
-
-ivhb:Kniestockhoehe_ZH a ivhb:Kantonsnorm ;
-  ivhb:normBezeichnung "§ 275 Abs. 2 PBG (Kanton Zürich, harmonisierte BZO)" ;
-  ivhb:kanton "ZH" ;
-  ivhb:nurHarmonisierteBzo true ;
-  ivhb:legtFest ivhb:zonenKniestockhoeheMax ;
-  ivhb:festerWert 1.5 ;
-  ivhb:promptText "Kniestockhöhe 1.5 m (§ 275 Abs. 2)"@de ;
-  rdfs:comment "§ 275 Abs. 2 PBG ZH, Stand 1.10.2026 (Nachtrag 134, zhlex 700.1): «Dachgeschosse sind Geschosse mit einer Kniestockhöhe bis 1,5 m.» Messweise Abs. 5."@de .
-
-# Kurzer Text für den Atlas-Prompt: der Generator der Prompts liest ihn aus der Norm (keine Zahl im Prompt-Code).
-ivhb:promptText a owl:AnnotationProperty ; rdfs:label "Prompt-Text"@de ;
-  rdfs:comment "Kurzer deutscher Satzteil, mit dem der Atlas-Prompt die Norm nennt."@de .
-
-# Nicht harmonisierte BZO: nach den Übergangsbestimmungen zur Änderung vom 14.9.2015 (Ziff. 1 und 2) bleibt § 275
-# in der früheren Fassung anwendbar, spätestens bis zur Anpassung der BZO am 29.2.2028. Bewusst KEIN
-# ivhb:Kantonsnorm: der Generator kennt nur nurHarmonisierteBzo und würde die Norm sonst auch in harmonisierten
-# Gemeinden anwenden. Als Rechtsnorm erfasst, bis die App «nicht harmonisiert» auswertet (offen, app-daten).
-ivhb:Kniestockhoehe_ZH_bisherigesRecht a ivhb:Rechtsnorm ;
-  ivhb:normBezeichnung "§ 275 Abs. 2 PBG (Kanton Zürich, Fassung bis 28.2.2017, nicht harmonisierte BZO)" ;
-  ivhb:kanton "ZH" ;
-  ivhb:nurHarmonisierteBzo false ;
-  ivhb:legtFest ivhb:zonenKniestockhoeheMax ;
-  ivhb:festerWert 0.9 ;
-  ivhb:messabstandHinterFassade 0.4 ;
-  rdfs:comment "Fassung bis 28.2.2017, § 275 Abs. 2: «Dachgeschosse sind horizontale Gebäudeabschnitte, die über der Schnittlinie zwischen Fassade und Dachfläche liegen. Gebäudeabschnitte mit einer Kniestockhöhe von höchstens 0,9 m, gemessen 0,4 m hinter der Fassade, gelten als Dachgeschosse. Bei vor dem 1. Juli 1978 bewilligten Gebäuden darf die bestehende Kniestockhöhe bis 1,3 m betragen.» Die Ausnahme 1,3 m (Altbauten) ist nicht modelliert."@de .
-
-ivhb:messabstandHinterFassade a owl:AnnotationProperty ; rdfs:label "Messabstand hinter der Fassade"@de ; skos:notation "[m]" ;
-  rdfs:comment "Abstand hinter der Fassade, in dem die Kniestockhöhe gemessen wird (nur Fassung bis 28.2.2017)."@de .
-
-# Das kantonale Recht füllt nachrangig, wo der Baurechtsbot keinen Wert nennt.
-ivhb:KantonErsatzKniestockhoehe_Ableitung a ivhb:Ableitung ;
-  ivhb:ableitungNachrangig true ;
-  ivhb:ableitungZielklasse ivhb:Dachgeschoss ; ivhb:ableitungPfad ( ivhb:geschossVon ivhb:stehtAuf ivhb:kantonRecht ) ;
-  ivhb:ableitungVon ivhb:zonenKniestockhoeheMax ; ivhb:ableitungNach ivhb:geltendeKniestockhoeheMax .
-
-# Gegenprobe: das Kniestockmass der Bot-Antwort gegen die kantonale Norm. Atlas hat Vorrang; weicht es von der
-# Norm ab, ist entweder das Gesetz geändert (Norm in dieser Datei nachtragen) oder die Quelle des Bots falsch.
-ivhb:giltKantonRecht a owl:ObjectProperty ;
-  rdfs:label "gilt kantonales Recht"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range ivhb:Bauzone ;
-  rdfs:comment "Die Zone der Bot-Antwort liegt unter dem kantonalen Recht desselben Grundstücks."@de .
-
-ivhb:kantonKniestockhoeheMax a owl:DatatypeProperty ;
-  rdfs:label "Kniestockhöhe laut kantonaler Norm"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal .
-
-ivhb:KantonKniestockhoehe_Ableitung a ivhb:Ableitung ;
-  ivhb:ableitungZielklasse ivhb:Bauzone ; ivhb:ableitungPfad ( ivhb:giltKantonRecht ) ;
-  ivhb:ableitungVon ivhb:zonenKniestockhoeheMax ; ivhb:ableitungNach ivhb:kantonKniestockhoeheMax .
-
-# ----------------------------------------------------------------------------
-# Kantonaler Mindest-Grenzabstand: § 270 Abs. 1 PBG ZH («Andere Gebäude»)
-#
-# Form: ivhb:Kantonsnorm mit nurHarmonisierteBzo false. Der Generator wertet nur «true» als «nur harmonisiert»;
-# false heisst «gilt in jeder Gemeinde». Das passt, weil § 270 Abs. 1 in der neuen und der bisherigen Fassung
-# 3,5 m nennt. (Als Rechtsnorm ohne Kantonsnorm-Typ wäre sie nur in NORMEN_BISHERIGES_RECHT, also nicht in
-# harmonisierten Gemeinden.) Zwei Normen, weil eine Norm eine Eigenschaft festlegt: gross und klein.
-# Nachrangig: die BZO-Grundabstände (Atlas) haben Vorrang.
-# ----------------------------------------------------------------------------
-
-ivhb:GrenzabstandGross_ZH a ivhb:Kantonsnorm ;
-  ivhb:normBezeichnung "§ 270 Abs. 1 PBG (Kanton Zürich, kantonaler Mindestabstand, grosser Grenzabstand)" ;
-  ivhb:kanton "ZH" ;
-  ivhb:nurHarmonisierteBzo false ;
-  ivhb:legtFest ivhb:zonenGrenzabstandGrossMin ;
-  ivhb:festerWert 3.5 ;
-  ivhb:promptText "Grenzabstand mind. 3.5 m bis 12 m Höhe (§ 270 Abs. 1)"@de ;
-  rdfs:comment "§ 270 Abs. 1 PBG ZH, Stand 1.10.2026 (neue und bisherige Fassung inhaltlich gleich): «Alle andern Gebäude dürfen, sofern nicht der Grenzbau vorgeschrieben oder erlaubt ist, die im Abstand von 3,5 m parallel zur Grenze verlaufende Linie nicht überschreiten.» Gilt für Gebäudeteile bis 12 m über massgebendem Terrain; darüber vergrössert sich der Abstand um die Mehrhöhe, höchstens auf 16,5 m (Abs. 2; nicht modelliert, nur Hinweis). Kantonaler Mindestabstand, als Untergrenze, wo die BZO keinen Grundabstand festlegt. Auslegung der Arbeit: Die 3,5 m dienen als Ersatzwert für den grossen UND den kleinen Grenzabstand (der Wortlaut unterscheidet nicht). Näherbaurecht durch Vereinbarung (Abs. 3) und abstandsfreie Gebäude (§ 269) nicht modelliert."@de .
-
-ivhb:GrenzabstandKlein_ZH a ivhb:Kantonsnorm ;
-  ivhb:normBezeichnung "§ 270 Abs. 1 PBG (Kanton Zürich, kantonaler Mindestabstand, kleiner Grenzabstand)" ;
-  ivhb:kanton "ZH" ;
-  ivhb:nurHarmonisierteBzo false ;
-  ivhb:legtFest ivhb:zonenGrenzabstandKleinMin ;
-  ivhb:festerWert 3.5 ;
-  ivhb:promptText "Grenzabstand mind. 3.5 m bis 12 m Höhe (§ 270 Abs. 1)"@de ;
-  rdfs:comment "Wie ivhb:GrenzabstandGross_ZH, für den kleinen Grenzabstand: § 270 Abs. 1 PBG ZH, 3,5 m als kantonaler Mindestabstand bis 12 m Höhe; Mehrhöhenzuschlag bis 16,5 m (Abs. 2) nicht modelliert. Auslegung der Arbeit: Ersatzwert, wenn die BZO keinen Grundabstand festlegt."@de .
-
-ivhb:KantonErsatzGrenzabstandGross_Ableitung a ivhb:Ableitung ;
-  ivhb:ableitungNachrangig true ;
-  ivhb:ableitungZielklasse ivhb:Hauptwohnseite ; ivhb:ableitungPfad ( ivhb:seiteVon ivhb:stehtAuf ivhb:kantonRecht ) ;
-  ivhb:ableitungVon ivhb:zonenGrenzabstandGrossMin ; ivhb:ableitungNach ivhb:geltendeGrenzabstandMin .
-ivhb:KantonErsatzGrenzabstandKlein_Ableitung a ivhb:Ableitung ;
-  ivhb:ableitungNachrangig true ;
-  ivhb:ableitungZielklasse ivhb:AndereGebaeudeseite ; ivhb:ableitungPfad ( ivhb:seiteVon ivhb:stehtAuf ivhb:kantonRecht ) ;
-  ivhb:ableitungVon ivhb:zonenGrenzabstandKleinMin ; ivhb:ableitungNach ivhb:geltendeGrenzabstandMin .

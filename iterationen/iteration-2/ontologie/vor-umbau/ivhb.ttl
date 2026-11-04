@@ -231,8 +231,9 @@ ivhb:fassadenHoehe a owl:DatatypeProperty ;
 
 ivhb:kniestockHoehe a owl:DatatypeProperty ;
   rdfs:label "Kniestockhöhe"@de ;
-  rdfs:domain ivhb:Dachgeschoss ;
+  rdfs:domain ivhb:Geschoss ;
   rdfs:range xsd:decimal ;
+  rdfs:comment "Domain Geschoss, nicht Dachgeschoss: nach IVHB 6.3 ist ein Dachgeschoss ein Geschoss, dessen Kniestockhöhe das zulässige Mass nicht überschreitet; überschreitet sie es, ist es ein Vollgeschoss (Leitfaden Baudirektion ZH 2017, S. 32). Mit Domain Dachgeschoss wäre die Definition zirkulär."@de ;
   skos:definition """Die Kniestockhöhe ist der Höhenunterschied zwischen der Oberkante des Dachgeschossbodens im Rohbau und der Schnittlinie der Fassadenflucht mit der Oberkante der Dachkonstruktion."""@de ;
   skos:notation "[m]" ;
   dct:source "IVHB Anhang 1, Ziffer 5.3"@de ;

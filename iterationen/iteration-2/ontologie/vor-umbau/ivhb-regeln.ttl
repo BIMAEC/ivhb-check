@@ -350,12 +350,3 @@ ivhb:IstGebaeudeParzelleShape a sh:NodeShape ;
     sh:message "Das Gebäude liegt nicht vollständig innerhalb der Zielparzelle: Georeferenzierung oder Parzelle prüfen."@de
   ] .
 
-ivhb:GegenprobeKniestockRegel a sh:NodeShape ;
-  sh:targetSubjectsOf ivhb:giltKantonRecht ;
-  sh:severity sh:Warning ;
-  sh:or (
-    [ sh:property [ sh:path ivhb:kantonKniestockhoeheMax ; sh:maxCount 0 ] ]
-    [ sh:property [ sh:path ivhb:zonenKniestockhoeheMax ; sh:maxCount 0 ] ]
-    [ sh:property [ sh:path ivhb:zonenKniestockhoeheMax ; sh:equals ivhb:kantonKniestockhoeheMax ] ]
-  ) ;
-  sh:message "Das Kniestockmass der Bot-Antwort weicht von der kantonalen Norm (§ 275 Abs. 2 PBG) ab: Gesetz geändert oder Quelle prüfen."@de .
