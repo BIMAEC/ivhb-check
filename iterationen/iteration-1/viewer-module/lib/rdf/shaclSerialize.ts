@@ -38,6 +38,19 @@ export const SHACL_NAMESPACES: Record<string, string> = {
   xsd: XSD,
 };
 
+/** German notes on the prefixes of an answer's `@context` that differ from the app's namespaces or that the app does not
+ *  know (both are ignored when reading). Empty where the context is missing or agrees. */
+export function kontextAbweichungen(kontext: unknown): string[] {
+  if (!kontext || typeof kontext !== 'object' || Array.isArray(kontext)) return [];
+  const out: string[] = [];
+  for (const [prefix, wert] of Object.entries(kontext as Record<string, unknown>)) {
+    const eigen = SHACL_NAMESPACES[prefix];
+    if (eigen === undefined) out.push(`Unbekanntes Präfix «${prefix}» im @context der Antwort wird ignoriert.`);
+    else if (wert !== eigen) out.push(`Präfix «${prefix}» im @context der Antwort weicht ab (${String(wert)}); es gilt ${eigen}.`);
+  }
+  return out;
+}
+
 function compact(uri: string, namespaces: Record<string, string> = SHACL_NAMESPACES): string {
   for (const [prefix, ns] of Object.entries(namespaces)) {
     if (uri.startsWith(ns) && uri.length > ns.length) return `${prefix}:${uri.slice(ns.length)}`;
@@ -117,6 +130,10 @@ const AUX_GRUNDSTUECKSFLAECHE = 'http://example.org/ivhb#grundstuecksflaeche';
 const AUX_ZONE = 'http://example.org/ivhb#zone';
 const AUX_RECHTSGRUNDLAGE = 'http://example.org/ivhb#rechtsgrundlage';
 const AUX_OHNE_GRENZWERT = 'http://example.org/ivhb#ohneGrenzwert';
+/** Where a limit comes from when it is not the municipality's: «Grösse: Kanton (§ …)» / «Grösse: Bund (Art. …)». */
+const AUX_EBENE = 'http://example.org/ivhb#ebene';
+/** The special rules of the zone («Thema: Regel (Artikel)»), display only. */
+const AUX_SONDERSACHEN = 'http://example.org/ivhb#sondersachen';
 const AUX_UNTERGESCHOSS_ANGERECHNET = 'http://example.org/ivhb#untergeschossAngerechnet';
 /** Former name of the same flag, still sent by the Atlas API and by older chat answers. */
 const AUX_KELLERGESCHOSS_ANGERECHNET_LEGACY = 'http://example.org/ivhb#kellergeschossAngerechnet';
@@ -237,6 +254,8 @@ export function extractAuxiliaryInputData(graph: DatasetCore): {
   zone?: string;
   rechtsgrundlage?: string;
   ohneGrenzwert?: string;
+  ebene?: string;
+  sondersachen?: string;
 } {
   const result: {
     adresse?: string;
@@ -245,6 +264,8 @@ export function extractAuxiliaryInputData(graph: DatasetCore): {
     zone?: string;
     rechtsgrundlage?: string;
     ohneGrenzwert?: string;
+    ebene?: string;
+    sondersachen?: string;
   } = {};
   for (const quad of graph) {
     if (quad.subject.value !== AUXILIARY_DATA_NODE_ID) continue;
@@ -256,6 +277,10 @@ export function extractAuxiliaryInputData(graph: DatasetCore): {
       result.rechtsgrundlage = quad.object.value;
     } else if (quad.predicate.value === AUX_OHNE_GRENZWERT) {
       result.ohneGrenzwert = quad.object.value.trim() || undefined;
+    } else if (quad.predicate.value === AUX_EBENE) {
+      result.ebene = quad.object.value.trim() || undefined;
+    } else if (quad.predicate.value === AUX_SONDERSACHEN) {
+      result.sondersachen = quad.object.value.trim() || undefined;
     } else if (quad.predicate.value === AUX_GRUNDSTUECKSFLAECHE) {
       const n = Number(quad.object.value);
       if (!Number.isNaN(n)) result.grundstuecksflaeche = n;
@@ -348,7 +373,9 @@ export function shapesFromJsonLd(text: string): DatasetCore {
   if (!doc || !Array.isArray(doc['@graph'])) {
     throw new Error('Erwartet ein Objekt mit einem "@graph"-Array von sh:NodeShape-Einträgen.');
   }
-  const namespaces = { ...SHACL_NAMESPACES, ...(doc['@context'] ?? {}) };
+  // The namespaces are the app's own: the `@context` of an answer is never taken over (the ontology is the only source;
+  // a slip such as `xsd` without «2001/» must not change what a prefix means). See `kontextAbweichungen`.
+  const namespaces = SHACL_NAMESPACES;
   const dataset = rdf.dataset();
   const RDF_TYPE_NODE = rdf.namedNode(RDF_TYPE);
   const SH_NODE_SHAPE = rdf.namedNode(`${SH}NodeShape`);

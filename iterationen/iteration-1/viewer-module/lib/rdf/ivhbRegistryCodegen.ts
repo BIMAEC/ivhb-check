@@ -147,8 +147,21 @@ export function generateIvhbPruefgroessen(baseTtl: string, zhTtl: string, appTtl
     const ranges = objects(quads, eigenschaft, RDFS_RANGE);
     if (ranges.length !== 1) throw new Error(`${eigenschaft}: expected exactly one rdfs:range`);
     const nur = objects(quads, subject, NS + 'nurHarmonisierteBzo')[0] === 'true';
-    return `  { name: ${str(subject.slice(NS.length))}, kanton: ${str(one(quads, subject, 'kanton'))}, eigenschaft: ${str(eigenschaft)}, datentyp: ${str(ranges[0])}, wert: ${Number(one(quads, subject, 'festerWert'))}, bezeichnung: ${str(one(quads, subject, 'normBezeichnung'))}, nurHarmonisiert: ${nur} },`;
+    const promptTexts = objects(quads, subject, NS + 'promptText', true);
+    if (promptTexts.length > 1) throw new Error(`${subject}: more than one ivhb:promptText`);
+    const prompt = promptTexts.length === 1 ? `, promptText: ${str(promptTexts[0])}` : '';
+    return `  { name: ${str(subject.slice(NS.length))}, kanton: ${str(one(quads, subject, 'kanton'))}, eigenschaft: ${str(eigenschaft)}, datentyp: ${str(ranges[0])}, wert: ${Number(one(quads, subject, 'festerWert'))}, bezeichnung: ${str(one(quads, subject, 'normBezeichnung'))}, nurHarmonisiert: ${nur}${prompt} },`;
   });
+
+  // Norms of the former law (ivhb:Rechtsnorm with nurHarmonisierteBzo false): apply only in municipalities WITHOUT a
+  // harmonised BZO. Deliberately a separate list: KANTONSNORMEN is filtered by «harmonised or not required».
+  const bisherigesRecht = subjectsOfType(quads, NS + 'Rechtsnorm')
+    .filter((subject) => objects(quads, subject, NS + 'nurHarmonisierteBzo')[0] === 'false')
+    .map((subject) => {
+      const eigenschaft = one(quads, subject, 'legtFest');
+      const abstand = objects(quads, subject, NS + 'messabstandHinterFassade')[0];
+      return `  { name: ${str(subject.slice(NS.length))}, kanton: ${str(one(quads, subject, 'kanton'))}, eigenschaft: ${str(eigenschaft)}, wert: ${Number(one(quads, subject, 'festerWert'))}, bezeichnung: ${str(one(quads, subject, 'normBezeichnung'))}${abstand !== undefined ? `, messabstandHinterFassade: ${Number(abstand)}` : ''} },`;
+    });
 
   const labelLines: string[] = [];
   const seenLabel = new Set<string>();
@@ -161,7 +174,7 @@ export function generateIvhbPruefgroessen(baseTtl: string, zhTtl: string, appTtl
   labelLines.sort();
 
   return `${GENERATED_HEADER}
-import type { Ableitung, Geschossart, Kantonsnorm, Messgroesse, Pruefgroesse } from './ivhbRegistry';
+import type { Ableitung, Geschossart, Kantonsnorm, NormBisherigesRecht, Messgroesse, Pruefgroesse } from './ivhbRegistry';
 
 export const PRUEFGROESSEN = {
 ${pruef.map(([, e]) => e).join('\n')}
@@ -184,6 +197,11 @@ ${ableitungen.join('\n')}
 export const KANTONSNORMEN = [
 ${kantonsnormen.join('\n')}
 ] as const satisfies readonly Kantonsnorm[];
+
+/** Norms of the former law (ivhb:Rechtsnorm, nurHarmonisierteBzo false): apply only where the BZO is NOT harmonised. */
+export const NORMEN_BISHERIGES_RECHT = [
+${bisherigesRecht.join('\n')}
+] as const satisfies readonly NormBisherigesRecht[];
 
 /** German labels of the ontology's classes and properties (rdfs:label), for explanations. */
 export const LABELS: Readonly<Record<string, string>> = {

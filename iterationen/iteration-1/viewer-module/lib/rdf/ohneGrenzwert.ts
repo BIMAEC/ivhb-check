@@ -25,7 +25,7 @@ export interface Auslassung {
 }
 
 /** Which quantities a heading of an entry names (a heading can name several, e.g. «Grenzabstände»). */
-function schluesselVon(kopf: string): PruefKey[] {
+export function schluesselVon(kopf: string): PruefKey[] {
   const k = kopf.toLowerCase();
   const out = new Set<PruefKey>();
   if (/vollgeschoss/.test(k)) out.add('vollgeschossZahl');
@@ -44,7 +44,12 @@ function schluesselVon(kopf: string): PruefKey[] {
     out.add('baumassenziffer');
   }
   if (/baumasse(?!nziffer)/.test(k)) out.add('baumassenziffer');
-  if (/grenzabst/.test(k)) {
+  if (/geb(ä|ae)udeabstand/.test(k)) out.add('gebaeudeAbstand');
+  if (/gr(ü|ue)nfl(ä|ae)chen/.test(k)) out.add('gruenflaechenziffer');
+  if (/geb(ä|ae)udel(ä|ae)nge/.test(k)) out.add('gebaeudeLaenge');
+  if (/geb(ä|ae)udebreite/.test(k)) out.add('gebaeudeBreite');
+  // The Grenzabstand of Kleinbauten and Anbauten is a quantity of its own, not the Grenzabstand of the main buildings.
+  if (/grenzabst/.test(k) && !/kleinbaut|anbaut/.test(k)) {
     if (/klein/.test(k)) out.add('grenzAbstandAndereSeite');
     else if (/gross|haupt/.test(k)) out.add('grenzAbstandHauptwohnseite');
     else {

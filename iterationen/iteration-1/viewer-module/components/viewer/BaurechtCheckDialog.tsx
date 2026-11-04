@@ -149,6 +149,8 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
     seconds: number;
     /** Notes on a part of the query that failed. */
     warnungen?: string[];
+    /** Notes that are no failure (an answer whose closing brackets were repaired). */
+    hinweise?: string[];
   } | null>(null);
   const [anchorLv95, setAnchorLv95] = useState<{ e: number; n: number } | null>(null);
   const [anchorGemeinde, setAnchorGemeinde] = useState<string | null>(null);
@@ -415,6 +417,8 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
             zone: input.zone ?? aux.zone,
             rechtsgrundlage: input.rechtsgrundlage ?? aux.rechtsgrundlage,
             ohneGrenzwert: input.ohneGrenzwert ?? aux.ohneGrenzwert,
+            ebene: input.ebene ?? aux.ebene,
+            sondersachen: input.sondersachen ?? aux.sondersachen,
             untergeschossAngerechnet: aux.untergeschossAngerechnet !== undefined ? aux.untergeschossAngerechnet : input.untergeschossAngerechnet,
           };
         } catch (err) {
@@ -466,7 +470,7 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
       const result =
         opts.prompts && opts.prompts.length > 0
           ? await fetchAtlasZweiteilig(address, opts.prompts, { apiKey: atlasApiKey, egrid, signal: controller.signal })
-          : { ...(await fetchAtlasSollGraph(address, { apiKey: atlasApiKey, egrid, signal: controller.signal })), warnungen: [] as string[] };
+          : { ...(await fetchAtlasSollGraph(address, { apiKey: atlasApiKey, egrid, signal: controller.signal })), warnungen: [] as string[], hinweise: [] as string[] };
       setSollGraphText(result.jsonLd);
       setSollGraphError(null);
       setVorhandenenSollGraphVerwenden(false);
@@ -477,6 +481,7 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
         requestId: result.requestId,
         seconds: Math.round(result.durationMs / 1000),
         warnungen: result.warnungen.length > 0 ? result.warnungen : undefined,
+        hinweise: result.hinweise.length > 0 ? result.hinweise : undefined,
       });
       // The dialog closes with the check: a part that failed is told in a toast as well.
       for (const w of result.warnungen) toast.info(w);
@@ -640,6 +645,11 @@ export function BaurechtCheckDialog({ trigger }: { trigger: React.ReactElement }
                 Atlas ({atlasInfo.seconds} s{atlasInfo.promptVersion ? `, Prompt ${atlasInfo.promptVersion}` : ''}
                 {atlasInfo.requestId ? `, Request ${atlasInfo.requestId}` : ''}): {atlasInfo.summary || 'Soll-Graph geladen.'} — im
                 Soll-Graph-Feld unten eingetragen.
+                {atlasInfo.hinweise?.map((h) => (
+                  <span key={h} className="mt-0.5 block">
+                    {h}
+                  </span>
+                ))}
                 {atlasInfo.warnungen?.map((w) => (
                   <span key={w} className="mt-0.5 block text-amber-600">
                     {w}

@@ -24,6 +24,9 @@ import { HoehenSchema } from './HoehenSchema';
 import { suggestCanvasSize } from '@/lib/rdf/graphLayout';
 import { SollGraphEditorDialog } from './SollGraphEditorDialog';
 import { Button } from '@/components/ui/button';
+import { useVerschiebbar } from './useVerschiebbar';
+import { BaurechtKlartext, KlartextAktionen } from './BaurechtKlartext';
+import { giebelGrenzeText } from '@/lib/geo/giebelfassade';
 
 const RED = '#ef4444';
 const GREEN = '#22c55e';
@@ -114,7 +117,11 @@ function StatCard({
           Nur wenige Dezimeter vom Grenzwert: innerhalb der Messunsicherheit, das Urteil ist nicht sicher.
         </div>
       )}
-      {soll === undefined && <div className="mt-0.5 text-xs text-muted-foreground">Kein Soll-Wert im JSON-LD — nur Ist-Wert.</div>}
+      {soll === undefined && (
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          Kein Grenzwert in der Antwort des Baurechtsbots — nur Ist-Wert. Den Grund nennt der Prüfumfang weiter unten.
+        </div>
+      )}
       {note && <div className="mt-0.5 text-xs text-muted-foreground">{note}</div>}
     </div>
   );
@@ -126,12 +133,17 @@ export function BaurechtCheckGraphPanel() {
   const close = useBaurechtCheckGraphStore((s) => s.close);
   const bcfBlob = useBaurechtCheckGraphStore((s) => s.bcfBlob);
   const downloadBcf = useBaurechtCheckGraphStore((s) => s.downloadBcf);
+  const { panelRef, panelStyle, griff } = useVerschiebbar('ifc-lite.baurechtPanelPosition');
 
   if (!visible || !result) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 z-40 flex max-h-[80vh] w-[min(94vw,620px)] flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-xl">
-      <div className="flex items-center justify-between border-b px-3 py-2">
+    <div
+      ref={panelRef}
+      style={panelStyle}
+      className="fixed bottom-4 left-4 z-40 flex max-h-[min(80vh,calc(100dvh-15rem))] w-[min(94vw,620px)] flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-xl"
+    >
+      <div className="flex items-center justify-between border-b px-3 py-2" {...griff}>
         <div className="min-w-0">
           <div className="text-sm font-medium">Baurecht-Prüfung</div>
           <div className="truncate text-xs text-muted-foreground">
@@ -182,6 +194,15 @@ export function BaurechtCheckGraphPanel() {
               </div>
             ),
         )}
+        <div className="border-b px-3 py-2">
+          <Einklappbar
+            titel="Klartext — alle Messwerte und Elemente zum Nachvergleichen"
+            offen={false}
+            extra={<KlartextAktionen result={result} />}
+          >
+            <BaurechtKlartext result={result} />
+          </Einklappbar>
+        </div>
         {result.rdf.rechtGraph.nodes.length > 0 && (
           <div className="border-b px-3 py-2">
             <Einklappbar titel="Recht — Zonen mit Grenzwerten und ihre Beziehung zur Parzelle (ziehbar)" offen={false}>
@@ -404,7 +425,7 @@ export function BaurechtCheckGraphPanel() {
               soll={result.giebelfassade.soll}
               conforming={result.giebelfassade.conforming}
               unit="m"
-              note={`First der Giebelwand (${result.giebelfassade.breiteM.toFixed(1)} m breit) über dem Gelände darunter, gemessen in der Wandmitte. Zulässig: Fassadenhöhe ${result.giebelfassade.fassadenSoll.toFixed(2)} m + ${result.giebelfassade.zuschlag.toFixed(2)} m (45°, höchstens 7 m). Gilt nur, wenn die BZO für die Giebelseite nichts anderes bestimmt.`}
+              note={`First der Giebelwand (${result.giebelfassade.breiteM.toFixed(1)} m breit) über dem Gelände darunter, gemessen in der Wandmitte. ${giebelGrenzeText(result.giebelfassade)}`}
             />
           ) : null}
 

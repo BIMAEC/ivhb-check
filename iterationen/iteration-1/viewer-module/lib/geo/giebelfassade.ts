@@ -30,25 +30,45 @@ export interface GiebelHoehe {
 
 export interface GiebelUrteil {
   ist: number;
-  /** The Fassadenhöhe of the BZO plus the raise of this wall. */
+  /** The permitted height: the municipality's own measure for the gable side, or the Fassadenhöhe of the BZO plus the raise. */
   soll: number;
-  zuschlag: number;
+  /** The raise of the subsidiary rule; `undefined` where the municipality names its own measure. */
+  zuschlag?: number;
   breiteM: number;
   conforming: boolean;
+  /** `BZO`: the municipality names a measure for the gable side; `PBG`: the subsidiary rule of § 280 Abs. 1. */
+  quelle: 'BZO' | 'PBG';
 }
 
-/** The verdict for one gable wall against the Fassadenhöhe `fassadenSoll` of the BZO. */
-export function giebelUrteil(giebel: GiebelHoehe, fassadenSoll: number): GiebelUrteil {
+/**
+ * The verdict for one gable wall. Where the BZO names its own maximum for the gable side (`bzoGiebelSoll`) that decides;
+ * otherwise the subsidiary rule: the Fassadenhöhe `fassadenSoll` of the BZO plus the raise.
+ */
+export function giebelUrteil(giebel: GiebelHoehe, fassadenSoll: number | undefined, bzoGiebelSoll?: number): GiebelUrteil | undefined {
+  // The 1 mm that a height read from a model may differ by does not make an exceedance.
+  if (bzoGiebelSoll !== undefined) {
+    return { ist: giebel.ist, soll: bzoGiebelSoll, breiteM: giebel.breiteM, conforming: giebel.ist <= bzoGiebelSoll + 0.001, quelle: 'BZO' };
+  }
+  if (fassadenSoll === undefined) return undefined;
   const zuschlag = giebelZuschlag(giebel.breiteM);
   const soll = fassadenSoll + zuschlag;
-  // The 1 mm that a height read from a model may differ by does not make an exceedance.
-  return { ist: giebel.ist, soll, zuschlag, breiteM: giebel.breiteM, conforming: giebel.ist <= soll + 0.001 };
+  return { ist: giebel.ist, soll, zuschlag, breiteM: giebel.breiteM, conforming: giebel.ist <= soll + 0.001, quelle: 'PBG' };
+}
+
+/** In which words the limit of the gable side is explained, for the panel and the plain-language overview. */
+export function giebelGrenzeText(g: { quelle: 'BZO' | 'PBG'; soll: number; fassadenSoll?: number; zuschlag?: number }): string {
+  if (g.quelle === 'BZO' || g.fassadenSoll === undefined || g.zuschlag === undefined) {
+    return `Zulässig: ${g.soll.toFixed(2)} m, ein eigenes Höchstmass der BZO für die Giebelseite.`;
+  }
+  return `Zulässig: Fassadenhöhe ${g.fassadenSoll.toFixed(2)} m + ${g.zuschlag.toFixed(2)} m (45°, höchstens 7 m; Ersatzregel § 280 Abs. 1 PBG, gilt nur, wenn die BZO für die Giebelseite nichts anderes bestimmt).`;
 }
 
 /** The gable wall that is worst off (largest margin over its limit), or `undefined` without gable walls or without a limit. */
-export function massgebendeGiebelwand(giebel: readonly GiebelHoehe[], fassadenSoll: number | undefined): GiebelUrteil | undefined {
-  if (fassadenSoll === undefined || giebel.length === 0) return undefined;
-  return giebel
-    .map((g) => giebelUrteil(g, fassadenSoll))
-    .sort((p, q) => q.ist - q.soll - (p.ist - p.soll))[0];
+export function massgebendeGiebelwand(
+  giebel: readonly GiebelHoehe[],
+  fassadenSoll: number | undefined,
+  bzoGiebelSoll?: number,
+): GiebelUrteil | undefined {
+  const urteile = giebel.map((g) => giebelUrteil(g, fassadenSoll, bzoGiebelSoll)).filter((u): u is GiebelUrteil => u !== undefined);
+  return urteile.sort((p, q) => q.ist - q.soll - (p.ist - p.soll))[0];
 }

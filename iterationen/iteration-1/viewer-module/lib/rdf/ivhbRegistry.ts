@@ -11,9 +11,20 @@
  * it, so `baurechtCompliance.ts` contains no list of quantities of its own.
  */
 
-import { ABLEITUNGEN, GESCHOSSARTEN, KANTONSNORMEN, LABELS, MESSGROESSEN, PRUEFGROESSEN } from './ivhbPruefgroessen.generated';
+import { ABLEITUNGEN, GESCHOSSARTEN, KANTONSNORMEN, LABELS, MESSGROESSEN, NORMEN_BISHERIGES_RECHT, PRUEFGROESSEN } from './ivhbPruefgroessen.generated';
 
-export { ABLEITUNGEN, GESCHOSSARTEN, KANTONSNORMEN, LABELS, MESSGROESSEN, PRUEFGROESSEN };
+export { ABLEITUNGEN, GESCHOSSARTEN, KANTONSNORMEN, LABELS, MESSGROESSEN, NORMEN_BISHERIGES_RECHT, PRUEFGROESSEN };
+
+/** A limit of the former cantonal law (`ivhb:Rechtsnorm`, not harmonised BZO), e.g. Kniestockhöhe 0.9 m of § 275 Abs. 2 PBG ZH until 28.2.2017. */
+export interface NormBisherigesRecht {
+  readonly name: string;
+  readonly kanton: string;
+  readonly eigenschaft: string;
+  readonly wert: number;
+  readonly bezeichnung: string;
+  /** Distance behind the facade at which the value is measured (m), where the old text names one. */
+  readonly messabstandHinterFassade?: number;
+}
 
 /** A limit the cantonal law fixes for all zones (`ivhb:Kantonsnorm`), e.g. the Kniestockhöhe of § 275 Abs. 2 PBG ZH. */
 export interface Kantonsnorm {
@@ -29,6 +40,8 @@ export interface Kantonsnorm {
   readonly bezeichnung: string;
   /** Valid only in municipalities with a harmonised BZO (the new law). */
   readonly nurHarmonisiert: boolean;
+  /** Short German phrase with which the Atlas prompt names the norm (`ivhb:promptText`), where declared. */
+  readonly promptText?: string;
 }
 
 /** `geschoss`: one value per storey of the class (e.g. the Kniestockhöhe of each Dachgeschoss). */

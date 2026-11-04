@@ -155,6 +155,8 @@ import { fetchUeberlagerungen, ueberlagerungenHinweis } from '@/lib/geo/ueberlag
 import { pruefeMitRegeln } from '@/lib/rdf/sollPlausibilitaet';
 import { zaehltZurVollgeschosszahl } from '@/lib/rdf/geschoss';
 import { parseOhneGrenzwert } from '@/lib/rdf/ohneGrenzwert';
+import { parseEbenen, parseSondersachen } from '@/lib/rdf/ebenen';
+import { geltendesKniestockMass, geneigteDachBereiche, hatGeneigteDachflaeche, kniestockMeldung } from '@/lib/geo/dachgeschoss';
 import { istKnapp, KANTONSNORMEN, PRUEFGROESSEN, type PruefKey } from '@/lib/rdf/ivhbRegistry';
 import { istHarmonisiert } from '@/lib/geo/ivhbHarmonisierung';
 import { anrechnung, normalgeschossflaeche } from '@/lib/rdf/anrechnung';
@@ -188,6 +190,10 @@ export interface BaurechtInput {
   rechtsgrundlage?: string;
   /** The Baurechtsbot's short reasons for the limits it left out (`ivhb:ohneGrenzwert`); display only. */
   ohneGrenzwert?: string;
+  /** Where limits come from that are not the municipality's (`ivhb:ebene`): «Grösse: Kanton (§ …)»; display only. */
+  ebene?: string;
+  /** The special rules of the zone (`ivhb:sondersachen`): «Thema: Regel (Artikel)»; display only. */
+  sondersachen?: string;
   // Geschosszahl. `undefined` when no classic JSON-LD was pasted at all
   // (only a custom Soll-Graph) — `runBaurechtCheck` then defaults it to the
   // model's own actual storey count, so the separate (non-SHACL) excess-
@@ -1044,9 +1050,12 @@ export function useBaurechtCheck() {
           ? KANTONSNORMEN.filter((n) => n.kanton === 'ZH' && (!n.nurHarmonisiert || istHarmonisiert(planZone.bfs)))
           : [];
         // The permitted Kniestockhöhe: the Baurechtsbot names it, else the cantonal norm (§ 275 Abs. 2 PBG); the plan carries none.
-        const kniestockSoll =
-          (customShapes ? extractShapeThreshold(customShapes, PRUEFGROESSEN.kniestockHoehe.shapeName) : undefined) ??
-          kantonsNormen.find((n) => n.eigenschaft === PRUEFGROESSEN.kniestockHoehe.grenzwertEigenschaft)?.wert;
+        // Not harmonised: the former text of § 275 applies (0.9 m, ontology Kniestockhoehe_ZH_bisherigesRecht).
+        const kniestockMass = geltendesKniestockMass({
+          atlas: customShapes ? extractShapeThreshold(customShapes, PRUEFGROESSEN.kniestockHoehe.shapeName) : undefined,
+          bfs: planZone?.bfs,
+        });
+        const kniestockSoll = kniestockMass?.wert;
 
         const allStoreysImModell = gatherStoreys(modelStores, state);
         const firstModelBounds = coordInfo?.shiftedBounds;
@@ -1163,6 +1172,12 @@ export function useBaurechtCheck() {
             nullpunktUeberTerrain,
             groundRenderY,
             kniestockSoll,
+            geneigteDachflaeche: ({ geschoss, decke }) => {
+              if (geschoss.modelId !== firstModelId) return false;
+              const boden = groundRenderY + geschoss.elevation;
+              const bereiche = geneigteDachBereiche(footprintMeshes, boden);
+              return hatGeneigteDachflaeche(bereiche, boden, decke === undefined ? undefined : groundRenderY + decke);
+            },
             untergeschoss: (s) => ausragung.get(s.guid),
             waende: (s) => {
               if (s.modelId !== firstModelId) return undefined;
@@ -1332,6 +1347,7 @@ export function useBaurechtCheck() {
             excessCount,
             raeume,
             totalFlaeche,
+            flaecheJeGeschoss: Object.fromEntries(flaecheJeGeschoss) as Record<string, number>,
             flaecheGekuerzt: anr.gekuerzt,
             anrechenbareUntergeschosse: anr.untergeschosse,
             unresolvedAreas,
@@ -1711,13 +1727,15 @@ export function useBaurechtCheck() {
             }
           : undefined;
 
-        // Giebelseitige Fassadenhöhe (§ 280 Abs. 1 PBG), subsidiary rule: Fassadenhöhe of the BZO plus the 45° raise of the wall.
+        // Giebelseitige Fassadenhöhe (§ 280 Abs. 1 PBG): a maximum the BZO names for the gable side decides; without one the
+        // subsidiary rule: Fassadenhöhe of the BZO plus the 45° raise of the wall.
         const giebelUrteil = massgebendeGiebelwand(
           messungen.flatMap((m) => m.giebelHoehen),
           displaySoll.fassadenhoehe,
+          extractShapeThreshold(effectiveShapes, 'GiebelFassadenHoeheShape'),
         );
         const giebelfassade: BaurechtCheckResult['giebelfassade'] = giebelUrteil
-          ? { ...giebelUrteil, fassadenSoll: displaySoll.fassadenhoehe as number }
+          ? { ...giebelUrteil, fassadenSoll: displaySoll.fassadenhoehe }
           : undefined;
 
         // Kleinbauten against the Grenzabstand the BZO names for them: the smallest distance of the building to a boundary.
@@ -1948,7 +1966,7 @@ export function useBaurechtCheck() {
         // A storey taken for a Dachgeschoss whose Kniestockhöhe exceeds the measure counts as a Vollgeschoss.
         const geschossHinweise = alleStoreys
           .filter((s) => s.umgestuftNachKniestock)
-          .map((s) => `Geschoss «${s.name}» zählt als Vollgeschoss: ${s.grund}`);
+          .map((s) => (s.umstufung ? kniestockMeldung(s.name, s.umstufung.kniestockHoehe, s.umstufung.mass, kniestockMass?.hinweis) : `Geschoss «${s.name}» zählt als Vollgeschoss: ${s.grund}`));
 
         // Raumhöhen coloring is layered ON TOP of the storey-excess coloring
         // above: a room keeps its own height verdict's color regardless of
@@ -2023,6 +2041,8 @@ export function useBaurechtCheck() {
               ? `Höhenbezug: Die Geschosse des Modells liegen ${bezugsebene.abweichungM.toFixed(1)} m über dem IFC-Nullpunkt (absolute Höhen in den Platzierungen); ±0.00 wurde aus dem untersten Geschoss bestimmt.`
               : undefined,
           ohneGrenzwert: input.ohneGrenzwert,
+          ebenen: Object.keys(parseEbenen(input.ebene)).length > 0 ? parseEbenen(input.ebene) : undefined,
+          sondersachen: parseSondersachen(input.sondersachen).length > 0 ? parseSondersachen(input.sondersachen) : undefined,
           ausgeschlosseneGebaeude: ausgeschlosseneGebaeude.length > 0 ? ausgeschlosseneGebaeude : undefined,
           geschossgrenzen: geschossgrenzen.length > 0 ? geschossgrenzen : undefined,
           hoehenschema,
@@ -2056,6 +2076,31 @@ export function useBaurechtCheck() {
           gruenflaechenziffer,
           giebelfassade,
           kleinbauten,
+          elemente: {
+            geschosse: messungen.flatMap((m) =>
+              [...m.klassierteStoreys]
+                .sort((p, q) => p.elevation - q.elevation)
+                .map((s) => ({
+                  gebaeude: messungen.length > 1 ? m.name : undefined,
+                  name: s.name,
+                  guid: s.guid,
+                  art: s.art,
+                  zaehlt: zaehltZurVollgeschosszahl(s.art, input.untergeschossAngerechnet),
+                  grund: s.grund,
+                  hoeheUeberNullM: s.elevation,
+                  bodenUeberTerrainM: s.bodenUeberTerrainM,
+                  kniestockHoeheM: s.kniestockHoehe,
+                  flaecheM2: m.flaecheJeGeschoss[s.guid],
+                })),
+            ),
+            raeume: raeume.map((r) => ({
+              name: r.name,
+              guid: r.guid,
+              geschossGuid: r.storeyGuid,
+              hoeheM: r.heightMeters,
+              ok: compliance.raumConformance.get(r.guid) !== false,
+            })),
+          },
           umgebungsHinweise: umgebungsHinweise.length > 0 ? umgebungsHinweise : undefined,
           gebaeudehoehe,
           fassadenhoehe,

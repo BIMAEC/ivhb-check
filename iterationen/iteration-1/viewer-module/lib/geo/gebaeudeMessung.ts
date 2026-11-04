@@ -401,6 +401,8 @@ export type KlassiertesGeschoss<S extends GeschossBasis> = S & {
   /** Only a storey that stays a Dachgeschoss carries the value (the rule targets Dachgeschosse). */
   kniestockHoehe: number | undefined;
   umgestuftNachKniestock: boolean;
+  /** Set where the storey was demoted by its Kniestock: measured value and measure (m), for the message. */
+  umstufung?: { kniestockHoehe: number; mass: number };
 };
 
 /**
@@ -430,13 +432,19 @@ export function klassiereGeschosse<S extends GeschossBasis>(args: {
    * topmost storey above ground that its name and position leave a Vollgeschoss (`lib/geo/dachform.ts`).
    * Without it only the storey name makes a Dach- or Attikageschoss.
    */
+  /**
+   * Whether a pitched roof surface lies in the height range of a storey (`lib/geo/dachgeschoss.ts`), asked for every
+   * storey above ground that is not decided otherwise: `decke` is the elevation of the next storey above (`undefined`
+   * for the topmost). `true` makes it a Dachgeschoss candidate whose Kniestock then decides (§ 275 Abs. 1, 2 PBG).
+   */
+  geneigteDachflaeche?: (frage: { geschoss: S; decke: number | undefined }) => boolean;
   dachform?: (frage: {
     geschoss: S;
     darunter: S;
     kniestockHoehe: number | undefined;
   }) => { art?: 'Dachgeschoss' | 'Attikageschoss'; grund: string; attikaWiderlegt?: boolean } | undefined;
 }): Array<KlassiertesGeschoss<S>> {
-  const { nullpunktUeberTerrain, groundRenderY, kniestockSoll, waende, dachform } = args;
+  const { nullpunktUeberTerrain, groundRenderY, kniestockSoll, waende, dachform, geneigteDachflaeche } = args;
   const terrainVerwendbar = nullpunktUeberTerrain !== undefined && Math.abs(nullpunktUeberTerrain) <= NULLPUNKT_TOLERANZ_M;
   const kniestockVon = (s: S): number | undefined => {
     const w = waende(s);
@@ -492,6 +500,13 @@ export function klassiereGeschosse<S extends GeschossBasis>(args: {
       if (einstufung.art !== 'Dachgeschoss') kniestockHoehe = undefined;
     } else if (einstufung.art === 'Dachgeschoss') {
       kniestockHoehe = kniestockVon(s);
+    } else if (einstufung.art === 'Vollgeschoss' && geneigteDachflaeche) {
+      // Every other storey above ground: a pitched roof surface in its height range makes it a candidate.
+      const decke = oberirdisch.map((o) => o.s.elevation).filter((e) => e > s.elevation + TOP_TOLERANZ_M).reduce<number | undefined>((m, e) => (m === undefined || e < m ? e : m), undefined);
+      if (geneigteDachflaeche({ geschoss: s, decke })) {
+        einstufung = { art: 'Dachgeschoss', grund: `geneigte Dachfläche im Höhenbereich des Geschosses (${einstufung.grund})` };
+        kniestockHoehe = kniestockVon(s);
+      }
     }
     const endgueltig = stufeNachKniestock(einstufung, kniestockHoehe, kniestockSoll);
     const umgestuft = endgueltig.art !== einstufung.art;
@@ -502,6 +517,7 @@ export function klassiereGeschosse<S extends GeschossBasis>(args: {
       bodenUeberTerrainM: boden,
       kniestockHoehe: umgestuft ? undefined : kniestockHoehe,
       umgestuftNachKniestock: umgestuft,
+      umstufung: umgestuft && kniestockHoehe !== undefined && kniestockSoll !== undefined ? { kniestockHoehe, mass: kniestockSoll } : undefined,
     };
   });
 }

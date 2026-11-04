@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assembleFacts, buildGraphs, validateAgainstShapes, type BaurechtGraphInput } from './baurechtCompliance.js';
-import { KANTONSNORMEN, PRUEFGROESSEN } from './ivhbRegistry.js';
+import { KANTONSNORMEN, NORMEN_BISHERIGES_RECHT, PRUEFGROESSEN } from './ivhbRegistry.js';
 import { pruefeMitRegeln } from './sollPlausibilitaet.js';
 import { shapesFromJsonLd } from './shaclSerialize.js';
 import { istHarmonisiert } from '../geo/ivhbHarmonisierung.js';
@@ -98,4 +98,28 @@ test('the new law applies only in municipalities with a harmonised BZO in force'
   assert.equal(istHarmonisiert(137, new Date('2025-12-31')), false, 'Oberrieden before the Inkraftsetzung');
   assert.equal(istHarmonisiert(261), false, 'Stadt Zürich: not harmonised');
   assert.equal(istHarmonisiert(undefined), false);
+});
+
+test('the cantonal Mindest-Grenzabstand (§ 270 Abs. 1) is a Kantonsnorm valid in every municipality, not a norm of the former law', async () => {
+  const gross = KANTONSNORMEN.find((n) => n.name === 'GrenzabstandGross_ZH');
+  const klein = KANTONSNORMEN.find((n) => n.name === 'GrenzabstandKlein_ZH');
+  assert.ok(gross && klein);
+  for (const n of [gross, klein]) {
+    assert.equal(n.wert, 3.5);
+    assert.equal(n.nurHarmonisiert, false);
+    assert.match(n.promptText ?? '', /^Grenzabstand mind\. 3\.5 m bis 12 m Höhe \(§ 270 Abs\. 1\)$/);
+  }
+  assert.ok(!NORMEN_BISHERIGES_RECHT.some((n) => /Grenzabstand/.test(n.name)));
+
+  // Without a Grenzabstand value of the bot the cantonal 3.5 m limits both kinds of side.
+  const { data } = buildGraphs({
+    vollgeschossZahl: { ist: 3 },
+    raeume: [],
+    kantonsNormen: [gross, klein],
+    grenzabstand: { hauptwohnseite: { neighborId: 'n1', distance: 3 }, andereSeiten: [{ neighborId: 'n2', distance: 4 }], grossSoll: 6, kleinSoll: 3 },
+  });
+  const r = await validateAgainstShapes(data, bot());
+  const t = [...r.facts].map((q) => `${q.subject.value.split('#')[1]} ${q.predicate.value.split('#')[1]} ${q.object.value.split('#').pop()}`);
+  assert.ok(t.includes('Nachbar_n1 geltendeGrenzabstandMin 3.50'), t.filter((x) => /Grenzabstand/.test(x)).join(' | '));
+  assert.ok(t.includes('Nachbar_n2 geltendeGrenzabstandMin 3.50'));
 });

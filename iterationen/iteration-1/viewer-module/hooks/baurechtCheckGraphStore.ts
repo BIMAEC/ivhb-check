@@ -22,6 +22,7 @@ import { istKnapp, PRUEFGROESSEN, type PruefKey } from '@/lib/rdf/ivhbRegistry';
 import type { SollFinding } from '@/lib/rdf/sollPlausibilitaet';
 import type { ParcelZones } from '@/lib/geo/nutzungsplanung';
 import { giebelUrteil } from '@/lib/geo/giebelfassade';
+import type { EbenenAngabe, Sondersache } from '@/lib/rdf/ebenen';
 import type { Begruendung } from '@/lib/rdf/baurechtCompliance';
 import type { GrenzabstandPlanDaten } from '@/components/viewer/GrenzabstandPlan';
 import type { HoehenschemaDaten } from '@/components/viewer/HoehenSchema';
@@ -38,6 +39,13 @@ export interface BaurechtCheckResult {
   terrainFehler?: string;
   /** What the Baurechtsbot says about the limits it left out. */
   ohneGrenzwert?: string;
+  /**
+   * Where a limit comes from when it is not the municipality's (rank: Gemeinde, then Kanton, then Bund): level and article per
+   * quantity. A quantity without an entry has its limit from the municipality (or from the app's own cantonal norm).
+   */
+  ebenen?: Partial<Record<PruefKey, EbenenAngabe>>;
+  /** The special rules of the zone as the Baurechtsbot names them (Attikazuschlag, Mehrlängenzuschlag, Arealüberbauung …); display only. */
+  sondersachen?: Sondersache[];
   /** Plausibility findings about the Soll-Graph itself (SHACL rules in `ontologie/ivhb-regeln.ttl`). */
   sollHinweise?: SollFinding[];
   /** Zones of the land-use plan the parcel lies in, with share and the limits they carry (GIS-ZH). */
@@ -176,9 +184,12 @@ export interface BaurechtCheckResult {
   giebelfassade?: {
     ist: number;
     soll: number;
-    /** The Fassadenhöhe of the BZO the raise is added to. */
-    fassadenSoll: number;
-    zuschlag: number;
+    /** `BZO`: the municipality names its own maximum for the gable side; `PBG`: the subsidiary rule (Fassadenhöhe plus raise). */
+    quelle: 'BZO' | 'PBG';
+    /** The Fassadenhöhe of the BZO the raise is added to (subsidiary rule only). */
+    fassadenSoll?: number;
+    /** The raise of the subsidiary rule. */
+    zuschlag?: number;
     breiteM: number;
     conforming: boolean;
   };
@@ -196,6 +207,28 @@ export interface BaurechtCheckResult {
     soll: number;
     conforming: boolean;
   }>;
+  /**
+   * The elements of the model the verdicts rest on, for the plain-language overview (`lib/rdf/klartext.ts`): so a reader can
+   * look each one up in the model or the plans and compare.
+   */
+  elemente?: {
+    geschosse: Array<{
+      gebaeude?: string;
+      name: string;
+      guid: string;
+      art: string;
+      zaehlt: boolean;
+      grund: string;
+      /** Height of the storey floor above the model's ±0.00 level, m. */
+      hoeheUeberNullM: number;
+      /** Height of the storey floor over the terrain, m (where the terrain is known). */
+      bodenUeberTerrainM?: number;
+      kniestockHoeheM?: number;
+      /** Anrechenbare Nutzfläche of its spaces, m². */
+      flaecheM2?: number;
+    }>;
+    raeume: Array<{ name: string; guid: string; geschossGuid?: string; hoeheM: number; ok: boolean }>;
+  };
   /** Notes on the surroundings that do not enter a verdict (overlaying plans, Baulinien at the Grenzabstand): German, ready to show. */
   umgebungsHinweise?: string[];
   /** Absent when the loaded model has no geometry bounds yet. */
@@ -421,8 +454,11 @@ export const useBaurechtCheckGraphStore = create<BaurechtCheckGraphState>((set, 
         }),
         giebelfassade: result.giebelfassade
           ? (() => {
+              // a measure for the gable side that the municipality names (now or before the edit) decides; else the subsidiary rule
+              const bzoSoll = extractShapeThreshold(compliance.shapes, 'GiebelFassadenHoeheShape');
               const fassadenSoll = fassadenhoeheSoll ?? result.giebelfassade.fassadenSoll;
-              return { ...giebelUrteil({ ist: result.giebelfassade.ist, breiteM: result.giebelfassade.breiteM }, fassadenSoll), fassadenSoll };
+              const u = giebelUrteil({ ist: result.giebelfassade.ist, breiteM: result.giebelfassade.breiteM }, fassadenSoll, bzoSoll);
+              return u ? { ...u, fassadenSoll } : result.giebelfassade;
             })()
           : result.giebelfassade,
         gruenflaechenziffer: result.gruenflaechenziffer

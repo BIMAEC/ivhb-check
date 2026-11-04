@@ -1,0 +1,38 @@
+Ich benötige Angaben zu den geltenden Bauvorschriften gemäss der Bau- und Zonenordnung für folgende Adresse:
+
+Im Boden 3, 8353 Elgg
+
+Amtliche Vermessung: Parzelle Nr. 3052, EGRID CH367760408580, Koordinaten LV95 (EPSG:2056) E 2700000.1 / N 1260000.2. Nutze sie zusätzlich zur Adresse, um die Parzelle eindeutig zu bestimmen.
+Zone laut kantonaler Nutzungsplanung (GIS-ZH): Wohnzone 2 (W2) 100 %. Verwende die Werte dieser Zone aus der BZO.
+
+Bitte liefere folgende Informationen:
+- Zone gemäss Zonenplan
+- Zulässige Anzahl Vollgeschosse
+- Ob ein Attikageschoss/Dachgeschoss zusätzlich zulässig ist
+- Ob Untergeschosse in die Geschosszahl eingerechnet werden
+- Grundstücksfläche der Parzelle (in m²)
+- Art der Ausnützungsbeschränkung der Zone: entweder Ausnützungsziffer oder Baumassenziffer (in m³/m²) — nur die tatsächlich geltende angeben, die andere null
+- Maximale Gebäudehöhe (in m, falls in der Zone definiert, sonst null)
+- Die relevante Rechtsgrundlage (Paragraph/Artikel der BZO bzw. kantonalen Bau- und Planungsgesetz)
+
+Gib die Antwort AUSSCHLIESSLICH als JSON-LD im folgenden Format zurück, ohne Erklärtext ausserhalb des JSON:
+
+{
+  "@context": {
+    "bot": "https://w3id.org/bot#",
+    "baurecht": "http://example.org/baurecht#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#"
+  },
+  "@id": "baurecht:<Kurzbezeichnung>",
+  "@type": "bot:Building",
+  "baurecht:adresse": "Im Boden 3, 8353 Elgg",
+  "baurecht:zone": "<Zonenbezeichnung>",
+  "baurecht:zulaessigeVollgeschosse": <Zahl>,
+  "baurecht:attikageschossZulaessig": <true/false>,
+  "baurecht:untergeschossAngerechnet": <true/false>,
+  "baurecht:grundstuecksflaeche": <Zahl in m2>,
+  "baurecht:zulaessigeAusnuetzungsziffer": <Zahl oder null>,
+  "baurecht:zulaessigeBaumassenziffer": <Zahl in m3/m2 oder null>,
+  "baurecht:maximaleGebaeudehoehe": <Zahl in m oder null>,
+  "baurecht:rechtsgrundlage": "<Paragraph/Artikel>"
+}
