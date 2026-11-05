@@ -20,7 +20,7 @@
 # Leitfaden Harmonisierung der Baubegriffe (Baudirektion ZH, 1. Maerz 2017) nennt,
 # als ivhb:ZuercherMass. Sie sind Dokumentation und Referenz fuer Auswertungen.
 # Sie sind KEINE Grenzwerte der Pruefung: kein Generator und kein Code liest sie,
-# jeder gepruefte Grenzwert stammt von Atlas (ivhb-app.ttl, Abschnitt 12).
+# jeder gepruefte Grenzwert stammt von Atlas (ivhb-anwendung.ttl, Abschnitt 12).
 # Stand des Leitfadens: 2017; spaetere Gesetzesaenderungen sind nicht geprueft.
 # ============================================================================
 

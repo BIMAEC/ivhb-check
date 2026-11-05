@@ -9,7 +9,7 @@
 #
 # Jede Regel sagt: fuer jedes Ding der Klasse C gilt, dass sein gemessener Wert
 # den GELTENDEN Grenzwert nicht ueberschreitet (bzw. unterschreitet). Den
-# geltenden Grenzwert legt eine Ableitung (ivhb-app.ttl, Abschnitt 8) entlang
+# geltenden Grenzwert legt eine Ableitung (ivhb-anwendung.ttl, Abschnitt 8) entlang
 # der Beziehungen Gebaeude -> Grundstueck -> Zone am Ding ab. Die Zahlen stehen
 # also nicht in den Regeln, sondern an der Zone; die Regeln sind fuer alle
 # Parzellen dieselben.

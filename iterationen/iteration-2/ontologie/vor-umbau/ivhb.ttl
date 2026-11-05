@@ -327,7 +327,7 @@ ivhb:vollgeschossZahl a owl:DatatypeProperty ;
 ivhb:grenzAbstand a owl:DatatypeProperty ;
   rdfs:label "Grenzabstand"@de ;
   rdfs:range xsd:decimal ;
-  rdfs:comment "Domain bewusst offen gelassen (kein rdfs:domain): der Grenzabstand wird je Gebäudeseite gemessen (ivhb:Gebaeudeseite in ivhb-app.ttl), nicht am Gebäude als Ganzem."@de ;
+  rdfs:comment "Domain bewusst offen gelassen (kein rdfs:domain): der Grenzabstand wird je Gebäudeseite gemessen (ivhb:Gebaeudeseite in ivhb-anwendung.ttl), nicht am Gebäude als Ganzem."@de ;
   skos:definition """Der Grenzabstand ist die Entfernung zwischen der projizierten Fassadenlinie und der Parzellengrenze."""@de ;
   skos:notation "[m]" ;
   dct:source "IVHB Anhang 1, Ziffer 7.1"@de ;
@@ -337,7 +337,7 @@ ivhb:grenzAbstand a owl:DatatypeProperty ;
 
 # Die Gebaeudeseiten (ivhb:Hauptwohnseite, ivhb:AndereGebaeudeseite) fuer die
 # zweistufige Grenzabstand-Regel sind keine IVHB-Begriffe und stehen in
-# ivhb-app.ttl.
+# ivhb-anwendung.ttl.
 
 ivhb:gebaeudeAbstand a owl:DatatypeProperty ;
   rdfs:label "Gebäudeabstand"@de ;

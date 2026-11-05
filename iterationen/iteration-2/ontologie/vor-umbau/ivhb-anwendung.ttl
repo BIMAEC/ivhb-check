@@ -8,7 +8,13 @@
 @prefix ivhb: <http://example.org/ivhb#> .
 
 # ============================================================================
-# IVHB-Ontologie, Anwendungsschicht (Baurechtspruefung im Viewer)
+# IVHB Anwendungsschicht (Baurechtspruefung im Viewer)
+#
+# KEINE Ontologie im engeren Sinn: Diese Datei ist Konfiguration des Generators
+# (Pruefgroessen, Abfragebegriffe, Ableitungen) plus das Vokabular des Ist-Graphen.
+# Sie ist in Turtle geschrieben, weil Generator und SHACL sie so lesen. Die
+# Begriffe des Rechts stehen in ivhb.ttl und ivhb-zh.ttl (bis 2026-11-04 hiess
+# diese Datei ivhb-app.ttl).
 #
 # Enthaelt, was NICHT zum Recht gehoert, sondern zum Datenaustausch zwischen
 # Baurechtsbot (Atlas) und Viewer:
@@ -23,12 +29,12 @@
 #   5. Geschossarten (Zuordnung von IfcBuildingStorey, Zaehlregel),
 #      Herkunft der Knoten und das Bezugsterrain (Quelle, Rasterweite).
 #
-# Schichten: ivhb.ttl (IVHB) <- ivhb-zh.ttl (Kanton Zuerich) <- ivhb-app.ttl.
+# Schichten: ivhb.ttl (IVHB) <- ivhb-zh.ttl (Kanton Zuerich) <- ivhb-anwendung.ttl.
 # ============================================================================
 
-<http://example.org/ivhb-app> a owl:Ontology ;
+<http://example.org/ivhb-anwendung> a owl:Ontology ;
   owl:imports <http://example.org/ivhb>, <http://example.org/ivhb-zh> ;
-  rdfs:label "IVHB-Ontologie, Anwendungsschicht (Austauschformat Bot ↔ Viewer)"@de ;
+  rdfs:label "IVHB Anwendungsschicht (Konfiguration und Graph-Vokabular, Austauschformat Bot ↔ Viewer)"@de ;
   owl:versionInfo "0.1" .
 
 
@@ -787,7 +793,7 @@ ivhb:innerhalbParzelle a owl:DatatypeProperty ;
 
 ivhb:bodenUeberTerrain a owl:DatatypeProperty ;
   rdfs:label "Boden über Terrain"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:decimal ; skos:notation "[m]" ;
-  rdfs:comment "Höhe der Oberkante des fertigen Bodens des Geschosses über dem mittleren Gelände unter dem Gebäude. Negativ: im Boden. ACHTUNG, weicht von der Rechtsnorm ab: IVHB 6.2 und § 275 Abs. 3 PBG ZH messen die Oberkante des fertigen Bodens des DARÜBER liegenden Geschosses, in der Fassadenflucht, im Mittel höchstens 2.5 m und an keiner Stelle mehr als 3 m über der Fassadenlinie (Leitfaden Baudirektion ZH 2017, S. 30; Messweise § 29 ABV). Diese Eigenschaft misst den Boden des Geschosses selbst und das Gelände unter dem Gebäude; sie ist eine Näherung. Offen: Messung auf den Boden des darüber liegenden Geschosses und die Fassadenlinie umstellen (Code, nicht Ontologie)."@de .
+  rdfs:comment "Höhe der Oberkante des fertigen Bodens des Geschosses über dem mittleren Gelände unter dem Gebäude. Negativ: im Boden. Rückfallwert der Einstufung, nicht die Messung der Rechtsnorm: IVHB 6.2 und § 275 Abs. 3 PBG ZH messen die Oberkante des fertigen Bodens des DARÜBER liegenden Geschosses in der Fassadenflucht gegen die Fassadenlinie, im Mittel und an keiner Stelle über dem zulässigen Mass (Leitfaden Baudirektion ZH 2017, S. 30; Messweise § 29 ABV). Diese Messung macht der Code (messeUntergeschossAusragung in gebaeudeMessung.ts), wo das Gelände an der Fassade lesbar ist. Nur wo nicht, entscheidet diese Eigenschaft (Boden des Geschosses selbst gegen das Gelände unter dem Gebäude) zusammen mit Name und Lage als Näherung."@de .
 
 ivhb:einstufungGrund a owl:DatatypeProperty ;
   rdfs:label "Grund der Einstufung"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:string ;
