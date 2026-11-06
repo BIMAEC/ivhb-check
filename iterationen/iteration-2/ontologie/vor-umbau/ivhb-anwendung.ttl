@@ -799,6 +799,15 @@ ivhb:einstufungGrund a owl:DatatypeProperty ;
   rdfs:label "Grund der Einstufung"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:string ;
   rdfs:comment "Warum das Geschoss dieser Geschossart zugeordnet wurde (Terrain, Name oder Lage)."@de .
 
+# Einschraenkung der Anwendung (2026-11-05, Projektteam): Das massgebende Terrain wird dem Gelaendemodell gleichgesetzt
+# (swissALTI3D, 2-m-Raster) und nicht weiter behandelt. Das Modell kennt den natuerlich gewachsenen Verlauf (IVHB 1.1) nicht;
+# fruehere Abgrabungen und Aufschuettungen sind darin nicht herausgerechnet. Das Ergebnis weist es als Einschraenkung aus.
+ivhb:MassgebendesTerrain rdfs:comment "Einschränkung der Anwendung: das massgebende Terrain wird mit dem Geländemodell (swissALTI3D, 2-m-Raster) gleichgesetzt und nicht weiter behandelt; der natürlich gewachsene Verlauf nach IVHB 1.1 ist daraus nicht rekonstruierbar."@de .
+
+ivhb:ausserhalbMassgebendemGebaeudeteil a owl:DatatypeProperty ;
+  rdfs:label "ausserhalb des massgebenden Gebäudeteils"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:boolean ;
+  rdfs:comment "Das Geschoss zählt nicht zur Vollgeschosszahl, weil es nicht in dem Gebäudeteil steht, der geprüft wird. Nach IVHB 6.1 wird die Vollgeschosszahl je Gebäudeteil ermittelt (zusammengebaute, in der Höhe oder in der Situation gestaffelte Gebäude); geprüft wird der Teil mit den meisten übereinander liegenden Vollgeschossen. Geschosse auf demselben Niveau, die sich im Grundriss nicht berühren (Flügel), liegen nicht übereinander und zählen nicht doppelt. Gesetzt vom Code (lib/geo/gebaeudeteile.ts), weil das Modell keine Gebäudeteile kennt."@de .
+
 ivhb:sicherUntergeschossBis a owl:AnnotationProperty ;
   rdfs:label "sicher Untergeschoss bis"@de ;
   rdfs:comment "Liegt der Boden höchstens so hoch über dem Terrain (m), ist das Geschoss in jedem Fall ein Untergeschoss: Boden im oder unter dem Gelände. Einschränkung: nach IVHB 6.2 zählt der Boden des darüber liegenden Geschosses; ein hohes Geschoss mit Boden auf Geländehöhe kann ein Vollgeschoss sein. Die Annahme gilt also nur näherungsweise."@de .

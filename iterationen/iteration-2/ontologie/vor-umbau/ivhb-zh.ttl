@@ -18,9 +18,11 @@
 #
 # Zuercher Masse (Referenz): am Ende dieser Datei stehen die Zahlenwerte, die der
 # Leitfaden Harmonisierung der Baubegriffe (Baudirektion ZH, 1. Maerz 2017) nennt,
-# als ivhb:ZuercherMass. Sie sind Dokumentation und Referenz fuer Auswertungen.
-# Sie sind KEINE Grenzwerte der Pruefung: kein Generator und kein Code liest sie,
-# jeder gepruefte Grenzwert stammt von Atlas (ivhb-anwendung.ttl, Abschnitt 12).
+# als ivhb:ZuercherMass. Seit 2026-11-05 liest der Generator sie
+# (ivhbZuercherMasse.generated.ts): die Messung benutzt diese Zahlen, wo Atlas kein Mass nennt
+# (Untergeschoss 2.5/3.0, Unterniveau 0.5, Vor-/Rueckspruenge, Kleinbauten, Giebel, Attika,
+# Kniestock fuer die Geschossart), und weist das im Ergebnis aus. Atlas hat Vorrang. Grenzwerte
+# der Pruefung (Verdikte) stammen weiter von Atlas (ivhb-anwendung.ttl, Abschnitt 12).
 # Stand des Leitfadens: 2017; spaetere Gesetzesaenderungen sind nicht geprueft.
 # ============================================================================
 
@@ -89,7 +91,7 @@ ivhb:vollgeschossZahl
 # Quelle aller Werte: Kanton Zuerich, Baudirektion, Harmonisierung der Baubegriffe,
 # Leitfaden vom 1. Maerz 2017 (S. = Seite im Leitfaden). Die IVHB selbst nennt nur
 # «zulaessiges Mass»; die Zahl legt der Kanton fest. Spaetere Aenderungen des
-# Gesetzes sind nicht eingearbeitet. Der Code liest diese Eintraege nicht.
+# Gesetzes sind nicht eingearbeitet. Der Generator liest diese Eintraege (siehe oben).
 # ----------------------------------------------------------------------------
 
 ivhb:ZuercherMass a owl:Class ;
@@ -186,6 +188,12 @@ ivhb:ZH_Attikageschoss_Rueckversetzung a ivhb:ZuercherMass ;
   ivhb:massBegriff ivhb:Attikageschoss ; ivhb:massArt "min" ; ivhb:massWert 0.5 ; ivhb:massEinheit "Anteil" ;
   ivhb:massBezug "Rückversetzung gegenüber dem darunter liegenden Geschoss an den fiktiven Traufseiten, als Anteil der Höhe des Attikageschosses (bisher faktisch die ganze Geschosshöhe); die kürzere Fassade gilt in der Regel als Giebelseite" ;
   ivhb:massRechtsstand "neues Recht" ; dct:source "§ 275 Abs. 4 PBG; Leitfaden S. 34"@de .
+
+# 8.3 Baumassenziffer: offene Gebäudeteile (§ 258 Abs. 3 PBG, S. 40)
+ivhb:ZH_OffenerGebaeudeteil_Umgrenzung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:baumassenziffer ; ivhb:massArt "min" ; ivhb:massWert 0.5 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "Anteil des Umrisses, der durch Abschlüsse (Wände) umgrenzt sein muss; offene Gebäudeteile, die weniger als zur Hälfte umgrenzt sind, werden nicht angerechnet (bisher: Witterungsbereich bis zur halben Raumhöhe)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 258 Abs. 3 PBG; Leitfaden S. 40"@de .
 
 # Dachaufbauten (§ 292 PBG, S. 46)
 ivhb:ZH_Dachaufbauten_Breite a ivhb:ZuercherMass ;

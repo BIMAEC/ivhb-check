@@ -318,10 +318,69 @@ ivhb:grenzAbstand
   ivhb:standardErgebnisZuBezug ivhb:seiteVon ;
   ivhb:standardErgebnisZuGruppe ivhb:grenztAn .
 
+# Grosser und kleiner Grenzabstand (IVHB 7.1, Erläuterung): Der grosse wird senkrecht zur Fassade gemessen, gegenüber
+# Gebäudeecken gilt der kleine; der kleine ist der kürzeste Abstand. Zwei Messgrössen, damit Atlas beide einzeln wählt.
+ivhb:grenzAbstandGross a owl:DatatypeProperty ;
+  rdfs:subPropertyOf ivhb:grenzAbstand ;
+  rdfs:label "grosser Grenzabstand"@de ;
+  skos:definition "Wo grosse und kleine Grenzabstände bestehen, wird der grosse Grenzabstand senkrecht zur Fassade gemessen (IVHB 7.1, Erläuterung). Der Grenzabstand ist die Entfernung zwischen der projizierten Fassadenlinie und der Parzellengrenze."@de ;
+  rdfs:comment "Entfernung der projizierten Fassadenlinie zur Parzellengrenze, senkrecht zur Fassade gemessen (IVHB 7.1, Erläuterung). Welche Seite den grossen Grenzabstand erhält, ist eine Auswahl (Hauptwohnseite) und bleibt im Code."@de ;
+  skos:notation "[m]" ;
+  ivhb:standardErgebnisKlasse ivhb:Gebaeudeseite ;
+  ivhb:standardErgebnisZuBezug ivhb:seiteVon ;
+  ivhb:standardErgebnisZuGruppe ivhb:grenztAn .
+ivhb:grenzAbstandKlein a owl:DatatypeProperty ;
+  rdfs:subPropertyOf ivhb:grenzAbstand ;
+  rdfs:label "kleiner Grenzabstand"@de ;
+  skos:definition "Gegenüber Gebäudeecken gilt auf jeden Fall der kleine Grenzabstand (IVHB 7.1, Erläuterung). Der Grenzabstand ist die Entfernung zwischen der projizierten Fassadenlinie und der Parzellengrenze."@de ;
+  rdfs:comment "Kürzester Abstand der projizierten Fassadenlinie zur Parzellengrenze, auch gegenüber Gebäudeecken (IVHB 7.1, Erläuterung)."@de ;
+  skos:notation "[m]" ;
+  ivhb:standardErgebnisKlasse ivhb:Gebaeudeseite ;
+  ivhb:standardErgebnisZuBezug ivhb:seiteVon ;
+  ivhb:standardErgebnisZuGruppe ivhb:grenztAn .
+
 ivhb:Auf_Fassadenlinie_von_Gebaeude a ivhb:Aufloesungsregel ;
   ivhb:fuerBezug ivhb:Gebaeude ;
   ivhb:fuerTyp ivhb:ProjizierteFassadenlinie ;
   ivhb:standardPfad ivhb:hatFassadenlinie .
+
+# Rollenhinweis (löst die Lücke 7a): Zwei Rollen können denselben Typ binden, aber
+# verschiedene Instanzen meinen («eigene» und «andere» Fassadenlinie). Die Bindung
+# nennt den Hinweis, die Auflösungsregel gilt für einen Hinweis. Ohne Hinweis = «eigene».
+ivhb:rollenhinweis a owl:AnnotationProperty ;
+  rdfs:label "Rollenhinweis"@de ;
+  rdfs:comment "An einer Bindung: welche Instanzen des Typs gemeint sind. Heute erlaubt: «andere» (die Gebäude in der Umgebung, nicht das Bezugsgebäude) und «parzelle» (alle Gebäude auf dem Grundstück, das Bezugsgebäude eingeschlossen). Fehlt er, sind die Instanzen des Bezugsknotens selbst gemeint."@de .
+ivhb:fuerHinweis a owl:AnnotationProperty ;
+  rdfs:label "für Rollenhinweis"@de .
+
+ivhb:hatNachbargebaeude a owl:ObjectProperty ;
+  rdfs:label "hat Nachbargebäude"@de ;
+  rdfs:domain ivhb:Gebaeude ; rdfs:range ivhb:Gebaeude ;
+  rdfs:comment "Gebäude der amtlichen Vermessung im Suchumkreis um das Bezugsgebäude, auch auf Nachbarparzellen (der Gebäudeabstand gilt parzellenübergreifend). Das Bezugsgebäude selbst gehört nicht dazu."@de ;
+  ivhb:imIstGraph false .
+
+# Die Fläche innerhalb der projizierten Fassadenlinie ist die anrechenbare Gebäudefläche (ivhb:anrechenbareGebaeudeflaeche, IVHB 8.4),
+# nicht die Gebäudegrundfläche nach SIA 416 (Erläuterungen zur IVHB, S. 23).
+ivhb:anrechenbareGebaeudeflaeche
+  ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+
+ivhb:gebaeudeAbstand
+  ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+
+ivhb:Auf_andere_Fassadenlinie_von_Gebaeude a ivhb:Aufloesungsregel ;
+  ivhb:fuerBezug ivhb:Gebaeude ;
+  ivhb:fuerTyp ivhb:ProjizierteFassadenlinie ;
+  ivhb:fuerHinweis "andere" ;
+  ivhb:standardPfad ( ivhb:hatNachbargebaeude ivhb:hatFassadenlinie ) ;
+  ivhb:standardGruppenschluessel [ sh:inversePath ivhb:hatFassadenlinie ] .
+
+# Hinweis «parzelle»: alle Gebäude auf demselben Grundstück, das Bezugsgebäude eingeschlossen (Hauptgebäude, Klein- und Anbauten).
+# Gebraucht für Messweisen über mehrere Gebäude, etwa die Gesamtlänge nach der BZO Maschwanden.
+ivhb:Auf_Fassadenlinien_der_Parzelle a ivhb:Aufloesungsregel ;
+  ivhb:fuerBezug ivhb:Gebaeude ;
+  ivhb:fuerTyp ivhb:ProjizierteFassadenlinie ;
+  ivhb:fuerHinweis "parzelle" ;
+  ivhb:standardPfad ( ivhb:stehtAuf [ sh:inversePath ivhb:stehtAuf ] ivhb:hatFassadenlinie ) .
 
 ivhb:Auf_Parzellengrenze_von_Gebaeude a ivhb:Aufloesungsregel ;
   ivhb:fuerBezug ivhb:Gebaeude ;
@@ -380,6 +439,78 @@ ivhb:Op_Volumen a ivhb:Grundoperator ;
 ivhb:Op_Volumen_RolleA a ivhb:Rollenvorgabe ; ivhb:rollenName "a" ; ivhb:erlaubterTyp ivhb:Messobjekt .
 
 
+ivhb:Op_Flaechenanteil a ivhb:Grundoperator ;
+  rdfs:label "Flächenanteil"@de ;
+  rdfs:comment "Fläche von Objekt a geteilt durch die Fläche von Objekt b (Verhältniszahl). Hat ein Objekt eine Fläche aus der Quelle (Kataster, Atlas), gilt diese; sonst die Fläche der Lageprojektion. Beispiel: Überbauungsziffer (aGbF / aGSF)."@de ;
+  ivhb:ergebnisEinheit "1" ;
+  ivhb:rolle ivhb:Op_Flaechenanteil_RolleA, ivhb:Op_Flaechenanteil_RolleB .
+ivhb:Op_Flaechenanteil_RolleA a ivhb:Rollenvorgabe ; ivhb:rollenName "a" ; ivhb:erlaubterTyp ivhb:Messobjekt .
+ivhb:Op_Flaechenanteil_RolleB a ivhb:Rollenvorgabe ; ivhb:rollenName "b" ; ivhb:erlaubterTyp ivhb:Messobjekt .
+
+ivhb:Op_Rechteckseite a ivhb:Grundoperator ;
+  rdfs:label "Seite des umschliessenden Rechtecks"@de ;
+  rdfs:comment "Seitenlänge des flächenkleinsten Rechtecks um das Messobjekt, in Metern (IVHB 4.1 und 4.2). Parameter seite: lang oder kurz."@de ;
+  ivhb:ergebnisEinheit "m" ;
+  ivhb:rolle ivhb:Op_Rechteckseite_RolleA ;
+  ivhb:parameterVorgabe ivhb:Op_Rechteckseite_ParamSeite, ivhb:Op_Rechteckseite_ParamUeber .
+ivhb:Op_Rechteckseite_RolleA a ivhb:Rollenvorgabe ; ivhb:rollenName "a" ; ivhb:erlaubterTyp ivhb:Messobjekt .
+ivhb:wirktNurMitHinweis a owl:AnnotationProperty ;
+  rdfs:label "wirkt nur mit Hinweis"@de ;
+  rdfs:comment "An einer Parametervorgabe: Der Parameter hat nur Wirkung, wenn mindestens eine Bindung diesen Rollenhinweis trägt (zum Beispiel ueber = alle nur mit «parzelle», sonst ist nur ein Objekt gebunden). Fehlt der Hinweis, meldet der Typcheck das; die Messung läuft unverändert weiter, nichts wird ergänzt."@de .
+ivhb:fuerParameterWert a owl:AnnotationProperty ;
+  rdfs:label "für Parameterwert"@de ;
+  rdfs:comment "Der Wert, für den ivhb:wirktNurMitHinweis gilt."@de .
+
+ivhb:Op_Rechteckseite_ParamUeber a ivhb:Parametervorgabe ;
+  ivhb:wirktNurMitHinweis "parzelle" ;
+  ivhb:fuerParameterWert "alle" ;
+  ivhb:parameterName "ueber" ;
+  ivhb:erlaubterWert "einzeln", "alle" ;
+  ivhb:standardWert "einzeln" ;
+  rdfs:comment "einzeln: das Rechteck wird um jede gebundene Instanz gelegt (ein Wert je Instanz). alle: ein gemeinsames kleinstes Rechteck um alle gebundenen Instanzen zusammen (zum Beispiel Gesamtlänge über Hauptgebäude, Klein- und Anbauten, wie sie manche BZO verlangt, Maschwanden Art. 12)."@de .
+
+ivhb:Op_Rechteckseite_ParamSeite a ivhb:Parametervorgabe ;
+  ivhb:parameterName "seite" ;
+  ivhb:erlaubterWert "lang", "kurz" ;
+  ivhb:standardWert "lang" .
+
+
+ivhb:Op_Hoehe a ivhb:Grundoperator ;
+  rdfs:label "Höhe über Bezug"@de ;
+  rdfs:comment "Grösste lotrechte Distanz der Punkte von Objekt a über dem Bezug b, in Metern. Hat b ein Höhenprofil (Gelände), gilt die Höhe darunter am Ort jedes Punktes von a; hat b nur eine Höhenkote (Raumboden, Geschossboden), gilt diese. Beispiele: Gesamthöhe, Fassadenhöhe, Kniestockhöhe, lichte Höhe."@de ;
+  ivhb:ergebnisEinheit "m" ;
+  ivhb:rolle ivhb:Op_Hoehe_RolleA, ivhb:Op_Hoehe_RolleB .
+ivhb:Op_Hoehe_RolleA a ivhb:Rollenvorgabe ; ivhb:rollenName "a" ; ivhb:erlaubterTyp ivhb:Hoehenpunkt .
+ivhb:Op_Hoehe_RolleB a ivhb:Rollenvorgabe ; ivhb:rollenName "b" ; ivhb:erlaubterTyp ivhb:Bezugshoehe .
+
+ivhb:Op_Volumenanteil a ivhb:Grundoperator ;
+  rdfs:label "Volumenanteil"@de ;
+  rdfs:comment "Volumen von Objekt a geteilt durch die Fläche von Objekt b, in m³/m². Beispiel: Baumassenziffer (IVHB 8.3)."@de ;
+  ivhb:ergebnisEinheit "m3/m2" ;
+  ivhb:rolle ivhb:Op_Volumenanteil_RolleA, ivhb:Op_Volumenanteil_RolleB .
+ivhb:Op_Volumenanteil_RolleA a ivhb:Rollenvorgabe ; ivhb:rollenName "a" ; ivhb:erlaubterTyp ivhb:Messobjekt .
+ivhb:Op_Volumenanteil_RolleB a ivhb:Rollenvorgabe ; ivhb:rollenName "b" ; ivhb:erlaubterTyp ivhb:Messobjekt .
+
+ivhb:Op_Anzahl a ivhb:Grundoperator ;
+  rdfs:label "Anzahl"@de ;
+  rdfs:comment "Zählt die Instanzen der gebundenen Rolle (jede zählt 1; mit der Aggregation Summe ergibt das die Anzahl). Braucht keine Geometrie. Beispiel: Vollgeschosszahl."@de ;
+  ivhb:ergebnisEinheit "1" ;
+  ivhb:ohneGeometrie true ;
+  ivhb:rolle ivhb:Op_Anzahl_RolleA .
+ivhb:Op_Anzahl_RolleA a ivhb:Rollenvorgabe ; ivhb:rollenName "a" ; ivhb:erlaubterTyp ivhb:Messobjekt .
+ivhb:typFest a owl:AnnotationProperty ;
+  rdfs:label "Typen fest"@de ;
+  rdfs:comment "true an einer Messwahl: Der Begriff der IVHB legt fest, was gemessen wird (Zähler und Nenner der Ziffern). Atlas wählt nur den Operator; nennt es andere Typen, gelten die der Ontologie, und der Eintrag sagt es. Grund: Im dritten Lauf nahm Atlas die Geschossfläche als Zähler der Überbauungsziffer."@de .
+
+ivhb:aggregationFest a owl:AnnotationProperty ;
+  rdfs:label "Aggregation fest"@de ;
+  rdfs:comment "true an einer Messwahl: Der Begriff der IVHB legt die Aggregation fest (Ziffern: Summe, Höhen: grösster Unterschied, Zahlen: Anzahl). Atlas wählt sie nicht (es lässt das Feld weg); nennt es eine andere, gilt die der Ontologie, und der Eintrag sagt es. Seit dem fünften Lauf gilt das für alle Messwahlen: Abstände (Entfernung = Minimum), Länge, Breite, Fläche und lichte Höhe (Einzelwert) eingeschlossen. Grund: AggEinzelwert liefert bei mehr als einem Wert nichts (zweiter Atlas-Lauf, Gegenprobe)."@de .
+
+ivhb:ohneGeometrie a owl:AnnotationProperty ;
+  rdfs:label "ohne Geometrie"@de ;
+  rdfs:comment "true: der Operator braucht keine Geometrie der Instanzen."@de .
+
+
 # ============================================================================
 # 4. Strukturregeln (SHACL core)
 #
@@ -416,7 +547,7 @@ ivhb:MessweiseShape a sh:NodeShape ;
   sh:property [ sh:path ivhb:bindung ; sh:node ivhb:BindungVollShape ] ;
   sh:property [ sh:path ivhb:gruppiertNach ; sh:maxCount 1 ; sh:class ivhb:Bindung ] ;
   sh:property [ sh:path ivhb:einheit ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
-                sh:in ( "m" "m2" "m3" "1" ) ;
+                sh:in ( "m" "m2" "m3" "1" "m3/m2" ) ;
                 sh:message "Die Einheit fehlt oder steht nicht in der Liste (m, m2, m3, 1)."@de ] ;
   sh:property [ sh:path ivhb:ergebnisKlasse ; sh:minCount 1 ; sh:maxCount 1 ;
                 sh:message "Die Ergebnisklasse fehlt."@de ] .
@@ -457,12 +588,12 @@ ivhb:MessoperatorShape a sh:NodeShape ;
 #       setzt eine Beziehung Parzellengrenze --grenzeZu--> Nachbar voraus.
 # ============================================================================
 
-ivhb:Grenzabstand_Messweise a ivhb:Messweise ;
+ivhb:GrenzabstandKlein_Messweise a ivhb:Messweise ;
   rdfs:label "Messweise Grenzabstand"@de ;
   rdfs:comment "Kleinster Abstand zwischen der projizierten Fassadenlinie des Gebäudes und der Parzellengrenze, je Nachbargrundstück. Ohne Auswahl der Hauptwohnseite."@de ;
   dct:source "IVHB Anhang 1, Ziffer 7.1"@de ;
   ivhb:status "Entwurf" ;
-  ivhb:misst ivhb:grenzAbstand ;
+  ivhb:misst ivhb:grenzAbstandKlein ;
   ivhb:bezugsklasse ivhb:Gebaeude ;
   ivhb:operator ivhb:Op_Abstand ;
   ivhb:parameter [ a ivhb:Parameter ; ivhb:parameterName "abstandsart" ; ivhb:parameterWert "kuerzester" ] ;
@@ -491,12 +622,24 @@ ivhb:Grenzabstand_Bindung_Parzellengrenze a ivhb:Bindung ;
 # Einheit und Ergebnisknoten fehlen absichtlich; der Resolver ergänzt sie aus den
 # Auflösungsregeln (Abschnitt 2a), dem Operatorkatalog (Einheit, Parameter-Standard)
 # und den Standard-Ergebnisangaben an ivhb:grenzAbstand. Das Ergebnis soll
-# ivhb:Grenzabstand_Messweise entsprechen (geprüft im Skript, siehe Journal).
-ivhb:Grenzabstand_Messwahl a ivhb:Messwahl ;
-  rdfs:label "Messwahl Grenzabstand (Stufe C1)"@de ;
-  ivhb:misst ivhb:grenzAbstand ;
+# ivhb:GrenzabstandKlein_Messweise entsprechen (geprüft im Skript, siehe Journal).
+ivhb:GrenzabstandKlein_Messwahl a ivhb:Messwahl ;
+  ivhb:aggregationFest true ;
+  rdfs:label "Messwahl kleiner Grenzabstand (Stufe C1)"@de ;
+  ivhb:misst ivhb:grenzAbstandKlein ;
   ivhb:bezugsklasse ivhb:Gebaeude ;
   ivhb:operator ivhb:Op_Abstand ;
+  ivhb:bindung ivhb:Grenzabstand_Wahl_Fassadenlinie, ivhb:Grenzabstand_Wahl_Parzellengrenze ;
+  ivhb:aggregation ivhb:AggMinimum .
+
+ivhb:GrenzabstandGross_Messwahl a ivhb:Messwahl ;
+  ivhb:aggregationFest true ;
+  rdfs:label "Messwahl grosser Grenzabstand (Stufe C1)"@de ;
+  dct:source "IVHB Anhang 1, Ziffer 7.1 (Erläuterung: senkrecht zur Fassade)"@de ;
+  ivhb:misst ivhb:grenzAbstandGross ;
+  ivhb:bezugsklasse ivhb:Gebaeude ;
+  ivhb:operator ivhb:Op_Abstand ;
+  ivhb:parameter [ a ivhb:Parameter ; ivhb:parameterName "abstandsart" ; ivhb:parameterWert "orthogonal" ] ;
   ivhb:bindung ivhb:Grenzabstand_Wahl_Fassadenlinie, ivhb:Grenzabstand_Wahl_Parzellengrenze ;
   ivhb:aggregation ivhb:AggMinimum .
 
@@ -508,6 +651,289 @@ ivhb:Grenzabstand_Wahl_Parzellengrenze a ivhb:Bindung ;
   ivhb:vorgabe ivhb:Op_Abstand_RolleB ;
   ivhb:typ ivhb:Parzellengrenze .
 
+
+# ============================================================================
+# 5b. Weitere Prüfelemente als Messwahl (Entwurf 2026-11-06)
+#
+# Gebäudeabstand (IVHB 7.2): Abstand(eigene Fassadenlinie, Fassadenlinie des
+# anderen Gebäudes), kleinster Wert je anderem Gebäude. Der Wert je Gebäude liegt
+# am Bezugsgebäude; das Prüfmass ist das Minimum über die Gruppen (nächstes Gebäude).
+# Kleinbauten-Grenzabstand: dieselbe Messwahl wie Grenzabstand, Bezugsklasse
+# ivhb:Kleinbaute; der Grenzwert kommt von Atlas.
+# Anrechenbare Gebäudefläche (IVHB 8.4): Fläche der projizierten Fassadenlinie, Einzelwert.
+# ============================================================================
+
+ivhb:Gebaeudeabstand_Messwahl a ivhb:Messwahl ;
+  ivhb:aggregationFest true ;
+  rdfs:label "Messwahl Gebäudeabstand (Stufe C1)"@de ;
+  dct:source "IVHB Anhang 1, Ziffer 7.2"@de ;
+  ivhb:misst ivhb:gebaeudeAbstand ;
+  ivhb:bezugsklasse ivhb:Gebaeude ;
+  ivhb:operator ivhb:Op_Abstand ;
+  ivhb:bindung ivhb:Gebaeudeabstand_Wahl_Eigene, ivhb:Gebaeudeabstand_Wahl_Andere ;
+  ivhb:aggregation ivhb:AggMinimum .
+
+ivhb:Gebaeudeabstand_Wahl_Eigene a ivhb:Bindung ;
+  ivhb:vorgabe ivhb:Op_Abstand_RolleA ;
+  ivhb:typ ivhb:ProjizierteFassadenlinie .
+
+ivhb:Gebaeudeabstand_Wahl_Andere a ivhb:Bindung ;
+  ivhb:vorgabe ivhb:Op_Abstand_RolleB ;
+  ivhb:typ ivhb:ProjizierteFassadenlinie ;
+  ivhb:rollenhinweis "andere" .
+
+ivhb:Kleinbautengrenzabstand_Messwahl a ivhb:Messwahl ;
+  ivhb:aggregationFest true ;
+  rdfs:label "Messwahl Grenzabstand der Kleinbauten (Stufe C1)"@de ;
+  dct:source "§ 2a ABV; IVHB Anhang 1, Ziffer 7.1"@de ;
+  ivhb:misst ivhb:grenzAbstandKlein ;
+  ivhb:bezugsklasse ivhb:Kleinbaute ;
+  ivhb:operator ivhb:Op_Abstand ;
+  ivhb:bindung ivhb:Grenzabstand_Wahl_Fassadenlinie, ivhb:Grenzabstand_Wahl_Parzellengrenze ;
+  ivhb:aggregation ivhb:AggMinimum .
+
+ivhb:Gebaeudeflaeche_Messwahl a ivhb:Messwahl ;
+  ivhb:aggregationFest true ;
+  rdfs:label "Messwahl anrechenbare Gebäudefläche (Stufe C1)"@de ;
+  dct:source "IVHB Anhang 1, Ziffer 8.4"@de ;
+  ivhb:misst ivhb:anrechenbareGebaeudeflaeche ;
+  ivhb:bezugsklasse ivhb:Gebaeude ;
+  ivhb:operator ivhb:Op_Flaeche ;
+  ivhb:bindung ivhb:Gebaeudeflaeche_Wahl_Fassadenlinie ;
+  ivhb:aggregation ivhb:AggEinzelwert .
+
+ivhb:Gebaeudeflaeche_Wahl_Fassadenlinie a ivhb:Bindung ;
+  ivhb:vorgabe ivhb:Op_Flaeche_RolleA ;
+  ivhb:typ ivhb:ProjizierteFassadenlinie .
+
+# 5c. Ziffern und Gebäudemasse (Entwurf 2026-11-06)
+# Überbauungsziffer (IVHB 8.4): Summe über alle Gebäude auf dem Grundstück von
+# Fläche(Fassadenlinie) / Fläche(Parzelle). Die Fläche der Parzelle kommt aus der
+# Quelle (anrechenbare Grundstücksfläche), nicht aus dem Umriss.
+# Gebäudelänge und -breite (IVHB 4.1, 4.2): lange und kurze Seite des
+# flächenkleinsten Rechtecks um die projizierte Fassadenlinie.
+
+ivhb:Parzellenflaeche a owl:Class ;
+  rdfs:subClassOf ivhb:Messobjekt ;
+  rdfs:label "Parzellenfläche"@de ;
+  rdfs:comment "Die anrechenbare Fläche des Grundstücks als Messobjekt (Fläche aus der Quelle, Umriss aus dem Kataster)."@de ;
+  ivhb:imIstGraph false .
+
+ivhb:hatParzellenflaeche a owl:ObjectProperty ;
+  rdfs:domain ivhb:Grundstueck ; rdfs:range ivhb:Parzellenflaeche ;
+  ivhb:imIstGraph false .
+
+ivhb:Auf_Parzellenflaeche_von_Grundstueck a ivhb:Aufloesungsregel ;
+  ivhb:fuerBezug ivhb:Grundstueck ;
+  ivhb:fuerTyp ivhb:Parzellenflaeche ;
+  ivhb:standardPfad ivhb:hatParzellenflaeche .
+
+ivhb:Auf_Fassadenlinien_von_Grundstueck a ivhb:Aufloesungsregel ;
+  ivhb:fuerBezug ivhb:Grundstueck ;
+  ivhb:fuerTyp ivhb:ProjizierteFassadenlinie ;
+  ivhb:standardPfad ( [ sh:inversePath ivhb:stehtAuf ] ivhb:hatFassadenlinie ) .
+
+ivhb:ueberbauungsziffer ivhb:standardErgebnisKlasse ivhb:Grundstueck .
+ivhb:gebaeudeLaenge ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+ivhb:gebaeudeBreite ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+
+ivhb:Ueberbauungsziffer_Messwahl a ivhb:Messwahl ;
+  ivhb:aggregationFest true ; ivhb:typFest true ;
+  rdfs:label "Messwahl Überbauungsziffer (Stufe C1)"@de ;
+  dct:source "IVHB Anhang 1, Ziffer 8.4"@de ;
+  ivhb:misst ivhb:ueberbauungsziffer ;
+  ivhb:bezugsklasse ivhb:Grundstueck ;
+  ivhb:operator ivhb:Op_Flaechenanteil ;
+  ivhb:bindung ivhb:Ueberbauungsziffer_Wahl_Zaehler, ivhb:Ueberbauungsziffer_Wahl_Nenner ;
+  ivhb:aggregation ivhb:AggSumme .
+ivhb:Ueberbauungsziffer_Wahl_Zaehler a ivhb:Bindung ;
+  ivhb:vorgabe ivhb:Op_Flaechenanteil_RolleA ; ivhb:typ ivhb:ProjizierteFassadenlinie .
+ivhb:Ueberbauungsziffer_Wahl_Nenner a ivhb:Bindung ;
+  ivhb:vorgabe ivhb:Op_Flaechenanteil_RolleB ; ivhb:typ ivhb:Parzellenflaeche .
+
+ivhb:Gebaeudelaenge_Messwahl a ivhb:Messwahl ;
+  ivhb:aggregationFest true ;
+  rdfs:label "Messwahl Gebäudelänge (Stufe C1)"@de ;
+  dct:source "IVHB Anhang 1, Ziffer 4.1"@de ;
+  ivhb:misst ivhb:gebaeudeLaenge ;
+  ivhb:bezugsklasse ivhb:Gebaeude ;
+  ivhb:operator ivhb:Op_Rechteckseite ;
+  ivhb:parameter [ a ivhb:Parameter ; ivhb:parameterName "seite" ; ivhb:parameterWert "lang" ] ;
+  ivhb:bindung ivhb:Gebaeudelaenge_Wahl_Linie ;
+  ivhb:aggregation ivhb:AggEinzelwert .
+ivhb:Gebaeudelaenge_Wahl_Linie a ivhb:Bindung ;
+  ivhb:vorgabe ivhb:Op_Rechteckseite_RolleA ; ivhb:typ ivhb:ProjizierteFassadenlinie .
+
+ivhb:Gebaeudebreite_Messwahl a ivhb:Messwahl ;
+  ivhb:aggregationFest true ;
+  rdfs:label "Messwahl Gebäudebreite (Stufe C1)"@de ;
+  dct:source "IVHB Anhang 1, Ziffer 4.2"@de ;
+  ivhb:misst ivhb:gebaeudeBreite ;
+  ivhb:bezugsklasse ivhb:Gebaeude ;
+  ivhb:operator ivhb:Op_Rechteckseite ;
+  ivhb:parameter [ a ivhb:Parameter ; ivhb:parameterName "seite" ; ivhb:parameterWert "kurz" ] ;
+  ivhb:bindung ivhb:Gebaeudebreite_Wahl_Linie ;
+  ivhb:aggregation ivhb:AggEinzelwert .
+ivhb:Gebaeudebreite_Wahl_Linie a ivhb:Bindung ;
+  ivhb:vorgabe ivhb:Op_Rechteckseite_RolleA ; ivhb:typ ivhb:ProjizierteFassadenlinie .
+
+# ============================================================================
+# 5d. Höhen, Geschosszahlen, Dichteziffern (Entwurf 2026-11-06)
+#
+# Ziel: Welche Messung zu welcher Grösse gehört, steht hier und nicht im Code.
+# Der Code liefert nur Messdaten (Höhenkoten, Flächen, Volumen, Gelände) an die
+# Knoten der Typen unten; die Rechenvorschrift (Operator, Rollen, Aggregation) ist
+# Daten. Grenze: die Kernel, die Gelände, Dach, Geschossart und Volumen aus dem
+# IFC-Modell holen, bleiben Code. Eine Messwahl sagt, WELCHE ihrer Daten wie
+# verknüpft werden.
+# ============================================================================
+
+ivhb:Geschoss                 rdfs:subClassOf ivhb:Messobjekt .
+ivhb:MassgebendesTerrain      rdfs:subClassOf ivhb:Bezugshoehe .
+
+# Arten der Rollen von Op_Hoehe (verfeinert nach dem ersten Atlas-Lauf mit P4-v001: Atlas band als Bezug die
+# Fassadenlinie statt des Geländes, und der Typcheck liess es zu).
+ivhb:Hoehenpunkt a owl:Class ; rdfs:subClassOf ivhb:Messobjekt ;
+  rdfs:label "Höhenpunkt"@de ;
+  rdfs:comment "Objekt, dessen Punkte eine Höhenkote tragen und von dem aus nach unten gemessen wird (Rolle a von ivhb:Op_Hoehe)."@de .
+ivhb:Bezugshoehe a owl:Class ; rdfs:subClassOf ivhb:Messobjekt ;
+  rdfs:label "Bezugshöhe"@de ;
+  rdfs:comment "Objekt, das eine Höhe als Bezug liefert: ein Höhenprofil (Gelände) oder eine Höhenkote (Boden). Rolle b von ivhb:Op_Hoehe."@de .
+
+ivhb:HoechsterPunktDachkonstruktion a owl:Class ; rdfs:subClassOf ivhb:Hoehenpunkt ;
+  rdfs:label "höchster Punkt der Dachkonstruktion"@de ;
+  rdfs:comment "Messpunkt für die Gesamthöhe (IVHB 5.1): höchster Punkt der Dachkonstruktion."@de .
+ivhb:Fassadenoberkante a owl:Class ; rdfs:subClassOf ivhb:Hoehenpunkt ;
+  rdfs:label "Fassadenoberkante"@de ;
+  rdfs:comment "Schnittlinie von Fassadenflucht und Oberkante der Dachkonstruktion (IVHB 5.2, 5.3): die Punkte, bis zu denen die Fassadenhöhe und die Kniestockhöhe gemessen werden."@de .
+ivhb:Dachgeschossboden a owl:Class ; rdfs:subClassOf ivhb:Bezugshoehe ;
+  rdfs:label "Dachgeschossboden"@de ;
+  rdfs:comment "Oberkante des Bodens des Dachgeschosses im Rohbau (Bezug der Kniestockhöhe, IVHB 5.3)."@de .
+ivhb:Raumboden a owl:Class ; rdfs:subClassOf ivhb:Bezugshoehe ; rdfs:label "Raumboden"@de .
+ivhb:Raumdecke a owl:Class ; rdfs:subClassOf ivhb:Hoehenpunkt ; rdfs:label "Raumdecke"@de .
+ivhb:AnrechenbareGeschossflaeche a owl:Class ; rdfs:subClassOf ivhb:Messobjekt ;
+  rdfs:label "anrechenbare Geschossfläche"@de ;
+  rdfs:comment "Fläche eines Geschosses, die zur Ausnützung zählt. Welche Räume und Geschosse zählen, entscheiden die Kernel; die Fläche kommt als Messdatum."@de .
+ivhb:Bauvolumen a owl:Class ; rdfs:subClassOf ivhb:Messobjekt ;
+  rdfs:label "Bauvolumen"@de ;
+  rdfs:comment "Baukörper über dem massgebenden Terrain für die Baumassenziffer (IVHB 8.3)."@de .
+ivhb:Gruenflaeche a owl:Class ; rdfs:subClassOf ivhb:Messobjekt ;
+  rdfs:label "Grünfläche"@de ;
+  rdfs:comment "Anrechenbare Grünfläche des Grundstücks (IVHB 8.5)."@de .
+
+ivhb:nurTyp a owl:AnnotationProperty ;
+  rdfs:label "nur Typ"@de ;
+  rdfs:comment "Schritt eines Auflösungspfads: behält nur die Knoten, die vom genannten Typ sind (z. B. nur die Vollgeschosse unter den Geschossen eines Gebäudes). Kein SHACL-Pfad, sondern eine Erweiterung dieser Schicht."@de .
+
+ivhb:hatHoechstenPunkt a owl:ObjectProperty ; rdfs:domain ivhb:Gebaeude ; rdfs:range ivhb:HoechsterPunktDachkonstruktion ; ivhb:imIstGraph false .
+ivhb:hatFassadenoberkante a owl:ObjectProperty ; rdfs:domain ivhb:Gebaeude ; rdfs:range ivhb:Fassadenoberkante ; ivhb:imIstGraph false .
+ivhb:hatDachgeschossboden a owl:ObjectProperty ; rdfs:domain ivhb:Gebaeude ; rdfs:range ivhb:Dachgeschossboden ; ivhb:imIstGraph false .
+ivhb:hatMassgebendesTerrain a owl:ObjectProperty ; rdfs:domain ivhb:Gebaeude ; rdfs:range ivhb:MassgebendesTerrain ; ivhb:imIstGraph false .
+ivhb:hatRaumboden a owl:ObjectProperty ; rdfs:domain bot:Space ; rdfs:range ivhb:Raumboden ; ivhb:imIstGraph false .
+ivhb:hatRaumdecke a owl:ObjectProperty ; rdfs:domain bot:Space ; rdfs:range ivhb:Raumdecke ; ivhb:imIstGraph false .
+ivhb:hatGeschossflaeche a owl:ObjectProperty ; rdfs:domain ivhb:Gebaeude ; rdfs:range ivhb:AnrechenbareGeschossflaeche ; ivhb:imIstGraph false .
+ivhb:hatBauvolumen a owl:ObjectProperty ; rdfs:domain ivhb:Gebaeude ; rdfs:range ivhb:Bauvolumen ; ivhb:imIstGraph false .
+ivhb:hatGruenflaeche a owl:ObjectProperty ; rdfs:domain ivhb:Grundstueck ; rdfs:range ivhb:Gruenflaeche ; ivhb:imIstGraph false .
+
+# Auflösungsregeln (Bezug Gebäude, wenn nicht anders genannt)
+ivhb:Auf_HoechstenPunkt a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:HoechsterPunktDachkonstruktion ; ivhb:standardPfad ivhb:hatHoechstenPunkt .
+ivhb:Auf_Fassadenoberkante a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Fassadenoberkante ; ivhb:standardPfad ivhb:hatFassadenoberkante .
+ivhb:Auf_Dachgeschossboden a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Dachgeschossboden ; ivhb:standardPfad ivhb:hatDachgeschossboden .
+ivhb:Auf_MassgebendesTerrain a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:MassgebendesTerrain ; ivhb:standardPfad ivhb:hatMassgebendesTerrain .
+ivhb:Auf_Raumboden a ivhb:Aufloesungsregel ; ivhb:fuerBezug bot:Space ; ivhb:fuerTyp ivhb:Raumboden ; ivhb:standardPfad ivhb:hatRaumboden .
+ivhb:Auf_Raumdecke a ivhb:Aufloesungsregel ; ivhb:fuerBezug bot:Space ; ivhb:fuerTyp ivhb:Raumdecke ; ivhb:standardPfad ivhb:hatRaumdecke .
+ivhb:Auf_Geschossflaeche a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:AnrechenbareGeschossflaeche ; ivhb:standardPfad ivhb:hatGeschossflaeche .
+ivhb:Auf_Bauvolumen a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Bauvolumen ; ivhb:standardPfad ivhb:hatBauvolumen .
+ivhb:Auf_Gruenflaeche a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Grundstueck ; ivhb:fuerTyp ivhb:Gruenflaeche ; ivhb:standardPfad ivhb:hatGruenflaeche .
+# Geschosse eines Gebäudes: bot:hasStorey. Die Geschossart (Voll-, Dach-, Attikageschoss) setzt die Einstufung
+# (ivhb:Einstufungsregel in ivhb-anwendung.ttl); der Typ der Instanz ist die Art.
+ivhb:Auf_Vollgeschoss a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Vollgeschoss ; ivhb:standardPfad ( bot:hasStorey [ ivhb:nurTyp ivhb:Vollgeschoss ] ) .
+ivhb:Auf_Dachgeschoss a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Dachgeschoss ; ivhb:standardPfad ( bot:hasStorey [ ivhb:nurTyp ivhb:Dachgeschoss ] ) .
+ivhb:Auf_Attikageschoss a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Attikageschoss ; ivhb:standardPfad ( bot:hasStorey [ ivhb:nurTyp ivhb:Attikageschoss ] ) .
+# Für Ziffern (Bezug Grundstück): Teile über die Gebäude auf dem Grundstück.
+ivhb:Auf_Geschossflaeche_Grundstueck a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Grundstueck ; ivhb:fuerTyp ivhb:AnrechenbareGeschossflaeche ; ivhb:standardPfad ( [ sh:inversePath ivhb:stehtAuf ] ivhb:hatGeschossflaeche ) .
+ivhb:Auf_Bauvolumen_Grundstueck a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Grundstueck ; ivhb:fuerTyp ivhb:Bauvolumen ; ivhb:standardPfad ( [ sh:inversePath ivhb:stehtAuf ] ivhb:hatBauvolumen ) .
+
+ivhb:gesamtHoehe ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+ivhb:fassadenHoehe ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+ivhb:kniestockHoehe ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+ivhb:lichteHoehe ivhb:standardErgebnisKlasse bot:Space .
+ivhb:vollgeschossZahl ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+ivhb:dachgeschossZahl ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+ivhb:attikageschossZahl ivhb:standardErgebnisKlasse ivhb:Gebaeude .
+ivhb:Ausnuetzungsziffer ivhb:standardErgebnisKlasse ivhb:Grundstueck .
+ivhb:baumassenziffer ivhb:standardErgebnisKlasse ivhb:Grundstueck .
+ivhb:gruenflaechenziffer ivhb:standardErgebnisKlasse ivhb:Grundstueck .
+
+# --- Messwahlen --------------------------------------------------------------
+ivhb:Gesamthoehe_Messwahl a ivhb:Messwahl ; ivhb:aggregationFest true ; rdfs:label "Messwahl Gesamthöhe"@de ; dct:source "IVHB Anhang 1, Ziffer 5.1"@de ;
+  ivhb:misst ivhb:gesamtHoehe ; ivhb:bezugsklasse ivhb:Gebaeude ; ivhb:operator ivhb:Op_Hoehe ;
+  ivhb:bindung ivhb:Gesamthoehe_Wahl_Oben, ivhb:Gesamthoehe_Wahl_Terrain ; ivhb:aggregation ivhb:AggMaximum .
+ivhb:Gesamthoehe_Wahl_Oben a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Hoehe_RolleA ; ivhb:typ ivhb:HoechsterPunktDachkonstruktion .
+ivhb:Gesamthoehe_Wahl_Terrain a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Hoehe_RolleB ; ivhb:typ ivhb:MassgebendesTerrain .
+
+ivhb:Fassadenhoehe_Messwahl a ivhb:Messwahl ; ivhb:aggregationFest true ; rdfs:label "Messwahl Fassadenhöhe"@de ; dct:source "IVHB Anhang 1, Ziffer 5.2"@de ;
+  ivhb:misst ivhb:fassadenHoehe ; ivhb:bezugsklasse ivhb:Gebaeude ; ivhb:operator ivhb:Op_Hoehe ;
+  ivhb:bindung ivhb:Fassadenhoehe_Wahl_Oben, ivhb:Fassadenhoehe_Wahl_Terrain ; ivhb:aggregation ivhb:AggMaximum .
+ivhb:Fassadenhoehe_Wahl_Oben a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Hoehe_RolleA ; ivhb:typ ivhb:Fassadenoberkante .
+ivhb:Fassadenhoehe_Wahl_Terrain a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Hoehe_RolleB ; ivhb:typ ivhb:MassgebendesTerrain .
+
+ivhb:Kniestockhoehe_Messwahl a ivhb:Messwahl ; ivhb:aggregationFest true ; rdfs:label "Messwahl Kniestockhöhe"@de ; dct:source "IVHB Anhang 1, Ziffer 5.3"@de ;
+  ivhb:misst ivhb:kniestockHoehe ; ivhb:bezugsklasse ivhb:Gebaeude ; ivhb:operator ivhb:Op_Hoehe ;
+  ivhb:bindung ivhb:Kniestockhoehe_Wahl_Oben, ivhb:Kniestockhoehe_Wahl_Boden ; ivhb:aggregation ivhb:AggMaximum .
+ivhb:Kniestockhoehe_Wahl_Oben a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Hoehe_RolleA ; ivhb:typ ivhb:Fassadenoberkante .
+ivhb:Kniestockhoehe_Wahl_Boden a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Hoehe_RolleB ; ivhb:typ ivhb:Dachgeschossboden .
+
+ivhb:LichteHoehe_Messwahl a ivhb:Messwahl ;
+  ivhb:aggregationFest true ; rdfs:label "Messwahl lichte Höhe"@de ; dct:source "IVHB Anhang 1, Ziffer 5.4"@de ;
+  ivhb:misst ivhb:lichteHoehe ; ivhb:bezugsklasse bot:Space ; ivhb:operator ivhb:Op_Hoehe ;
+  ivhb:bindung ivhb:LichteHoehe_Wahl_Decke, ivhb:LichteHoehe_Wahl_Boden ; ivhb:aggregation ivhb:AggEinzelwert .
+ivhb:LichteHoehe_Wahl_Decke a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Hoehe_RolleA ; ivhb:typ ivhb:Raumdecke .
+ivhb:LichteHoehe_Wahl_Boden a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Hoehe_RolleB ; ivhb:typ ivhb:Raumboden .
+
+ivhb:Vollgeschosszahl_Messwahl a ivhb:Messwahl ; ivhb:aggregationFest true ; rdfs:label "Messwahl Vollgeschosszahl"@de ; dct:source "IVHB Anhang 1, Ziffer 6.1"@de ;
+  ivhb:misst ivhb:vollgeschossZahl ; ivhb:bezugsklasse ivhb:Gebaeude ; ivhb:operator ivhb:Op_Anzahl ;
+  ivhb:bindung ivhb:Vollgeschosszahl_Wahl_Geschoss ; ivhb:aggregation ivhb:AggSumme .
+ivhb:Vollgeschosszahl_Wahl_Geschoss a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Anzahl_RolleA ; ivhb:typ ivhb:Vollgeschoss .
+
+ivhb:Dachgeschosszahl_Messwahl a ivhb:Messwahl ; ivhb:aggregationFest true ; rdfs:label "Messwahl Dachgeschosszahl"@de ; dct:source "IVHB Anhang 1, Ziffer 6.3"@de ;
+  ivhb:misst ivhb:dachgeschossZahl ; ivhb:bezugsklasse ivhb:Gebaeude ; ivhb:operator ivhb:Op_Anzahl ;
+  ivhb:bindung ivhb:Dachgeschosszahl_Wahl_Geschoss ; ivhb:aggregation ivhb:AggSumme .
+ivhb:Dachgeschosszahl_Wahl_Geschoss a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Anzahl_RolleA ; ivhb:typ ivhb:Dachgeschoss .
+
+ivhb:Attikageschosszahl_Messwahl a ivhb:Messwahl ; ivhb:aggregationFest true ; rdfs:label "Messwahl Attikageschosszahl"@de ; dct:source "IVHB Anhang 1, Ziffer 6.4"@de ;
+  ivhb:misst ivhb:attikageschossZahl ; ivhb:bezugsklasse ivhb:Gebaeude ; ivhb:operator ivhb:Op_Anzahl ;
+  ivhb:bindung ivhb:Attikageschosszahl_Wahl_Geschoss ; ivhb:aggregation ivhb:AggSumme .
+ivhb:Attikageschosszahl_Wahl_Geschoss a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Anzahl_RolleA ; ivhb:typ ivhb:Attikageschoss .
+
+ivhb:Ausnuetzungsziffer_Messwahl a ivhb:Messwahl ; ivhb:aggregationFest true ; ivhb:typFest true ; rdfs:label "Messwahl Ausnützungsziffer"@de ; dct:source "§ 255 PBG ZH; die IVHB kennt die Geschossflächenziffer (Ziffer 8.2: Summe aller Geschossflächen durch aGSF)"@de ;
+  ivhb:misst ivhb:Ausnuetzungsziffer ; ivhb:bezugsklasse ivhb:Grundstueck ; ivhb:operator ivhb:Op_Flaechenanteil ;
+  ivhb:bindung ivhb:Ausnuetzungsziffer_Wahl_Zaehler, ivhb:Ausnuetzungsziffer_Wahl_Nenner ; ivhb:aggregation ivhb:AggSumme .
+ivhb:Ausnuetzungsziffer_Wahl_Zaehler a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Flaechenanteil_RolleA ; ivhb:typ ivhb:AnrechenbareGeschossflaeche .
+ivhb:Ausnuetzungsziffer_Wahl_Nenner a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Flaechenanteil_RolleB ; ivhb:typ ivhb:Parzellenflaeche .
+
+ivhb:Baumassenziffer_Messwahl a ivhb:Messwahl ; ivhb:aggregationFest true ; ivhb:typFest true ; rdfs:label "Messwahl Baumassenziffer"@de ; dct:source "IVHB Anhang 1, Ziffer 8.3"@de ;
+  ivhb:misst ivhb:baumassenziffer ; ivhb:bezugsklasse ivhb:Grundstueck ; ivhb:operator ivhb:Op_Volumenanteil ;
+  ivhb:bindung ivhb:Baumassenziffer_Wahl_Zaehler, ivhb:Baumassenziffer_Wahl_Nenner ; ivhb:aggregation ivhb:AggSumme .
+ivhb:Baumassenziffer_Wahl_Zaehler a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Volumenanteil_RolleA ; ivhb:typ ivhb:Bauvolumen .
+ivhb:Baumassenziffer_Wahl_Nenner a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Volumenanteil_RolleB ; ivhb:typ ivhb:Parzellenflaeche .
+
+ivhb:Gruenflaechenziffer_Messwahl a ivhb:Messwahl ; ivhb:aggregationFest true ; ivhb:typFest true ; rdfs:label "Messwahl Grünflächenziffer"@de ; dct:source "IVHB Anhang 1, Ziffer 8.5"@de ;
+  ivhb:misst ivhb:gruenflaechenziffer ; ivhb:bezugsklasse ivhb:Grundstueck ; ivhb:operator ivhb:Op_Flaechenanteil ;
+  ivhb:bindung ivhb:Gruenflaechenziffer_Wahl_Zaehler, ivhb:Gruenflaechenziffer_Wahl_Nenner ; ivhb:aggregation ivhb:AggSumme .
+ivhb:Gruenflaechenziffer_Wahl_Zaehler a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Flaechenanteil_RolleA ; ivhb:typ ivhb:Gruenflaeche .
+ivhb:Gruenflaechenziffer_Wahl_Nenner a ivhb:Bindung ; ivhb:vorgabe ivhb:Op_Flaechenanteil_RolleB ; ivhb:typ ivhb:Parzellenflaeche .
+
+# Nicht abgedeckt: die anrechenbaren Untergeschosse (ivhb:untergeschossZahl, Mittel und Maximum der Ausragung über
+# dem Terrain, IVHB 6.2) brauchen die Aggregation Mittel, die der Executor noch nicht kann.
+
+# Nicht mit den vier Grundoperatoren messbar (braucht neue Operatoren oder
+# benannte Messfunktionen, noch nicht entworfen): Gesamt- und Fassadenhöhe
+# (Terrain, Dach), Vollgeschoss-, Dachgeschoss-, Attika- und Untergeschosszahl
+# (Zählen mit Klassierung), Kniestockhöhe, lichte Höhe, Ausnützungsziffer und
+# Baumassenziffer (Summe über Geschossflächen und Volumen), Grünflächenziffer
+# (Grünfläche aus der Bodenbedeckung). Überbauungsziffer, Gebäudelänge und
+# -breite stehen oben in Abschnitt 5c.
 
 # ============================================================================
 # 6. Probe an den weiteren C-Regeln (Vergleichsdesign, Abschnitt 4)
@@ -535,6 +961,11 @@ ivhb:Grenzabstand_Wahl_Parzellengrenze a ivhb:Bindung ;
 # ============================================================================
 
 
+# Gemeinde-Abweichung «Gesamtlänge» (Maschwanden Art. 12, Stichprobe 2026-11-06): kein eigener Standard, sondern eine Wahl, die Atlas
+# aus dem Katalog treffen kann: Op_Rechteckseite, Parameter ueber = alle, Bindung a = ProjizierteFassadenlinie mit Hinweis «parzelle».
+# Nicht ausdrückbar bleibt dort die fiktive Abparzellierung der anrechenbaren Grundstücksfläche (Fläche der Parzelle nach Abzug von
+# Flächen mit Abstand um bestimmte Bauten): dafür fehlt ein Operator (Fläche nach Pufferabzug), siehe Abschnitt 7.
+
 # ============================================================================
 # 7. Offene Punkte
 #
@@ -557,11 +988,10 @@ ivhb:Grenzabstand_Wahl_Parzellengrenze a ivhb:Bindung ;
 #     nicht Teil dieses Schemas. Der Grenzabstand hat keinen.
 #  7. Entschieden (D-014): beide Stufen. C1: Atlas wählt, der Resolver ergänzt
 #     (Abschnitt 2a). C2: Atlas schreibt die ganze Messweise. Offen dazu:
-#     a) Auflösungsregeln sind je (Bezugsklasse, Typ) nur ein Pfad. Regel 2
-#        (Gebäudeabstand) braucht für dasselbe Paar (Gebäude, Fassadenlinie)
-#        einen zweiten Pfad («die andere»). Mit einer Auflösungsregel je Typ
-#        nicht lösbar: entweder Rollenhinweis in der Wahl (eigene/andere) oder
-#        Stufe C1 trägt die Regel nicht.
+#     a) GELÖST 2026-11-06 (Abschnitt 5b): Rollenhinweis «andere» an der Bindung,
+#        Auflösungsregel je (Bezugsklasse, Typ, Hinweis). Gebäudeabstand läuft
+#        damit in C1. Offen: Welche Gebäude zählen als Nachbargebäude
+#        (Suchumkreis der Vermessung) bestimmt weiter der Code.
 #     b) Kennzahl für C2: stimmen Pfade, Gruppierung, Einheit und
 #        Ergebnisknoten mit der Expertenlösung? (C-a gilt für beide Stufen.)
 #     c) Wie Atlas die Ausgabe liefert (Format im Prompt, Länge unter 10 000
