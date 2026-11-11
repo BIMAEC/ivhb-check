@@ -133,6 +133,44 @@ ivhb:Hauptwohnseite a owl:Class ;
   rdfs:label "Façade principale"@fr ;
   skos:definition """Le côté du bâtiment faisant face à la parcelle voisine avec la plus grande distance à la limite respectée — la distance à la limite majorée s'y applique."""@fr .
 
+# Die Regel der BZO, WELCHE Gebaeudeseite die Hauptwohnseite ist (Entscheid Projektteam, 2026-11-11; Auftrag der Sitzung «IFC zu Graph
+# Optionen»). Atlas liefert sie in geschlossenen Feldern (Variante A: Objekt ivhb:Hauptwohnseitenregel mit den Feldern hws...;
+# Variante B: Regelobjekt regel:H1 mit denselben Feldern ohne hws). Die Auswahl selbst bleibt im Code (lib/geo/hauptwohnseite.ts);
+# die Regel ist Daten. «unbestimmt»: Atlas findet die Festlegung nicht oder die BZO schweigt (die Pruefung meldet das, statt zu
+# raten); «sonstige» mit ivhb:hwsWortlaut: eine Regel, die in keinen Wert passt.
+ivhb:Hauptwohnseitenregel a owl:Class ;
+  rdfs:label "Hauptwohnseiten-Regel"@de ;
+  rdfs:comment "Was die BZO über die Hauptwohnseite bestimmt: welche Gebäudeseite sie ist (bezug, längere Seite, Himmelsrichtung) und was dazugehört (besonnt, strassenseitig ersetzt, Zweifelsfall, Abweichung)."@de .
+
+ivhb:hauptwohnseiteRegel a owl:ObjectProperty ;
+  rdfs:label "Hauptwohnseiten-Regel"@de ; rdfs:domain ivhb:Eingabedaten ; rdfs:range ivhb:Hauptwohnseitenregel .
+
+ivhb:erlaubteWerte a owl:AnnotationProperty ;
+  rdfs:comment "Die Werte, die ein Feld der Hauptwohnseiten-Regel annehmen darf, mit | getrennt. Code: lib/geo/hauptwohnseite.ts (ein Test vergleicht beides)."@de .
+
+ivhb:hwsAbruf a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "ok|fehler: Grund" ; rdfs:comment "Ob Atlas die Regel abrufen konnte; bei einem Fehler gilt keine Regel (bisheriges Verhalten, mit Hinweis)."@de .
+ivhb:hwsBezug a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "hauptwohnseite|hauptfassade|mindestens_eine_fassade|sonstige|unbestimmt" ;
+  rdfs:comment "Worauf sich der grosse Grenzabstand bezieht: die Hauptwohnseite, die Hauptfassade oder mindestens eine Fassade (dann gilt die günstigste Seite)."@de .
+ivhb:hwsLaengere a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "ja|nein|unbestimmt" ; rdfs:comment "Nur die längere Gebäudeseite kommt in Frage."@de .
+ivhb:hwsRichtung a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "keine|sued|sued_oder_west|sued_oder_suedwest|sonstige|unbestimmt" ;
+  rdfs:comment "Himmelsrichtung der Seite; «sued» deckt auch «am meisten» oder «stärker nach Süden gerichtet» ab. Die Seite mit der kleinsten Abweichung gilt."@de .
+ivhb:hwsBesonnt a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "ja|nein|unbestimmt" ; rdfs:comment "Die Seite muss besonnt sein (nur Hinweis, der Sonnenstand wird nicht ausgewertet)."@de .
+ivhb:hwsStrasseErsetzt a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "ja|nein|unbestimmt" ; rdfs:comment "Strassenseitig ersetzt der Strassenabstand oder die Verkehrsbaulinie den Grenzabstand (nur Hinweis)."@de .
+ivhb:hwsZweifel a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "keiner|behoerde|exposition_hauptwohnraeume|sonstige|unbestimmt" ; rdfs:comment "Wer oder was im Zweifelsfall entscheidet (nur Hinweis)."@de .
+ivhb:hwsAbweichungMoeglich a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "ja|nein|unbestimmt" ; rdfs:comment "Die BZO lässt in begründeten Fällen eine andere Seite zu (nur Hinweis)."@de .
+ivhb:hwsFundstelle a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  rdfs:comment "Artikel der BZO, zum Beispiel «Art. 12 Abs. 2 BZO», oder –."@de .
+ivhb:hwsWortlaut a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
+  rdfs:comment "Der Wortlaut der BZO in höchstens 20 Wörtern oder –; wird bei «sonstige» im Hinweis gezeigt."@de .
+
 ivhb:AndereGebaeudeseite a owl:Class ;
   rdfs:subClassOf ivhb:Gebaeudeseite ;
   owl:disjointWith ivhb:Hauptwohnseite ;

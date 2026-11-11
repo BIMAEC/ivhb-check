@@ -14,10 +14,16 @@
 # Status: Entwurf. Seit 2026-11-05 liest generate-ivhb.ts diese Datei und
 # erzeugt daraus src/lib/messweise/ivhbMessweise.generated.ts (Katalog,
 # Aufloesungsregeln, Standard-Ergebnisknoten); dort liegen Ergaenzung (C1),
-# Typcheck, Abstand-Operator und Ausfuehrung. NICHT eingebunden: weder die App
-# noch buildGraphs rufen sie auf, und ivhbKonformitaet.test.ts liest die Datei
-# nicht. Nichts davon ist an echten Modellen gemessen (Vergleichsdesign,
-# Abschnitt 3 und 5).
+# Typcheck, Operatoren und Ausfuehrung. Eingebunden: Variante C im Viewer
+# (useBaurechtCheck) misst Grenzabstand, Gebaeudeabstand, Flaeche, UEZ, Laenge
+# und Breite aus diesen Messweisen und zeigt den Code-Wert daneben. Seit
+# 2026-11-11 auch Gesamt-, Fassaden-, Kniestock- und lichte Hoehe, Voll-, Dach-
+# und Attikageschosszahl sowie Ausnuetzungs-, Baumassen- und Gruenflaechenziffer
+# (kennzahlenMessweisen.ts; der Code liefert die Messdaten, die Messwahl
+# verknuepft sie). Nicht verdrahtet: anrechenbare Untergeschosse (braucht
+# AggMittel). Op_Innerhalb, Op_Volumen und AggMittel sind nur im Katalog.
+# An echten Modellen geprueft: Elgg EL5324 (Grenzabstand 4 von 4 gleich wie
+# Code); die Wahl durch Atlas (P4) siehe docs/ATLAS-LAUF-P4.md.
 #
 # Idee (Vergleichsdesign, Abschnitt 3): Eine Regel nennt nur, WAS gemessen
 # wird, nicht WIE. Eine Messweise sagt:
