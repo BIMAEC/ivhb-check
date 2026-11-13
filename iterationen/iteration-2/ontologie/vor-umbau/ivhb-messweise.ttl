@@ -409,7 +409,46 @@ ivhb:Op_Abstand a ivhb:Grundoperator ;
   ivhb:symmetrisch true ;
   ivhb:ergebnisEinheit "m" ;
   ivhb:rolle ivhb:Op_Abstand_RolleA, ivhb:Op_Abstand_RolleB ;
-  ivhb:parameterVorgabe ivhb:Op_Abstand_ParamArt .
+  ivhb:parameterVorgabe ivhb:Op_Abstand_ParamArt, ivhb:Op_Abstand_ParamLaengereSeite, ivhb:Op_Abstand_ParamAusrichtung .
+
+# Hauptwohnseite (Grenzabstand, kommunal geregelt): Welche Gebäudeseite gemeint ist, legen zwei Parameter fest, mit denselben
+# geschlossenen Werten wie die Felder hwsLaengere und hwsRichtung der Varianten A und B (ivhb-anwendung.ttl, Abschnitt 2). Sie wirken nur
+# an einer Bindung mit dem Rollenhinweis «hauptwohnseite»: dessen Auflösungsregel liefert die vier Seiten des kleinsten Rechtecks um die
+# Fassadenlinie und filtert sie mit dem Pfadschritt ivhb:seitenWahl. Besonnung, Strassenabstand, Zweifelsfall und Abweichung sind keine
+# Messung und kein Parameter (Hinweise der Regel). Der Wert «mindestens eine Fassade» ist kein Filter: Hinweis weglassen.
+# Zugewandt: Der Filter wählt die Seiten; der Abstand (abstandsart orthogonal) zählt von einer Gebäudeseite aus nur die Lote, die die
+# Seite nach aussen verlassen (in Richtung ihrer Aussennormalen). Die Grenze hinter oder neben der Seite wird von ihr aus nicht
+# gemessen, ein Nachbar bekommt also nur dann einen Wert, wenn eine gewählte Seite ihm zugewandt ist. Mit abstandsart kuerzester gilt
+# das nicht (kürzeste Verbindung, ohne Richtung).
+ivhb:Op_Abstand_ParamLaengereSeite a ivhb:Parametervorgabe ;
+  ivhb:wirktNurMitHinweis "hauptwohnseite" ;
+  ivhb:parameterName "laengereSeite" ;
+  ivhb:erlaubterWert "ja", "nein" ;
+  ivhb:standardWert "nein" ;
+  rdfs:comment "ja: nur die beiden längeren Seiten des kleinsten Rechtecks um die Fassadenlinie kommen in Frage (die Hauptwohnseite muss die längere Gebäudeseite sein). nein: kein Filter nach Länge."@de .
+
+ivhb:Op_Abstand_ParamAusrichtung a ivhb:Parametervorgabe ;
+  ivhb:wirktNurMitHinweis "hauptwohnseite" ;
+  ivhb:parameterName "ausrichtung" ;
+  ivhb:erlaubterWert "keine", "sued", "sued_oder_west", "sued_oder_suedwest", "besonnt", "keine_regel" ;
+  ivhb:standardWert "keine" ;
+  rdfs:comment "Himmelsrichtung, in die die Seite am besten zeigt (Azimut der Aussennormalen in LV95). keine: kein Filter (die BZO legt eine Hauptwohnseite fest, aber ohne Himmelsrichtung). keine_regel: die BZO legt gar keine Hauptwohnseite fest, ebenfalls kein Filter. sued, sued_oder_west, sued_oder_suedwest: bleibt die Seite mit der kleinsten Abweichung von dieser Richtung (bei Gleichstand alle gleich guten). besonnt: die am meisten besonnte Seite, in der Regel die längere; kein Azimutfilter, die Messung ist nicht messbar (der Sonnenstand wird nicht ausgewertet), die Werte keine_regel und besonnt gibt die App heute nicht als Parameter weiter."@de .
+
+ivhb:seitenWahl a owl:AnnotationProperty ;
+  rdfs:label "Seitenwahl"@de ;
+  rdfs:comment "Schritt eines Auflösungspfads: behält von den bisher erreichten Gebäudeseiten die, die die Parameter laengereSeite und ausrichtung der Messweise verlangen. Kein SHACL-Pfad, sondern eine Erweiterung dieser Schicht (wie ivhb:nurTyp)."@de .
+
+ivhb:hatGebaeudeseite a owl:ObjectProperty ;
+  rdfs:label "hat Gebäudeseite"@de ;
+  rdfs:domain ivhb:ProjizierteFassadenlinie ; rdfs:range ivhb:ProjizierteFassadenlinie ;
+  rdfs:comment "Eine der vier Seiten des kleinsten umschliessenden Rechtecks der projizierten Fassadenlinie (Strecke, mit Länge und Himmelsrichtung). Wie Gebäudelänge und -breite (IVHB 4.1, 4.2); lib/geo/hauptwohnseite.ts, gebaeudeseiten()."@de ;
+  ivhb:imIstGraph false .
+
+ivhb:Auf_Seiten_der_Hauptwohnseite a ivhb:Aufloesungsregel ;
+  ivhb:fuerBezug ivhb:Gebaeude ;
+  ivhb:fuerTyp ivhb:ProjizierteFassadenlinie ;
+  ivhb:fuerHinweis "hauptwohnseite" ;
+  ivhb:standardPfad ( ivhb:hatFassadenlinie ivhb:hatGebaeudeseite [ ivhb:seitenWahl true ] ) .
 
 ivhb:Op_Abstand_RolleA a ivhb:Rollenvorgabe ;
   ivhb:rollenName "a" ; ivhb:erlaubterTyp ivhb:Messobjekt .

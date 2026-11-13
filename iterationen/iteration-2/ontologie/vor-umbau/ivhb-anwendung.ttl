@@ -156,8 +156,8 @@ ivhb:hwsBezug a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; r
 ivhb:hwsLaengere a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
   ivhb:erlaubteWerte "ja|nein|unbestimmt" ; rdfs:comment "Nur die längere Gebäudeseite kommt in Frage."@de .
 ivhb:hwsRichtung a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
-  ivhb:erlaubteWerte "keine|sued|sued_oder_west|sued_oder_suedwest|sonstige|unbestimmt" ;
-  rdfs:comment "Himmelsrichtung der Seite; «sued» deckt auch «am meisten» oder «stärker nach Süden gerichtet» ab. Die Seite mit der kleinsten Abweichung gilt."@de .
+  ivhb:erlaubteWerte "keine|sued|sued_oder_west|sued_oder_suedwest|besonnt|keine_regel|sonstige|unbestimmt" ;
+  rdfs:comment "Himmelsrichtung der Seite; «sued» deckt auch «am meisten» oder «stärker nach Süden gerichtet» ab. Die Seite mit der kleinsten Abweichung gilt. keine: die BZO legt eine Hauptwohnseite fest, aber ohne Himmelsrichtung (zum Beispiel über die Fensterfläche). keine_regel: die BZO legt gar keine Hauptwohnseite fest. besonnt: die am meisten besonnte Seite, in der Regel die längere; Besonnung und Himmelsrichtung werden nicht ausgewertet, der grosse Grenzabstand ist nicht messbar (geprüft wird der kleine)."@de .
 ivhb:hwsBesonnt a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
   ivhb:erlaubteWerte "ja|nein|unbestimmt" ; rdfs:comment "Die Seite muss besonnt sein (nur Hinweis, der Sonnenstand wird nicht ausgewertet)."@de .
 ivhb:hwsStrasseErsetzt a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
