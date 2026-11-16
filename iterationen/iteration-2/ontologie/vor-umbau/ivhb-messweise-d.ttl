@@ -1,0 +1,39 @@
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix ivhb: <http://example.org/ivhb#> .
+
+# ============================================================================
+# Variante D: Messwahlen, die nur Variante D ausführt (ENTWURF 2026-11-14)
+#
+# Diese Datei wird vom Generator (generate:ivhb) NICHT gelesen: Die Messwahl ist kein Teil des Katalogs, den Atlas in P4 sieht
+# (sie würde den P4-Prompt ändern), und ihr Operator läuft nicht im allgemeinen Executor, sondern über lib/messweise/pufferband.ts
+# (Backends: Code, TopologicPy + Jena GeoSPARQL über /api/d/pufferband, Mock). Die TypeScript-Seite (D_MESSWAHLEN in pufferband.ts)
+# spiegelt diese Datei; ein Test hält beide im Gleichschritt. Die Regel verweist mit ivhb:messwahl auf die ID.
+# ============================================================================
+
+ivhb:messwahl a owl:ObjectProperty ;
+  rdfs:label "Messwahl"@de ;
+  rdfs:range ivhb:Messwahl ;
+  rdfs:comment "An einer Regel des Soll-Graphen: die Messwahl (ID), mit der der Istwert der Regel gemessen wird. Fehlt sie, gilt der Standard der Variante D und der Prüfpfad sagt es."@de .
+
+ivhb:Op_Pufferband a ivhb:Grundoperator ;
+  rdfs:label "Pufferband"@de ;
+  rdfs:comment "Streifen vor jeder Seite: die Rechtecke über den Kanten der Seite, nach aussen um das A der Seite, gerade Enden; die Parzellengrenze darf sie nicht kreuzen (D-023 Nr. 13). Istwert der Seite: kleinster Abstand der Kanten zu den Grenzpunkten im senkrechten Bereich, ohne Grenze dort kein Wert und kein Urteil. Eckstück: an jeder aussenliegenden Ecke ein Kreissektor zwischen den Normalen der beiden Kanten mit dem kleinen Grenzabstand als Radius (Viertelkreis, D-023 Nr. 15); Istwert: Abstand der Ecke zu den Grenzpunkten im Sektor, ohne Grenze dort kein Wert und kein Urteil. Eine Baulinie gilt, wo es sie gibt, statt des Grenzabstands. Ein Mehrlängenzuschlag ist nicht gebaut (nicht unterstützt). Das A der Hauptwohnseite ist das grosse, das der übrigen Seiten das kleine."@de ;
+  ivhb:ergebnisEinheit "m" ;
+  ivhb:parameterVorgabe ivhb:Op_Pufferband_ParamBandart .
+
+ivhb:Op_Pufferband_ParamBandart a ivhb:Parametervorgabe ;
+  ivhb:parameterName "bandart" ;
+  ivhb:erlaubterWert "streifen", "streifen_ohne_ecken" ;
+  ivhb:standardWert "streifen" ;
+  rdfs:comment "streifen: Streifen vor jeder Seite und Eckstücke an den aussenliegenden Ecken. streifen_ohne_ecken: nur die Streifen, die Ecken sind nicht abgedeckt (wie A und B)."@de .
+
+ivhb:Grenzabstand_Pufferband_Messwahl a ivhb:Messwahl ;
+  rdfs:label "Messwahl Grenzabstand als Pufferband (Variante D)"@de ;
+  dct:source "D-023 Nr. 6; IVHB Anhang 1, Ziffer 7.1; docs/bestandsaufnahme-d/grenzabstand-pufferband.png"@de ;
+  owl:versionInfo "0.3" ;
+  ivhb:operator ivhb:Op_Pufferband ;
+  ivhb:aggregation ivhb:AggMinimum ;
+  ivhb:rollenBeschreibung "a: Fassadenkanten (ProjizierteFassadenlinie, je Kante einer Seite des kleinsten Rechtecks zugeordnet)", "b: Parzellengrenze (je Nachbar)" .

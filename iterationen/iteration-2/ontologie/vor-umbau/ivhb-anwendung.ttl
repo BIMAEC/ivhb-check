@@ -146,7 +146,7 @@ ivhb:hauptwohnseiteRegel a owl:ObjectProperty ;
   rdfs:label "Hauptwohnseiten-Regel"@de ; rdfs:domain ivhb:Eingabedaten ; rdfs:range ivhb:Hauptwohnseitenregel .
 
 ivhb:erlaubteWerte a owl:AnnotationProperty ;
-  rdfs:comment "Die Werte, die ein Feld der Hauptwohnseiten-Regel annehmen darf, mit | getrennt. Code: lib/geo/hauptwohnseite.ts (ein Test vergleicht beides)."@de .
+  rdfs:comment "Die Werte, die ein Feld der Hauptwohnseiten-Regel (und der Giebelregel, der Anpassung und der Gegenprüfung) annehmen darf, mit | getrennt. Code: lib/geo/hauptwohnseite.ts, für die Giebelregel lib/geo/giebelfassade.ts (ein Test vergleicht beides nur bei der Hauptwohnseiten-Regel); für Anpassung und Gegenprüfung gibt es noch keinen Code."@de .
 
 ivhb:hwsAbruf a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
   ivhb:erlaubteWerte "ok|fehler: Grund" ; rdfs:comment "Ob Atlas die Regel abrufen konnte; bei einem Fehler gilt keine Regel (bisheriges Verhalten, mit Hinweis)."@de .
@@ -170,6 +170,90 @@ ivhb:hwsFundstelle a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenrege
   rdfs:comment "Artikel der BZO, zum Beispiel «Art. 12 Abs. 2 BZO», oder –."@de .
 ivhb:hwsWortlaut a owl:DatatypeProperty ; rdfs:domain ivhb:Hauptwohnseitenregel ; rdfs:range xsd:string ;
   rdfs:comment "Der Wortlaut der BZO in höchstens 20 Wörtern oder –; wird bei «sonstige» im Hinweis gezeigt."@de .
+
+# Die Regel der BZO zur Fassadenhöhe an der Giebelseite: Wie hoch die
+# Giebelseite sein darf, ist Regelinhalt der Gemeinde und kommt von Atlas; gemessen wird die Fassadenhöhe überall gleich (IVHB 5.2).
+# Muster wie die Hauptwohnseiten-Regel: geschlossene Felder. STAND: Entwurf, noch kein Leser im Code (Stand 2026-11-15); die Werte
+# folgen GiebelAngabe in lib/geo/giebelfassade.ts (art, betrag, bezug, fundstelle), die Begrenzung ist neu und noch nicht gerechnet.
+# Keine Rechtswerte hier: der Betrag kommt von Atlas, das Zürcher Mass steht nur als Referenz in ivhb-zh.ttl. «zuschlag»:
+# Grundmass plus Betrag (zum Beispiel «5 m giebelseitig»); «absolut»: ein eigenes Höchstmass für die Giebelseite
+# (ivhb:giebelFassadenHoehe in Variante A und B); «unklar»: die BZO nennt die Giebelseite, aber die Art lässt sich nicht bestimmen
+# (die Prüfung meldet das, statt zu raten). Regelt die BZO die Giebelseite nicht, fehlt die Giebelregel ganz (es gilt das PBG).
+# Ein Gleichlauf-Test wie bei hwsBezug fehlt noch.
+ivhb:Giebelregel a owl:Class ;
+  rdfs:label "Giebelregel"@de ;
+  rdfs:comment "Was die BZO über die Fassadenhöhe an der Giebelseite bestimmt: Art (Zuschlag oder absolutes Höchstmass), Betrag, Bezug, Begrenzung und Fundstelle."@de .
+
+ivhb:giebelRegel a owl:ObjectProperty ;
+  rdfs:label "Giebelregel"@de ; rdfs:domain ivhb:Eingabedaten ; rdfs:range ivhb:Giebelregel .
+
+ivhb:giebelArt a owl:DatatypeProperty ; rdfs:domain ivhb:Giebelregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "zuschlag|absolut|unklar" ;
+  rdfs:comment "Ob der Betrag auf das Grundmass der Fassadenhöhe aufgeschlagen wird (zuschlag) oder selbst das Höchstmass der Giebelseite ist (absolut)."@de .
+ivhb:giebelBetrag a owl:DatatypeProperty ; rdfs:domain ivhb:Giebelregel ; rdfs:range xsd:decimal ;
+  rdfs:comment "Betrag in m, wie ihn die BZO nennt (bei zuschlag der Zuschlag, bei absolut das Höchstmass)."@de .
+ivhb:giebelBezug a owl:DatatypeProperty ; rdfs:domain ivhb:Giebelregel ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "fassadenhoehe_traufseitig|unbestimmt" ;
+  rdfs:comment "Worauf sich der Zuschlag bezieht: das Grundmass der traufseitigen Fassadenhöhe (wie GiebelAngabe.bezug im Code); weglassen bei absolut."@de .
+ivhb:giebelBegrenzung a owl:DatatypeProperty ; rdfs:domain ivhb:Giebelregel ; rdfs:range xsd:string ;
+  rdfs:comment "Eine Begrenzung des Zuschlags, zum Beispiel «halbe Gebäudebreite» oder «Höhe aus 45°», oder –."@de .
+ivhb:giebelFundstelle a owl:DatatypeProperty ; rdfs:domain ivhb:Giebelregel ; rdfs:range xsd:string ;
+  rdfs:comment "Artikel der BZO, zum Beispiel «Art. 8 Abs. 10 BZO», oder –."@de .
+
+# Anpassung der Grundmessweise durch die BZO: Die Messweise ist überall die
+# IVHB; was eine Gemeinde daran ändert (ein Zuschlag, ein ersetzter Wert, eine Anrechenbarkeit), ist Regelinhalt und kommt von Atlas.
+# Eine Anpassung je Objekt, mehrere sind erlaubt (ivhb:anpassung). STAND: Entwurf, noch kein Leser im Code und kein Gleichlauf-Test
+# (Stand 2026-11-15). Keine Rechtswerte hier: anpassungWert kommt von Atlas; die Zürcher Beispiele stehen nur als Referenz in ivhb-zh.ttl.
+# Die Giebelregel und die Hauptwohnseiten-Regel bleiben eigenständige Klassen und gehen nicht in der Anpassung auf. Mehrere Bedingungen
+# je Anpassung sind nicht modelliert (eine Bedingung je Anpassung; mehr gilt als «nicht unterstützt»). Bei einer Bedingung, die das
+# Modell nicht zeigt (energiesparend, baujahr_vor, raumnutzung), ist das Urteil «nicht prüfbar» (Nr. 18), nie geraten.
+ivhb:Anpassung a owl:Class ;
+  rdfs:label "Anpassung"@de ;
+  rdfs:comment "Eine Änderung der Grundmessweise, die die BZO für einen Gegenstand vorsieht: Gegenstand, Art, Wert, Einheit, Bedingung und Fundstelle."@de .
+
+ivhb:anpassung a owl:ObjectProperty ;
+  rdfs:label "Anpassung"@de ; rdfs:domain ivhb:Eingabedaten ; rdfs:range ivhb:Anpassung .
+
+ivhb:anpassungGegenstand a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "attika_rueckversetzung|untergeschoss_mittel|untergeschoss_maximum|untergeschoss_angerechnet|anrechenbarkeit_ausnuetzung|anrechenbarkeit_baumasse|ueberbauungsziffer_zuschlag|ausnuetzung_zuschlag|laenge_zuschlag|attika_zuschlag_fassadenhoehe|sonstige" ;
+  rdfs:comment "Was angepasst wird. Bezug einer Einheit «Anteil» je Gegenstand fest: attika_rueckversetzung = Anteil der Höhe des Attikageschosses; anrechenbarkeit_ausnuetzung und anrechenbarkeit_baumasse = Anteil der anrechenbaren Geschossfläche beziehungsweise der Baumasse; ueberbauungsziffer_zuschlag und ausnuetzung_zuschlag = Anteil der Grundziffer. Zuschläge in m: laenge_zuschlag (Gebäudelänge), attika_zuschlag_fassadenhoehe (Fassadenhöhe). untergeschoss_mittel und untergeschoss_maximum: das Mass in m, bis zu dem ein Geschoss als Untergeschoss gilt, im Mittel beziehungsweise an keiner Stelle überschritten (Zürcher Referenz: ivhb-zh.ttl, § 275 Abs. 3 PBG); untergeschoss_angerechnet: ob es als Vollgeschoss zählt (ja_nein). sonstige: mit ivhb:anpassungWortlaut. Die Giebelseite steht bewusst nicht hier, sondern in ivhb:Giebelregel."@de .
+ivhb:anpassungArt a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "ersetzt|zuschlag|nicht_anrechenbar_bis|ja_nein|unklar" ;
+  rdfs:comment "Wie der Wert wirkt: ersetzt (er ersetzt das Grundmass), zuschlag (er wird aufgeschlagen), nicht_anrechenbar_bis (bis dahin nicht angerechnet), ja_nein (ein Schalter, Wert 1 oder 0) oder unklar (die BZO nennt den Gegenstand, die Art lässt sich nicht bestimmen; die Prüfung meldet das, statt zu raten)."@de .
+ivhb:anpassungWert a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:decimal ;
+  rdfs:comment "Der Wert, wie ihn die BZO nennt, in der Einheit von ivhb:anpassungEinheit; bei ja_nein 1 für ja und 0 für nein; fehlt bei unklar."@de .
+ivhb:anpassungEinheit a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "m|Anteil|m2|ohne" ;
+  rdfs:comment "Einheit des Werts; «ohne» bei ja_nein."@de .
+ivhb:anpassungBedingungArt a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "keine|grundstuecksflaeche_min|grundstuecksflaeche_max|zone_gleich|ueberlagerung_gleich|gebaeudelaenge_min|vollgeschosse_max|dachform_gleich|kleinbaute|hangneigung_min|energiesparend|baujahr_vor|raumnutzung|sonstige" ;
+  rdfs:comment "Die Bedingung, unter der die Anpassung gilt; keine = ohne Bedingung. Eine Bedingung je Anpassung. energiesparend, baujahr_vor und raumnutzung zeigt das Modell nicht (Urteil «nicht prüfbar»)."@de .
+ivhb:anpassungBedingungWert a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
+  rdfs:comment "Der Wert der Bedingung als Text, zum Beispiel «1000» bei grundstuecksflaeche_min, oder –."@de .
+ivhb:anpassungFundstelle a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
+  rdfs:comment "Artikel der BZO, zum Beispiel «Art. 8 Abs. 3 BZO», oder –."@de .
+ivhb:anpassungWortlaut a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
+  rdfs:comment "Der Wortlaut der BZO in höchstens 20 Wörtern oder –; bei «sonstige» (Gegenstand oder Bedingung) Pflicht."@de .
+
+# Gegenprüfung (Ergebnisseite, Entscheid Projektteam, 2026-11-15; Variante D, D-023 Nr. 18): Hat Atlas keine Anpassung geliefert, prüft der
+# Viewer gegen, ob in der BZO trotzdem etwas dazu steht. Diese Klasse schreibt der Viewer, nie Atlas; sie ist nicht Teil der Prompts
+# und nicht Teil der Eingabedaten. STAND: Entwurf; im Viewer gibt es das Feld noch nicht (Stand 2026-11-15, geplant als Typ im Prüfpfad).
+ivhb:Gegenpruefung a owl:Class ;
+  rdfs:label "Gegenprüfung"@de ;
+  rdfs:comment "Das Ergebnis der Gegenprüfung zu einer fehlenden oder unklaren Anpassung: Fall, Zitat, Fundstelle, Quelle und wovon es abhängt."@de .
+
+ivhb:gegenpruefungFall a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "steht_nichts|steht_etwas_unklar|steht_etwas_nicht_zeigbar" ;
+  rdfs:comment "steht_nichts: die BZO sagt dazu nichts, es gilt die Grundmessweise. steht_etwas_unklar: es steht etwas, die Art lässt sich nicht bestimmen (nicht prüfbar). steht_etwas_nicht_zeigbar: es steht etwas, aber die Bedingung zeigt das Modell nicht (nicht prüfbar, abhängig von der Bedingung)."@de .
+ivhb:gegenpruefungZitat a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
+  rdfs:comment "Das gefundene Zitat der BZO in höchstens 20 Wörtern oder –."@de .
+ivhb:gegenpruefungFundstelle a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
+  rdfs:comment "Artikel der BZO, zum Beispiel «Art. 8 Abs. 3 BZO», oder –."@de .
+ivhb:gegenpruefungQuelle a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
+  ivhb:erlaubteWerte "lokal|atlas" ;
+  rdfs:comment "Woher das Zitat kommt: lokal (aus dem BZO-Text, der dem Viewer vorliegt) oder atlas (aus einer weiteren Abfrage)."@de .
+ivhb:gegenpruefungAbhaengigVon a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
+  rdfs:comment "Wovon die Anpassung abhängt: eine Bedingungsart aus ivhb:anpassungBedingungArt oder ein kurzer Text, oder –."@de .
 
 ivhb:AndereGebaeudeseite a owl:Class ;
   rdfs:subClassOf ivhb:Gebaeudeseite ;
