@@ -236,7 +236,8 @@ ivhb:anpassungWortlaut a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdf
   rdfs:comment "Der Wortlaut der BZO in höchstens 20 Wörtern oder –; bei «sonstige» (Gegenstand oder Bedingung) Pflicht."@de .
 
 # Gegenprüfung (Ergebnisseite, Entscheid Projektteam, 2026-11-15; Variante D, D-023 Nr. 18): Hat Atlas keine Anpassung geliefert, prüft der
-# Viewer gegen, ob in der BZO trotzdem etwas dazu steht. Diese Klasse schreibt der Viewer, nie Atlas; sie ist nicht Teil der Prompts
+# Viewer gegen, ob in der BZO trotzdem etwas dazu steht, und zwar nur mit einer lokalen Textsuche in den Baureglement-PDFs
+# (D-023 Nr. 19: D stellt keine zweite Frage an Atlas). Diese Klasse schreibt der Viewer, nie Atlas; sie ist nicht Teil der Prompts
 # und nicht Teil der Eingabedaten. STAND: Entwurf; im Viewer gibt es das Feld noch nicht (Stand 2026-11-15, geplant als Typ im Prüfpfad).
 ivhb:Gegenpruefung a owl:Class ;
   rdfs:label "Gegenprüfung"@de ;
@@ -251,7 +252,7 @@ ivhb:gegenpruefungFundstelle a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenprue
   rdfs:comment "Artikel der BZO, zum Beispiel «Art. 8 Abs. 3 BZO», oder –."@de .
 ivhb:gegenpruefungQuelle a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
   ivhb:erlaubteWerte "lokal|atlas" ;
-  rdfs:comment "Woher das Zitat kommt: lokal (aus dem BZO-Text, der dem Viewer vorliegt) oder atlas (aus einer weiteren Abfrage)."@de .
+  rdfs:comment "Woher das Zitat kommt: lokal (aus der Textsuche in den Baureglement-PDFs) oder atlas (was Atlas schon geliefert hat, nie eine neue Atlas-Frage; D-023 Nr. 19). In messweisen-alle-groessen.md heisst dieser Wert atlas_regel."@de .
 ivhb:gegenpruefungAbhaengigVon a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
   rdfs:comment "Wovon die Anpassung abhängt: eine Bedingungsart aus ivhb:anpassungBedingungArt oder ein kurzer Text, oder –."@de .
 
