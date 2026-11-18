@@ -661,6 +661,8 @@ ivhb:inZone a owl:ObjectProperty ; rdfs:label "gilt in Zone"@de ; dct:source "Pr
 ivhb:wert a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Wert"@de ; dct:source "Prüfmodell"@de .
 ivhb:fundstelle a owl:DatatypeProperty ; rdfs:label "Fundstelle"@de ; dct:source "Prüfmodell"@de .
 ivhb:wortlaut a owl:DatatypeProperty ; rdfs:label "Wortlaut"@de ; dct:source "Prüfmodell"@de .
+ivhb:vorrangVor a owl:ObjectProperty ; rdfs:domain ivhb:Vorlage ; rdfs:range ivhb:Vorlage ; rdfs:label "hat bei gleichem Rang Vorrang vor"@de ;
+  rdfs:comment "Speziellere Vorlage: gelten zwei Werte derselben Gruppe mit gleichem Rang, gilt der Wert dieser Vorlage (z. B. Kleinbautenabstand der BZO vor dem kleinen Grundabstand)."@de ; dct:source "Prüfmodell"@de .
 ivhb:entfaellt a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "entfällt (Ausnahme der Zone)"@de ;
   rdfs:comment "Die Zone schaltet einen kantonalen Zuschlag oder eine kantonale Vorgabe ab (z. B. BZO beschränkt die Mehrlänge ausdrücklich, DECISIONS Nr. 36)."@de ; dct:source "Prüfmodell"@de .
 
@@ -698,7 +700,7 @@ ivhb:MassHoechstensSchwelle a ivhb:Bedingungsart ; rdfs:label "Mass ≤ Schwelle
 
 # ---- Einstufung (R0) -------------------------------------------------------
 ivhb:Einstufungsregel a owl:Class ; rdfs:label "Einstufungsregel"@de ;
-  rdfs:comment "Setzt eine Eigenschaft auf true (ivhb:setzt), wenn alle Bedingungen erfüllt sind. Mehrere Einstufungsregeln mit derselben Eigenschaft = ODER."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Setzt eine Eigenschaft auf true (ivhb:setzt), wenn alle Bedingungen erfüllt sind. Mehrere Einstufungsregeln mit derselben Eigenschaft = ODER. Jede trägt ivhb:ebene; eine Regel der Zone (ivhb:inZone) ersetzt die des Kantons für dieselbe Eigenschaft (R0d, Zone vor Kanton)."@de ; dct:source "Prüfmodell"@de .
 ivhb:setzt a owl:ObjectProperty ; rdfs:domain ivhb:Einstufungsregel ; rdfs:label "setzt Eigenschaft"@de ; dct:source "Prüfmodell"@de .
 ivhb:anKlasse a owl:ObjectProperty ; rdfs:domain ivhb:Einstufungsregel ; rdfs:label "an Klasse"@de ; dct:source "Prüfmodell"@de .
 
@@ -778,11 +780,18 @@ CONSTRUCT { ?f ivhb:kontext ?t } WHERE {
   ?f (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace)* ?t .
 }""" ] ;
 
-  # R0d Einstufen: setzt eine Eigenschaft, wenn alle Bedingungen einer Einstufungsregel erfüllt sind (mehrere Regeln = ODER)
+  # R0d Einstufen: setzt eine Eigenschaft, wenn alle Bedingungen einer Einstufungsregel erfüllt sind (mehrere Regeln = ODER).
+  # Zone vor Kanton: gilt für den Knoten eine Einstufungsregel derselben Eigenschaft mit besserem Rang (z. B. Zone), zählen
+  # nur die Regeln dieses Rangs (wie R1b bei Grenzwerten). Zone passt wie in R1a (ohne inZone: überall).
   sh:rule [ a sh:SPARQLRule ; sh:order 3 ; rdfs:label "R0d Einstufen"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
 CONSTRUCT { ?t ?e true } WHERE {
-  ?r a ivhb:Einstufungsregel ; ivhb:setzt ?e ; ivhb:anKlasse ?k .
+  ?r a ivhb:Einstufungsregel ; ivhb:setzt ?e ; ivhb:anKlasse ?k ; ivhb:ebene/ivhb:rang ?rang .
   ?t a ?k .
+  FILTER(NOT EXISTS { ?r ivhb:inZone ?zx } || EXISTS { ?r ivhb:inZone ?zone . ?t (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace)* ?x .
+         { ?x ivhb:massgebendeZone ?zone } UNION { ?x ivhb:stehtAuf/ivhb:massgebendeZone ?zone } })
+  FILTER NOT EXISTS { ?r2 a ivhb:Einstufungsregel ; ivhb:setzt ?e ; ivhb:anKlasse ?k2 ; ivhb:ebene/ivhb:rang ?rang2 . ?t a ?k2 . FILTER(?rang2 < ?rang)
+    FILTER(NOT EXISTS { ?r2 ivhb:inZone ?zx2 } || EXISTS { ?r2 ivhb:inZone ?zone2 . ?t (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace)* ?x2 .
+           { ?x2 ivhb:massgebendeZone ?zone2 } UNION { ?x2 ivhb:stehtAuf/ivhb:massgebendeZone ?zone2 } }) }
   FILTER NOT EXISTS { ?r ivhb:bedingung ?b .
     FILTER NOT EXISTS {
       { ?b ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ?be . ?t ?be true }
@@ -807,11 +816,12 @@ CONSTRUCT { ?f ivhb:anwendbar ?w } WHERE {
       UNION { ?b ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs . ?f ivhb:kontext ?t . ?t ?bm ?bv . FILTER(?bv <= ?bs) } } }
 }""" ] ;
 
-  # R1b Vorrang: je Fokus und Gruppe gilt der anwendbare Wert mit dem besten Rang seiner Ebene
+  # R1b Vorrang: je Fokus und Gruppe gilt der anwendbare Wert mit dem besten Rang seiner Ebene; bei gleichem Rang die speziellere Vorlage (ivhb:vorrangVor)
   sh:rule [ a sh:SPARQLRule ; sh:order 5 ; rdfs:label "R1b bester Rang"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
 CONSTRUCT { ?f ivhb:gilt ?w } WHERE {
   ?f ivhb:anwendbar ?w . ?w ivhb:gruppe ?g ; ivhb:ebene/ivhb:rang ?r .
-  FILTER NOT EXISTS { ?f ivhb:anwendbar ?w2 . ?w2 ivhb:gruppe ?g ; ivhb:ebene/ivhb:rang ?r2 . FILTER(?r2 < ?r) }
+  FILTER NOT EXISTS { ?f ivhb:anwendbar ?w2 . ?w2 ivhb:gruppe ?g ; ivhb:ebene/ivhb:rang ?r2 .
+    FILTER(?r2 < ?r || (?r2 = ?r && EXISTS { ?w2 ivhb:vorlage/ivhb:vorrangVor ?vw . ?w ivhb:vorlage ?vw })) }
 }""" ] ;
 
   # R1c Grenze: Prüfknoten je Fokus, Prüfgrösse und geltendem Grenzwert mit Basis, Summe der Zuschläge und Grenze
