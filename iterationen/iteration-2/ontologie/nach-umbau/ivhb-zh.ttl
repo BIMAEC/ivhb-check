@@ -1,0 +1,349 @@
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix bot:  <https://w3id.org/bot#> .
+@prefix qudt: <http://qudt.org/schema/qudt/> .
+@prefix unit: <http://qudt.org/vocab/unit/> .
+@prefix ivhb: <http://example.org/ivhb#> .
+
+# ============================================================================
+# IVHB-Ontologie, Erweiterung Kanton Zürich (Zielbild 18.11.2026)
+#
+# Enthält, was das Zürcher Recht (PBG, ABV) zusätzlich zu oder abweichend vom
+# IVHB-Anhang 1 regelt. Die Basis mit Prüfmodell und Regeln R0–R3 steht in ivhb.ttl.
+#
+# Teil 1 (unverändert übernommen aus dem alten ivhb-zh.ttl, Tag ontologie-vor-zielbild-2026-11-18):
+#   Kantonale Abweichung (Ausnützungsziffer), BZO-Synonyme, Zürcher Masse (Referenz).
+# Teil 2 (neu): Recht als Daten für das Prüfmodell: Hauptwohnseite, kleiner und grosser
+#   Grundabstand, Kleinbauten (Einstufung und Grenzabstand), Mehrlänge, Zuschläge zur
+#   Fassadenhöhe, lichte Höhe, Messparameter. Entscheide Projektteam: DECISIONS Nr. 36, 37.
+#
+# Kennzeichnung: [O] = Fundstelle oder Auslegung offen, nicht gegen den Gesetzestext geprüft.
+# Stand des Leitfadens: 2017; spätere Gesetzesänderungen sind nicht geprüft.
+# Der Viewer liest diese Datei noch nicht (Umbau Schritte 4–8).
+# ============================================================================
+
+<http://example.org/ivhb-zh> a owl:Ontology ;
+  owl:imports <http://example.org/ivhb> ;
+  rdfs:label "IVHB-Ontologie, Erweiterung Kanton Zürich"@de ;
+  owl:versionInfo "0.2-zielbild (18.11.2026)" .
+
+
+# ############################################################################
+# TEIL 1: UEBERNOMMEN AUS DEM ALTEN ivhb-zh.ttl
+# ############################################################################
+
+# ----------------------------------------------------------------------------
+# Kantonale Abweichungen (Art. 2 IVHB)
+#
+# Ein Kanton muss nicht alle 30 Begriffe unveraendert uebernehmen: Art. 2
+# Abs. 1 IVHB bindet die Uebernahme an die verfassungsmaessige Zustaendigkeit
+# des Kantons, Abs. 2 verbietet nur WIDERSPRECHENDE Ergaenzungen. Ein Kanton
+# kann daher einen eigenen Begriff anstelle eines harmonisierten
+# Regelungsgegenstands beibehalten, solange er ihm nicht widerspricht.
+# ivhb:KantonaleAbweichung dokumentiert genau diesen Fall; die zugehoerige
+# Annotation-Property ivhb:kantonaleAbweichungVon verweist auf den IVHB-
+# Begriff, den der kantonale Begriff ersetzt.
+# ----------------------------------------------------------------------------
+
+ivhb:KantonaleAbweichung a owl:Class ;
+  rdfs:label "Kantonale Abweichung"@de ;
+  rdfs:comment """Ein kantonaler Begriff, der anstelle eines harmonisierten IVHB-Regelungsgegenstands verwendet wird, ohne diesem zu widersprechen (Art. 2 Abs. 1-2 IVHB)."""@de .
+
+ivhb:kantonaleAbweichungVon a owl:AnnotationProperty ;
+  rdfs:label "kantonale Abweichung von"@de ;
+  rdfs:comment "Verknüpft einen kantonalen Begriff (ivhb:KantonaleAbweichung) mit dem IVHB-Regelungsgegenstand, den er im betreffenden Kanton ersetzt."@de .
+
+ivhb:Ausnuetzungsziffer a owl:DatatypeProperty, ivhb:KantonaleAbweichung ;
+  rdfs:label "Ausnützungsziffer"@de ;
+  rdfs:domain ivhb:Grundstueck ;
+  rdfs:range xsd:decimal ;
+  skos:altLabel "AZ"@de ;
+  ivhb:kantonaleAbweichungVon ivhb:geschossflaechenziffer ;
+  skos:closeMatch ivhb:geschossflaechenziffer ;
+  rdfs:comment """Kanton Zürich: Von den 30 IVHB-Begriffen übernimmt der Kanton Zürich 29; nicht übernommen wird die Geschossflächenziffer, welche die Ausnützungsziffer ersetzen würde. Rechtsgrundlage laut Leitfaden Baudirektion ZH (2017, S. 45): Beschluss des Interkantonalen Organs (IOHB) vom 15. Januar 2009, der die Konkordatskantone von der Übernahme der Geschossflächenziffer befreit (nicht Art. 2 IVHB, wie früher an dieser Stelle angenommen). Die Zürcher AZ rechnet nur dem Wohnen, Arbeiten oder dauernden Aufenthalt dienende Räume in Vollgeschossen an, in Dach-, Attika- und Untergeschossen nur oberhalb der Normalgeschossfläche (§ 255 Abs. 2 und 3 PBG). ivhb:Ausnuetzungsziffer ist daher bewusst NICHT als owl:equivalentProperty zu ivhb:geschossflaechenziffer modelliert (skos:closeMatch statt Gleichsetzung), da die kantonale Berechnungsmethodik von der GFZ-Definition abweichen kann."""@de ;
+  dct:source "Kanton Zürich, § 255 PBG (Ausnützungsziffer); Nichtübernahme der Geschossflächenziffer: Beschluss des Interkantonalen Organs (IOHB) vom 15. Januar 2009, Konkordatskantone sind von der Übernahme der GFZ befreit (Leitfaden Harmonisierung der Baubegriffe, Baudirektion ZH, 1. März 2017, S. 45)"@de .
+
+
+# ----------------------------------------------------------------------------
+# Wortlaut der Zuercher BZO (Synonyme zu IVHB-Begriffen)
+#
+# Die Gemeinden verwenden fuer dieselben Begriffe oft eigene Bezeichnungen.
+# Sie stehen hier als skos:altLabel an den Basisbegriffen, damit die Suche nach
+# Begriffen (z. B. in Prompts oder Abfragen) beide Schreibweisen kennt.
+# ----------------------------------------------------------------------------
+
+ivhb:grenzAbstand
+  skos:altLabel "Grundabstand"@de, "grosser Grundabstand"@de, "kleiner Grundabstand"@de .
+
+ivhb:gesamtHoehe
+  skos:altLabel "Gesamthöhe bis First"@de, "Gesamthöhe (GH)"@de, "grösste Höhe"@de .
+
+ivhb:fassadenHoehe
+  skos:altLabel "Traufseitige Fassadenhöhe"@de, "Fassadenhöhe traufseitig"@de, "Fassadenhöhe (generelles Mass)"@de .
+
+ivhb:vollgeschossZahl
+  skos:altLabel "Vollgeschosszahl"@de, "Geschosszahl"@de, "Vollgeschosse max."@de .
+
+
+# ----------------------------------------------------------------------------
+# Zuercher Masse (Referenz, keine Grenzwerte der Pruefung)
+#
+# Quelle aller Werte: Kanton Zuerich, Baudirektion, Harmonisierung der Baubegriffe,
+# Leitfaden vom 1. Maerz 2017 (S. = Seite im Leitfaden). Die IVHB selbst nennt nur
+# «zulaessiges Mass»; die Zahl legt der Kanton fest. Spaetere Aenderungen des
+# Gesetzes sind nicht eingearbeitet. Im alten Stand las der Generator diese Eintraege; im Zielbild
+# werden Werte, die geprueft werden, als Grenzwert oder Zuschlag in Teil 2 gefuehrt.
+# ----------------------------------------------------------------------------
+
+ivhb:ZuercherMass a owl:Class ;
+  rdfs:label "Zürcher Mass"@de ;
+  rdfs:comment "Ein Zahlenwert, den das Zürcher Recht (PBG, ABV) für ein «zulässiges Mass» der IVHB festlegt. Referenz und Dokumentation; nicht Grenzwert der Prüfung (die kommen von Atlas)."@de .
+
+ivhb:massBegriff a owl:AnnotationProperty ;
+  rdfs:comment "Der IVHB-Begriff, zu dem das Mass gehört."@de .
+ivhb:massArt a owl:AnnotationProperty ;
+  rdfs:comment "max (Höchstmass), min (Mindestmass), Anteil max (Höchstanteil), Zuschlag (Erhöhung eines anderen Masses)."@de .
+ivhb:massWert a owl:AnnotationProperty ;
+  rdfs:comment "Zahlenwert in der Einheit ivhb:massEinheit."@de .
+ivhb:massEinheit a owl:AnnotationProperty ;
+  rdfs:comment "m, m2 oder Anteil (0 bis 1, bezogen auf ivhb:massBezug)."@de .
+ivhb:massBezug a owl:AnnotationProperty ;
+  rdfs:comment "Wofür oder worauf sich der Wert bezieht (Messweise, Bezugsgrösse)."@de .
+ivhb:massRechtsstand a owl:AnnotationProperty ;
+  rdfs:comment "neues Recht (harmonisierte BZO) oder bisheriges Recht (vor der Harmonisierung)."@de .
+
+# 2.2 Kleinbauten, 2.3 Anbauten (§ 2a ABV, S. 8)
+ivhb:ZH_KleinAnbaute_Grundflaeche a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Kleinbaute, ivhb:Anbaute ; ivhb:massArt "max" ; ivhb:massWert 50 ; ivhb:massEinheit "m2" ;
+  ivhb:massBezug "Grundfläche" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 2a Abs. 1 und 2 ABV; Leitfaden S. 8"@de .
+ivhb:ZH_KleinAnbaute_GesamthoeheFlach a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Kleinbaute, ivhb:Anbaute ; ivhb:massArt "max" ; ivhb:massWert 4.0 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Gesamthöhe (Flachdach)" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 2a Abs. 1 und 2 ABV; Leitfaden S. 8"@de .
+ivhb:ZH_KleinAnbaute_GesamthoeheSchraegdach a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Kleinbaute, ivhb:Anbaute ; ivhb:massArt "max" ; ivhb:massWert 5.0 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Gesamthöhe bei Schrägdächern" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 2a Abs. 1 und 2 ABV; Leitfaden S. 8"@de .
+
+# 2.5 Unterniveaubauten (§ 2c ABV, S. 11)
+ivhb:ZH_Unterniveaubaute_Ueberragen a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Unterniveaubaute ; ivhb:massArt "max" ; ivhb:massWert 0.5 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Überragen des massgebenden bzw. tiefer gelegten Terrains in der Fassadenflucht, an keiner Stelle; im Bereich der Erschliessung ab massgebendem Terrain" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 2c ABV; Leitfaden S. 11"@de .
+
+# 3.4 Vorspringende Gebäudeteile (§ 6c ABV, S. 17)
+ivhb:ZH_VorspringenderTeil_Tiefe a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:VorspringenderGebaeudeteil ; ivhb:massArt "max" ; ivhb:massWert 2 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Tiefe über die Fassadenflucht (auch Dachvorsprünge)" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 6c Abs. 1 ABV; Leitfaden S. 17"@de .
+ivhb:ZH_VorspringenderTeil_Anteil a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:VorspringenderGebaeudeteil ; ivhb:massArt "Anteil max" ; ivhb:massWert 0.5 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "zugehöriger Fassadenabschnitt, mehrere Teile auf verschiedenen Stockwerken zusammengezählt; Dachvorsprünge ausgenommen (bisher ein Drittel)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 6c Abs. 1 und 2 ABV; Leitfaden S. 17"@de .
+
+# 3.5 Rückspringende Gebäudeteile (§ 6d ABV, S. 19)
+ivhb:ZH_UnbedeutendRueckspringend_Tiefe a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:RueckspringenderGebaeudeteil ; ivhb:massArt "max" ; ivhb:massWert 1.5 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Zurückversetzung gegenüber der Fassadenflucht (unbedeutend rückspringend)" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 6d Abs. 2 ABV; Leitfaden S. 19"@de .
+ivhb:ZH_UnbedeutendRueckspringend_Anteil a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:RueckspringenderGebaeudeteil ; ivhb:massArt "Anteil max" ; ivhb:massWert 0.2 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "zugehöriger Fassadenabschnitt (ein Fünftel)" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 6d Abs. 2 ABV; Leitfaden S. 19"@de .
+
+# 5.2 Fassadenhöhe (§ 278 PBG S. 23; § 280 PBG S. 24)
+ivhb:ZH_Fassadenhoehe_FlachdachBruestung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:fassadenHoehe ; ivhb:massArt "min" ; ivhb:massWert 1 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Zurückversetzung der Brüstung oder des Geländers gegenüber der Fassadenflucht; sonst wird bei Flachdächern bis Oberkante Brüstung gemessen" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 278 Abs. 2 PBG; Leitfaden S. 23"@de .
+ivhb:ZH_Fassadenhoehe_GiebelseiteZuschlag a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:fassadenHoehe ; ivhb:massArt "Zuschlag" ; ivhb:massWert 7 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Erhöhung des zulässigen Masses giebelseitig um die Höhe aus einer Dachneigung von 45 Grad, höchstens 7 m, sofern die BZO nichts anderes bestimmt" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 280 Abs. 1 PBG; Leitfaden S. 24"@de .
+ivhb:ZH_Fassadenhoehe_AttikaZuschlag a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:fassadenHoehe ; ivhb:massArt "Zuschlag" ; ivhb:massWert 3.3 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Erhöhung der Fassadenhöhe auf den fassadenbündigen Seiten bei Attikageschossen, sofern die BZO nichts anderes bestimmt" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 280 Abs. 2 PBG; Leitfaden S. 24"@de .
+
+# 5.3 Kniestockhöhe, 6.3 Dachgeschosse (§ 275 PBG, S. 27 und 32)
+ivhb:ZH_Kniestockhoehe_Dachgeschoss a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:kniestockHoehe ; ivhb:massArt "max" ; ivhb:massWert 1.5 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Kniestockhöhe eines Dachgeschosses; Messweise § 275 Abs. 5 PBG (Oberkante Dachgeschossboden im Rohbau bis Schnittlinie Fassadenflucht mit Oberkante Dachkonstruktion)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 275 Abs. 2 und 5 PBG; Leitfaden S. 27 und 32"@de .
+ivhb:ZH_Kniestockhoehe_Dachgeschoss_bisher a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:kniestockHoehe ; ivhb:massArt "max" ; ivhb:massWert 0.9 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "bisher gemessen 0.4 m hinter der Fassade, ab fertigem Dachgeschossboden bis Unterkante Dachverkleidung (Fertigmass); 1.3 m bei vor dem 1. Juli 1978 bewilligten Gebäuden" ;
+  ivhb:massRechtsstand "bisheriges Recht" ; dct:source "Leitfaden S. 27 und 32"@de .
+
+# 5.4 Lichte Höhe (§ 304 PBG, S. 28)
+ivhb:ZH_LichteHoehe_Wohnen a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:lichteHoehe ; ivhb:massArt "min" ; ivhb:massWert 2.4 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "auch für Einfamilienhäuser und vergleichbare Wohnungsarten" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 304 Abs. 2 PBG; Leitfaden S. 28"@de .
+
+# 6.2 Untergeschosse (§ 275 Abs. 3 PBG, § 29 ABV, S. 30)
+ivhb:ZH_Untergeschoss_Mittel a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Untergeschoss ; ivhb:massArt "max" ; ivhb:massWert 2.5 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "Oberkante des fertigen Bodens des darüber liegenden Geschosses, gemessen in der Fassadenflucht, im Mittel über der Fassadenlinie (Summe der Fassadenflächen über der Fassadenlinie geteilt durch die Länge der projizierten Fassadenlinie)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 275 Abs. 3 PBG, § 29 ABV; Leitfaden S. 30"@de .
+ivhb:ZH_Untergeschoss_Maximum a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Untergeschoss ; ivhb:massArt "max" ; ivhb:massWert 3 ; ivhb:massEinheit "m" ;
+  ivhb:massBezug "dasselbe Mass, an keiner Stelle überschritten" ; ivhb:massRechtsstand "neues Recht" ; dct:source "§ 275 Abs. 3 PBG; Leitfaden S. 30"@de .
+
+# 6.4 Attikageschosse (§ 275 Abs. 4 PBG, S. 34)
+ivhb:ZH_Attikageschoss_Rueckversetzung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Attikageschoss ; ivhb:massArt "min" ; ivhb:massWert 0.5 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "Rückversetzung gegenüber dem darunter liegenden Geschoss an den fiktiven Traufseiten, als Anteil der Höhe des Attikageschosses (bisher faktisch die ganze Geschosshöhe); die kürzere Fassade gilt in der Regel als Giebelseite" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 275 Abs. 4 PBG; Leitfaden S. 34"@de .
+
+# 8.3 Baumassenziffer: offene Gebäudeteile (§ 258 Abs. 3 PBG, S. 40)
+ivhb:ZH_OffenerGebaeudeteil_Umgrenzung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:baumassenziffer ; ivhb:massArt "min" ; ivhb:massWert 0.5 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "Anteil des Umrisses, der durch Abschlüsse (Wände) umgrenzt sein muss; offene Gebäudeteile, die weniger als zur Hälfte umgrenzt sind, werden nicht angerechnet (bisher: Witterungsbereich bis zur halben Raumhöhe)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 258 Abs. 3 PBG; Leitfaden S. 40"@de .
+
+# Dachaufbauten (§ 292 PBG, S. 46)
+ivhb:ZH_Dachaufbauten_Breite a ivhb:ZuercherMass ;
+  ivhb:massBegriff bot:Building ; ivhb:massArt "Anteil max" ; ivhb:massWert 0.5 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "Gesamtbreite der Dachaufbauten an der betreffenden Fassadenlänge (ausgenommen Kamine, Solaranlagen, kleinere technisch bedingte Aufbauten); bisher ein Drittel; die BZO kann abweichen" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 292 PBG; Leitfaden S. 46"@de .
+
+# Energiesparende Gebäudeteile, Wintergärten (§ 10 lit. c, § 11, § 13 Abs. 2 ABV, S. 47 bis 49)
+ivhb:ZH_Wintergarten_Ausnuetzung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:Ausnuetzungsziffer ; ivhb:massArt "Anteil max" ; ivhb:massWert 0.2 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "nicht anrechenbar bis zu 20 % der Summe aller anrechenbaren Geschossflächen (verglaste Balkone, Veranden, Loggien, Wintergärten, Windfänge ohne heiztechnische Installationen, soweit energiesparend; bisher 10 %)" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 10 lit. c ABV; Leitfaden S. 47"@de .
+ivhb:ZH_Wintergarten_Ueberbauung a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:ueberbauungsziffer ; ivhb:massArt "Zuschlag" ; ivhb:massWert 0.2 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "Erhöhung der zonengemässen Überbauungsziffer um bis zu 20 % der Grundziffer für energiesparende Gebäudeteile" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 11 ABV; Leitfaden S. 42 und 48"@de .
+ivhb:ZH_Wintergarten_Baumasse a ivhb:ZuercherMass ;
+  ivhb:massBegriff ivhb:baumassenziffer ; ivhb:massArt "Zuschlag" ; ivhb:massWert 0.2 ; ivhb:massEinheit "Anteil" ;
+  ivhb:massBezug "zusätzliche Baumassenziffer von 20 % der zonengemässen Grundziffer für energiesparende Gebäudeteile" ;
+  ivhb:massRechtsstand "neues Recht" ; dct:source "§ 13 Abs. 2 ABV; Leitfaden S. 40 und 49"@de .
+
+
+# ############################################################################
+# TEIL 2: RECHT ALS DATEN (Prüfmodell, Zielbild 18.11.2026)
+# ############################################################################
+
+# ---- Ausnützungsziffer als Prüfgrösse --------------------------------------
+ivhb:PG_Ausnuetzungsziffer a ivhb:Pruefgroesse ; rdfs:label "Ausnützungsziffer"@de ;
+  ivhb:prueft ivhb:Ausnuetzungsziffer ; ivhb:ziel ivhb:Grundstueck ; ivhb:vergleich "max" ;
+  dct:source "§ 255 PBG"@de .
+
+# ---- Hauptwohnseite --------------------------------------------------------
+ivhb:Hauptwohnseite a owl:Class ; rdfs:subClassOf ivhb:Gebaeudeseite ;
+  rdfs:label "Hauptwohnseite"@de ;
+  rdfs:comment "Gebäudeseite, an der der grosse Grundabstand gilt. Welche Seite es ist, bestimmt TypeScript nach dem Merkmal der BZO (z. B. am stärksten nach Süden gerichtet) und setzt ivhb:istHauptwohnseite true; je Gebäude genau eine (ivhb:GenauEineHauptwohnseite). Sind mehrere Seiten gleich gut, setzt TypeScript ivhb:hauptwohnseiteMehrdeutig (N4, R3)."@de ;
+  dct:source "BZO der Gemeinden (Begriff kommunal); Prüfmodell"@de .
+ivhb:AndereGebaeudeseite a owl:Class ; rdfs:subClassOf ivhb:Gebaeudeseite ;
+  rdfs:label "andere Gebäudeseite"@de ; rdfs:comment "Gebäudeseite, an der der kleine Grundabstand gilt."@de ; dct:source "Prüfmodell"@de .
+
+# ---- Einstufung Kleinbaute / Anbaute (R0, § 2a ABV) -------------------------
+# Zwei Einstufungsregeln mit derselben Eigenschaft = ODER. Anbauten (berühren ein anderes Gebäude)
+# haben dieselben Masse; ivhb:istKleinbaute steht für beide.
+ivhb:ZH_Einstufung_Kleinbaute_Flach a ivhb:Einstufungsregel ;
+  rdfs:label "Kleinbaute/Anbaute (Gesamthöhe ≤ 4.0 m)"@de ;
+  ivhb:setzt ivhb:istKleinbaute ; ivhb:anKlasse bot:Building ;
+  ivhb:bedingung [ ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ivhb:grundflaeche ; ivhb:schwelle 50.0 ] ,
+                 [ ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ivhb:gesamtHoehe ; ivhb:schwelle 4.0 ] ;
+  ivhb:fundstelle "§ 2a Abs. 1 und 2 ABV; Leitfaden S. 8"@de .
+ivhb:ZH_Einstufung_Kleinbaute_Schraegdach a ivhb:Einstufungsregel ;
+  rdfs:label "Kleinbaute/Anbaute mit Schrägdach (Gesamthöhe ≤ 5.0 m)"@de ;
+  ivhb:setzt ivhb:istKleinbaute ; ivhb:anKlasse bot:Building ;
+  ivhb:bedingung [ ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ivhb:grundflaeche ; ivhb:schwelle 50.0 ] ,
+                 [ ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ivhb:gesamtHoehe ; ivhb:schwelle 5.0 ] ,
+                 [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:schraegdach ] ;
+  ivhb:fundstelle "§ 2a Abs. 1 und 2 ABV; Leitfaden S. 8"@de .
+
+# ---- Grundabstände (Vorlagen; die Werte setzt die Zone) ---------------------
+# Die Bedingungen schliessen sich aus: gross = Hauptwohnseite, klein = nicht Hauptwohnseite,
+# Kleinbaute = eigener Wert. Klein und gross gelten nicht für Kleinbauten; für diese gilt der
+# Kleinbautenabstand der Zone, sonst § 270 Abs. 3 PBG (Ebene Kanton). [O]: ob § 270 Abs. 3 PBG
+# so zu lesen ist, ist nicht gegen den Gesetzestext geprüft.
+ivhb:ZH_KleinerGrundabstand a ivhb:Vorlage ; rdfs:label "kleiner Grundabstand"@de ;
+  ivhb:groesse ivhb:PG_Grenzabstand ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ,
+                 [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ;
+  dct:source "BZO der Gemeinden; § 260 PBG"@de .
+ivhb:ZH_GrosserGrundabstand a ivhb:Vorlage ; rdfs:label "grosser Grundabstand"@de ;
+  ivhb:groesse ivhb:PG_Grenzabstand ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ,
+                 [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ;
+  dct:source "BZO der Gemeinden; § 260 PBG"@de .
+ivhb:ZH_KleinbautenGrenzabstand a ivhb:Vorlage ; rdfs:label "Grenzabstand für Kleinbauten und Anbauten"@de ;
+  ivhb:groesse ivhb:PG_Grenzabstand ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ;
+  dct:source "§ 270 Abs. 3 PBG; BZO der Gemeinden"@de .
+ivhb:ZH_KleinbautenGrenzabstand_Kanton a ivhb:Grenzwert ;
+  ivhb:vorlage ivhb:ZH_KleinbautenGrenzabstand ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 3.5 ;
+  ivhb:fundstelle "§ 270 Abs. 3 PBG"@de ;
+  rdfs:comment "[O] Wert und Lesart nicht gegen den Gesetzestext geprüft."@de .
+
+# ---- Mehrlänge (DECISIONS Nr. 36) ------------------------------------------
+# Gilt für jeden Grundabstand, ausser die BZO schliesst sie ausdrücklich aus (dann Zuschlag der Zone
+# mit ivhb:entfaellt true). Anteil, Schwelle und Höchstwert setzt die Zone. Kleinbauten zählen für die
+# Mehrlänge nicht (§ 25 ABV): die Vorlagen tragen N1 istKleinbaute. Reihenfolge: erst Mehrlänge, dann Mehrhöhe.
+ivhb:ZH_MehrlaengeKlein a ivhb:Vorlage ; rdfs:label "Mehrlängenzuschlag zum kleinen Grundabstand"@de ;
+  ivhb:groesse ivhb:PG_Grenzabstand ; ivhb:betragsart ivhb:AnteilUeberSchwelle ; ivhb:mass ivhb:fassadenLaenge ; ivhb:reihenfolge 1 ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ,
+                 [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ;
+  dct:source "§§ 21–25 ABV; BZO der Gemeinden"@de .
+ivhb:ZH_MehrlaengeGross a ivhb:Vorlage ; rdfs:label "Mehrlängenzuschlag zum grossen Grundabstand"@de ;
+  ivhb:groesse ivhb:PG_Grenzabstand ; ivhb:betragsart ivhb:AnteilUeberSchwelle ; ivhb:mass ivhb:fassadenLaenge ; ivhb:reihenfolge 1 ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ,
+                 [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ;
+  dct:source "§§ 21–25 ABV; BZO der Gemeinden"@de .
+ivhb:ZH_Mehrhoehe a ivhb:Vorlage ; rdfs:label "Mehrhöhenzuschlag zum Grundabstand"@de ;
+  ivhb:groesse ivhb:PG_Grenzabstand ; ivhb:reihenfolge 2 ;
+  rdfs:comment "Ohne Werte: die Zone setzt Betragsart und Zahlen, falls ihre BZO einen Mehrhöhenzuschlag kennt."@de ;
+  dct:source "§ 21 Abs. 2 ABV; BZO der Gemeinden"@de .
+
+# ---- Zuschläge zur Fassadenhöhe (§ 280 PBG) --------------------------------
+# Die Bedingungen liegen an der Gebäudeseite. Heute misst TypeScript die Fassadenhöhe am Gebäude;
+# solange keine Fassadenhöhe je Seite vorliegt, greifen diese Zuschläge nicht (Lücke TS, Umbauplan).
+ivhb:ZH_GiebelZuschlag a ivhb:Vorlage ; rdfs:label "Giebelzuschlag zur Fassadenhöhe"@de ;
+  ivhb:groesse ivhb:PG_Fassadenhoehe ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:giebelseite ] ;
+  dct:source "§ 280 Abs. 1 PBG; Leitfaden S. 24"@de .
+ivhb:ZH_GiebelZuschlag_Kanton a ivhb:Zuschlag ;
+  ivhb:vorlage ivhb:ZH_GiebelZuschlag ; ivhb:ebene ivhb:Ebene_Kanton ;
+  ivhb:betragsart ivhb:AnteilUeberSchwelle ; ivhb:mass ivhb:fassadenLaenge ; ivhb:anteil 0.5 ; ivhb:schwelle 0.0 ; ivhb:hoechstwert 7.0 ;
+  ivhb:fundstelle "§ 280 Abs. 1 PBG"@de ;
+  rdfs:comment "Höhe aus 45° Dachneigung = halbe Giebelbreite, höchstens 7 m, sofern die BZO nichts anderes bestimmt."@de .
+ivhb:ZH_AttikaZuschlag a ivhb:Vorlage ; rdfs:label "Attikazuschlag zur Fassadenhöhe"@de ;
+  ivhb:groesse ivhb:PG_Fassadenhoehe ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:attikaFassadenbuendig ] ;
+  dct:source "§ 280 Abs. 2 PBG; Leitfaden S. 24"@de .
+ivhb:ZH_AttikaZuschlag_Kanton a ivhb:Zuschlag ;
+  ivhb:vorlage ivhb:ZH_AttikaZuschlag ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:betragsart ivhb:BetragFest ; ivhb:wert 3.3 ;
+  ivhb:fundstelle "§ 280 Abs. 2 PBG"@de .
+ivhb:ZH_BruestungZuschlag a ivhb:Vorlage ; rdfs:label "Brüstungszuschlag zur Fassadenhöhe"@de ;
+  ivhb:groesse ivhb:PG_Fassadenhoehe ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:bruestungInFassadenflucht ] ;
+  rdfs:comment "Ohne Wert: die Zone setzt ihn (z. B. zonenFassadenhoeheBruestungZuschlag im alten Stand)."@de ;
+  dct:source "§ 278 Abs. 2 PBG; BZO der Gemeinden"@de .
+
+# ---- Lichte Höhe (§ 304 Abs. 2 PBG) -----------------------------------------
+ivhb:ZH_LichteHoehe_Kanton a ivhb:Grenzwert ;
+  ivhb:groesse ivhb:PG_LichteHoehe ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 2.4 ;
+  ivhb:fundstelle "§ 304 Abs. 2 PBG"@de ;
+  rdfs:comment "[O] Gilt für Wohn-, Schlaf- und Arbeitsräume. Der Ist-Graph kennt die Raumnutzung noch nicht; bis TypeScript ivhb:istWohnraum setzt, gilt der Wert ohne diese Bedingung."@de .
+
+# ---- Messparameter (TypeScript misst danach, kein Urteil) ------------------
+ivhb:ZH_MP_Gebaeudelaenge_OhneKleinbauten a ivhb:Messparameter ;
+  ivhb:fuerMessweise ivhb:Gebaeudelaenge_Messweise ; ivhb:ebene ivhb:Ebene_Kanton ;
+  ivhb:parameter "Kleinbauten und Anbauten zählen nicht zur Gebäudelänge" ;
+  rdfs:comment "DECISIONS Nr. 37; feste Zürcher Regel, Ausnahmen der Zone möglich. [O] Fundstelle (PBG oder ABV) offen."@de .
+ivhb:ZH_MP_Gebaeudelaenge_Zusammenrechnen a ivhb:Messparameter ;
+  ivhb:fuerMessweise ivhb:Gebaeudelaenge_Messweise ;
+  ivhb:parameter "Gebäude mit zu kleinem Abstand gemeinsam messen; den Abstand setzt die Zone" ;
+  rdfs:comment "DECISIONS Nr. 37 (Punkte 18 und 19); Wert je Zone. [O] Fundstelle offen."@de .
+ivhb:ZH_MP_Mehrlaenge_OhneKleinbauten a ivhb:Messparameter ;
+  ivhb:fuerMessweise ivhb:Mehrlaenge_Messweise ; ivhb:ebene ivhb:Ebene_Kanton ;
+  ivhb:parameter "Kleinbauten zählen für die Mehrlänge nicht" ;
+  ivhb:fundstelle "§ 25 ABV"@de .
+ivhb:ZH_MP_Mehrlaenge_Messung a ivhb:Messparameter ;
+  ivhb:fuerMessweise ivhb:Mehrlaenge_Messweise ; ivhb:ebene ivhb:Ebene_Kanton ;
+  ivhb:parameter "Fassadenlänge nach §§ 22–24 ABV" ;
+  ivhb:fundstelle "§§ 22–24 ABV"@de ;
+  rdfs:comment "Text der ABV nicht im Wortlaut gelesen (DECISIONS Nr. 36)."@de .
