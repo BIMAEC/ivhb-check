@@ -1,0 +1,736 @@
+{
+ "engine": "shacl-engine",
+ "version": "1.1.3",
+ "faelle": {
+  "M0_bassersdorf": {
+   "sparql": {
+    "results": [],
+    "ms": 1053.51
+   }
+  },
+  "M0_bassersdorf_B": {
+   "sparql": {
+    "results": [],
+    "ms": 309.77
+   }
+  },
+  "M0_duernten": {
+   "sparql": {
+    "results": [],
+    "ms": 216.21
+   }
+  },
+  "M0_duernten_B": {
+   "sparql": {
+    "results": [],
+    "ms": 198.29
+   }
+  },
+  "M0_elgg": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 228.99
+   }
+  },
+  "M0_elgg_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 247.55
+   }
+  },
+  "M0_embrach": {
+   "sparql": {
+    "results": [],
+    "ms": 248.42
+   }
+  },
+  "M0_embrach_B": {
+   "sparql": {
+    "results": [],
+    "ms": 274.4
+   }
+  },
+  "M0_neftenbach": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 230.16
+   }
+  },
+  "M0_neftenbach_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 249.06
+   }
+  },
+  "M0_richterswil": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.51\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 248.97
+   }
+  },
+  "M0_richterswil_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.51\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 227.11
+   }
+  },
+  "M1_bassersdorf": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"9.00\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     }
+    ],
+    "ms": 260.37
+   }
+  },
+  "M1_bassersdorf_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"9.00\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     }
+    ],
+    "ms": 275.61
+   }
+  },
+  "M1_duernten": {
+   "sparql": {
+    "results": [],
+    "ms": 198.59
+   }
+  },
+  "M1_duernten_B": {
+   "sparql": {
+    "results": [],
+    "ms": 202.31
+   }
+  },
+  "M1_elgg": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.90\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"8.1\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"8.10\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 224.63
+   }
+  },
+  "M1_elgg_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.90\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"8.1\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"8.10\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 233.86
+   }
+  },
+  "M1_embrach": {
+   "sparql": {
+    "results": [],
+    "ms": 240.21
+   }
+  },
+  "M1_embrach_B": {
+   "sparql": {
+    "results": [],
+    "ms": 244.91
+   }
+  },
+  "M1_neftenbach": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.80\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"8.1\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"8.10\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 227.75
+   }
+  },
+  "M1_neftenbach_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.80\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"8.1\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"8.10\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 234.04
+   }
+  },
+  "M1_richterswil": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"10.10\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 261.55
+   }
+  },
+  "M1_richterswil_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"10.10\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 245.3
+   }
+  },
+  "M2_bassersdorf": {
+   "sparql": {
+    "results": [],
+    "ms": 253.75
+   }
+  },
+  "M2_bassersdorf_B": {
+   "sparql": {
+    "results": [],
+    "ms": 256.9
+   }
+  },
+  "M2_duernten": {
+   "sparql": {
+    "results": [],
+    "ms": 201.09
+   }
+  },
+  "M2_duernten_B": {
+   "sparql": {
+    "results": [],
+    "ms": 185.98
+   }
+  },
+  "M2_elgg": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 236.16
+   }
+  },
+  "M2_elgg_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 212.24
+   }
+  },
+  "M2_embrach": {
+   "sparql": {
+    "results": [],
+    "ms": 225.98
+   }
+  },
+  "M2_embrach_B": {
+   "sparql": {
+    "results": [],
+    "ms": 232.89
+   }
+  },
+  "M2_neftenbach": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 219.21
+   }
+  },
+  "M2_neftenbach_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 211.88
+   }
+  },
+  "M2_richterswil": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.51\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 219.48
+   }
+  },
+  "M2_richterswil_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.51\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 231.06
+   }
+  },
+  "M3_bassersdorf": {
+   "sparql": {
+    "results": [],
+    "ms": 255.4
+   }
+  },
+  "M3_bassersdorf_B": {
+   "sparql": {
+    "results": [],
+    "ms": 255.66
+   }
+  },
+  "M3_duernten": {
+   "sparql": {
+    "results": [],
+    "ms": 185.4
+   }
+  },
+  "M3_duernten_B": {
+   "sparql": {
+    "results": [],
+    "ms": 199.26
+   }
+  },
+  "M3_elgg": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 260.96
+   }
+  },
+  "M3_elgg_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 242.72
+   }
+  },
+  "M3_embrach": {
+   "sparql": {
+    "results": [],
+    "ms": 258.65
+   }
+  },
+  "M3_embrach_B": {
+   "sparql": {
+    "results": [],
+    "ms": 249.06
+   }
+  },
+  "M3_neftenbach": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 251.21
+   }
+  },
+  "M3_neftenbach_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 254.11
+   }
+  },
+  "M3_richterswil": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.51\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 252.36
+   }
+  },
+  "M3_richterswil_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGebaeude",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.51\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 248.48
+   }
+  },
+  "M4_bassersdorf": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"7.61\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     }
+    ],
+    "ms": 377.48
+   }
+  },
+  "M4_bassersdorf_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"7.61\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     }
+    ],
+    "ms": 345.24
+   }
+  },
+  "M4_duernten": {
+   "sparql": {
+    "results": [],
+    "ms": 259.36
+   }
+  },
+  "M4_duernten_B": {
+   "sparql": {
+    "results": [],
+    "ms": 284.66
+   }
+  },
+  "M4_elgg": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 317.23
+   }
+  },
+  "M4_elgg_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 297.57
+   }
+  },
+  "M4_embrach": {
+   "sparql": {
+    "results": [],
+    "ms": 305.65
+   }
+  },
+  "M4_embrach_B": {
+   "sparql": {
+    "results": [],
+    "ms": 349.89
+   }
+  },
+  "M4_neftenbach": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 428.05
+   }
+  },
+  "M4_neftenbach_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 323.23
+   }
+  },
+  "M4_richterswil": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.21\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 303.28
+   }
+  },
+  "M4_richterswil_B": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe \"8.21\"^^<http://www.w3.org/2001/XMLSchema#decimal> m überschreitet die geltende Grenze \"7.5\"^^<http://www.w3.org/2001/XMLSchema#decimal> m (Zone \"7.50\"^^<http://www.w3.org/2001/XMLSchema#decimal> m, Zuschlag \"0.0\"^^<http://www.w3.org/2001/XMLSchema#decimal> m)."
+     },
+     {
+      "focus": "http://example.org/model#GeprueftesGrundstueck",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 321.29
+   }
+  }
+ }
+}

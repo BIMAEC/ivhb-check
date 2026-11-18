@@ -1,0 +1,79 @@
+# VARIANTE FÜR pySHACL: gleiche Regeln wie pilot-sparql.ttl, nur die Summe über die Gebäude ist als Unterabfrage mit $this geschrieben (pySHACL verlangt
+# $this in jeder Unterabfrage; shacl-engine lehnt GROUP BY $this ab). Nicht portabel: zwei Dateien, siehe README.
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix ivhb: <http://example.org/ivhb#> .
+@prefix pilot: <http://example.org/pilot#> .
+
+# Pilot SHACL-SPARQL (Weg b): die Shape rechnet die geltende Grenze selbst. Nur Pilot, nicht in ontologie/ (kein neuer ivhb-Begriff;
+# `pilot:` ist Testvokabular). Urteil: Violation = verletzt, Warning = nicht prüfbar (Wert fehlt), nichts = erfüllt.
+# Toleranz 1 mm wie lib/geo/toleranz.ts (MASSEINHEIT_M).
+
+<http://example.org/pilot> a owl:Ontology ;
+  sh:declare [ sh:prefix "ivhb" ; sh:namespace "http://example.org/ivhb#"^^xsd:anyURI ] ,
+             [ sh:prefix "pilot" ; sh:namespace "http://example.org/pilot#"^^xsd:anyURI ] ,
+             [ sh:prefix "xsd" ; sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI ] .
+
+# --- Regel 1: Fassadenhöhe, Wenn Brüstung in der Fassadenflucht, dann Grenze + Zuschlag (Lücke L11) -------------------------------
+pilot:FassadenhoeheZuschlagShape a sh:NodeShape ;
+  sh:targetClass ivhb:Gebaeude ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:prefixes <http://example.org/pilot> ;
+    sh:message "Die Fassadenhöhe {?ist} m überschreitet die geltende Grenze {?grenze} m (Zone {?basis} m, Zuschlag {?zuschlag} m)." ;
+    sh:select """
+      SELECT $this ?ist ?basis ?zuschlag ?grenze WHERE {
+        $this ivhb:fassadenHoehe ?ist ; ivhb:stehtAuf/ivhb:liegtInZone ?zone .
+        ?zone ivhb:zonenFassadenhoeheTraufseitigMax ?basis .
+        OPTIONAL { $this pilot:bruestungInFassadenflucht ?flucht . ?zone pilot:bruestungZuschlag ?z }
+        BIND(IF(BOUND(?flucht) && ?flucht = true && BOUND(?z), ?z, 0.0) AS ?zuschlag)
+        BIND(?basis + ?zuschlag AS ?grenze)
+        FILTER(?ist - ?grenze > 0.001)
+      }""" ] .
+
+pilot:FassadenhoeheNichtPruefbarShape a sh:NodeShape ;
+  sh:targetClass ivhb:Gebaeude ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:prefixes <http://example.org/pilot> ;
+    sh:message "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt." ;
+    sh:select """
+      SELECT $this WHERE {
+        OPTIONAL { $this ivhb:fassadenHoehe ?ist }
+        OPTIONAL { $this ivhb:stehtAuf/ivhb:liegtInZone/ivhb:zonenFassadenhoeheTraufseitigMax ?basis }
+        FILTER(!BOUND(?ist) || !BOUND(?basis))
+      }""" ] .
+
+# --- Regel 2: Baumassenziffer = Volumen über Terrain / Parzellenfläche <= Zonenwert (Rechnung in der Shape) ---------------------------
+pilot:BaumassenzifferRechnungShape a sh:NodeShape ;
+  sh:targetClass ivhb:Grundstueck ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:prefixes <http://example.org/pilot> ;
+    sh:message "Die Baumassenziffer {?ziffer} (Volumen {?vol} m³ / Parzelle {?flaeche} m²) überschreitet {?max}." ;
+    sh:select """
+      SELECT $this ?vol ?flaeche ?ziffer ?max WHERE {
+        { SELECT $this (SUM(?v) AS ?vol) WHERE { ?g ivhb:stehtAuf $this ; ivhb:bauvolumenUeberTerrain ?v } GROUP BY $this }
+        $this ivhb:katasterFlaeche ?flaeche ; ivhb:liegtInZone/ivhb:zonenBaumassenzifferMax ?max .
+        FILTER(?flaeche > 0)
+        BIND(?vol / ?flaeche AS ?ziffer)
+        FILTER(?ziffer - ?max > 0.001)
+      }""" ] .
+
+pilot:BaumassenzifferNichtPruefbarShape a sh:NodeShape ;
+  sh:targetClass ivhb:Grundstueck ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:prefixes <http://example.org/pilot> ;
+    sh:message "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt." ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER EXISTS { ?haus ivhb:stehtAuf $this }  # nur Parzellen mit einem Gebäude (Nachbarparzellen haben keine Werte und sind kein Prüfgegenstand)
+        OPTIONAL { SELECT $this (SUM(?v) AS ?vol) WHERE { ?g ivhb:stehtAuf $this ; ivhb:bauvolumenUeberTerrain ?v } GROUP BY $this }
+        OPTIONAL { $this ivhb:katasterFlaeche ?flaeche }
+        OPTIONAL { $this ivhb:liegtInZone/ivhb:zonenBaumassenzifferMax ?max }
+        FILTER(!BOUND(?vol) || !BOUND(?flaeche) || ?flaeche <= 0 || !BOUND(?max))
+      }""" ] .

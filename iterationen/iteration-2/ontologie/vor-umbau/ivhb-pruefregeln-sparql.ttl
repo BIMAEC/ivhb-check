@@ -1,0 +1,86 @@
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ivhb: <http://example.org/ivhb#> .
+
+# Prüfregeln mit SHACL-SPARQL (Stufe 2, Entscheid Projektteam 2026-11-18). Laufen im Viewer NEBEN den Kern-Regeln (ivhb-pruefregeln.ttl);
+# das Urteil im Viewer bleibt beim Kern, bis Projektteam das Ersetzen freigibt. Unterschied zum Kern: die Regel rechnet die Grenze selbst
+# (Zonenwert über ivhb:stehtAuf/ivhb:massgebendeZone, Zuschlag, Summe), Längen mit 1 mm Toleranz (lib/geo/toleranz.ts), und eine
+# Warning-Regel meldet «nicht prüfbar», wo ein Wert fehlt.
+# Urteil je Fokusknoten: sh:Violation = verletzt, sh:Warning = nicht prüfbar, kein Ergebnis = erfüllt.
+# Läuft auf dem Faktengraphen (assembleFacts). Form der Summe für shacl-engine 1.1.3 (Gruppierung über ?p, danach FILTER ?p = $this;
+# pySHACL braucht eine andere Form, siehe tools/shacl-sparql/README.md).
+
+<http://example.org/ivhb/pruefregeln-sparql> a owl:Ontology ;
+  rdfs:label "IVHB-Prüfregeln mit SHACL-SPARQL"@de ;
+  sh:declare [ sh:prefix "ivhb" ; sh:namespace "http://example.org/ivhb#"^^xsd:anyURI ] .
+
+# --- Fassadenhöhe: Zonenwert, plus Zuschlag der BZO, wenn eine Brüstung in der Fassadenflucht steht (L11) ----------------------------
+ivhb:FassadenhoeheZuschlagRegel a sh:NodeShape ;
+  sh:targetClass ivhb:Gebaeude ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:prefixes <http://example.org/ivhb/pruefregeln-sparql> ;
+    sh:message "Die Fassadenhöhe {?ist} m überschreitet die Grenze {?grenze} m (Zone {?basis} m, Zuschlag {?zuschlag} m)."@de ;
+    sh:select """
+      SELECT $this ?ist ?basis ?zuschlag ?grenze WHERE {
+        $this ivhb:fassadenHoehe ?ist ; ivhb:stehtAuf/ivhb:massgebendeZone ?zone .
+        ?zone ivhb:zonenFassadenhoeheTraufseitigMax ?basis .
+        OPTIONAL { $this ivhb:bruestungInFassadenflucht true . ?zone ivhb:zonenFassadenhoeheBruestungZuschlag ?z }
+        BIND(COALESCE(?z, 0.0) AS ?zuschlag)
+        BIND(?basis + ?zuschlag AS ?grenze)
+        FILTER(?ist - ?grenze > 0.001)
+      }""" ] .
+
+ivhb:FassadenhoeheNichtPruefbarRegel a sh:NodeShape ;
+  sh:targetClass ivhb:Gebaeude ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:prefixes <http://example.org/ivhb/pruefregeln-sparql> ;
+    sh:message "Fassadenhöhe nicht prüfbar: {?grund}."@de ;
+    sh:select """
+      SELECT $this ?grund WHERE {
+        OPTIONAL { $this ivhb:fassadenHoehe ?ist }
+        OPTIONAL { $this ivhb:stehtAuf/ivhb:massgebendeZone ?zone . ?zone ivhb:zonenFassadenhoeheTraufseitigMax ?basis }
+        OPTIONAL { $this ivhb:stehtAuf/ivhb:massgebendeZone/ivhb:zonenFassadenhoeheBruestungZuschlag ?z }
+        OPTIONAL { $this ivhb:bruestungInFassadenflucht ?flucht }
+        BIND(IF(!BOUND(?ist), "Istwert fehlt",
+             IF(!BOUND(?basis), "Zonenwert fehlt",
+             IF(BOUND(?z) && !BOUND(?flucht), "Zuschlag geregelt, aber unbekannt, ob eine Brüstung in der Fassadenflucht steht", ""))) AS ?grund)
+        FILTER(?grund != "")
+      }""" ] .
+
+# --- Baumassenziffer: Summe des Bauvolumens über Terrain der Gebäude auf der Parzelle / Katasterfläche <= Zonenwert ---------------------
+ivhb:BaumassenzifferSummeRegel a sh:NodeShape ;
+  sh:targetClass ivhb:Grundstueck ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:prefixes <http://example.org/ivhb/pruefregeln-sparql> ;
+    sh:message "Die Baumassenziffer {?ziffer} (Volumen {?vol} m³ / Parzelle {?flaeche} m²) überschreitet {?max}."@de ;
+    sh:select """
+      SELECT $this ?vol ?flaeche ?ziffer ?max WHERE {
+        { SELECT ?p (SUM(?v) AS ?vol) WHERE { ?g ivhb:stehtAuf ?p ; ivhb:bauvolumenUeberTerrain ?v } GROUP BY ?p }
+        FILTER(?p = $this)
+        $this ivhb:katasterFlaeche ?flaeche ; ivhb:massgebendeZone/ivhb:zonenBaumassenzifferMax ?max .
+        FILTER(?flaeche > 0)
+        BIND(?vol / ?flaeche AS ?ziffer)
+        FILTER(?ziffer > ?max)
+      }""" ] .
+
+ivhb:BaumassenzifferNichtPruefbarRegel a sh:NodeShape ;
+  sh:targetClass ivhb:Grundstueck ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:prefixes <http://example.org/ivhb/pruefregeln-sparql> ;
+    sh:message "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."@de ;
+    sh:select """
+      SELECT $this WHERE {
+        FILTER EXISTS { ?haus ivhb:stehtAuf $this }  # nur Parzellen mit Gebäude (Nachbarparzellen tragen keine Werte)
+        FILTER EXISTS { $this ivhb:massgebendeZone/ivhb:zonenBaumassenzifferMax ?m }  # nur wo die Zone eine BMZ regelt
+        OPTIONAL { { SELECT ?p (SUM(?v) AS ?vol) WHERE { ?g ivhb:stehtAuf ?p ; ivhb:bauvolumenUeberTerrain ?v } GROUP BY ?p } FILTER(?p = $this) }
+        OPTIONAL { $this ivhb:katasterFlaeche ?flaeche }
+        FILTER(!BOUND(?vol) || !BOUND(?flaeche) || ?flaeche <= 0)
+      }""" ] .

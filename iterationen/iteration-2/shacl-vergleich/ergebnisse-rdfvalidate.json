@@ -1,0 +1,224 @@
+{
+ "engine": "rdf-validate-shacl",
+ "version": "0.6.5",
+ "faelle": {
+  "F01": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 13.59
+   }
+  },
+  "F02": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "n3-9",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 13.13
+   }
+  },
+  "F03": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 8.77
+   }
+  },
+  "F04": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "n3-9",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 7.16
+   }
+  },
+  "F05": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "n3-9",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 9.96
+   }
+  },
+  "F06": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 8.11
+   }
+  },
+  "F07": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 7.59
+   }
+  },
+  "F08": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "n3-9",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 7.59
+   }
+  },
+  "F09": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 7.71
+   }
+  },
+  "F10": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "n3-9",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 8.75
+   }
+  },
+  "F11": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 8.88
+   }
+  },
+  "B01": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 8.4
+   }
+  },
+  "B02": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "n3-17",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#baumassenziffer",
+      "message": "Die Baumassenziffer überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 8.11
+   }
+  },
+  "B03": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 8.01
+   }
+  },
+  "B04": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 7.32
+   }
+  },
+  "B05": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 7.01
+   }
+  },
+  "B06": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "n3-17",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#baumassenziffer",
+      "message": "Die Baumassenziffer überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 7.12
+   }
+  },
+  "B07": {
+   "sparql": {
+    "fehler": "Error: Cannot find validator for constraint component http://www.w3.org/ns/shacl#SPARQLConstraintComponent"
+   },
+   "kern": {
+    "results": [],
+    "ms": 7.9
+   }
+  }
+ }
+}

@@ -1,0 +1,195 @@
+@prefix pilot: <http://example.org/pilot#>.
+@prefix sh: <http://www.w3.org/ns/shacl#>.
+@prefix ivhb: <http://example.org/ivhb#>.
+@prefix bot: <https://w3id.org/bot#>.
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>.
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#>.
+
+<http://example.org/model#GeprueftesGrundstueck> a ivhb:Grundstueck;
+    ivhb:Ausnuetzungsziffer 0.26;
+    ivhb:ueberbauungsziffer 0.22;
+    ivhb:gruenflaechenziffer 0.78;
+    ivhb:katasterFlaeche 569.90;
+    ivhb:liegtInZone <http://example.org/model#Zone_1>.
+<http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv> a ivhb:Gebaeude;
+    <http://www.w3.org/2000/01/rdf-schema#label> "Einfamilienhaus Parzelle EL5324";
+    <http://www.w3.org/ns/prov#wasDerivedFrom> <urn:ifc:1Js$qJGX97SQgSo52du$nv>;
+    ivhb:stehtAuf <http://example.org/model#GeprueftesGrundstueck>;
+    ivhb:innerhalbParzelle true;
+    bot:hasStorey <http://example.org/model#Geschoss_1jPCssxb5C1RSM_YHIx$$2>, <http://example.org/model#Geschoss_13LV5dTeP3CAox54x56C1Z>, <http://example.org/model#Geschoss_1jPCssxb5C1RSM_YHIx$zl>, <http://example.org/model#Geschoss_1owBOg$5v0GwDBa7HPOsiG>;
+    ivhb:vollgeschossZahl 2;
+    ivhb:gesamtHoehe 11.64;
+    ivhb:fassadenHoehe 8.21;
+    ivhb:gebaeudeAbstand 8.36;
+    ivhb:hatSeite <http://example.org/model#Nachbar_CH375177728663_1@1Js$qJGX97SQgSo52du$nv>, <http://example.org/model#Nachbar_CH167786517486_0@1Js$qJGX97SQgSo52du$nv>, <http://example.org/model#Nachbar_CH275177748691_2@1Js$qJGX97SQgSo52du$nv>, <http://example.org/model#Nachbar_CH598677905133_3@1Js$qJGX97SQgSo52du$nv>;
+    ivhb:gebaeudeLaenge 13.00;
+    ivhb:gebaeudeBreite 9.00;
+    ivhb:dachgeschossZahl 1;
+    ivhb:untergeschossZahl 1.00;
+    ivhb:bezugsterrain <http://example.org/model#MassgebendesTerrain_1Js$qJGX97SQgSo52du$nv>.
+<http://example.org/model#Geschoss_1jPCssxb5C1RSM_YHIx$$2> a ivhb:Untergeschoss;
+    <http://www.w3.org/2000/01/rdf-schema#label> "UG";
+    <http://www.w3.org/ns/prov#wasDerivedFrom> <urn:ifc:1jPCssxb5C1RSM_YHIx$$2>;
+    ivhb:geschossVon <http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv>;
+    ivhb:bodenUeberTerrain -2.43;
+    ivhb:einstufungGrund "Definition 6.2: Fassade ragt im Mittel 0.63 m (≤ 2.5 m), höchstens 1.20 m (≤ 3.0 m) über die Fassadenlinie";
+    bot:hasSpace <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTJ>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTH>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTU>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTV>;
+    ivhb:bezugsterrain <http://example.org/model#MassgebendesTerrain_1Js$qJGX97SQgSo52du$nv>.
+<http://example.org/model#Geschoss_13LV5dTeP3CAox54x56C1Z> a ivhb:Vollgeschoss;
+    <http://www.w3.org/2000/01/rdf-schema#label> "EG";
+    <http://www.w3.org/ns/prov#wasDerivedFrom> <urn:ifc:13LV5dTeP3CAox54x56C1Z>;
+    ivhb:geschossVon <http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv>;
+    ivhb:bodenUeberTerrain 0.47;
+    ivhb:einstufungGrund "Definition 6.2: Fassade ragt im Mittel 3.40 m (≤ 2.5 m), höchstens 4.20 m (≤ 3.0 m) über die Fassadenlinie: kein Untergeschoss";
+    bot:hasSpace <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTS>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTQ>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTR>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTO>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTP>;
+    ivhb:bezugsterrain <http://example.org/model#MassgebendesTerrain_1Js$qJGX97SQgSo52du$nv>.
+<http://example.org/model#Geschoss_1jPCssxb5C1RSM_YHIx$zl> a ivhb:Vollgeschoss;
+    <http://www.w3.org/2000/01/rdf-schema#label> "OG";
+    <http://www.w3.org/ns/prov#wasDerivedFrom> <urn:ifc:1jPCssxb5C1RSM_YHIx$zl>;
+    ivhb:geschossVon <http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv>;
+    ivhb:bodenUeberTerrain 3.37;
+    ivhb:einstufungGrund "Definition 6.2: Fassade ragt im Mittel 6.29 m (≤ 2.5 m), höchstens 7.00 m (≤ 3.0 m) über die Fassadenlinie: kein Untergeschoss";
+    bot:hasSpace <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTc>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTa>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTb>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTY>, <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTZ>;
+    ivhb:bezugsterrain <http://example.org/model#MassgebendesTerrain_1Js$qJGX97SQgSo52du$nv>.
+<http://example.org/model#Geschoss_1owBOg$5v0GwDBa7HPOsiG> a ivhb:Dachgeschoss;
+    <http://www.w3.org/2000/01/rdf-schema#label> "Estrich";
+    <http://www.w3.org/ns/prov#wasDerivedFrom> <urn:ifc:1owBOg$5v0GwDBa7HPOsiG>;
+    ivhb:geschossVon <http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv>;
+    ivhb:bodenUeberTerrain 6.27;
+    ivhb:einstufungGrund "Name «Estrich»; Definition 6.3: Kniestockhöhe 1.31 m ≤ zulässig 1.50 m";
+    bot:hasSpace <http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTW>;
+    ivhb:kniestockHoehe 1.31;
+    ivhb:bezugsterrain <http://example.org/model#MassgebendesTerrain_1Js$qJGX97SQgSo52du$nv>.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTJ> a bot:Space;
+    ivhb:raumName "UG01";
+    ivhb:lichteHoehe 2.70.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTH> a bot:Space;
+    ivhb:raumName "UG02";
+    ivhb:lichteHoehe 2.70.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTU> a bot:Space;
+    ivhb:raumName "UG03";
+    ivhb:lichteHoehe 2.70.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTV> a bot:Space;
+    ivhb:raumName "UG04";
+    ivhb:lichteHoehe 2.70.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTS> a bot:Space;
+    ivhb:raumName "EG01";
+    ivhb:lichteHoehe 2.70.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTQ> a bot:Space;
+    ivhb:raumName "EG02";
+    ivhb:lichteHoehe 2.70.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTR> a bot:Space;
+    ivhb:raumName "EG03";
+    ivhb:lichteHoehe 2.70.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTO> a bot:Space;
+    ivhb:raumName "EG04";
+    ivhb:lichteHoehe 2.70.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTP> a bot:Space;
+    ivhb:raumName "EG05";
+    ivhb:lichteHoehe 2.70.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTc> a bot:Space;
+    ivhb:raumName "OG01";
+    ivhb:lichteHoehe 2.65.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTa> a bot:Space;
+    ivhb:raumName "OG02";
+    ivhb:lichteHoehe 2.65.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTb> a bot:Space;
+    ivhb:raumName "OG03";
+    ivhb:lichteHoehe 2.65.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTY> a bot:Space;
+    ivhb:raumName "OG04";
+    ivhb:lichteHoehe 2.65.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTZ> a bot:Space;
+    ivhb:raumName "OG05";
+    ivhb:lichteHoehe 2.65.
+<http://example.org/model#Raum_0Ux0KKrN13Tx1PZyMmHDTW> a bot:Space;
+    ivhb:raumName "DG01";
+    ivhb:lichteHoehe 4.20.
+<http://example.org/model#Nachbar_CH375177728663_1@1Js$qJGX97SQgSo52du$nv> a ivhb:Hauptwohnseite;
+    ivhb:seiteVon <http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv>;
+    ivhb:grenztAn <http://example.org/model#Parzelle_CH375177728663_1>;
+    ivhb:grenzAbstand 11.13.
+<http://example.org/model#Parzelle_CH375177728663_1> a ivhb:Grundstueck.
+<http://example.org/model#Nachbar_CH167786517486_0@1Js$qJGX97SQgSo52du$nv> a ivhb:AndereGebaeudeseite;
+    ivhb:seiteVon <http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv>;
+    ivhb:grenztAn <http://example.org/model#Parzelle_CH167786517486_0>;
+    ivhb:grenzAbstand 2.74.
+<http://example.org/model#Parzelle_CH167786517486_0> a ivhb:Grundstueck.
+<http://example.org/model#Nachbar_CH275177748691_2@1Js$qJGX97SQgSo52du$nv> a ivhb:AndereGebaeudeseite;
+    ivhb:seiteVon <http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv>;
+    ivhb:grenztAn <http://example.org/model#Parzelle_CH275177748691_2>;
+    ivhb:grenzAbstand 9.41.
+<http://example.org/model#Parzelle_CH275177748691_2> a ivhb:Grundstueck.
+<http://example.org/model#Nachbar_CH598677905133_3@1Js$qJGX97SQgSo52du$nv> a ivhb:AndereGebaeudeseite;
+    ivhb:seiteVon <http://example.org/model#Gebaeude_1Js$qJGX97SQgSo52du$nv>;
+    ivhb:grenztAn <http://example.org/model#Parzelle_CH598677905133_3>;
+    ivhb:grenzAbstand 2.52.
+<http://example.org/model#Parzelle_CH598677905133_3> a ivhb:Grundstueck.
+<http://example.org/model#MassgebendesTerrain_1Js$qJGX97SQgSo52du$nv> a ivhb:MassgebendesTerrain;
+    ivhb:terrainQuelle "swissALTI3D (geo.admin.ch, 2-m-Raster)";
+    ivhb:terrainAbtastpunkte 136;
+    ivhb:terrainHoeheMin 512.20;
+    ivhb:terrainHoeheMax 514.90;
+    ivhb:terrainRasterweite 2.00;
+    ivhb:modellnullUeberTerrain 0.47.
+<http://example.org/model#Gebaeude_2Cq75qbZuLIGeWTMe2USAB> a ivhb:Gebaeude;
+    <http://www.w3.org/2000/01/rdf-schema#label> "Garage 1";
+    <http://www.w3.org/ns/prov#wasDerivedFrom> <urn:ifc:2Cq75qbZuLIGeWTMe2USAB>;
+    ivhb:stehtAuf <http://example.org/model#GeprueftesGrundstueck>;
+    ivhb:innerhalbParzelle true;
+    bot:hasStorey <http://example.org/model#Geschoss_1u71FuUFnq_o2KAMn4HOsa>;
+    ivhb:vollgeschossZahl 0;
+    ivhb:gesamtHoehe 1.70;
+    ivhb:fassadenHoehe 1.42;
+    ivhb:gebaeudeAbstand 9.79;
+    ivhb:hatSeite <http://example.org/model#Nachbar_CH598677905133_3@2Cq75qbZuLIGeWTMe2USAB>, <http://example.org/model#Nachbar_CH167786517486_0@2Cq75qbZuLIGeWTMe2USAB>, <http://example.org/model#Nachbar_CH375177728663_1@2Cq75qbZuLIGeWTMe2USAB>, <http://example.org/model#Nachbar_CH275177748691_2@2Cq75qbZuLIGeWTMe2USAB>;
+    ivhb:gebaeudeLaenge 6.00;
+    ivhb:gebaeudeBreite 3.00;
+    ivhb:untergeschossZahl 1.00;
+    ivhb:bezugsterrain <http://example.org/model#MassgebendesTerrain_2Cq75qbZuLIGeWTMe2USAB>.
+<http://example.org/model#Geschoss_1u71FuUFnq_o2KAMn4HOsa> a ivhb:Untergeschoss;
+    <http://www.w3.org/2000/01/rdf-schema#label> "EG";
+    <http://www.w3.org/ns/prov#wasDerivedFrom> <urn:ifc:1u71FuUFnq_o2KAMn4HOsa>;
+    ivhb:geschossVon <http://example.org/model#Gebaeude_2Cq75qbZuLIGeWTMe2USAB>;
+    ivhb:bodenUeberTerrain -1.47;
+    ivhb:einstufungGrund "Terrain: Boden 1.5 m unter dem Gelände";
+    ivhb:bezugsterrain <http://example.org/model#MassgebendesTerrain_2Cq75qbZuLIGeWTMe2USAB>.
+<http://example.org/model#Nachbar_CH598677905133_3@2Cq75qbZuLIGeWTMe2USAB> a ivhb:Hauptwohnseite;
+    ivhb:seiteVon <http://example.org/model#Gebaeude_2Cq75qbZuLIGeWTMe2USAB>;
+    ivhb:grenztAn <http://example.org/model#Parzelle_CH598677905133_3>;
+    ivhb:grenzAbstand 19.50.
+<http://example.org/model#Nachbar_CH167786517486_0@2Cq75qbZuLIGeWTMe2USAB> a ivhb:AndereGebaeudeseite;
+    ivhb:seiteVon <http://example.org/model#Gebaeude_2Cq75qbZuLIGeWTMe2USAB>;
+    ivhb:grenztAn <http://example.org/model#Parzelle_CH167786517486_0>;
+    ivhb:grenzAbstand 4.22.
+<http://example.org/model#Nachbar_CH375177728663_1@2Cq75qbZuLIGeWTMe2USAB> a ivhb:AndereGebaeudeseite;
+    ivhb:seiteVon <http://example.org/model#Gebaeude_2Cq75qbZuLIGeWTMe2USAB>;
+    ivhb:grenztAn <http://example.org/model#Parzelle_CH375177728663_1>;
+    ivhb:grenzAbstand 12.65.
+<http://example.org/model#Nachbar_CH275177748691_2@2Cq75qbZuLIGeWTMe2USAB> a ivhb:AndereGebaeudeseite;
+    ivhb:seiteVon <http://example.org/model#Gebaeude_2Cq75qbZuLIGeWTMe2USAB>;
+    ivhb:grenztAn <http://example.org/model#Parzelle_CH275177748691_2>;
+    ivhb:grenzAbstand 2.57.
+<http://example.org/model#MassgebendesTerrain_2Cq75qbZuLIGeWTMe2USAB> a ivhb:MassgebendesTerrain;
+    ivhb:terrainQuelle "swissALTI3D (geo.admin.ch, 2-m-Raster)";
+    ivhb:terrainAbtastpunkte 16;
+    ivhb:terrainHoeheMin 514.80;
+    ivhb:terrainHoeheMax 515.10;
+    ivhb:terrainRasterweite 2.00;
+    ivhb:modellnullUeberTerrain -1.47.
+<http://example.org/model#Zone_1> a ivhb:Bauzone;
+    ivhb:zonenCode "W2/30";
+    ivhb:zonenBezeichnung "Zweigeschossige Wohnzone";
+    ivhb:zonenQuelle "Nutzungsplanung (GIS-ZH)";
+    ivhb:begruendetDurch <http://example.org/model#Norm_Plan_1>;
+    ivhb:zonenFlaechenanteil 100.0;
+    ivhb:zonenVollgeschosseMax 2;
+    ivhb:zonenAusnuetzungszifferMax 0.30;
+    ivhb:zonenFassadenhoeheTraufseitigMax 7.50;
+    ivhb:zonenDachgeschosseMax 1;
+    ivhb:zonenUntergeschosseMax 1.00.
+<http://example.org/model#Norm_Plan_1> a ivhb:Rechtsnorm;
+    ivhb:normBezeichnung "BZO Zweigeschossige Wohnzone";
+    ivhb:normDokument "https://oerebdocs.zh.ch/documents?docid=15093,2283,2284,2285,2286,2287,2288,2293,5515".
+
+<http://example.org/model#Zone_1> ivhb:zonenFassadenhoeheTraufseitigMax 7.50 .

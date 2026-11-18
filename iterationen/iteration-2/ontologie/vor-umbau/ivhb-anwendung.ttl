@@ -37,7 +37,6 @@
   rdfs:label "IVHB Anwendungsschicht (Konfiguration und Graph-Vokabular, Austauschformat Bot ↔ Viewer)"@de ;
   owl:versionInfo "0.1" .
 
-
 # ----------------------------------------------------------------------------
 # 1. Eingabedaten
 #
@@ -104,7 +103,6 @@ ivhb:sondersachen a owl:DatatypeProperty ;
   rdfs:range xsd:string ;
   rdfs:comment "Sonderregeln der Zone, je Eintrag «Thema: Regel mit Zahlen (Artikel)», getrennt mit Strichpunkt: Attikazuschlag, Giebelseite und Dachform, Mehrlängenzuschlag, Arealüberbauung (Bonus), Gestaltungsplan, Hanglage, Kleinbauten und Anbauten, Wintergärten, technische Dachaufbauten, Baulinien, Wald- und Gewässerabstand. Nur Anzeige, kein Grenzwert."@de .
 
-
 # ----------------------------------------------------------------------------
 # 2. Gebaeudeseiten (Grenzabstand)
 #
@@ -144,6 +142,12 @@ ivhb:Hauptwohnseitenregel a owl:Class ;
 
 ivhb:hauptwohnseiteRegel a owl:ObjectProperty ;
   rdfs:label "Hauptwohnseiten-Regel"@de ; rdfs:domain ivhb:Eingabedaten ; rdfs:range ivhb:Hauptwohnseitenregel .
+
+# Dieselbe Regel an der Zone (Lückenrunde 2, Entscheid Projektteam, 2026-11-17 «Ja, anlegen»; Plan: docs/bestandsaufnahme-d/ontologie-vorschlag-
+# luecken-runde2.md, Punkt 1): die Regeldatei einer Zone (Phase 1, validiert) trägt einen Knoten mit denselben hws-Feldern. STAND: Entwurf;
+# der Viewer liest die Regel heute nur über ivhb:hauptwohnseiteRegel an den Eingabedaten, die Zone wird noch nicht gelesen. Auch der Rechts-Graph (rechtView in baurechtCompliance.ts) kennt den Knoten unter dieser Eigenschaft noch nicht und zeigt ihn ohne Typ und Felder.
+ivhb:zonenHauptwohnseitenregel a owl:ObjectProperty ;
+  rdfs:label "Hauptwohnseiten-Regel der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range ivhb:Hauptwohnseitenregel .
 
 ivhb:erlaubteWerte a owl:AnnotationProperty ;
   rdfs:comment "Die Werte, die ein Feld der Hauptwohnseiten-Regel (und der Giebelregel, der Anpassung und der Gegenprüfung) annehmen darf, mit | getrennt. Code: lib/geo/hauptwohnseite.ts, für die Giebelregel lib/geo/giebelfassade.ts (ein Test vergleicht beides nur bei der Hauptwohnseiten-Regel); für Anpassung und Gegenprüfung gibt es noch keinen Code."@de .
@@ -200,62 +204,6 @@ ivhb:giebelBegrenzung a owl:DatatypeProperty ; rdfs:domain ivhb:Giebelregel ; rd
 ivhb:giebelFundstelle a owl:DatatypeProperty ; rdfs:domain ivhb:Giebelregel ; rdfs:range xsd:string ;
   rdfs:comment "Artikel der BZO, zum Beispiel «Art. 8 Abs. 10 BZO», oder –."@de .
 
-# Anpassung der Grundmessweise durch die BZO: Die Messweise ist überall die
-# IVHB; was eine Gemeinde daran ändert (ein Zuschlag, ein ersetzter Wert, eine Anrechenbarkeit), ist Regelinhalt und kommt von Atlas.
-# Eine Anpassung je Objekt, mehrere sind erlaubt (ivhb:anpassung). STAND: Entwurf, noch kein Leser im Code und kein Gleichlauf-Test
-# (Stand 2026-11-15). Keine Rechtswerte hier: anpassungWert kommt von Atlas; die Zürcher Beispiele stehen nur als Referenz in ivhb-zh.ttl.
-# Die Giebelregel und die Hauptwohnseiten-Regel bleiben eigenständige Klassen und gehen nicht in der Anpassung auf. Mehrere Bedingungen
-# je Anpassung sind nicht modelliert (eine Bedingung je Anpassung; mehr gilt als «nicht unterstützt»). Bei einer Bedingung, die das
-# Modell nicht zeigt (energiesparend, baujahr_vor, raumnutzung), ist das Urteil «nicht prüfbar» (Nr. 18), nie geraten.
-ivhb:Anpassung a owl:Class ;
-  rdfs:label "Anpassung"@de ;
-  rdfs:comment "Eine Änderung der Grundmessweise, die die BZO für einen Gegenstand vorsieht: Gegenstand, Art, Wert, Einheit, Bedingung und Fundstelle."@de .
-
-ivhb:anpassung a owl:ObjectProperty ;
-  rdfs:label "Anpassung"@de ; rdfs:domain ivhb:Eingabedaten ; rdfs:range ivhb:Anpassung .
-
-ivhb:anpassungGegenstand a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
-  ivhb:erlaubteWerte "attika_rueckversetzung|untergeschoss_mittel|untergeschoss_maximum|untergeschoss_angerechnet|anrechenbarkeit_ausnuetzung|anrechenbarkeit_baumasse|ueberbauungsziffer_zuschlag|ausnuetzung_zuschlag|laenge_zuschlag|attika_zuschlag_fassadenhoehe|sonstige" ;
-  rdfs:comment "Was angepasst wird. Bezug einer Einheit «Anteil» je Gegenstand fest: attika_rueckversetzung = Anteil der Höhe des Attikageschosses; anrechenbarkeit_ausnuetzung und anrechenbarkeit_baumasse = Anteil der anrechenbaren Geschossfläche beziehungsweise der Baumasse; ueberbauungsziffer_zuschlag und ausnuetzung_zuschlag = Anteil der Grundziffer. Zuschläge in m: laenge_zuschlag (Gebäudelänge), attika_zuschlag_fassadenhoehe (Fassadenhöhe). untergeschoss_mittel und untergeschoss_maximum: das Mass in m, bis zu dem ein Geschoss als Untergeschoss gilt, im Mittel beziehungsweise an keiner Stelle überschritten (Zürcher Referenz: ivhb-zh.ttl, § 275 Abs. 3 PBG); untergeschoss_angerechnet: ob es als Vollgeschoss zählt (ja_nein). sonstige: mit ivhb:anpassungWortlaut. Die Giebelseite steht bewusst nicht hier, sondern in ivhb:Giebelregel."@de .
-ivhb:anpassungArt a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
-  ivhb:erlaubteWerte "ersetzt|zuschlag|nicht_anrechenbar_bis|ja_nein|unklar" ;
-  rdfs:comment "Wie der Wert wirkt: ersetzt (er ersetzt das Grundmass), zuschlag (er wird aufgeschlagen), nicht_anrechenbar_bis (bis dahin nicht angerechnet), ja_nein (ein Schalter, Wert 1 oder 0) oder unklar (die BZO nennt den Gegenstand, die Art lässt sich nicht bestimmen; die Prüfung meldet das, statt zu raten)."@de .
-ivhb:anpassungWert a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:decimal ;
-  rdfs:comment "Der Wert, wie ihn die BZO nennt, in der Einheit von ivhb:anpassungEinheit; bei ja_nein 1 für ja und 0 für nein; fehlt bei unklar."@de .
-ivhb:anpassungEinheit a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
-  ivhb:erlaubteWerte "m|Anteil|m2|ohne" ;
-  rdfs:comment "Einheit des Werts; «ohne» bei ja_nein."@de .
-ivhb:anpassungBedingungArt a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
-  ivhb:erlaubteWerte "keine|grundstuecksflaeche_min|grundstuecksflaeche_max|zone_gleich|ueberlagerung_gleich|gebaeudelaenge_min|vollgeschosse_max|dachform_gleich|kleinbaute|hangneigung_min|energiesparend|baujahr_vor|raumnutzung|sonstige" ;
-  rdfs:comment "Die Bedingung, unter der die Anpassung gilt; keine = ohne Bedingung. Eine Bedingung je Anpassung. energiesparend, baujahr_vor und raumnutzung zeigt das Modell nicht (Urteil «nicht prüfbar»)."@de .
-ivhb:anpassungBedingungWert a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
-  rdfs:comment "Der Wert der Bedingung als Text, zum Beispiel «1000» bei grundstuecksflaeche_min, oder –."@de .
-ivhb:anpassungFundstelle a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
-  rdfs:comment "Artikel der BZO, zum Beispiel «Art. 8 Abs. 3 BZO», oder –."@de .
-ivhb:anpassungWortlaut a owl:DatatypeProperty ; rdfs:domain ivhb:Anpassung ; rdfs:range xsd:string ;
-  rdfs:comment "Der Wortlaut der BZO in höchstens 20 Wörtern oder –; bei «sonstige» (Gegenstand oder Bedingung) Pflicht."@de .
-
-# Gegenprüfung (Ergebnisseite, Entscheid Projektteam, 2026-11-15; Variante D, D-023 Nr. 18): Hat Atlas keine Anpassung geliefert, prüft der
-# Viewer gegen, ob in der BZO trotzdem etwas dazu steht, und zwar nur mit einer lokalen Textsuche in den Baureglement-PDFs
-# (D-023 Nr. 19: D stellt keine zweite Frage an Atlas). Diese Klasse schreibt der Viewer, nie Atlas; sie ist nicht Teil der Prompts
-# und nicht Teil der Eingabedaten. STAND: Entwurf; im Viewer gibt es das Feld noch nicht (Stand 2026-11-15, geplant als Typ im Prüfpfad).
-ivhb:Gegenpruefung a owl:Class ;
-  rdfs:label "Gegenprüfung"@de ;
-  rdfs:comment "Das Ergebnis der Gegenprüfung zu einer fehlenden oder unklaren Anpassung: Fall, Zitat, Fundstelle, Quelle und wovon es abhängt."@de .
-
-ivhb:gegenpruefungFall a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
-  ivhb:erlaubteWerte "steht_nichts|steht_etwas_unklar|steht_etwas_nicht_zeigbar" ;
-  rdfs:comment "steht_nichts: die BZO sagt dazu nichts, es gilt die Grundmessweise. steht_etwas_unklar: es steht etwas, die Art lässt sich nicht bestimmen (nicht prüfbar). steht_etwas_nicht_zeigbar: es steht etwas, aber die Bedingung zeigt das Modell nicht (nicht prüfbar, abhängig von der Bedingung)."@de .
-ivhb:gegenpruefungZitat a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
-  rdfs:comment "Das gefundene Zitat der BZO in höchstens 20 Wörtern oder –."@de .
-ivhb:gegenpruefungFundstelle a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
-  rdfs:comment "Artikel der BZO, zum Beispiel «Art. 8 Abs. 3 BZO», oder –."@de .
-ivhb:gegenpruefungQuelle a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
-  ivhb:erlaubteWerte "lokal|atlas" ;
-  rdfs:comment "Woher das Zitat kommt: lokal (aus der Textsuche in den Baureglement-PDFs) oder atlas (was Atlas schon geliefert hat, nie eine neue Atlas-Frage; D-023 Nr. 19). In messweisen-alle-groessen.md heisst dieser Wert atlas_regel."@de .
-ivhb:gegenpruefungAbhaengigVon a owl:DatatypeProperty ; rdfs:domain ivhb:Gegenpruefung ; rdfs:range xsd:string ;
-  rdfs:comment "Wovon die Anpassung abhängt: eine Bedingungsart aus ivhb:anpassungBedingungArt oder ein kurzer Text, oder –."@de .
-
 ivhb:AndereGebaeudeseite a owl:Class ;
   rdfs:subClassOf ivhb:Gebaeudeseite ;
   owl:disjointWith ivhb:Hauptwohnseite ;
@@ -263,7 +211,6 @@ ivhb:AndereGebaeudeseite a owl:Class ;
   skos:definition """Jede Gebäudeseite ausser der Hauptwohnseite — für sie gilt der kleine Grenzabstand."""@de ;
   rdfs:label "Autre côté du bâtiment"@fr ;
   skos:definition """Tout côté du bâtiment autre que la façade principale — la distance à la limite réduite s'y applique."""@fr .
-
 
 # ----------------------------------------------------------------------------
 # 3. Abfrage-Annotationen
@@ -312,7 +259,6 @@ ivhb:fassadenHoehe a ivhb:Abfragebegriff ;
   ivhb:abfrageDefinition "Grösster Höhenunterschied zwischen der Schnittlinie der Fassadenflucht mit der Oberkante der Dachkonstruktion und der dazugehörigen Fassadenlinie (IVHB Ziffer 5.2, § 278 PBG), traufseitig bzw. bei Flachdach."@de ;
   ivhb:nichtGemeint "die giebelseitige Fassadenhöhe"@de, "die Gesamthöhe (auch «bis First»)"@de, "ein Zuschlag für Attikageschosse oder Absturzsicherungen"@de, "der ältere BZO-Begriff «Gebäudehöhe», ausser die BZO setzt ihn ausdrücklich mit der traufseitigen Fassadenhöhe gleich"@de ;
   ivhb:weglassenWenn "Nennt die BZO nur eine Gesamthöhe, weglassen."@de .
-
 
 # ----------------------------------------------------------------------------
 # 4. Pruefgroessen und Messgroessen (Ist-Graph und Soll-Graph)
@@ -619,7 +565,6 @@ ivhb:Gebaeudebreite_Ableitung a ivhb:Ableitung ;
   ivhb:ableitungZielklasse ivhb:Gebaeude ; ivhb:ableitungPfad ( ivhb:stehtAuf ivhb:massgebendeZone ) ;
   ivhb:ableitungVon ivhb:zonenGebaeudebreiteMax ; ivhb:ableitungNach ivhb:geltendeGebaeudebreiteMax .
 
-
 # ----------------------------------------------------------------------------
 # 5. Geschossarten und Herkunft
 #
@@ -650,7 +595,6 @@ ivhb:Attikageschoss ivhb:zaehltZurVollgeschosszahl "nie" .
 <http://www.w3.org/ns/prov#wasDerivedFrom> a owl:ObjectProperty ;
   rdfs:label "abgeleitet aus"@de ;
   rdfs:comment "Herkunft eines Knotens im Ist-Graphen: das IFC-Element (urn:ifc:<GlobalId>), aus dem er gewonnen wurde."@de .
-
 
 # ----------------------------------------------------------------------------
 # 6. Bezugsterrain
@@ -699,7 +643,6 @@ ivhb:terrainHoeheMax a owl:DatatypeProperty ;
   rdfs:range xsd:decimal ;
   skos:notation "[m ü. M.]" ;
   rdfs:comment "Höchste abgefragte Geländehöhe unter dem Gebäude. Der Unterschied zu terrainHoeheMin zeigt das Gefälle am Bauplatz."@de .
-
 
 # ----------------------------------------------------------------------------
 # 7. Nutzungsplanung und Kataster (GIS-Fakten)
@@ -758,7 +701,6 @@ ivhb:modellnullUeberTerrain a owl:DatatypeProperty ;
   rdfs:range xsd:decimal ;
   skos:notation "[m]" ;
   rdfs:comment "Höhe des Modell-Nullpunkts (±0.00, Erdgeschoss) über dem mittleren Gelände unter dem Gebäude. Weit weg von 0 deutet auf eine falsche Höhenangabe der Georeferenzierung hin (das Gebäude schwebt oder steckt im Boden)."@de .
-
 
 # ----------------------------------------------------------------------------
 # 8. Beziehungen, Zonen-Grenzwerte und Ableitungen
@@ -879,6 +821,37 @@ ivhb:Baumassenziffer_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenBaumassenziffe
 ivhb:GrenzabstandHauptwohnseite_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenGrenzabstandGrossMin .
 ivhb:GrenzabstandAndereSeite_Pruefung ivhb:grenzwertEigenschaft ivhb:zonenGrenzabstandKleinMin .
 
+# Zuschläge der BZO: Brüstung (L11), Mehrlänge (L10), Kleinbauten (L2). Entscheid Projektteam, 2026-11-16 («Ja, erste Runde»); Plan:
+# docs/bestandsaufnahme-d/ontologie-vorschlag-luecken.md. Phase 2 der Anpassung (ivhb:Anpassung): der von Fachpersonen validierte
+# Wert liegt als Zonen-Eigenschaft an der massgebenden Zone und wird wie in diesem Abschnitt per Ableitung an das geprüfte Ding
+# gelegt. Keine Rechtswerte hier: die Werte stammen aus Atlas und werden vor der Prüfung validiert.
+# Umbau 2026-11-18 (Entscheid Projektteam, «Ja, umbauen»; Plan reports/drafts/ontologie-umbauplan.md, Schritt 1): Hier bleibt nur, was
+# gelesen wird. Ableitungen und geltende…-Werte ohne prüfende Shape sowie Mehrlänge (L10) liegen in ivhb-entwurf.ttl.
+
+# L11: Fassadenhöhe plus Zuschlag, wenn die Brüstung in der Fassadenflucht steht. Gelesen von der SHACL-SPARQL-Regel
+# (ivhb-pruefregeln-sparql.ttl) direkt an der Zone, ohne Ableitung.
+ivhb:bruestungInFassadenflucht a owl:DatatypeProperty ;
+  rdfs:label "Brüstung in der Fassadenflucht"@de ; rdfs:domain ivhb:Gebaeude ; rdfs:range xsd:boolean ;
+  rdfs:comment "Ist-Fakt: die Brüstung oder Absturzsicherung des Flachdachs steht in der Fassadenflucht statt zurückversetzt. Die Zürcher Referenz ZH_Fassadenhoehe_FlachdachBruestung (ivhb-zh.ttl) kennt eine Mindest-Zurückversetzung von 1 m, keinen Ja-Nein-Wert; ab welcher Zurückversetzung «in der Fassadenflucht» gilt, ist hier nicht festgelegt. Wird heute nicht in den Ist-Graph geschrieben; fehlt der Wert, ist die Bedingung nicht prüfbar."@de .
+ivhb:zonenFassadenhoeheBruestungZuschlag a owl:DatatypeProperty ;
+  rdfs:label "Brüstungszuschlag der Fassadenhöhe in der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ; skos:notation "[m]" ;
+  rdfs:comment "Um wie viel die zulässige Fassadenhöhe grösser ist, wenn ivhb:bruestungInFassadenflucht gilt (Anpassungsgegenstand bruestung_zuschlag_fassadenhoehe); fehlt der Wert, gibt es keinen Zuschlag."@de .
+
+# L2: Grenzabstand der Kleinbauten als Zonen-Eigenschaft (der Abfragebegriff ivhb:kleinbautenGrenzabstand und die Messwahl
+# ivhb:Kleinbautengrenzabstand_Messwahl gibt es schon). Angeschlossen 2026-11-18: Variante D liest den Wert aus der
+# Regeldatei der Zone (lib/messweise/zonendatei.ts, kleinbautenGrenzabstand) und beurteilt die Kleinbauten-Kandidaten im Code, wie
+# beim Giebel, als Shape KleinbauteGrenzabstandShape (ivhb:kleinbautenGrenzabstand, min).
+# Welcher Grenzabstand gilt (Regel Projektteam, 2026-11-18, über den Projektteam): (1) der Wert der BZO für Kleinbauten (dieser Zonenwert);
+# (2) sonst der ordentliche Grenzabstand der Zone (zonenGrenzabstandKleinMin bzw. GrossMin), ausser die BZO sagt etwas anderes;
+# (3) nur ohne jeden Grenzabstand der BZO: § 270 Abs. 1 PBG (laut Projektteam 3.5 m; in dieser Ontologie noch nicht als Zürcher Mass
+# angelegt und nicht gegen den Gesetzestext geprüft). Unterirdische Bauten und Unterniveaubauten ohne Öffnungen gegen das
+# Nachbargrundstück haben keinen Grenzabstand (§ 269 PBG), ausser die BZO sagt etwas anderes.
+# Die frühere Ableitung auf ivhb:Kleinbaute liegt in ivhb-entwurf.ttl: der Ist-Graph typisiert keine Kleinbaute.
+ivhb:zonenKleinbautenGrenzabstandMin a owl:DatatypeProperty ;
+  rdfs:label "Grenzabstand der Kleinbauten in der Zone"@de ; rdfs:domain ivhb:Bauzone ; rdfs:range xsd:decimal ; skos:notation "[m]" .
+
+# Lückenrunde 2 (Entscheid Projektteam, 2026-11-17 «Ja, anlegen»; Punkte 2, 3, 6, 7: Giebel- und Attikazuschlag, L6, L1) liegt seit
+# 2026-11-18 ganz in ivhb-entwurf.ttl: keine Shape prüfte die Werte, kein Code las sie.
 
 # ----------------------------------------------------------------------------
 # 9. Rechtsnormen, Nutzungsplan als zweite Quelle, Geschossart aus dem Terrain
@@ -958,7 +931,6 @@ ivhb:PlanErsatzFassadenhoehe_Ableitung a ivhb:Ableitung ;
 # Bewusst KEIN Plan-Ersatz für die Ausnützungsziffer: Ob eine Parzelle der Ausnützungs- oder der
 # Baumassenziffer unterliegt, entscheidet allein der Baurechtsbot. Nennt er keine von beiden,
 # wird keine Dichte geprüft; der Plan würde sonst eine Ziffer erfinden, die dort nicht gilt.
-
 
 # ----------------------------------------------------------------------------
 # 10. Geschossarten als Grenzen: Kniestockhöhe, Dach-, Attika- und Untergeschosse
@@ -1097,6 +1069,8 @@ ivhb:Kniestockhoehe_Ableitung a ivhb:Ableitung ;
 # sonst ein Vollgeschoss (§ 275 Abs. 1 PBG: alle Geschosse ausser Unter-, Dach- und Attikageschosse) mit
 # sichtbarer Meldung. So wirkt die Grenze über die Vollgeschosszahl (§ 276 Abs. 2 PBG). Geschossnamen
 # (skos:altLabel oben) sind nur noch Hinweis und Plausibilitätsprobe, nicht Kriterium.
+# Die Einstufungsregeln als Daten (ivhb:Einstufungsregel mit Instanzen) liegen seit 2026-11-18 in ivhb-entwurf.ttl: kein Code las
+# sie, die Einstufung rechnet lib/geo/dachform.ts.
 ivhb:geneigteDachflaecheImGeschoss a owl:DatatypeProperty ;
   rdfs:label "geneigte Dachfläche im Geschoss"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:boolean ;
   rdfs:comment "true: eine geneigte Dachfläche schneidet das Geschoss (Geometrie aus dem Modell). Merkmal des Dachgeschoss-Kandidaten."@de .
@@ -1108,36 +1082,6 @@ ivhb:aufFlachdachAufgesetzt a owl:DatatypeProperty ;
 ivhb:rueckversetzt a owl:DatatypeProperty ;
   rdfs:label "zurückversetzt"@de ; rdfs:domain ivhb:Geschoss ; rdfs:range xsd:boolean ;
   rdfs:comment "true: das Geschoss ist bei den fiktiven Traufseiten gegenüber dem darunter liegenden Geschoss um das verlangte Mass zurückversetzt (§ 275 Abs. 4 PBG harmonisiert: halbe Höhe des Attikageschosses). Merkmal des Attikageschoss-Kandidaten."@de .
-
-ivhb:Einstufungsregel a owl:Class ;
-  rdfs:label "Einstufungsregel"@de ;
-  rdfs:comment "Ordnet ein Geschoss anhand einer Geometrie-Eigenschaft einer Geschossart zu und stuft es um, wenn ein Mass überschritten ist. Keine Prüfgrösse: das Urteil über die Zahl fällt die Vollgeschosszahl-Prüfung."@de .
-
-ivhb:kandidatFuer a owl:AnnotationProperty ; rdfs:label "Kandidat für"@de ;
-  rdfs:comment "Geschossart, die das Geschoss annimmt, wenn das Merkmal (ivhb:kandidatMerkmal) zutrifft."@de .
-ivhb:kandidatMerkmal a owl:AnnotationProperty ; rdfs:label "Kandidatenmerkmal"@de ;
-  rdfs:comment "Boolesche Geschoss-Eigenschaft, die das Geschoss zum Kandidaten macht."@de .
-ivhb:massEigenschaft a owl:AnnotationProperty ; rdfs:label "gemessene Eigenschaft"@de ;
-  rdfs:comment "Das am Geschoss gemessene Mass, das mit dem geltenden Grenzwert verglichen wird."@de .
-ivhb:massGrenze a owl:AnnotationProperty ; rdfs:label "Grenzwert-Eigenschaft"@de ;
-  rdfs:comment "Die abgeleitete Eigenschaft, die das geltende Mass liefert (Wert des Baurechtsbots, sonst des Nutzungsplans)."@de .
-ivhb:umstufungBeiUeberschreitung a owl:AnnotationProperty ; rdfs:label "Umstufung bei Überschreitung"@de ;
-  rdfs:comment "Geschossart, in die das Geschoss fällt, wenn das Mass überschritten ist. Zählt in der Vollgeschosszahl mit und wird mit ivhb:meldung sichtbar gemeldet, nie stillschweigend."@de .
-
-ivhb:Dachgeschoss_Einstufung a ivhb:Einstufungsregel ;
-  ivhb:kandidatFuer ivhb:Dachgeschoss ;
-  ivhb:kandidatMerkmal ivhb:geneigteDachflaecheImGeschoss ;
-  ivhb:massEigenschaft ivhb:kniestockHoehe ;
-  ivhb:massGrenze ivhb:geltendeKniestockhoeheMax ;
-  ivhb:vergleich "max" ;
-  ivhb:umstufungBeiUeberschreitung ivhb:Vollgeschoss ;
-  ivhb:meldung "Die Kniestockhöhe überschreitet das Mass für Dachgeschosse ({soll} m); das Geschoss wird als Vollgeschoss gezählt."@de ;
-  rdfs:comment "§ 275 Abs. 2 PBG ZH (Stand 1.10.2026, harmonisiert): «Dachgeschosse sind Geschosse mit einer Kniestockhöhe bis 1,5 m.» Abs. 5: Kniestockhöhe = Oberkante Dachgeschossboden im Rohbau bis Schnittlinie Fassadenflucht/Oberkante Dachkonstruktion. Abs. 1: Vollgeschosse sind alle Geschosse ausser Unter-, Dach- und Attikageschosse. § 276 Abs. 2: Voll- dürfen durch Dach-, Attika- oder Untergeschosse nur ersetzt werden, solange zusammengerechnet die erlaubte Vollgeschosszahl nicht überschritten wird. Das Mass ist der Wert von Atlas; nennt Atlas keinen, wird die Kniestockhöhe nicht bewertet und das Geschoss nicht umgestuft. Die Erkennung über die geneigte Dachfläche ist Auslegung der Masterarbeit, nicht Wortlaut."@de .
-
-ivhb:Attikageschoss_Einstufung a ivhb:Einstufungsregel ;
-  ivhb:kandidatFuer ivhb:Attikageschoss ;
-  ivhb:kandidatMerkmal ivhb:aufFlachdachAufgesetzt ;
-  rdfs:comment "§ 275 Abs. 4 PBG ZH (Stand 1.10.2026): «Attikageschosse sind auf Flachdächern aufgesetzte, zusätzliche Geschosse. Das Attikageschoss muss bei den fiktiven Traufseiten gegenüber dem darunter liegenden Geschoss um das halbe Mass seiner Höhe zurückversetzt sein.» Fehlt die Rückversetzung (ivhb:rueckversetzt false), ist das Geschoss kein Attikageschoss, sondern ein Vollgeschoss (§ 275 Abs. 1). Auslegung der Masterarbeit; Meldung und Umstufung sind noch nicht modelliert."@de .
 
 # Der Nutzungsplan des Kantons Zürich (GIS-ZH, strukturierte Zonendaten) nennt auch die Höchstzahl der
 # Dach-, Attika- und Untergeschosse. Er füllt sie nachrangig dort, wo der Baurechtsbot keine nennt, und

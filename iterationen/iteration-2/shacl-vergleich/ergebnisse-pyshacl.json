@@ -1,0 +1,470 @@
+{
+ "engine": "pyshacl",
+ "version": "0.40.2",
+ "faelle": {
+  "F01": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 63.91
+   },
+   "kern": {
+    "results": [],
+    "ms": 2.34
+   }
+  },
+  "F02": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe 8.2 m überschreitet die geltende Grenze 7.5 m (Zone 7.5 m, Zuschlag 0.0 m)."
+     },
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 47.52
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "ndae29bb8aa6a4ef0991b8d010445a50ab3",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 2.13
+   }
+  },
+  "F03": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 45.55
+   },
+   "kern": {
+    "results": [],
+    "ms": 2.07
+   }
+  },
+  "F04": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 48.96
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "ndae29bb8aa6a4ef0991b8d010445a50ab3",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 2.39
+   }
+  },
+  "F05": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe 7.502 m überschreitet die geltende Grenze 7.5 m (Zone 7.5 m, Zuschlag 0.0 m)."
+     },
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 47.62
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "ndae29bb8aa6a4ef0991b8d010445a50ab3",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 2.11
+   }
+  },
+  "F06": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     },
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 43.14
+   },
+   "kern": {
+    "results": [],
+    "ms": 1.76
+   }
+  },
+  "F07": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 54.7
+   },
+   "kern": {
+    "results": [],
+    "ms": 2.21
+   }
+  },
+  "F08": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe 8.6 m überschreitet die geltende Grenze 8.5 m (Zone 7.5 m, Zuschlag 1.0 m)."
+     },
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 43.3
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "ndae29bb8aa6a4ef0991b8d010445a50ab3",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 1.85
+   }
+  },
+  "F09": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 41.2
+   },
+   "kern": {
+    "results": [],
+    "ms": 1.61
+   }
+  },
+  "F10": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "http://example.org/pilot#FassadenhoeheZuschlagShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Fassadenhöhe 8.2 m überschreitet die geltende Grenze 7.5 m (Zone 7.5 m, Zuschlag 0.0 m)."
+     },
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 50.91
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "ndae29bb8aa6a4ef0991b8d010445a50ab3",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#fassadenHoehe",
+      "message": "Die Fassadenhöhe überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 2.03
+   }
+  },
+  "F11": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     },
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 49.15
+   },
+   "kern": {
+    "results": [],
+    "ms": 2.08
+   }
+  },
+  "B01": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus1",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 48.15
+   },
+   "kern": {
+    "results": [],
+    "ms": 2.09
+   }
+  },
+  "B02": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferRechnungShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Baumassenziffer 1.666666666666666666666666667 (Volumen 1000 m³ / Parzelle 600 m²) überschreitet 1.5."
+     },
+     {
+      "focus": "http://example.org/model#Haus1",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 50.57
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "ndae29bb8aa6a4ef0991b8d010445a50ab11",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#baumassenziffer",
+      "message": "Die Baumassenziffer überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 2.37
+   }
+  },
+  "B03": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus1",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 45.14
+   },
+   "kern": {
+    "results": [],
+    "ms": 3.34
+   }
+  },
+  "B04": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus1",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     },
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 50.02
+   },
+   "kern": {
+    "results": [],
+    "ms": 2.06
+   }
+  },
+  "B05": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus1",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     },
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 45.1
+   },
+   "kern": {
+    "results": [],
+    "ms": 1.68
+   }
+  },
+  "B06": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferRechnungShape",
+      "severity": "Violation",
+      "path": "",
+      "message": "Die Baumassenziffer 1.666666666666666666666666667 (Volumen 1000 m³ / Parzelle 600 m²) überschreitet 1.5."
+     },
+     {
+      "focus": "http://example.org/model#Haus2",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     },
+     {
+      "focus": "http://example.org/model#Haus1",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 68.38
+   },
+   "kern": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "ndae29bb8aa6a4ef0991b8d010445a50ab11",
+      "severity": "Violation",
+      "path": "http://example.org/ivhb#baumassenziffer",
+      "message": "Die Baumassenziffer überschreitet den Grenzwert der massgebenden Zone."
+     }
+    ],
+    "ms": 2.28
+   }
+  },
+  "B07": {
+   "sparql": {
+    "results": [
+     {
+      "focus": "http://example.org/model#Haus1",
+      "shape": "http://example.org/pilot#FassadenhoeheNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Fassadenhöhe nicht prüfbar: Istwert oder Zonenwert fehlt."
+     },
+     {
+      "focus": "http://example.org/model#Parzelle",
+      "shape": "http://example.org/pilot#BaumassenzifferNichtPruefbarShape",
+      "severity": "Warning",
+      "path": "",
+      "message": "Baumassenziffer nicht prüfbar: Volumen, Parzellenfläche oder Zonenwert fehlt."
+     }
+    ],
+    "ms": 44.41
+   },
+   "kern": {
+    "results": [],
+    "ms": 1.89
+   }
+  }
+ }
+}

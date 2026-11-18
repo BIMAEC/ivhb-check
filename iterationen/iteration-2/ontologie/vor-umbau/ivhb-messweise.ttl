@@ -704,7 +704,8 @@ ivhb:Grenzabstand_Wahl_Parzellengrenze a ivhb:Bindung ;
 # anderen Gebäudes), kleinster Wert je anderem Gebäude. Der Wert je Gebäude liegt
 # am Bezugsgebäude; das Prüfmass ist das Minimum über die Gruppen (nächstes Gebäude).
 # Kleinbauten-Grenzabstand: dieselbe Messwahl wie Grenzabstand, Bezugsklasse
-# ivhb:Kleinbaute; der Grenzwert kommt von Atlas.
+# ivhb:Kleinbaute; der Grenzwert kommt von Atlas bzw. der Regeldatei der Zone. Welcher Grenzwert gilt (BZO-Wert für Kleinbauten,
+# sonst ordentlicher Grenzabstand der Zone, sonst § 270 Abs. 1 PBG; § 269 PBG für unterirdische Bauten): ivhb-anwendung.ttl, L2.
 # Anrechenbare Gebäudefläche (IVHB 8.4): Fläche der projizierten Fassadenlinie, Einzelwert.
 # ============================================================================
 
@@ -891,7 +892,7 @@ ivhb:Auf_Geschossflaeche a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude 
 ivhb:Auf_Bauvolumen a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Bauvolumen ; ivhb:standardPfad ivhb:hatBauvolumen .
 ivhb:Auf_Gruenflaeche a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Grundstueck ; ivhb:fuerTyp ivhb:Gruenflaeche ; ivhb:standardPfad ivhb:hatGruenflaeche .
 # Geschosse eines Gebäudes: bot:hasStorey. Die Geschossart (Voll-, Dach-, Attikageschoss) setzt die Einstufung
-# (ivhb:Einstufungsregel in ivhb-anwendung.ttl); der Typ der Instanz ist die Art.
+# (lib/geo/dachform.ts; die Einstufungsregeln als Daten liegen seit 2026-11-18 in ivhb-entwurf.ttl); der Typ der Instanz ist die Art.
 ivhb:Auf_Vollgeschoss a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Vollgeschoss ; ivhb:standardPfad ( bot:hasStorey [ ivhb:nurTyp ivhb:Vollgeschoss ] ) .
 ivhb:Auf_Dachgeschoss a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Dachgeschoss ; ivhb:standardPfad ( bot:hasStorey [ ivhb:nurTyp ivhb:Dachgeschoss ] ) .
 ivhb:Auf_Attikageschoss a ivhb:Aufloesungsregel ; ivhb:fuerBezug ivhb:Gebaeude ; ivhb:fuerTyp ivhb:Attikageschoss ; ivhb:standardPfad ( bot:hasStorey [ ivhb:nurTyp ivhb:Attikageschoss ] ) .
