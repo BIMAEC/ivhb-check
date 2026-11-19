@@ -700,7 +700,7 @@ ivhb:MassHoechstensSchwelle a ivhb:Bedingungsart ; rdfs:label "Mass ≤ Schwelle
 
 # ---- Einstufung (R0) -------------------------------------------------------
 ivhb:Einstufungsregel a owl:Class ; rdfs:label "Einstufungsregel"@de ;
-  rdfs:comment "Setzt eine Eigenschaft auf true (ivhb:setzt), wenn alle Bedingungen erfüllt sind. Mehrere Einstufungsregeln mit derselben Eigenschaft = ODER. Jede trägt ivhb:ebene; eine Regel der Zone (ivhb:inZone) ersetzt die des Kantons für dieselbe Eigenschaft (R0d, Zone vor Kanton)."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Setzt eine Eigenschaft auf true (ivhb:setzt), wenn alle Bedingungen erfüllt sind. Mehrere Einstufungsregeln mit derselben Eigenschaft = ODER."@de ; dct:source "Prüfmodell"@de .
 ivhb:setzt a owl:ObjectProperty ; rdfs:domain ivhb:Einstufungsregel ; rdfs:label "setzt Eigenschaft"@de ; dct:source "Prüfmodell"@de .
 ivhb:anKlasse a owl:ObjectProperty ; rdfs:domain ivhb:Einstufungsregel ; rdfs:label "an Klasse"@de ; dct:source "Prüfmodell"@de .
 
@@ -780,18 +780,11 @@ CONSTRUCT { ?f ivhb:kontext ?t } WHERE {
   ?f (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace)* ?t .
 }""" ] ;
 
-  # R0d Einstufen: setzt eine Eigenschaft, wenn alle Bedingungen einer Einstufungsregel erfüllt sind (mehrere Regeln = ODER).
-  # Zone vor Kanton: gilt für den Knoten eine Einstufungsregel derselben Eigenschaft mit besserem Rang (z. B. Zone), zählen
-  # nur die Regeln dieses Rangs (wie R1b bei Grenzwerten). Zone passt wie in R1a (ohne inZone: überall).
+  # R0d Einstufen: setzt eine Eigenschaft, wenn alle Bedingungen einer Einstufungsregel erfüllt sind (mehrere Regeln = ODER)
   sh:rule [ a sh:SPARQLRule ; sh:order 3 ; rdfs:label "R0d Einstufen"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
 CONSTRUCT { ?t ?e true } WHERE {
-  ?r a ivhb:Einstufungsregel ; ivhb:setzt ?e ; ivhb:anKlasse ?k ; ivhb:ebene/ivhb:rang ?rang .
+  ?r a ivhb:Einstufungsregel ; ivhb:setzt ?e ; ivhb:anKlasse ?k .
   ?t a ?k .
-  FILTER(NOT EXISTS { ?r ivhb:inZone ?zx } || EXISTS { ?r ivhb:inZone ?zone . ?t (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace)* ?x .
-         { ?x ivhb:massgebendeZone ?zone } UNION { ?x ivhb:stehtAuf/ivhb:massgebendeZone ?zone } })
-  FILTER NOT EXISTS { ?r2 a ivhb:Einstufungsregel ; ivhb:setzt ?e ; ivhb:anKlasse ?k2 ; ivhb:ebene/ivhb:rang ?rang2 . ?t a ?k2 . FILTER(?rang2 < ?rang)
-    FILTER(NOT EXISTS { ?r2 ivhb:inZone ?zx2 } || EXISTS { ?r2 ivhb:inZone ?zone2 . ?t (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace)* ?x2 .
-           { ?x2 ivhb:massgebendeZone ?zone2 } UNION { ?x2 ivhb:stehtAuf/ivhb:massgebendeZone ?zone2 } }) }
   FILTER NOT EXISTS { ?r ivhb:bedingung ?b .
     FILTER NOT EXISTS {
       { ?b ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ?be . ?t ?be true }
