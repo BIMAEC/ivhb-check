@@ -16,7 +16,7 @@ import { gatherModelStores } from '@/hooks/gatherModelStores';
 import { listBuildings } from '@/hooks/baurechtBuildings';
 import { collectFootprintPoints2D } from '@/utils/viewportUtils';
 import { bestimmeBezugsebene, FOOTPRINT_EXCLUDE_TYPES } from '@/lib/geo/gebaeudeMessung';
-import { laengeBreiteLinien } from '@/lib/ivhb/masslinien';
+import { fassadenfluchtRing, kanteAnEcke, laengeBreiteLinien } from '@/lib/ivhb/masslinien';
 import { ALLE, baueIvhbGliederung, type Bauteilziel, type IvhbKapitel, type IvhbPunkt, type Kontrolle } from '@/lib/ivhb/ivhbGliederung';
 import { skizzeAlsSvg } from '@/lib/ivhb/ivhbSkizzen';
 import type { Urteil } from '@/lib/rdf/klartext';
@@ -76,8 +76,37 @@ function zeigeIm3D(ziele: readonly Bauteilziel[]): number {
 
 const MASSLINIE_ID = 'ivhb-masslinie';
 
-/** Draws the dimension line of Länge or Breite (smallest rectangle around the footprint) into the 3D view with the viewer's measure tool. */
-function zeigeMasslinie(art: 'laenge' | 'breite', geprueft?: string): string {
+/**
+ * Axonometric view onto the whole building: the viewer's isometric pose (from the south-east above), fitted to the
+ * building with some air around it. The elements stay as they are: nothing ghosted, nothing coloured. (The parallel
+ * projection of the viewer cuts the roof off for this model, so the perspective is kept.)
+ */
+function axonometrie(meshes: ReadonlyArray<{ ifcType?: string; positions: ArrayLike<number>; origin?: ArrayLike<number> }>) {
+  const state = useViewerStore.getState();
+  state.setGhostExceptEntities(null);
+  const min = { x: Infinity, y: Infinity, z: Infinity };
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (const m of meshes) {
+    if (m.ifcType && FOOTPRINT_EXCLUDE_TYPES.has(m.ifcType)) continue;
+    const o = m.origin ?? [0, 0, 0];
+    for (let i = 0; i + 2 < m.positions.length; i += 3) {
+      const x = m.positions[i] + o[0], y = m.positions[i + 1] + o[1], z = m.positions[i + 2] + o[2];
+      if (!Number.isFinite(x + y + z)) continue;
+      min.x = Math.min(min.x, x); max.x = Math.max(max.x, x);
+      min.y = Math.min(min.y, y); max.y = Math.max(max.y, y);
+      min.z = Math.min(min.z, z); max.z = Math.max(max.z, z);
+    }
+  }
+  if (!Number.isFinite(min.x)) return;
+  const luft = 0.2 * Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
+  state.cameraCallbacks.frameClashRegion?.(
+    { x: min.x - luft, y: min.y - luft, z: min.z - luft },
+    { x: max.x + luft, y: max.y + luft, z: max.z + luft },
+  );
+}
+
+/** Draws the dimension line of Länge or Breite (smallest rectangle around the Fassadenflucht) into the 3D view with the viewer's measure tool. */
+async function zeigeMasslinie(art: 'laenge' | 'breite', geprueft?: string): Promise<string> {
   const state = useViewerStore.getState();
   const model = [...state.models.values()][0];
   const alle = model?.geometryResult?.meshes ?? [];
@@ -98,18 +127,83 @@ function zeigeMasslinie(art: 'laenge' | 'breite', geprueft?: string): string {
     storeys: geschosse,
     meshes: alle,
   }).renderY;
-  const linien = laengeBreiteLinien(collectFootprintPoints2D(meshes, FOOTPRINT_EXCLUDE_TYPES, bodenY), bodenY + 0.05);
+  // Measured on the Fassadenflucht as in the check: roof overhangs and Vorsprünge are not part of Länge and Breite.
+  const geschosseDesHauses = (store?.getEntitiesByType('IfcBuildingStorey') ?? []).filter((e) => !haus || haus.storeyIds.has(e.expressId));
+  const oberstes = geschosseDesHauses.reduce((mx, e) => Math.max(mx, hierarchie?.storeyElevations.get(e.expressId) ?? -Infinity), -Infinity);
+  const ring = fassadenfluchtRing(meshes, bodenY, oberstes, collectFootprintPoints2D(meshes, FOOTPRINT_EXCLUDE_TYPES, bodenY));
+  const linien = laengeBreiteLinien(ring, bodenY + 0.05);
   if (!linien) return 'Kein Grundriss gefunden.';
-  const l = linien[art];
-  const mp =(p: { x: number; y: number; z: number }) => {
-    const s = state.cameraCallbacks.projectToScreen?.(p);
-    return { x: p.x, y: p.y, z: p.z, screenX: s?.x ?? 0, screenY: s?.y ?? 0 };
+  axonometrie(meshes);
+  // The line goes on the front edge: wait for the camera, then take the corner that is lowest on the screen (nearest to
+  // the viewer) and the side of the rectangle that starts there.
+  await new Promise((r) => setTimeout(r, 1100));
+  const projekt = useViewerStore.getState().cameraCallbacks.projectToScreen;
+  const y = bodenY + 0.05;
+  // Front corner: the one lowest on the screen. Its two sides are the front edges.
+  const vordereKante = (a: 'laenge' | 'breite') => {
+    let vorn = 0;
+    let tiefstes = -Infinity;
+    linien.ecken.forEach((e, i) => {
+      const sp = projekt?.({ x: e[0], y, z: e[1] });
+      if (sp && sp.y > tiefstes) { tiefstes = sp.y; vorn = i; }
+    });
+    return kanteAnEcke(linien, vorn, a, y);
+  };
+  // 45° to both facades: turn the camera round the building until the long and the short side of the rectangle slant
+  // equally on the screen (each side, per metre, runs the same distance sideways). The angle of the view to the long
+  // side follows from the sideways runs; it is measured on the screen, so no knowledge of the camera is needed.
+  const kamera = useViewerStore.getState().cameraCallbacks;
+  const warte = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const [c0, c1, , c3] = linien.ecken;
+  const laenge = Math.hypot(c1[0] - c0[0], c1[1] - c0[1]);
+  const breite = Math.hypot(c3[0] - c0[0], c3[1] - c0[1]);
+  const winkel = (): number | null => {
+    const p0 = projekt?.({ x: c0[0], y, z: c0[1] });
+    const p1 = projekt?.({ x: c1[0], y, z: c1[1] });
+    const p3 = projekt?.({ x: c3[0], y, z: c3[1] });
+    if (!p0 || !p1 || !p3) return null;
+    return (Math.atan2((p1.x - p0.x) / laenge, (p3.x - p0.x) / breite) * 180) / Math.PI;
+  };
+  const abweichung = (w: number) => {
+    const ziel = Math.round((w - 45) / 90) * 90 + 45; // the nearest of the four diagonal views
+    return w - ziel;
+  };
+  let w = winkel();
+  if (projekt && kamera.orbit && w !== null && Math.abs(abweichung(w)) > 1.5) {
+    kamera.orbit(30, 0); // a test turn gives the degrees per pixel (sign included)
+    await warte(250);
+    const w1 = winkel();
+    let gradProPixel = w1 !== null ? ((w1 - w + 540) % 360 - 180) / 30 : 0;
+    w = w1;
+    for (let i = 0; i < 6 && w !== null && Math.abs(gradProPixel) > 1e-3 && Math.abs(abweichung(w)) > 1.5; i++) {
+      kamera.orbit(-abweichung(w) / gradProPixel, 0);
+      await warte(250);
+      const wNeu = winkel();
+      if (wNeu === null) break;
+      w = wNeu;
+    }
+  }
+  // Of the four diagonal views take the one where the short side runs to the left from the front corner.
+  const kurzeSeiteLinks = () => {
+    const k = vordereKante('breite');
+    const v = projekt?.(k.von);
+    const b = projekt?.(k.bis);
+    return !v || !b || b.x <= v.x;
+  };
+  for (let i = 0; i < 3 && projekt && !kurzeSeiteLinks(); i++) {
+    kamera.rotateRight?.();
+    await warte(800);
+  }
+  const l = projekt ? vordereKante(art) : linien[art];
+  const mp = (p: { x: number; y: number; z: number }) => {
+    const sp = projekt?.(p);
+    return { x: p.x, y: p.y, z: p.z, screenX: sp?.x ?? 0, screenY: sp?.y ?? 0 };
   };
   const id = `${MASSLINIE_ID}-${art}`;
   useViewerStore.setState({
-    measurements: [...state.measurements.filter((m) => m.id !== id), { id, start: mp(l.von), end: mp(l.bis), distance: l.mass }],
+    measurements: [...useViewerStore.getState().measurements.filter((m) => m.id !== id), { id, start: mp(l.von), end: mp(l.bis), distance: l.mass }],
   });
-  state.setActiveTool('measure');
+  useViewerStore.getState().setActiveTool('measure');
   const ziel = art === 'laenge' ? 'Länge' : 'Breite';
   return `${ziel} im 3D gezeichnet: ${l.mass.toFixed(2).replace('.', ',')} m${geprueft ? ` (Prüfung: ${geprueft})` : ''}. Das Fenster wird durchsichtig, sobald die Maus draussen ist. Zurücksetzen entfernt die Linie.`;
 }
@@ -188,11 +282,10 @@ function Punkt({ p }: { p: IvhbPunkt }) {
               {p.masslinie && (
                 <button
                   type="button"
-                  onClick={(e) => {
-                    // Frame the building first, so the line is not off-screen; the line is drawn on top of the 3D view.
-                    if (p.ziele?.length) zeigeIm3D(p.ziele);
+                  onClick={async (e) => {
                     blendeFensterAus(e.currentTarget);
-                    setMeldung(zeigeMasslinie(p.masslinie!, p.ist));
+                    setMeldung('Ansicht wird eingestellt …');
+                    setMeldung(await zeigeMasslinie(p.masslinie!, p.ist));
                   }}
                   className="flex items-center gap-1 rounded bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground hover:opacity-90"
                 >

@@ -24,3 +24,11 @@ describe('laengeBreiteLinien', () => {
     assert.equal(laengeBreiteLinien([[0, 0], [1, 1]], 0), null);
   });
 });
+
+describe('fassadenfluchtRing', () => {
+  it('nimmt ohne Wände die konvexe Hülle der Punkte', async () => {
+    const { fassadenfluchtRing } = await import('./masslinien');
+    const ring = fassadenfluchtRing([], 0, 3, [[0, 0], [4, 0], [4, 3], [0, 3], [2, 1]]);
+    assert.equal(ring.length, 4);
+  });
+});
