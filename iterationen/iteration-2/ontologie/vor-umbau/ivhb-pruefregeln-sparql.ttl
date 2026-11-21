@@ -6,7 +6,7 @@
 
 # Prüfregeln mit SHACL-SPARQL (Stufe 2, Entscheid Projektteam 2026-11-18). Laufen im Viewer NEBEN den Kern-Regeln (ivhb-pruefregeln.ttl);
 # das Urteil im Viewer bleibt beim Kern, bis Projektteam das Ersetzen freigibt. Unterschied zum Kern: die Regel rechnet die Grenze selbst
-# (Zonenwert über ivhb:stehtAuf/ivhb:massgebendeZone, Zuschlag, Summe), Längen mit 1 mm Toleranz (lib/geo/toleranz.ts), und eine
+# (Zonenwert über ivhb:stehtAuf/ivhb:massgebendeZone, Zuschlag, Summe), Längen streng; die Werte stehen im Ist-Graphen auf 1 mm gerundet (lib/rdf/istWert.ts), und eine
 # Warning-Regel meldet «nicht prüfbar», wo ein Wert fehlt.
 # Urteil je Fokusknoten: sh:Violation = verletzt, sh:Warning = nicht prüfbar, kein Ergebnis = erfüllt.
 # Läuft auf dem Faktengraphen (assembleFacts). Form der Summe für shacl-engine 1.1.3 (Gruppierung über ?p, danach FILTER ?p = $this;
@@ -30,7 +30,7 @@ ivhb:FassadenhoeheZuschlagRegel a sh:NodeShape ;
         OPTIONAL { $this ivhb:bruestungInFassadenflucht true . ?zone ivhb:zonenFassadenhoeheBruestungZuschlag ?z }
         BIND(COALESCE(?z, 0.0) AS ?zuschlag)
         BIND(?basis + ?zuschlag AS ?grenze)
-        FILTER(?ist - ?grenze > 0.001)
+        FILTER(?ist > ?grenze)
       }""" ] .
 
 ivhb:FassadenhoeheNichtPruefbarRegel a sh:NodeShape ;

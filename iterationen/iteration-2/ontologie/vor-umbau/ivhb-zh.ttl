@@ -153,6 +153,7 @@ ivhb:ZH_Fassadenhoehe_FlachdachBruestung a ivhb:ZuercherMass ;
 ivhb:ZH_Fassadenhoehe_GiebelseiteZuschlag a ivhb:ZuercherMass ;
   ivhb:massBegriff ivhb:fassadenHoehe ; ivhb:massArt "Zuschlag" ; ivhb:massWert 7 ; ivhb:massEinheit "m" ;
   ivhb:massBezug "Erhöhung des zulässigen Masses giebelseitig um die Höhe aus einer Dachneigung von 45 Grad, höchstens 7 m, sofern die BZO nichts anderes bestimmt" ;
+  rdfs:comment "Nur Referenz. Geprüft wird mit der Vorlage ivhb:ZH_GiebelZuschlag (Anteil 0.5, Schwelle 0) und dem Zuschlag ivhb:ZH_GiebelZuschlag_Kanton (Höchstwert 7.0) in recht-zh.ttl; nennt die BZO einen eigenen Höchstwert, gilt der Zuschlag der Zone."@de ;
   ivhb:massRechtsstand "neues Recht" ; dct:source "§ 280 Abs. 1 PBG; Leitfaden S. 24"@de .
 ivhb:ZH_Fassadenhoehe_AttikaZuschlag a ivhb:ZuercherMass ;
   ivhb:massBegriff ivhb:fassadenHoehe ; ivhb:massArt "Zuschlag" ; ivhb:massWert 3.3 ; ivhb:massEinheit "m" ;

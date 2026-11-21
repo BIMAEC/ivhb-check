@@ -563,12 +563,113 @@ ivhb:gruenflaechenziffer a owl:DatatypeProperty ;
   dct:source "AIHC Annexe 1, chiffre 8.5"@fr .
 
 
+# ============================================================================
+# 9. Herleitung der Masse (Anmerkungen, Projektteam 21.11.2026)
+#
+# Sagt je Mass, woran es gilt, wovon bis wohin es gemessen wird, was mit- und
+# was nicht mitzählt. Nur Anmerkungen (owl:AnnotationProperty): kein Schluss
+# des Reasoners, keine Wirkung auf R0–R3 und den Code. Wie geometrisch gerechnet
+# wird, steht im Code; welche Zahlen gelten, steht in Stufe 3/4.
+# Entwurf: docs/entwuerfe/ontologie-stufen-entwurf-2026-11-20.md.
+# Die Messpunkte unten tragen dieselben IRIs wie im alten Messweise-Katalog
+# (ontologie/ivhb-messweise.ttl), ohne dessen Oberklassen.
+# ============================================================================
+
+ivhb:herleitungsart a owl:AnnotationProperty ; rdfs:label "Art der Herleitung"@de ;
+  rdfs:comment "Abstand, Ausdehnung, Anzahl, Fläche, Volumen, Summe oder Verhältnis."@de ; dct:source "Prüfmodell"@de .
+ivhb:messrichtung a owl:AnnotationProperty ; rdfs:label "Messrichtung"@de ;
+  rdfs:comment "«horizontal» (im Grundriss, mit GeoSPARQL in 2D prüfbar) oder «lotrecht» (Höhe, misst der Viewer/Messdienst)."@de ; dct:source "Prüfmodell"@de .
+ivhb:gemessenAn a owl:AnnotationProperty ; rdfs:label "gilt an"@de ;
+  rdfs:comment "Das Ding, das den Wert trägt (Gebäude, Gebäudeseite, Geschoss, Raum, Grundstück). Bewusst kein rdfs:domain, damit kein Typ gefolgert wird."@de ; dct:source "Prüfmodell"@de .
+ivhb:gemessenVon a owl:AnnotationProperty ; rdfs:label "gemessen von"@de ;
+  rdfs:comment "Bei lotrechten Massen der obere Punkt, gemessenBis der untere, unabhängig von der Reihenfolge im IVHB-Text."@de ; dct:source "Prüfmodell"@de .
+ivhb:gemessenBis a owl:AnnotationProperty ; rdfs:label "gemessen bis"@de ; dct:source "Prüfmodell"@de .
+ivhb:zwischen a owl:AnnotationProperty ; rdfs:label "zwischen"@de ;
+  rdfs:comment "Für waagrechte Abstände (ohne Richtung): die beiden Dinge, zwischen denen gemessen wird. Höhen nehmen gemessenVon (oben) und gemessenBis (unten)."@de ; dct:source "Prüfmodell"@de .
+ivhb:umrissVon a owl:AnnotationProperty ; rdfs:label "Umriss von"@de ; dct:source "Prüfmodell"@de .
+ivhb:abschnittVon a owl:AnnotationProperty ; rdfs:label "Abschnitt von"@de ; dct:source "Prüfmodell"@de .
+ivhb:liegtGegenueber a owl:AnnotationProperty ; rdfs:label "liegt gegenüber"@de ; dct:source "Prüfmodell"@de .
+ivhb:grenzeVon a owl:AnnotationProperty ; rdfs:label "Grenze von"@de ; dct:source "Prüfmodell"@de .
+ivhb:ausDem a owl:AnnotationProperty ; rdfs:label "bestimmt aus"@de ;
+  rdfs:comment "Für Ausdehnungen und Flächen: der Umriss oder die Fläche, aus der das Mass bestimmt wird."@de ; dct:source "Prüfmodell"@de .
+ivhb:zaehlt a owl:AnnotationProperty ; rdfs:label "zählt"@de ; dct:source "Prüfmodell"@de .
+ivhb:summeVon a owl:AnnotationProperty ; rdfs:label "Summe von"@de ; dct:source "Prüfmodell"@de .
+ivhb:zaehler a owl:AnnotationProperty ; rdfs:label "Zähler"@de ; dct:source "Prüfmodell"@de .
+ivhb:nenner a owl:AnnotationProperty ; rdfs:label "Nenner"@de ; dct:source "Prüfmodell"@de .
+ivhb:begrenztDurch a owl:AnnotationProperty ; rdfs:label "begrenzt durch"@de ; dct:source "Prüfmodell"@de .
+ivhb:angerechnet a owl:AnnotationProperty ; rdfs:label "wird angerechnet"@de ; dct:source "Prüfmodell"@de .
+ivhb:nichtAngerechnet a owl:AnnotationProperty ; rdfs:label "wird nicht angerechnet"@de ;
+  rdfs:comment "Ausnahme beim Messen: zählt für dieses Mass nicht mit (z. B. Kleinbauten in der Gebäudelänge)."@de ; dct:source "Prüfmodell"@de .
+
+# ---- Messpunkte und Flächen, die der IVHB-Text nennt ------------------------
+ivhb:Dachkonstruktion a owl:Class ; rdfs:label "Dachkonstruktion"@de ;
+  rdfs:comment "Tragende Dachkonstruktion ohne Eindeckung und Abdichtung (DECISIONS Nr. 39)."@de ; dct:source "IVHB Anhang 1, Ziffern 5.1–5.3 (Begriff im Text)"@de .
+ivhb:HoechsterPunktDachkonstruktion a owl:Class ; rdfs:label "Höchster Punkt der Dachkonstruktion"@de ; dct:source "IVHB Anhang 1, Ziffer 5.1 (Begriff im Text)"@de .
+ivhb:Fassadenoberkante a owl:Class ; rdfs:label "Schnittlinie Fassadenflucht / Oberkante Dachkonstruktion"@de ; dct:source "IVHB Anhang 1, Ziffern 5.2, 5.3 (Begriff im Text)"@de .
+ivhb:Dachgeschossboden a owl:Class ; rdfs:label "Oberkante Dachgeschossboden im Rohbau"@de ; dct:source "IVHB Anhang 1, Ziffer 5.3 (Begriff im Text)"@de .
+ivhb:FertigerBoden a owl:Class ; rdfs:label "Oberkante fertiger Boden"@de ; dct:source "IVHB Anhang 1, Ziffer 5.4 (Begriff im Text)"@de .
+ivhb:FertigeDecke a owl:Class ; rdfs:label "Unterkante fertige Decke bzw. Balkenlage"@de ; dct:source "IVHB Anhang 1, Ziffer 5.4 (Begriff im Text)"@de .
+ivhb:Parzellengrenze a owl:Class ; rdfs:label "Parzellengrenze"@de ; dct:source "IVHB Anhang 1, Ziffer 7.1 (Begriff im Text)"@de .
+ivhb:Erschliessungsflaeche a owl:Class ; rdfs:label "Fläche der Grund-, Grob- und Feinerschliessung"@de ; dct:source "IVHB Anhang 1, Ziffer 8.1 (Begriff im Text)"@de .
+ivhb:Hauszufahrt a owl:Class ; rdfs:label "Hauszufahrt"@de ; dct:source "IVHB Anhang 1, Ziffer 8.1 (Begriff im Text)"@de .
+ivhb:Gruenflaeche a owl:Class ; rdfs:label "Grünfläche (natürlich oder bepflanzt, nicht versiegelt, keine Abstellfläche)"@de ; dct:source "IVHB Anhang 1, Ziffer 8.5 (Begriff im Text)"@de .
+
+# ---- Herleitung je Mass -----------------------------------------------------
+ivhb:gebaeudeLaenge ivhb:herleitungsart "Ausdehnung"@de ; ivhb:messrichtung "horizontal" ; ivhb:gemessenAn bot:Building ;
+  ivhb:ausDem ivhb:ProjizierteFassadenlinie .
+# Kleinbauten in der Gebäudelänge: Zürcher Recht, steht in ivhb-zh.ttl (DECISIONS Nr. 37).
+ivhb:gebaeudeBreite ivhb:herleitungsart "Ausdehnung"@de ; ivhb:messrichtung "horizontal" ; ivhb:gemessenAn bot:Building ;
+  ivhb:ausDem ivhb:ProjizierteFassadenlinie .
+ivhb:gesamtHoehe ivhb:herleitungsart "Abstand"@de ; ivhb:messrichtung "lotrecht" ; ivhb:gemessenAn bot:Building ;
+  ivhb:gemessenVon ivhb:HoechsterPunktDachkonstruktion ; ivhb:gemessenBis ivhb:MassgebendesTerrain .
+ivhb:fassadenHoehe ivhb:herleitungsart "Abstand"@de ; ivhb:messrichtung "lotrecht" ; ivhb:gemessenAn ivhb:Gebaeudeseite , bot:Building ;
+  ivhb:gemessenVon ivhb:Fassadenoberkante ; ivhb:gemessenBis ivhb:Fassadenlinie .
+ivhb:kniestockHoehe ivhb:herleitungsart "Abstand"@de ; ivhb:messrichtung "lotrecht" ; ivhb:gemessenAn ivhb:Dachgeschoss ;
+  ivhb:gemessenVon ivhb:Fassadenoberkante ; ivhb:gemessenBis ivhb:Dachgeschossboden .
+ivhb:lichteHoehe ivhb:herleitungsart "Abstand"@de ; ivhb:messrichtung "lotrecht" ; ivhb:gemessenAn bot:Space ;
+  ivhb:gemessenVon ivhb:FertigeDecke ; ivhb:gemessenBis ivhb:FertigerBoden .
+ivhb:vollgeschossZahl ivhb:herleitungsart "Anzahl"@de ; ivhb:gemessenAn bot:Building ; ivhb:zaehlt ivhb:Vollgeschoss .
+ivhb:untergeschossZahl ivhb:herleitungsart "Anzahl"@de ; ivhb:gemessenAn bot:Building ; ivhb:zaehlt ivhb:Untergeschoss .
+ivhb:dachgeschossZahl ivhb:herleitungsart "Anzahl"@de ; ivhb:gemessenAn bot:Building ; ivhb:zaehlt ivhb:Dachgeschoss .
+ivhb:attikageschossZahl ivhb:herleitungsart "Anzahl"@de ; ivhb:gemessenAn bot:Building ; ivhb:zaehlt ivhb:Attikageschoss .
+ivhb:dachUndAttikageschossZahl ivhb:herleitungsart "Anzahl"@de ; ivhb:gemessenAn bot:Building ; ivhb:zaehlt ivhb:Dachgeschoss , ivhb:Attikageschoss .
+ivhb:grenzAbstand ivhb:herleitungsart "Abstand"@de ; ivhb:messrichtung "horizontal" ; ivhb:gemessenAn ivhb:Gebaeudeseite ;
+  ivhb:zwischen ivhb:Gebaeudeseite , ivhb:Parzellengrenze .
+ivhb:gebaeudeAbstand ivhb:herleitungsart "Abstand"@de ; ivhb:messrichtung "horizontal" ; ivhb:gemessenAn bot:Building ;
+  ivhb:zwischen ivhb:ProjizierteFassadenlinie ;
+  rdfs:comment "Herleitung: zwischen der projizierten Fassadenlinie dieses Gebäudes und der des anderen Gebäudes."@de .
+
+# ---- Lage der Messpunkte zueinander -----------------------
+# Die projizierte Fassadenlinie ist der ganze Umriss des Gebäudes; eine Gebäudeseite ist ein Abschnitt davon.
+# Der Grenzabstand einer Seite gilt zwischen ihrem Abschnitt und dem Grenzstück gegenüber.
+ivhb:ProjizierteFassadenlinie ivhb:umrissVon bot:Building .
+ivhb:Gebaeudeseite ivhb:abschnittVon ivhb:ProjizierteFassadenlinie ; ivhb:liegtGegenueber ivhb:Parzellengrenze .
+ivhb:Parzellengrenze ivhb:grenzeVon ivhb:Grundstueck .
+ivhb:anrechenbareGrundstuecksflaeche ivhb:herleitungsart "Fläche"@de ; ivhb:messrichtung "horizontal" ; ivhb:gemessenAn ivhb:Grundstueck ;
+  ivhb:begrenztDurch ivhb:Bauzone ; ivhb:angerechnet ivhb:Hauszufahrt ; ivhb:nichtAngerechnet ivhb:Erschliessungsflaeche .
+ivhb:geschossflaeche ivhb:herleitungsart "Summe"@de ; ivhb:gemessenAn bot:Storey ;
+  ivhb:summeVon ivhb:hauptnutzflaeche , ivhb:nebennutzflaeche , ivhb:verkehrsflaeche , ivhb:konstruktionsflaeche , ivhb:funktionsflaeche .
+ivhb:geschossflaechenziffer ivhb:herleitungsart "Verhältnis (Zähler: Summe der Geschossflächen aller Geschosse)"@de ; ivhb:gemessenAn ivhb:Grundstueck ;
+  ivhb:zaehler ivhb:geschossflaeche ; ivhb:nenner ivhb:anrechenbareGrundstuecksflaeche .
+ivhb:bauvolumenUeberTerrain ivhb:herleitungsart "Volumen"@de ; ivhb:gemessenAn bot:Building ; ivhb:begrenztDurch ivhb:MassgebendesTerrain .
+ivhb:baumassenziffer ivhb:herleitungsart "Verhältnis"@de ; ivhb:gemessenAn ivhb:Grundstueck ;
+  ivhb:zaehler ivhb:bauvolumenUeberTerrain ; ivhb:nenner ivhb:anrechenbareGrundstuecksflaeche .
+ivhb:anrechenbareGebaeudeflaeche ivhb:herleitungsart "Fläche"@de ; ivhb:messrichtung "horizontal" ; ivhb:gemessenAn bot:Building ;
+  ivhb:ausDem ivhb:ProjizierteFassadenlinie .
+ivhb:ueberbauungsziffer ivhb:herleitungsart "Verhältnis"@de ; ivhb:gemessenAn ivhb:Grundstueck ;
+  ivhb:zaehler ivhb:anrechenbareGebaeudeflaeche ; ivhb:nenner ivhb:anrechenbareGrundstuecksflaeche .
+ivhb:anrechenbareGruenflaeche ivhb:herleitungsart "Fläche"@de ; ivhb:messrichtung "horizontal" ; ivhb:gemessenAn ivhb:Grundstueck ;
+  ivhb:ausDem ivhb:Gruenflaeche .
+ivhb:gruenflaechenziffer ivhb:herleitungsart "Verhältnis"@de ; ivhb:gemessenAn ivhb:Grundstueck ;
+  ivhb:zaehler ivhb:anrechenbareGruenflaeche ; ivhb:nenner ivhb:anrechenbareGrundstuecksflaeche .
+
+
 # ############################################################################
 # PRÜFMODELL (Zielbild 18.11.2026)
 #
 # Recht steht als Daten: Prüfgrösse, Grenzwert, Zuschlag, Bedingung, Ebene mit Rang,
 # Messparameter. Gemessen wird in TypeScript (Ist-Fakten am Fokus). Geurteilt wird mit
-# den allgemeinen Regeln R0–R3 unten; keine Regel nennt eine bestimmte Prüfgrösse.
+# den allgemeinen Regeln R0–R3 (regeln.ttl); keine Regel nennt eine bestimmte Prüfgrösse.
 # Herkunft je Element: dct:source «Prüfmodell» (eigener Begriff, kein IVHB-Text).
 # Grundlagen: reports/drafts/zielbild-ontologie.md, zielbild-durchspiel-v5.md, zielbild-umbauplan.md;
 # Entscheide Projektteam: DECISIONS Nr. 34 (eine Regelschicht), 35 (kein Plausibilitätscheck),
@@ -578,8 +679,36 @@ ivhb:gruenflaechenziffer a owl:DatatypeProperty ;
 # ---- Messknoten und Ortsbezug ------------------------------------------------
 ivhb:Gebaeudeseite a owl:Class ;
   rdfs:label "Gebäudeseite (Messknoten)"@de ;
+  ivhb:nurGemessen true ;
   rdfs:comment "Messknoten für Abstände: eine Seite eines Gebäudes gegen ein Grenzstück bzw. eine Nachbarparzelle. Trägt die gemessenen Werte (Grenzabstand, Fassadenlänge, Azimut) und Merkmale (istHauptwohnseite, giebelseite, attikaFassadenbuendig). Kleiner und grosser Grundabstand sowie die Hauptwohnseite stehen in ivhb-zh.ttl."@de ;
   dct:source "Prüfmodell"@de .
+ivhb:nurGemessen a owl:AnnotationProperty ; rdfs:label "nur gemessene Werte prüfen"@de ;
+  rdfs:comment "An einer Klasse von Messknoten: ein Prüfknoten entsteht nur, wo der Knoten den Wert der Prüfgrösse trägt. Eine Seite ohne Grenze davor oder ohne gemessene Höhe ist nicht «Istwert fehlt», sondern nicht betroffen (Schritt 6)."@de ; dct:source "Prüfmodell"@de .
+ivhb:Himmelsrichtung a owl:Class ; rdfs:label "Himmelsrichtung"@de ;
+  rdfs:comment "Richtung als Winkel (Grad, im Uhrzeigersinn ab Norden, wie ivhb:azimut der Seite); ivhb:kennung ist das Wort, mit dem eine Zone den Messparameter nennt (z. B. «sued»)."@de ; dct:source "Prüfmodell"@de .
+ivhb:kennung a owl:DatatypeProperty ; rdfs:range xsd:string ; rdfs:label "Kennung"@de ;
+  rdfs:comment "Das Wort, mit dem eine Zone ein Merkmal im Messparameter nennt (Himmelsrichtung oder Merkmal der Hauptwohnseite)."@de ; dct:source "Prüfmodell"@de .
+ivhb:merkmalArt a owl:ObjectProperty ; rdfs:label "Art des Merkmals"@de ;
+  rdfs:comment "Wie R0e ein Merkmal der Hauptwohnseite auswertet: ivhb:MA_Richtung, ivhb:MA_LaengereSeite, ivhb:MA_NichtAusModell; die übrigen (frei wählbar, nur Hinweis) schränken nicht ein."@de ; dct:source "Prüfmodell"@de .
+ivhb:MA_Richtung a owl:NamedIndividual ; rdfs:label "Himmelsrichtung"@de ; dct:source "Prüfmodell"@de .
+ivhb:MA_LaengereSeite a owl:NamedIndividual ; rdfs:label "nur die längeren Seiten"@de ; dct:source "Prüfmodell"@de .
+ivhb:MA_NichtAusModell a owl:NamedIndividual ; rdfs:label "aus dem Modell nicht bestimmbar"@de ; dct:source "Prüfmodell"@de .
+ivhb:MA_FreiWaehlbar a owl:NamedIndividual ; rdfs:label "frei wählbar (günstigste Seite)"@de ; dct:source "Prüfmodell"@de .
+ivhb:MA_NurHinweis a owl:NamedIndividual ; rdfs:label "nur Hinweis, schränkt nicht ein"@de ; dct:source "Prüfmodell"@de .
+ivhb:hwsMerkmal a owl:ObjectProperty ; rdfs:label "Merkmal der Hauptwohnseite (aus der Zone)"@de ; rdfs:comment "Von R0e1 geschrieben."@de ; dct:source "Prüfmodell"@de .
+ivhb:hwsLaenge a owl:DatatypeProperty ; rdfs:label "Hauptwohnseite: Länge passt"@de ; rdfs:comment "Von R0e2 geschrieben."@de ; dct:source "Prüfmodell"@de .
+ivhb:hwsRichtung a owl:DatatypeProperty ; rdfs:label "Hauptwohnseite: Richtung passt"@de ; rdfs:comment "Von R0e3 geschrieben."@de ; dct:source "Prüfmodell"@de .
+ivhb:hauptwohnseitePflicht a owl:DatatypeProperty ; rdfs:label "braucht genau eine Hauptwohnseite"@de ;
+  rdfs:comment "Von R0e5 geschrieben: jedes Gebäude mit Seiten, ausser die Hauptwohnseite ist aus dem Modell nicht bestimmbar. Ziel von ivhb:GenauEineHauptwohnseite."@de ; dct:source "Prüfmodell"@de .
+ivhb:winkel a owl:DatatypeProperty ; rdfs:domain ivhb:Himmelsrichtung ; rdfs:range xsd:decimal ; qudt:unit unit:DEG ; rdfs:label "Winkel"@de ; dct:source "Prüfmodell"@de .
+ivhb:HR_nord a ivhb:Himmelsrichtung ; ivhb:merkmalArt ivhb:MA_Richtung ; ivhb:kennung "nord" ; ivhb:winkel 0.0 .
+ivhb:HR_nordost a ivhb:Himmelsrichtung ; ivhb:merkmalArt ivhb:MA_Richtung ; ivhb:kennung "nordost" ; ivhb:winkel 45.0 .
+ivhb:HR_ost a ivhb:Himmelsrichtung ; ivhb:merkmalArt ivhb:MA_Richtung ; ivhb:kennung "ost" ; ivhb:winkel 90.0 .
+ivhb:HR_suedost a ivhb:Himmelsrichtung ; ivhb:merkmalArt ivhb:MA_Richtung ; ivhb:kennung "suedost" ; ivhb:winkel 135.0 .
+ivhb:HR_sued a ivhb:Himmelsrichtung ; ivhb:merkmalArt ivhb:MA_Richtung ; ivhb:kennung "sued" ; ivhb:winkel 180.0 .
+ivhb:HR_suedwest a ivhb:Himmelsrichtung ; ivhb:merkmalArt ivhb:MA_Richtung ; ivhb:kennung "suedwest" ; ivhb:winkel 225.0 .
+ivhb:HR_west a ivhb:Himmelsrichtung ; ivhb:merkmalArt ivhb:MA_Richtung ; ivhb:kennung "west" ; ivhb:winkel 270.0 .
+ivhb:HR_nordwest a ivhb:Himmelsrichtung ; ivhb:merkmalArt ivhb:MA_Richtung ; ivhb:kennung "nordwest" ; ivhb:winkel 315.0 .
 ivhb:seiteVon a owl:ObjectProperty ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range bot:Building ; rdfs:label "Seite von"@de ; dct:source "Prüfmodell"@de .
 ivhb:hatSeite a owl:ObjectProperty ; owl:inverseOf ivhb:seiteVon ; rdfs:label "hat Seite"@de ; dct:source "Prüfmodell"@de .
 ivhb:grenztAn a owl:ObjectProperty ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range ivhb:Grundstueck ; rdfs:label "grenzt an"@de ; dct:source "Prüfmodell"@de .
@@ -610,6 +739,14 @@ ivhb:schraegdach a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:range 
 ivhb:beruehrtAnderesGebaeude a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:range xsd:boolean ; rdfs:label "berührt ein anderes Gebäude"@de ; dct:source "Prüfmodell"@de .
 ivhb:hauptwohnseiteMehrdeutig a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:range xsd:boolean ; rdfs:label "Hauptwohnseite nicht eindeutig"@de ;
   rdfs:comment "TypeScript setzt das Merkmal, wenn mehrere Seiten das Merkmal der BZO gleich gut erfüllen; R3 meldet dann «Behörde entscheidet» (N4)."@de ; dct:source "Prüfmodell"@de .
+# Fenster (Schritt 6, Entscheid Projektteam 19.11.2026): das Element ist beo:Window, die Wand trägt es (bot:hostsElement), der Raum dahinter
+# grenzt an das Fenster (bot:adjacentElement, geometrisch bestimmt, wo das Modell keine IfcRelSpaceBoundary hat).
+ivhb:fensterflaeche a owl:DatatypeProperty ; rdfs:range xsd:decimal ; qudt:unit unit:M2 ; rdfs:label "Fensterfläche"@de ;
+  rdfs:comment "Fläche der Fensteröffnung (Breite × Höhe des IfcWindow), m²."@de ; dct:source "Prüfmodell"@de .
+ivhb:anSeite a owl:ObjectProperty ; rdfs:range ivhb:Gebaeudeseite ; rdfs:label "liegt an Seite"@de ;
+  rdfs:comment "Das Bauteil (z. B. Fenster) liegt in der Fassade dieser Seite (Wand der Seite zugeordnet wie bei der Fassadenhöhe je Seite)."@de ; dct:source "Prüfmodell"@de .
+ivhb:raumName a owl:DatatypeProperty ; rdfs:domain bot:Space ; rdfs:range xsd:string ; rdfs:label "Raumname"@de ;
+  rdfs:comment "Name des Raums aus dem Modell (IfcSpace LongName, sonst Name)."@de ; dct:source "Prüfmodell"@de .
 ivhb:istWohnraum a owl:DatatypeProperty ; rdfs:domain bot:Space ; rdfs:range xsd:boolean ; rdfs:label "Wohn-, Schlaf- oder Arbeitsraum"@de ; dct:source "Prüfmodell"@de .
 
 # ---- Prüfgrösse ------------------------------------------------------------
@@ -626,7 +763,7 @@ ivhb:PG_Attikageschosse a ivhb:Pruefgroesse ; rdfs:label "Attikageschosse"@de ; 
 ivhb:PG_DachUndAttikageschosse a ivhb:Pruefgroesse ; rdfs:label "Dach- und Attikageschosse"@de ; ivhb:prueft ivhb:dachUndAttikageschossZahl ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "Prüfmodell (Checkliste v5, Punkt dach_attika_geschosse)"@de .
 ivhb:PG_Untergeschosse a ivhb:Pruefgroesse ; rdfs:label "Untergeschosse"@de ; ivhb:prueft ivhb:untergeschossZahl ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 6.2"@de .
 ivhb:PG_Gesamthoehe a ivhb:Pruefgroesse ; rdfs:label "Gesamthöhe"@de ; ivhb:prueft ivhb:gesamtHoehe ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 5.1"@de .
-ivhb:PG_Fassadenhoehe a ivhb:Pruefgroesse ; rdfs:label "Fassadenhöhe"@de ; ivhb:prueft ivhb:fassadenHoehe ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 5.2"@de .
+ivhb:PG_Fassadenhoehe a ivhb:Pruefgroesse ; rdfs:label "Fassadenhöhe"@de ; ivhb:prueft ivhb:fassadenHoehe ; ivhb:ziel bot:Building , ivhb:Gebaeudeseite ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 5.2"@de .
 ivhb:PG_Kniestockhoehe a ivhb:Pruefgroesse ; rdfs:label "Kniestockhöhe"@de ; ivhb:prueft ivhb:kniestockHoehe ; ivhb:ziel ivhb:Dachgeschoss ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 5.3"@de .
 ivhb:PG_LichteHoehe a ivhb:Pruefgroesse ; rdfs:label "Raumhöhe (lichte Höhe)"@de ; ivhb:prueft ivhb:lichteHoehe ; ivhb:ziel bot:Space ; ivhb:vergleich "min" ; dct:source "IVHB Anhang 1, Ziffer 5.4"@de .
 ivhb:PG_Gebaeudelaenge a ivhb:Pruefgroesse ; rdfs:label "Gebäudelänge"@de ; ivhb:prueft ivhb:gebaeudeLaenge ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; ivhb:standardMessweise ivhb:Gebaeudelaenge_Messweise ; dct:source "IVHB Anhang 1, Ziffer 4.1"@de .
@@ -697,10 +834,15 @@ ivhb:EigenschaftNichtWahr a ivhb:Bedingungsart ; rdfs:label "Eigenschaft nicht w
   rdfs:comment "Erfüllt, wenn der Träger die Eigenschaft nicht mit true trägt (fehlt oder false), z. B. «gilt nicht für Kleinbauten»."@de ; dct:source "Prüfmodell"@de .
 ivhb:MassUeberSchwelle a ivhb:Bedingungsart ; rdfs:label "Mass > Schwelle"@de ; dct:source "Prüfmodell"@de .
 ivhb:MassHoechstensSchwelle a ivhb:Bedingungsart ; rdfs:label "Mass ≤ Schwelle (auch Fläche ≤ Schwelle)"@de ; dct:source "Prüfmodell"@de .
+ivhb:NameEnthaelt a ivhb:Bedingungsart ; rdfs:label "Name enthält Muster"@de ;
+  rdfs:comment "Erfüllt, wenn rdfs:label oder ivhb:raumName des Trägers das Muster enthält (ivhb:muster, regulärer Ausdruck, ohne Gross/klein). Nur in R0d (Einstufung)."@de ; dct:source "Prüfmodell"@de .
+ivhb:NameEnthaeltNicht a ivhb:Bedingungsart ; rdfs:label "Name enthält Muster nicht"@de ;
+  rdfs:comment "Erfüllt, wenn kein rdfs:label und kein ivhb:raumName des Trägers das Muster enthält. Nur in R0d (Einstufung)."@de ; dct:source "Prüfmodell"@de .
+ivhb:muster a owl:DatatypeProperty ; rdfs:domain ivhb:Bedingung ; rdfs:range xsd:string ; rdfs:label "Muster (regulärer Ausdruck)"@de ; dct:source "Prüfmodell"@de .
 
 # ---- Einstufung (R0) -------------------------------------------------------
 ivhb:Einstufungsregel a owl:Class ; rdfs:label "Einstufungsregel"@de ;
-  rdfs:comment "Setzt eine Eigenschaft auf true (ivhb:setzt), wenn alle Bedingungen erfüllt sind. Mehrere Einstufungsregeln mit derselben Eigenschaft = ODER."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Setzt eine Eigenschaft auf true (ivhb:setzt), wenn alle Bedingungen erfüllt sind. Mehrere Einstufungsregeln mit derselben Eigenschaft = ODER. Jede trägt ivhb:ebene; eine Regel der Zone (ivhb:inZone) ersetzt die des Kantons für dieselbe Eigenschaft (R0d, Zone vor Kanton)."@de ; dct:source "Prüfmodell"@de .
 ivhb:setzt a owl:ObjectProperty ; rdfs:domain ivhb:Einstufungsregel ; rdfs:label "setzt Eigenschaft"@de ; dct:source "Prüfmodell"@de .
 ivhb:anKlasse a owl:ObjectProperty ; rdfs:domain ivhb:Einstufungsregel ; rdfs:label "an Klasse"@de ; dct:source "Prüfmodell"@de .
 
@@ -722,20 +864,7 @@ ivhb:anwendbar a owl:ObjectProperty ; rdfs:label "anwendbar (R1a)"@de ; dct:sour
 ivhb:gilt a owl:ObjectProperty ; rdfs:label "gilt (R1b)"@de ; dct:source "Prüfmodell"@de .
 
 
-# ############################################################################
-# ALLGEMEINE REGELN R0–R3 (SHACL-SPARQL-Regeln und SHACL Core, eine Regelschicht, DECISIONS Nr. 34)
-#
-# Ablauf: Die sh:SPARQLRule an ivhb:Regeln laufen einmal über den ganzen Graphen, in der
-# Reihenfolge sh:order, und schreiben ihr Ergebnis in den Graphen (SHACL-AF):
-#   R0a Vorlage erben, R0b Gruppe, R0c Kontext, R0d Einstufen  (Vorbereitung)
-#   R1a anwendbar, R1b bester Rang, R1c Grenze mit Zuschlägen  (Prüfknoten ivhb:Pruefung)
-#   R3  Gründe für «nicht prüfbar» (ivhb:nichtPruefbar)
-# Danach meldet SHACL Core: R2 (Ist gegen Grenze, 1 mm Toleranz), R3 (Warnung je Grund),
-# genau eine Hauptwohnseite. In den Regeln steht kein Recht und keine bestimmte Prüfgrösse,
-# nur das Vorgehen. Messung 18.11.: SPARQL je Fokus (sh:sparql) war zu langsam, deshalb
-# werden die Urteile einmal über den Graphen geschrieben und flach geprüft.
-# ############################################################################
-
+# ---- Prüfknoten: Felder, die R1 schreibt und R2/R3 lesen (Regeln in regeln.ttl) ----
 ivhb:fokus a owl:ObjectProperty ; rdfs:domain ivhb:Pruefung ; rdfs:label "Fokus"@de ; dct:source "Prüfmodell"@de .
 ivhb:pruefgroesse a owl:ObjectProperty ; rdfs:domain ivhb:Pruefung ; rdfs:range ivhb:Pruefgroesse ; rdfs:label "Prüfgrösse"@de ; dct:source "Prüfmodell"@de .
 ivhb:grundwert a owl:ObjectProperty ; rdfs:domain ivhb:Pruefung ; rdfs:range ivhb:Grenzwert ; rdfs:label "geltender Grenzwert"@de ; dct:source "Prüfmodell"@de .
@@ -750,144 +879,3 @@ ivhb:gruppe a owl:ObjectProperty ; rdfs:domain ivhb:Rechtswert ; rdfs:label "Vor
   rdfs:comment "Grenzwerte konkurrieren je Prüfgrösse, Zuschläge je Vorlage (ohne Vorlage: der Zuschlag allein)."@de ; dct:source "Prüfmodell"@de .
 ivhb:nichtPruefbar a owl:DatatypeProperty ; rdfs:label "nicht prüfbar (Grund)"@de ; dct:source "Prüfmodell"@de .
 
-ivhb:Regeln a sh:NodeShape ;
-  rdfs:label "Allgemeine Regeln R0–R1, R3"@de ;
-  sh:declare [ sh:prefix "ivhb" ; sh:namespace "http://example.org/ivhb#"^^xsd:anyURI ] ,
-             [ sh:prefix "bot" ; sh:namespace "https://w3id.org/bot#"^^xsd:anyURI ] ,
-             [ sh:prefix "rdfs" ; sh:namespace "http://www.w3.org/2000/01/rdf-schema#"^^xsd:anyURI ] ;
-  dct:source "Prüfmodell"@de ;
-
-  # R0a Vorlage erben: Felder, die der Wert nicht selbst nennt, kommen aus der Vorlage; Bedingungen der Vorlage gelten zusätzlich
-  sh:rule [ a sh:SPARQLRule ; sh:order 0 ; rdfs:label "R0a Vorlage erben"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
-CONSTRUCT { ?w ?p ?o } WHERE {
-  VALUES ?p { ivhb:groesse ivhb:betragsart ivhb:mass ivhb:schwelle ivhb:anteil ivhb:hoechstwert ivhb:wert ivhb:reihenfolge ivhb:bedingung }
-  ?w ivhb:vorlage ?v . ?v ?p ?o .
-  FILTER(?p = ivhb:bedingung || NOT EXISTS { ?w ?p ?x })
-}""" ] ;
-
-  # R0b Gruppe: Grenzwerte konkurrieren je Prüfgrösse, Zuschläge je Vorlage
-  sh:rule [ a sh:SPARQLRule ; sh:order 1 ; rdfs:label "R0b Gruppe"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
-CONSTRUCT { ?w ivhb:gruppe ?g } WHERE {
-  { ?w a ivhb:Grenzwert ; ivhb:groesse ?g }
-  UNION { ?w a ivhb:Zuschlag ; ivhb:vorlage ?g }
-  UNION { ?w a ivhb:Zuschlag . FILTER NOT EXISTS { ?w ivhb:vorlage ?v } BIND(?w AS ?g) }
-}""" ] ;
-
-  # R0c Kontext: der Fokus selbst und alles, wozu er gehört (Seite → Gebäude, Raum → Geschoss → Gebäude)
-  sh:rule [ a sh:SPARQLRule ; sh:order 2 ; rdfs:label "R0c Kontext"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
-CONSTRUCT { ?f ivhb:kontext ?t } WHERE {
-  { SELECT DISTINCT ?f WHERE { ?pg ivhb:ziel ?k . ?f a ?k } }
-  ?f (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace)* ?t .
-}""" ] ;
-
-  # R0d Einstufen: setzt eine Eigenschaft, wenn alle Bedingungen einer Einstufungsregel erfüllt sind (mehrere Regeln = ODER)
-  sh:rule [ a sh:SPARQLRule ; sh:order 3 ; rdfs:label "R0d Einstufen"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
-CONSTRUCT { ?t ?e true } WHERE {
-  ?r a ivhb:Einstufungsregel ; ivhb:setzt ?e ; ivhb:anKlasse ?k .
-  ?t a ?k .
-  FILTER NOT EXISTS { ?r ivhb:bedingung ?b .
-    FILTER NOT EXISTS {
-      { ?b ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ?be . ?t ?be true }
-      UNION { ?b ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ?be . FILTER NOT EXISTS { ?t ?be true } }
-      UNION { ?b ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs . ?t ?bm ?bv . FILTER(?bv > ?bs) }
-      UNION { ?b ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs . ?t ?bm ?bv . FILTER(?bv <= ?bs) } } }
-}""" ] ;
-
-  # R1a Anwendbar: Rechtswert gehört zur Prüfgrösse des Fokus, Zone passt (ohne inZone: überall), alle Bedingungen erfüllt (UND)
-  sh:rule [ a sh:SPARQLRule ; sh:order 4 ; rdfs:label "R1a anwendbar"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
-CONSTRUCT { ?f ivhb:anwendbar ?w } WHERE {
-  ?w ivhb:gruppe ?g ; ivhb:groesse ?pg .
-  ?pg ivhb:ziel ?k .
-  ?f a ?k .
-  FILTER(NOT EXISTS { ?w ivhb:inZone ?zx } || EXISTS { ?w ivhb:inZone ?zone . ?f ivhb:kontext ?t .
-         { ?t ivhb:massgebendeZone ?zone } UNION { ?t ivhb:stehtAuf/ivhb:massgebendeZone ?zone } })
-  FILTER NOT EXISTS { ?w ivhb:bedingung ?b .
-    FILTER NOT EXISTS {
-      { ?b ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ?be . ?f ivhb:kontext ?t . ?t ?be true }
-      UNION { ?b ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ?be . FILTER NOT EXISTS { ?f ivhb:kontext ?t . ?t ?be true } }
-      UNION { ?b ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs . ?f ivhb:kontext ?t . ?t ?bm ?bv . FILTER(?bv > ?bs) }
-      UNION { ?b ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs . ?f ivhb:kontext ?t . ?t ?bm ?bv . FILTER(?bv <= ?bs) } } }
-}""" ] ;
-
-  # R1b Vorrang: je Fokus und Gruppe gilt der anwendbare Wert mit dem besten Rang seiner Ebene; bei gleichem Rang die speziellere Vorlage (ivhb:vorrangVor)
-  sh:rule [ a sh:SPARQLRule ; sh:order 5 ; rdfs:label "R1b bester Rang"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
-CONSTRUCT { ?f ivhb:gilt ?w } WHERE {
-  ?f ivhb:anwendbar ?w . ?w ivhb:gruppe ?g ; ivhb:ebene/ivhb:rang ?r .
-  FILTER NOT EXISTS { ?f ivhb:anwendbar ?w2 . ?w2 ivhb:gruppe ?g ; ivhb:ebene/ivhb:rang ?r2 .
-    FILTER(?r2 < ?r || (?r2 = ?r && EXISTS { ?w2 ivhb:vorlage/ivhb:vorrangVor ?vw . ?w ivhb:vorlage ?vw })) }
-}""" ] ;
-
-  # R1c Grenze: Prüfknoten je Fokus, Prüfgrösse und geltendem Grenzwert mit Basis, Summe der Zuschläge und Grenze
-  sh:rule [ a sh:SPARQLRule ; sh:order 6 ; rdfs:label "R1c Grenze mit Zuschlägen"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
-CONSTRUCT { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:pruefgroesse ?pg ; ivhb:grundwert ?gw ; ivhb:basis ?basis ;
-              ivhb:zuschlagSumme ?zs ; ivhb:grenze ?grenze ; ivhb:vergleich ?vgl ; ivhb:ist ?ist ;
-              ivhb:hoechstens ?hoechst ; ivhb:mindestens ?mindest } WHERE {
-  { SELECT ?f ?pg ?gw ?basis (SUM(?betrag) AS ?zs) (MAX(?u) AS ?unter) WHERE {
-      ?f ivhb:gilt ?gw . ?gw a ivhb:Grenzwert ; ivhb:groesse ?pg ; ivhb:wert ?basis .
-      FILTER NOT EXISTS { ?gw ivhb:entfaellt true }
-      { BIND(0.0 AS ?betrag) }
-      UNION
-      { ?f ivhb:gilt ?z . ?z a ivhb:Zuschlag ; ivhb:groesse ?pg .
-        FILTER NOT EXISTS { ?z ivhb:entfaellt true }
-        OPTIONAL { ?z ivhb:betragsart ?ba0 } BIND(COALESCE(?ba0, ivhb:BetragFest) AS ?ba)
-        OPTIONAL { ?z ivhb:wert ?wf } OPTIONAL { ?z ivhb:schwelle ?s0 } OPTIONAL { ?z ivhb:anteil ?a } OPTIONAL { ?z ivhb:hoechstwert ?h }
-        OPTIONAL { ?z ivhb:mass ?mm } OPTIONAL { ?f ?mp ?mv . FILTER(?mp = ?mm) }
-        OPTIONAL { ?z ivhb:jeEinheit ?je ; ivhb:bezugGroesse ?bg . ?bg ivhb:prueft ?bp .
-                   ?f ivhb:kontext ?t . ?t ?bp ?bist ; ivhb:gilt ?bgw . ?bgw a ivhb:Grenzwert ; ivhb:groesse ?bg ; ivhb:wert ?bmax .
-                   OPTIONAL { ?z ivhb:grenzeNichtUnter ?u } }
-        BIND(COALESCE(?s0, 0.0) AS ?s)
-        BIND(IF(?ba = ivhb:BetragFest, ?wf,
-             IF(?ba = ivhb:AnteilUeberSchwelle, IF(BOUND(?mv) && ?mv > ?s, IF(BOUND(?h) && ?a * (?mv - ?s) > ?h, ?h, ?a * (?mv - ?s)), 0.0),
-             IF(?ba = ivhb:JeFehlendeEinheit && BOUND(?je), ?je * IF(?bmax > ?bist, ?bmax - ?bist, 0), 0.0))) AS ?betrag)
-        FILTER(BOUND(?betrag)) }
-    } GROUP BY ?f ?pg ?gw ?basis }
-  ?pg ivhb:vergleich ?vgl ; ivhb:prueft ?p .
-  OPTIONAL { ?f ?p ?ist }
-  BIND(?basis + ?zs AS ?roh)
-  BIND(IF(BOUND(?unter) && ?zs < 0 && ?roh < ?unter, IF(?basis < ?unter, ?basis, ?unter), ?roh) AS ?grenze)
-  BIND(IF(?vgl = "max", ?grenze + 0.001, ?ohne) AS ?hoechst)
-  BIND(IF(?vgl = "min", ?grenze - 0.001, ?ohne) AS ?mindest)
-  BIND(IRI(CONCAT(STR(?f), "__", STRAFTER(STR(?pg), "#"), "__", MD5(STR(?gw)))) AS ?m)
-}""" ] ;
-
-  # R3 Gründe für «nicht prüfbar»: kein Grenzwert anwendbar; Istwert fehlt; Gleichstand (Datenfehler); Hauptwohnseite mehrdeutig (N4)
-  sh:rule [ a sh:SPARQLRule ; sh:order 7 ; rdfs:label "R3 nicht prüfbar"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
-CONSTRUCT { ?f ivhb:nichtPruefbar ?grund } WHERE {
-  { ?pg a ivhb:Pruefgroesse ; ivhb:prueft ?p ; ivhb:ziel ?k ; rdfs:label ?l . ?f a ?k ; ?p ?x .
-    FILTER NOT EXISTS { ?f ivhb:gilt ?g . ?g a ivhb:Grenzwert ; ivhb:groesse ?pg }
-    BIND(CONCAT(STR(?l), ": kein Grenzwert anwendbar") AS ?grund) }
-  UNION
-  { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:pruefgroesse ?pg . ?pg rdfs:label ?l .
-    FILTER NOT EXISTS { ?m ivhb:ist ?i }
-    BIND(CONCAT(STR(?l), ": Istwert fehlt") AS ?grund) }
-  UNION
-  { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:pruefgroesse ?pg ; ivhb:grundwert ?gw .
-    ?m2 a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:pruefgroesse ?pg ; ivhb:grundwert ?gw2 . FILTER(STR(?gw) < STR(?gw2))
-    ?pg rdfs:label ?l .
-    BIND(CONCAT(STR(?l), ": zwei Grenzwerte mit gleichem Rang (Datenfehler)") AS ?grund) }
-  UNION
-  { ?f ivhb:hauptwohnseiteMehrdeutig true .
-    BIND("Hauptwohnseite nicht eindeutig, die Behörde entscheidet" AS ?grund) }
-}""" ] .
-
-# R2 Vergleichen (SHACL Core auf den Prüfknoten; Toleranz 1 mm steckt in hoechstens/mindestens)
-ivhb:R2_Vergleich a sh:NodeShape ;
-  rdfs:label "R2 Vergleichen"@de ; dct:source "Prüfmodell"@de ;
-  sh:targetClass ivhb:Pruefung ;
-  sh:property [ sh:path ivhb:ist ; sh:lessThanOrEquals ivhb:hoechstens ; sh:message "verletzt: Istwert über der Grenze (Höchstmass)"@de ] ,
-              [ sh:path ivhb:mindestens ; sh:lessThanOrEquals ivhb:ist ; sh:message "verletzt: Istwert unter der Grenze (Mindestmass)"@de ] .
-
-# R3 Nicht prüfbar (Warnung je Grund, den die Regel R3 geschrieben hat)
-ivhb:R3_NichtPruefbar a sh:NodeShape ;
-  rdfs:label "R3 nicht prüfbar"@de ; dct:source "Prüfmodell"@de ;
-  sh:targetSubjectsOf ivhb:nichtPruefbar ;
-  sh:property [ sh:path ivhb:nichtPruefbar ; sh:maxCount 0 ; sh:severity sh:Warning ;
-    sh:message "nicht prüfbar (Gründe in ivhb:nichtPruefbar)"@de ] .
-
-# Genau eine Hauptwohnseite je Gebäude mit Seiten (SHACL Core)
-ivhb:GenauEineHauptwohnseite a sh:NodeShape ; rdfs:label "genau eine Hauptwohnseite"@de ; dct:source "Prüfmodell"@de ;
-  sh:targetSubjectsOf ivhb:hatSeite ;
-  sh:property [ sh:path ivhb:hatSeite ;
-    sh:qualifiedValueShape [ sh:property [ sh:path ivhb:istHauptwohnseite ; sh:hasValue true ] ] ;
-    sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ;
-    sh:message "Das Gebäude hat nicht genau eine Hauptwohnseite."@de ] .
