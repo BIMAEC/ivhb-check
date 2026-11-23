@@ -1,0 +1,81 @@
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix dct:    <http://purl.org/dc/terms/> .
+@prefix geo:    <http://www.opengis.net/ont/geosparql#> .
+@prefix bot:    <https://w3id.org/bot#> .
+@prefix ivhb:   <http://example.org/ivhb#> .
+@prefix bk:     <http://example.org/baukasten#> .
+@prefix geo3d:  <https://w3id.org/ivhb/geo3d#> .
+@prefix ifcm:   <https://w3id.org/ivhb/ifcm#> .
+
+# ============================================================================
+# geo3d: 3D-Geometrie als Prüfweg für Höhen (DECISIONS Nr. 49, Projektteam 22.11.2026, «002: a»)
+#
+# Die Geometrie der Elemente, die ein Rezept in ableitung.ttl anfordert (ivhba:elemente), wird einmal als
+# GeoSPARQL-WKT «TIN Z» geschrieben (EPSG:2056, LN02). Die 3D-Fragen laufen als SPARQL-Funktionen geo3d:…,
+# wie geof: in GeoSPARQL. Der Abzug der Eindeckung ist M und gilt nur in der Abfrage, er wird nie gespeichert.
+# Umsetzung: «Prüfarchitektur», tools/dispatcher/geo3d.py (Branch architektur-ontologiegesteuert, 2cb81ab).
+#
+# Namen von «Prüfarchitektur» vorgeschlagen und so übernommen; die Namensräume nach Nr. 53/56 unter w3id.org/ivhb
+# (nur Name, nicht registriert). Baukörper (g3: im Code) im selben Namensraum wie die Funktionen.
+# Nur Namen und Anmerkungen. Viewer, Generator und R0–R3 lesen diese Datei nicht.
+# ============================================================================
+
+<https://w3id.org/ivhb/geo3d#> a owl:Ontology ;
+  rdfs:label "IVHB: geo3d, Funktionen und Baukörper für 3D-Höhen"@de ;
+  dct:source "DECISIONS Nr. 49"@de .
+
+geo3d:Funktion a owl:Class ; rdfs:label "SPARQL-Funktion von geo3d"@de ;
+  rdfs:comment "Aufruf als geo3d:<name>(…) in SPARQL; Argumente geo:wktLiteral (EPSG:2056) oder Zahlen."@de .
+geo3d:eingang a owl:AnnotationProperty ; rdfs:label "Eingang"@de .
+geo3d:ergebnis a owl:AnnotationProperty ; rdfs:label "Ergebnis"@de .
+geo3d:setztUm a owl:AnnotationProperty ; rdfs:label "setzt die Basisoperation um"@de ;
+  rdfs:comment "Verweis auf die Basisoperation des Geometrie-Baukastens in ableitung.ttl (bk:)."@de .
+
+# ---- Funktionen --------------------------------------------------------------
+geo3d:maxZ a geo3d:Funktion ; geo3d:eingang "TIN Z oder MULTIPOINT Z" ; geo3d:ergebnis "höchste z (xsd:double)" ;
+  rdfs:comment "GeoSPARQL 1.1 kennt geof:maxZ; Jena 6 und Oxigraph 0.5 rechnen es nicht."@de .
+geo3d:minZ a geo3d:Funktion ; geo3d:eingang "TIN Z oder MULTIPOINT Z" ; geo3d:ergebnis "tiefste z (xsd:double)" .
+geo3d:anzahl a geo3d:Funktion ; geo3d:eingang "MULTIPOINT Z" ; geo3d:ergebnis "Zahl der Punkte" .
+geo3d:mitAbzug a geo3d:Funktion ; geo3d:eingang "TIN Z, Abzug d (m)" ; geo3d:ergebnis "TIN ZM, M = d" ;
+  rdfs:comment "M gilt nur innerhalb der Abfrage und wird nie gespeichert (Vorlage 002, Teilfrage 1)."@de .
+geo3d:hoechsteOberseite a geo3d:Funktion ; geo3d:eingang "GEOMETRYCOLLECTION von TIN ZM, Abstand (m)" ;
+  geo3d:ergebnis "MULTIPOINT Z auf der Linie der höchsten Oberseite, um M gesenkt" ;
+  geo3d:setztUm bk:HoechsteLinieOberseite .
+geo3d:minZUnter a geo3d:Funktion ; geo3d:eingang "Terrain TIN Z, Punkte MULTIPOINT Z" ;
+  geo3d:ergebnis "tiefste Terrainhöhe lotrecht unter den Punkten" ; geo3d:setztUm bk:TerrainMinimum .
+geo3d:mitte2D a geo3d:Funktion ; geo3d:eingang "TIN Z" ; geo3d:ergebnis "POINT, Mittel der Eckpunkte im Grundriss" .
+geo3d:enthaelt2D a geo3d:Funktion ; geo3d:eingang "POLYGON, POINT" ; geo3d:ergebnis "Wahrheitswert" ;
+  rdfs:comment "Ersatz für geof:sfContains, das Oxigraph mit EPSG:2056 nicht rechnet."@de .
+geo3d:oberkanteEntlang a geo3d:Funktion ;
+  geo3d:eingang "Dach, Krone, Seite, Umriss, zurückversetzte Ringe (WKT), Abstand, Tiefe nach hinten (m)" ;
+  geo3d:ergebnis "MULTIPOINT Z: Oberkante der Dachkonstruktion entlang der Fassadenflucht, mit der Krone, wo diese höher liegt" .
+geo3d:maxUeber a geo3d:Funktion ; geo3d:eingang "Punkte MULTIPOINT Z, Terrain TIN Z" ;
+  geo3d:ergebnis "grösste Höhe über dem Terrain lotrecht darunter" .
+
+# ---- Baukörper (einmal je Modell geschrieben) ---------------------------------
+geo3d:Baukoerper a owl:Class ; rdfs:label "Baukörper"@de ;
+  rdfs:comment "Fassadenflucht aus den Aussenwänden (ivhba:Aussenwaende, IsExternal nach Nr. 51 a)."@de .
+geo3d:nr a owl:DatatypeProperty ; rdfs:label "Nummer des Baukörpers oder der Seite"@de .
+geo3d:umriss a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range geo:wktLiteral ; rdfs:label "Fassadenflucht (POLYGON)"@de .
+geo3d:zone a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range geo:wktLiteral ; rdfs:label "Umriss + 3 m"@de ;
+  rdfs:comment "Welche Dach- und Wandelemente zum Baukörper gehören."@de .
+geo3d:zoneBoden a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range geo:wktLiteral ; rdfs:label "Umriss + 0.5 m"@de ;
+  rdfs:comment "Welche Geschossböden zählen (Kniestock, ivhba:Geschossboeden)."@de .
+geo3d:zurueck a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range geo:wktLiteral ; rdfs:label "zurückversetzte Ringe (Attika)"@de .
+geo3d:seite a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Seite der Fassadenflucht"@de ;
+  rdfs:comment "Lage der Seite in geo:asWKT (LINESTRING)."@de .
+geo3d:laenge a owl:DatatypeProperty ; rdfs:range xsd:double ; rdfs:label "Länge der Seite (m)"@de .
+
+# ---- Materialschichten: Rohfakten aus dem IFC (IfcMaterialLayerSet) -------------
+<https://w3id.org/ivhb/ifcm#> a owl:Ontology ;
+  rdfs:label "IVHB: Materialschichten aus dem IFC"@de ; dct:source "DECISIONS Nr. 39, 49"@de .
+ifcm:schicht a owl:ObjectProperty ; rdfs:label "hat Schicht"@de ; rdfs:comment "Element → Schicht (leerer Knoten)."@de .
+ifcm:vonOben a owl:DatatypeProperty ; rdfs:range xsd:integer ; rdfs:label "Rang von oben"@de ;
+  rdfs:comment "Reihenfolge nach DirectionSense des IfcMaterialLayerSetUsage."@de .
+ifcm:vonUnten a owl:DatatypeProperty ; rdfs:range xsd:integer ; rdfs:label "Rang von unten"@de .
+ifcm:name a owl:DatatypeProperty ; rdfs:range xsd:string ; rdfs:label "Name von Schicht und Material"@de ;
+  rdfs:comment "Die Abfrage zur Eindeckung vergleicht ihn mit ivhba:Eindeckungsschichten."@de .
+ifcm:dicke a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Dicke (m)"@de .

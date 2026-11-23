@@ -1,0 +1,89 @@
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:   <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct:    <http://purl.org/dc/terms/> .
+@prefix bot:    <https://w3id.org/bot#> .
+@prefix beo:    <https://pi.pauwel.be/voc/buildingelement#> .
+@prefix bsddp:  <https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/> .
+@prefix ifcp:   <https://w3id.org/ivhb/ifcp/> .
+@prefix ifcowl: <http://www.buildingsmart-tech.org/ifcOWL/IFC4_ADD2#> .
+
+# ============================================================================
+# Merkmale aus dem IFC: Namen im Ist-Graphen (DECISIONS Nr. 53, Projektteam 22.11.2026)
+#
+# (a) Bauteilarten über BEO. BEO verweist selbst auf die ifcOWL-Klasse (z. B. beo:Wall rdfs:seeAlso
+#     ifcowl:IfcWall, beo_ontology.ttl). Hier stehen nur die Verweise für die BOT-Klassen, die BEO nicht hat.
+#     Dachplatten sind beo:Slab-ROOF (Unterklasse von beo:Slab, wie IFCtoLBD).
+# (b) Merkmale aus Standard-Psets: Prädikat ist die bSDD-URI (bsddp:), ohne Pset im Namen, wie IFCtoLBD 2.56.
+#     Nur für Psets der offiziellen IFC4X3_ADD2-PSD-Veröffentlichung.
+# (c) Eigene Psets, Quantity Sets und IFC-Attribute ohne Pset: ifcp:<Pset>.<Name> (Name prozentkodiert)
+#     unter der festen Projekt-IRI https://w3id.org/ivhb/ifcp/. Bei Qto skos:closeMatch auf bSDD.
+#     [O] w3id-Eintrag noch nicht registriert (Veröffentlichen: Entscheid Projektteam); der Name gilt schon.
+#
+# Nur Anmerkungen und Namen, keine Regeln. Viewer, Generator und R0–R3 lesen diese Datei nicht.
+# Geschrieben werden die Namen von «IFC zu Graph»; gelesen von ableitung.ttl.
+# ifcowl: wie in BEO (IFC4_ADD2). [O] Für IFC4X3 ADD2 ist keine ifcOWL-Fassung veröffentlicht (Vorlage 005).
+# ============================================================================
+
+<https://w3id.org/ivhb/ifcp/> a owl:Ontology ;
+  rdfs:label "IVHB: Merkmale aus dem IFC (eigene Psets, Qto, Attribute)"@de ;
+  dct:source "DECISIONS Nr. 53"@de .
+
+ifcp:pset a owl:AnnotationProperty ; rdfs:label "aus Property Set"@de ;
+  rdfs:comment "Name des Property Sets oder Quantity Sets im IFC, aus dem das Merkmal gelesen wird."@de .
+ifcp:ifcName a owl:AnnotationProperty ; rdfs:label "Name im IFC"@de ;
+  rdfs:comment "Name des Merkmals im IFC, ohne Prozentkodierung."@de .
+
+# ---- (a) BOT-Klassen mit Verweis auf ifcOWL ----------------------------------
+bot:Site     rdfs:seeAlso ifcowl:IfcSite .
+bot:Building rdfs:seeAlso ifcowl:IfcBuilding .
+bot:Storey   rdfs:seeAlso ifcowl:IfcBuildingStorey .
+bot:Space    rdfs:seeAlso ifcowl:IfcSpace .
+
+# ---- (b) Standard-Psets: bSDD-URI ---------------------------------------------
+bsddp:IsExternal a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "IsExternal"@de ;
+  ifcp:pset "Pset_WallCommon" , "Pset_SlabCommon" , "Pset_SpaceCommon" ;
+  rdfs:comment "Am Element: liegt aussen (Gebäudehülle). Für ivhb:istAussenwand gilt nur die Angabe an beo:Wall (Pset_WallCommon, DECISIONS Nr. 51 a)."@de ;
+  rdfs:isDefinedBy <https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3> .
+bsddp:LoadBearing a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "LoadBearing"@de ;
+  ifcp:pset "Pset_SlabCommon" , "Pset_WallCommon" ;
+  rdfs:comment "Am Element: tragend. An Dachplatten nur aus Pset_SlabCommon (IDS IVHB-09); CustomPset_Dach.LoadBearing ist ein anderes Merkmal (ifcp:CustomPset_Dach.LoadBearing). Wirkung: DECISIONS Nr. 47."@de ;
+  rdfs:isDefinedBy <https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3> .
+
+# ---- (c) Quantity Sets: ifcp:, mit closeMatch auf bSDD --------------------------
+# [O] Ob bSDD die Qto-Merkmale unter …/prop/<Name> führt, ist nicht geprüft (die Seiten laden per JavaScript;
+# der Index von IFCtoLBD enthält keine Qto). Der closeMatch ist darum ein Vorschlag.
+ifcp:Qto_SpaceBaseQuantities.NetFloorArea a owl:DatatypeProperty ; rdfs:range xsd:decimal ;
+  rdfs:label "Nettogrundfläche des Raums (Qto)"@de ; ifcp:pset "Qto_SpaceBaseQuantities" ; ifcp:ifcName "NetFloorArea" ;
+  skos:closeMatch bsddp:NetFloorArea .
+ifcp:Qto_SpaceBaseQuantities.GrossFloorArea a owl:DatatypeProperty ; rdfs:range xsd:decimal ;
+  rdfs:label "Bruttogrundfläche des Raums (Qto)"@de ; ifcp:pset "Qto_SpaceBaseQuantities" ; ifcp:ifcName "GrossFloorArea" ;
+  skos:closeMatch bsddp:GrossFloorArea .
+ifcp:Qto_SpaceBaseQuantities.FinishCeilingHeight a owl:DatatypeProperty ; rdfs:range xsd:decimal ;
+  rdfs:label "Höhe bis Unterkante fertige Decke (Qto)"@de ; ifcp:pset "Qto_SpaceBaseQuantities" ; ifcp:ifcName "FinishCeilingHeight" ;
+  rdfs:comment "Angabe des Planers; die lichte Höhe wird gegen die Geometrie geprüft (IDS IVHB-06)."@de ;
+  skos:closeMatch bsddp:FinishCeilingHeight .
+ifcp:Qto_WallBaseQuantities.GrossFootprintArea a owl:DatatypeProperty ; rdfs:range xsd:decimal ;
+  rdfs:label "Brutto-Grundfläche der Wand (Qto)"@de ; ifcp:pset "Qto_WallBaseQuantities" ; ifcp:ifcName "GrossFootprintArea" ;
+  skos:closeMatch bsddp:GrossFootprintArea .
+ifcp:Qto_WallBaseQuantities.NetFootprintArea a owl:DatatypeProperty ; rdfs:range xsd:decimal ;
+  rdfs:label "Netto-Grundfläche der Wand (Qto)"@de ; ifcp:pset "Qto_WallBaseQuantities" ; ifcp:ifcName "NetFootprintArea" ;
+  skos:closeMatch bsddp:NetFootprintArea .
+
+# ---- (c) eigene Psets des Projekts (IDS IVHB-05, -06; Modellierungsrichtlinie) ----
+ifcp:CustomPset_Geschosstyp.Geschosstyp a owl:DatatypeProperty ; rdfs:range xsd:string ;
+  rdfs:label "Geschosstyp (Angabe des Planers)"@de ; ifcp:pset "CustomPset_Geschosstyp" ; ifcp:ifcName "Geschosstyp" ;
+  rdfs:comment "Am Geschossraum (IfcSpace GFA): Vollgeschoss, Dachgeschoss, Attikageschoss oder Untergeschoss (IDS IVHB-05)."@de .
+ifcp:CustomPset_Ausnuetzung.Ausnutzbare%20Geschossfl%C3%A4che a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+  rdfs:label "Ausnutzbare Geschossfläche (Angabe des Planers)"@de ; ifcp:pset "CustomPset_Ausnuetzung" ; ifcp:ifcName "Ausnutzbare Geschossfläche" ;
+  rdfs:comment "Am Raum (IDS IVHB-06). [O] Nach Paket 2 folgt die Anrechnung der Nutzung (SIA 416); die Angabe dient dann als Gegenprobe."@de .
+ifcp:CustomPset_Dach.LoadBearing a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+  rdfs:label "LoadBearing im eigenen Pset (alt, BG-04)"@de ; ifcp:pset "CustomPset_Dach" ; ifcp:ifcName "LoadBearing" ;
+  rdfs:comment "Nicht dasselbe wie bsddp:LoadBearing; die Prüfung liest es nicht (IDS IVHB-09: «kein custom pset»)."@de .
+
+# ---- (c) IFC-Attribute ohne Pset ------------------------------------------------
+ifcp:PredefinedType a owl:DatatypeProperty ; rdfs:range xsd:string ;
+  rdfs:label "PredefinedType (IFC-Attribut)"@de ; ifcp:ifcName "PredefinedType" ;
+  rdfs:comment "Für Räume: \"GFA\" kennzeichnet den Geschossraum (IDS IVHB-05). Bauteile tragen den Typ in der BEO-Klasse (beo:Slab-ROOF)."@de .

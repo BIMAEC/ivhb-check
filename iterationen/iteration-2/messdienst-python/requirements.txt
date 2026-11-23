@@ -1,8 +1,0 @@
-# Messdienst IfcOpenShell. The venv lives outside the repo: <lokal>/werkzeuge\ifc2graph-venv (Python 3.13).
-# Versions as tested on 2026-11-19. ifcopenshell 0.9.0 cannot open IFC4X3, so stay on 0.8.4.
-ifcopenshell==0.8.4.post1
-numpy
-scipy
-shapely>=2.0
-rdflib>=7
-pytest

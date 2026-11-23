@@ -32,6 +32,7 @@
 
 ivhb:Regeln a sh:NodeShape ;
   rdfs:label "Allgemeine Regeln R0–R1, R3"@de ;
+  # Paket 4 (21.11.2026): Rechtswerte zeigen mit ivhb:fuerMass auf das Mass; der Operator steht am Grenzwert (R0a, R0a2).
   sh:declare [ sh:prefix "ivhb" ; sh:namespace "http://example.org/ivhb#"^^xsd:anyURI ] ,
              [ sh:prefix "bot" ; sh:namespace "https://w3id.org/bot#"^^xsd:anyURI ] ,
              [ sh:prefix "rdfs" ; sh:namespace "http://www.w3.org/2000/01/rdf-schema#"^^xsd:anyURI ] ;
@@ -40,24 +41,67 @@ ivhb:Regeln a sh:NodeShape ;
   # R0a Vorlage erben: Felder, die der Wert nicht selbst nennt, kommen aus der Vorlage; Bedingungen der Vorlage gelten zusätzlich
   sh:rule [ a sh:SPARQLRule ; sh:order 0 ; rdfs:label "R0a Vorlage erben"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
 CONSTRUCT { ?w ?p ?o } WHERE {
-  VALUES ?p { ivhb:groesse ivhb:betragsart ivhb:mass ivhb:schwelle ivhb:anteil ivhb:hoechstwert ivhb:wert ivhb:reihenfolge ivhb:bedingung }
+  VALUES ?p { ivhb:fuerMass ivhb:operator ivhb:betragsart ivhb:mass ivhb:schwelle ivhb:anteil ivhb:hoechstwert ivhb:wert ivhb:reihenfolge ivhb:bedingung }
   ?w ivhb:vorlage ?v . ?v ?p ?o .
   FILTER(?p = ivhb:bedingung || NOT EXISTS { ?w ?p ?x })
 }""" ] ;
 
-  # R0b Gruppe: Grenzwerte konkurrieren je Prüfgrösse, Zuschläge je Vorlage
+  # R0a2 Operator vom Mass: nennen weder Grenzwert noch Vorlage einen Operator, gilt die Voreinstellung am Mass (ivhb-zh.ttl, Paket 4)
+  sh:rule [ a sh:SPARQLRule ; sh:order 0.5 ; rdfs:label "R0a2 Operator vom Mass"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?w ivhb:operator ?op } WHERE {
+  ?w a ivhb:Grenzwert ; ivhb:fuerMass ?m . ?m ivhb:operator ?op .
+  FILTER NOT EXISTS { ?w ivhb:operator ?x }
+  FILTER NOT EXISTS { ?w ivhb:vorlage/ivhb:operator ?y }
+}""" ] ;
+
+  # R0b Gruppe: Grenzwerte konkurrieren je Mass, Zuschläge je Vorlage
   sh:rule [ a sh:SPARQLRule ; sh:order 1 ; rdfs:label "R0b Gruppe"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
 CONSTRUCT { ?w ivhb:gruppe ?g } WHERE {
-  { ?w a ivhb:Grenzwert ; ivhb:groesse ?g }
+  { ?w a ivhb:Grenzwert ; ivhb:fuerMass ?g }
   UNION { ?w a ivhb:Zuschlag ; ivhb:vorlage ?g }
   UNION { ?w a ivhb:Zuschlag . FILTER NOT EXISTS { ?w ivhb:vorlage ?v } BIND(?w AS ?g) }
 }""" ] ;
 
-  # R0c Kontext: der Fokus selbst und alles, wozu er gehört (Seite → Gebäude, Raum → Geschoss → Gebäude)
+  # R0c Kontext: der Fokus selbst und alles, wozu er gehört (Seite → Gebäude, Raum → Geschoss → Gebäude);
+  # 009.1b: auch Gebäude → Grundstück (Hangneigung am Grundstück).
+  # 009.4: über ivhb:messGrundstueck (R0c0): steht das Gebäude auf mehreren Grundstücken, nur das Baugrundstück, kein einzelnes.
+  # R0c0 Messgrundstück je Gebäude: das Baugrundstück (vereinigte Fläche), sonst das eine Grundstück; auf mehreren ohne Baugrundstück keines
+  sh:rule [ a sh:SPARQLRule ; sh:order 1.9 ; rdfs:label "R0c0 Messgrundstück"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?g ivhb:messGrundstueck ?p } WHERE {
+  { ?g ivhb:aufBaugrundstueck ?p . FILTER NOT EXISTS { ?g ivhb:aufBaugrundstueck ?p3 . FILTER(?p3 != ?p) } }   # mehrere: Datenfehler, keines (R3)
+  UNION { ?g ivhb:stehtAuf ?p . FILTER NOT EXISTS { ?g ivhb:aufBaugrundstueck ?bx } FILTER NOT EXISTS { ?g ivhb:stehtAuf ?p2 . FILTER(?p2 != ?p) } }
+}""" ] ;
   sh:rule [ a sh:SPARQLRule ; sh:order 2 ; rdfs:label "R0c Kontext"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
 CONSTRUCT { ?f ivhb:kontext ?t } WHERE {
-  { SELECT DISTINCT ?f WHERE { ?pg ivhb:ziel ?k . ?f a ?k } }
-  ?f (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace)* ?t .
+  { SELECT DISTINCT ?f WHERE { ?pp a ivhb:Pruefgroesse ; ivhb:gemessenAn ?k . ?f a ?k } }
+  ?f (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace|ivhb:messGrundstueck)* ?t .
+}""" ] ;
+
+  # R0h Bezugsfläche der Hangneigung (Hangneigung_Messweise): die Zone des Grundstücks nennt sie als Messparameter; der Messdienst liest
+  # ivhb:hangBezugsflaeche. 009.3, Entscheid Projektteam 23.11.2026.
+  sh:rule [ a sh:SPARQLRule ; sh:order 2.1 ; rdfs:label "R0h Bezugsfläche der Hangneigung"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?p ivhb:hangBezugsflaeche ?bf } WHERE {
+  ?p ivhb:umfasst?/ivhb:massgebendeZone ?zone .   # 009.4: das Baugrundstück über seine Grundstücke
+  ?mp a ivhb:Messparameter ; ivhb:fuerMessweise ivhb:Hangneigung_Messweise ; ivhb:inZone ?zone ; ivhb:parameter ?par .
+  ?bf a ivhb:Bezugsflaeche ; ivhb:kennung ?k . FILTER(STR(?k) = STR(?par))
+  # nennen die Zonen eines Baugrundstücks verschiedene Bezugsflächen: keine (offene Frage an Projektteam, R3)
+  FILTER NOT EXISTS { ?p ivhb:umfasst?/ivhb:massgebendeZone ?zone2 .
+    ?mp2 a ivhb:Messparameter ; ivhb:fuerMessweise ivhb:Hangneigung_Messweise ; ivhb:inZone ?zone2 ; ivhb:parameter ?par2 . FILTER(STR(?par2) != STR(?par)) }
+}""" ] ;
+
+  # R0t Talseite (Talseite_Messweise): Seite, deren Azimut höchstens um den Grenzwinkel von der Falllinie talwärts abweicht, nur wo die Daten
+  # ivhb:talseitig nicht selbst nennen. Falllinie am Messgrundstück (R0c0); Grenzwinkel aus dem Messparameter der Zone, sonst der Voreinstellung.
+  # 009.5, Entscheid Projektteam 23.11.2026.
+  sh:rule [ a sh:SPARQLRule ; sh:order 2.2 ; rdfs:label "R0t Talseite"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?s ivhb:talseitig true } WHERE {
+  ?s a ivhb:Gebaeudeseite ; ivhb:seiteVon ?g ; ivhb:azimut ?az .
+  FILTER NOT EXISTS { ?s ivhb:talseitig ?x }
+  ?g ivhb:messGrundstueck/ivhb:falllinie ?fl .
+  ?mp a ivhb:Messparameter ; ivhb:fuerMessweise ivhb:Talseite_Messweise ; ivhb:wert ?gw .
+  FILTER(EXISTS { ?mp ivhb:inZone ?zone . ?g ivhb:stehtAuf/ivhb:massgebendeZone ?zone }
+         || (NOT EXISTS { ?mp ivhb:inZone ?zx }
+             && NOT EXISTS { ?mz a ivhb:Messparameter ; ivhb:fuerMessweise ivhb:Talseite_Messweise ; ivhb:inZone ?zz . ?g ivhb:stehtAuf/ivhb:massgebendeZone ?zz }))
+  BIND(ABS(?az - ?fl) AS ?a) BIND(IF(?a > 180, 360 - ?a, ?a) AS ?d) FILTER(?d <= ?gw)
 }""" ] ;
 
   # R0e Hauptwohnseite wählen (ZH_Hauptwohnseite_Messweise), nur wo die Daten selbst keine Hauptwohnseite nennen. Politik wie die frühere
@@ -146,16 +190,16 @@ CONSTRUCT { ?t ?e true } WHERE {
               FILTER NOT EXISTS { ?t rdfs:label|ivhb:raumName ?nm . FILTER(REGEX(STR(?nm), ?mu, "i")) } } } }
 }""" ] ;
 
-  # R1a Anwendbar: Rechtswert gehört zur Prüfgrösse des Fokus, Zone passt (ohne inZone: überall), alle Bedingungen erfüllt (UND)
+  # R1a Anwendbar: Rechtswert gehört zu einem Mass, das am Fokus gemessen wird (ivhb:gemessenAn), Zone passt (ohne inZone: überall), alle Bedingungen erfüllt (UND)
   sh:rule [ a sh:SPARQLRule ; sh:order 4 ; rdfs:label "R1a anwendbar"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
 CONSTRUCT { ?f ivhb:anwendbar ?w } WHERE {
-  ?w ivhb:gruppe ?g ; ivhb:groesse ?pg .
-  ?pg ivhb:ziel ?k ; ivhb:prueft ?pp .
+  ?w ivhb:gruppe ?g ; ivhb:fuerMass ?pp .
+  ?pp a ivhb:Pruefgroesse ; ivhb:gemessenAn ?k .
   ?f a ?k .
   # Messknoten (ivhb:nurGemessen): nur wo der Wert gemessen ist
   FILTER(NOT EXISTS { ?k ivhb:nurGemessen true } || EXISTS { ?f ?pp ?px })
-  # Der feinere Messknoten geht vor: trägt eine Seite des Fokus den Wert derselben Prüfgrösse, wird die Seite geprüft, nicht das Gebäude
-  FILTER NOT EXISTS { ?pg ivhb:ziel ?k2 . FILTER(?k2 != ?k) ?k2 ivhb:nurGemessen true . ?s ivhb:seiteVon ?f ; a ?k2 ; ?pp ?sx }
+  # Der feinere Messknoten geht vor: trägt eine Seite des Fokus den Wert desselben Masses, wird die Seite geprüft, nicht das Gebäude
+  FILTER NOT EXISTS { ?pp ivhb:gemessenAn ?k2 . FILTER(?k2 != ?k) ?k2 ivhb:nurGemessen true . ?s ivhb:seiteVon ?f ; a ?k2 ; ?pp ?sx }
   FILTER(NOT EXISTS { ?w ivhb:inZone ?zx } || EXISTS { ?w ivhb:inZone ?zone . ?f ivhb:kontext ?t .
          { ?t ivhb:massgebendeZone ?zone } UNION { ?t ivhb:stehtAuf/ivhb:massgebendeZone ?zone } })
   FILTER NOT EXISTS { ?w ivhb:bedingung ?b .
@@ -171,64 +215,88 @@ CONSTRUCT { ?f ivhb:anwendbar ?w } WHERE {
 CONSTRUCT { ?f ivhb:gilt ?w } WHERE {
   ?f ivhb:anwendbar ?w . ?w ivhb:gruppe ?g ; ivhb:ebene/ivhb:rang ?r .
   FILTER NOT EXISTS { ?f ivhb:anwendbar ?w2 . ?w2 ivhb:gruppe ?g ; ivhb:ebene/ivhb:rang ?r2 .
-    FILTER(?r2 < ?r || (?r2 = ?r && EXISTS { ?w2 ivhb:vorlage/ivhb:vorrangVor ?vw . ?w ivhb:vorlage ?vw })) }
+    FILTER(?r2 < ?r || (?r2 = ?r && EXISTS { ?w2 ivhb:vorlage/ivhb:vorrangVor ?vw . ?w ivhb:vorlage ?vw })
+                   || (?r2 = ?r && EXISTS { ?w2 ivhb:vorrangVor ?w })) }
 }""" ] ;
 
-  # R1c Grenze: Prüfknoten je Fokus, Prüfgrösse und geltendem Grenzwert mit Basis, Summe der Zuschläge und Grenze
+  # R1c Grenze: Prüfknoten je Fokus, Mass und geltendem Grenzwert mit Basis, Summe der Zuschläge und Grenze.
+  # Die Grenze sinkt nicht unter grenzeNichtUnter und steigt nicht über grenzeNichtUeber (Basis plus Zuschläge, DECISIONS Nr. 54);
+  # beide verschieben die Grenze nie über die Basis hinaus in die Gegenrichtung.
   sh:rule [ a sh:SPARQLRule ; sh:order 6 ; rdfs:label "R1c Grenze mit Zuschlägen"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
-CONSTRUCT { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:pruefgroesse ?pg ; ivhb:grundwert ?gw ; ivhb:basis ?basis ;
-              ivhb:zuschlagSumme ?zs ; ivhb:grenze ?grenze ; ivhb:vergleich ?vgl ; ivhb:ist ?ist ;
+CONSTRUCT { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:fuerMass ?pp ; ivhb:grundwert ?gw ; ivhb:basis ?basis ;
+              ivhb:zuschlagSumme ?zs ; ivhb:grenze ?grenze ; ivhb:operator ?op ; ivhb:ist ?ist ;
               ivhb:hoechstens ?hoechst ; ivhb:mindestens ?mindest } WHERE {
-  { SELECT ?f ?pg ?gw ?basis (SUM(?betrag) AS ?zs) (MAX(?u) AS ?unter) WHERE {
-      ?f ivhb:gilt ?gw . ?gw a ivhb:Grenzwert ; ivhb:groesse ?pg ; ivhb:wert ?basis .
+  { SELECT ?f ?pp ?gw ?basis (SUM(?betrag) AS ?zs) (MAX(?u) AS ?unter) (MIN(?o) AS ?ueber) WHERE {
+      ?f ivhb:gilt ?gw . ?gw a ivhb:Grenzwert ; ivhb:fuerMass ?pp ; ivhb:wert ?basis .
       FILTER NOT EXISTS { ?gw ivhb:entfaellt true }
       { BIND(0.0 AS ?betrag) }
       UNION
-      { ?f ivhb:gilt ?z . ?z a ivhb:Zuschlag ; ivhb:groesse ?pg .
+      { ?f ivhb:gilt ?z . ?z a ivhb:Zuschlag ; ivhb:fuerMass ?pp .
         FILTER NOT EXISTS { ?z ivhb:entfaellt true }
         OPTIONAL { ?z ivhb:betragsart ?ba0 } BIND(COALESCE(?ba0, ivhb:BetragFest) AS ?ba)
-        OPTIONAL { ?z ivhb:wert ?wf } OPTIONAL { ?z ivhb:schwelle ?s0 } OPTIONAL { ?z ivhb:anteil ?a } OPTIONAL { ?z ivhb:hoechstwert ?h }
+        OPTIONAL { ?z ivhb:wert ?wf } OPTIONAL { ?z ivhb:schwelle ?s0 } OPTIONAL { ?z ivhb:anteil ?a } OPTIONAL { ?z ivhb:hoechstwert ?h } OPTIONAL { ?z ivhb:grenzeNichtUeber ?o }
         OPTIONAL { ?z ivhb:mass ?mm } OPTIONAL { ?f ?mp ?mv . FILTER(?mp = ?mm) }
-        OPTIONAL { ?z ivhb:jeEinheit ?je ; ivhb:bezugGroesse ?bg . ?bg ivhb:prueft ?bp .
-                   ?f ivhb:kontext ?t . ?t ?bp ?bist ; ivhb:gilt ?bgw . ?bgw a ivhb:Grenzwert ; ivhb:groesse ?bg ; ivhb:wert ?bmax .
+        OPTIONAL { ?z ivhb:jeEinheit ?je ; ivhb:bezugMass ?bp .
+                   ?f ivhb:kontext ?t . ?t ?bp ?bist ; ivhb:gilt ?bgw . ?bgw a ivhb:Grenzwert ; ivhb:fuerMass ?bp ; ivhb:wert ?bmax .
                    OPTIONAL { ?z ivhb:grenzeNichtUnter ?u } }
         BIND(COALESCE(?s0, 0.0) AS ?s)
         BIND(IF(?ba = ivhb:BetragFest, ?wf,
              IF(?ba = ivhb:AnteilUeberSchwelle, IF(BOUND(?mv) && ?mv > ?s, IF(BOUND(?h) && ?a * (?mv - ?s) > ?h, ?h, ?a * (?mv - ?s)), 0.0),
              IF(?ba = ivhb:JeFehlendeEinheit && BOUND(?je), ?je * IF(?bmax > ?bist, ?bmax - ?bist, 0), 0.0))) AS ?betrag)
         FILTER(BOUND(?betrag)) }
-    } GROUP BY ?f ?pg ?gw ?basis }
-  ?pg ivhb:vergleich ?vgl ; ivhb:prueft ?p .
-  OPTIONAL { ?f ?p ?ist }
+    } GROUP BY ?f ?pp ?gw ?basis }
+  ?gw ivhb:operator ?op .
+  OPTIONAL { ?f ?pp ?ist }
   BIND(?basis + ?zs AS ?roh)
-  BIND(IF(BOUND(?unter) && ?zs < 0 && ?roh < ?unter, IF(?basis < ?unter, ?basis, ?unter), ?roh) AS ?grenze)
-  BIND(IF(?vgl = "max", ?grenze, ?ohne) AS ?hoechst)
-  BIND(IF(?vgl = "min", ?grenze, ?ohne) AS ?mindest)
-  BIND(IRI(CONCAT(STR(?f), "__", STRAFTER(STR(?pg), "#"), "__", MD5(STR(?gw)))) AS ?m)
+  BIND(IF(BOUND(?unter) && ?zs < 0 && ?roh < ?unter, IF(?basis < ?unter, ?basis, ?unter), ?roh) AS ?grenze1)
+  BIND(IF(BOUND(?ueber) && ?zs > 0 && ?grenze1 > ?ueber, IF(?basis > ?ueber, ?basis, ?ueber), ?grenze1) AS ?grenze)
+  BIND(IF(?op = ivhb:Hoechstens, ?grenze, ?ohne) AS ?hoechst)
+  BIND(IF(?op = ivhb:Mindestens, ?grenze, ?ohne) AS ?mindest)
+  BIND(IRI(CONCAT(STR(?f), "__", STRAFTER(STR(?pp), "#"), "__", MD5(STR(?gw)))) AS ?m)
 }""" ] ;
 
-  # R3 Gründe für «nicht prüfbar»: kein Grenzwert anwendbar; Istwert fehlt; Gleichstand (Datenfehler); Hauptwohnseite mehrdeutig (N4)
+  # R3 Gründe für «nicht prüfbar»: kein Grenzwert anwendbar; Istwert fehlt; Gleichstand (Datenfehler); Operator fehlt (Datenfehler, Paket 4); Hauptwohnseite mehrdeutig (N4)
   sh:rule [ a sh:SPARQLRule ; sh:order 7 ; rdfs:label "R3 nicht prüfbar"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
 CONSTRUCT { ?f ivhb:nichtPruefbar ?grund } WHERE {
-  { ?pg a ivhb:Pruefgroesse ; ivhb:prueft ?p ; ivhb:ziel ?k ; rdfs:label ?l . ?f a ?k ; ?p ?x .
-    FILTER NOT EXISTS { ?f ivhb:gilt ?g . ?g a ivhb:Grenzwert ; ivhb:groesse ?pg }
-    FILTER NOT EXISTS { ?pg ivhb:ziel ?k2 . FILTER(?k2 != ?k) ?k2 ivhb:nurGemessen true . ?s ivhb:seiteVon ?f ; a ?k2 ; ?p ?sx }
+  { ?p a ivhb:Pruefgroesse ; ivhb:gemessenAn ?k ; rdfs:label ?l . FILTER(LANG(?l) = "de") ?f a ?k ; ?p ?x .
+    FILTER NOT EXISTS { ?f ivhb:gilt ?g . ?g a ivhb:Grenzwert ; ivhb:fuerMass ?p }
+    FILTER NOT EXISTS { ?p ivhb:gemessenAn ?k2 . FILTER(?k2 != ?k) ?k2 ivhb:nurGemessen true . ?s ivhb:seiteVon ?f ; a ?k2 ; ?p ?sx }
     BIND(CONCAT(STR(?l), ": kein Grenzwert anwendbar") AS ?grund) }
   UNION
-  { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:pruefgroesse ?pg . ?pg rdfs:label ?l .
+  { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:fuerMass ?pp . ?pp rdfs:label ?l . FILTER(LANG(?l) = "de")
     FILTER NOT EXISTS { ?m ivhb:ist ?i }
     BIND(CONCAT(STR(?l), ": Istwert fehlt") AS ?grund) }
   UNION
-  { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:pruefgroesse ?pg ; ivhb:grundwert ?gw .
-    ?m2 a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:pruefgroesse ?pg ; ivhb:grundwert ?gw2 . FILTER(STR(?gw) < STR(?gw2))
-    ?pg rdfs:label ?l .
+  { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:fuerMass ?pp ; ivhb:grundwert ?gw .
+    ?m2 a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:fuerMass ?pp ; ivhb:grundwert ?gw2 . FILTER(STR(?gw) < STR(?gw2))
+    ?pp rdfs:label ?l . FILTER(LANG(?l) = "de")
     BIND(CONCAT(STR(?l), ": zwei Grenzwerte mit gleichem Rang (Datenfehler)") AS ?grund) }
+  UNION
+  { ?f ivhb:gilt ?gw . ?gw a ivhb:Grenzwert ; ivhb:fuerMass ?pp . FILTER NOT EXISTS { ?gw ivhb:operator ?op }
+    ?pp rdfs:label ?l . FILTER(LANG(?l) = "de")
+    BIND(CONCAT(STR(?l), ": Grenzwert ohne Operator (≥ oder ≤ fehlt an Grenzwert, Vorlage und Mass; Datenfehler)") AS ?grund) }
   UNION
   { ?f ivhb:hauptwohnseiteMehrdeutig true .
     BIND("Hauptwohnseite nicht eindeutig, die Behörde entscheidet" AS ?grund) }
   UNION
   { ?f ivhb:hwsMerkmal ivhb:MA_NichtAusModell . FILTER EXISTS { ?f ivhb:hatSeite ?sy } FILTER NOT EXISTS { ?sx ivhb:seiteVon ?f ; ivhb:istHauptwohnseite true }
     BIND("Hauptwohnseite: aus dem Modell nicht bestimmbar (Merkmal der BZO), grosser Grundabstand nicht prüfbar, geprüft wird der kleine" AS ?grund) }
+  UNION
+  # 009.4: Gebäude auf mehreren Grundstücken ohne Baugrundstück, und ein Grundstück trägt ein Mass, das eine Bedingung liest
+  { ?f a bot:Building ; ivhb:stehtAuf ?p1 , ?p2 . FILTER(?p1 != ?p2) FILTER NOT EXISTS { ?f ivhb:aufBaugrundstueck ?bx }
+    ?w ivhb:gruppe ?wg ; ivhb:bedingung/ivhb:mass ?bm . ?p1 ?bm ?bv . ?bm rdfs:label ?l . FILTER(LANG(?l) = "de")
+    FILTER(NOT EXISTS { ?w ivhb:inZone ?zx } || EXISTS { ?w ivhb:inZone ?zw . ?f ivhb:stehtAuf/ivhb:massgebendeZone ?zw })   # nur Werte, die hier gelten können
+    BIND(CONCAT("Gebäude auf mehreren Grundstücken ohne Baugrundstück: ", STR(?l), " nicht bestimmbar, Bedingung nicht erfüllt") AS ?grund) }
+  UNION
+  # Review 009.4: mehrere Baugrundstücke widersprechen der Definition (vereinigte Fläche aller Grundstücke des Gebäudes); R0c0 nimmt keines
+  { ?f a bot:Building ; ivhb:aufBaugrundstueck ?b1 , ?b2 . FILTER(?b1 != ?b2)
+    BIND("Gebäude auf mehreren Baugrundstücken (Datenfehler): Masse des Grundstücks nicht bestimmbar" AS ?grund) }
+  UNION
+  # Review 009.3/009.4: die Zonen des Baugrundstücks nennen verschiedene Bezugsflächen; R0h schreibt keine. [O] Frage an Projektteam
+  { ?f a bot:Building ; ivhb:aufBaugrundstueck ?b . ?b ivhb:umfasst/ivhb:massgebendeZone ?z1 , ?z2 .
+    ?mp1 a ivhb:Messparameter ; ivhb:fuerMessweise ivhb:Hangneigung_Messweise ; ivhb:inZone ?z1 ; ivhb:parameter ?a1 .
+    ?mp2 a ivhb:Messparameter ; ivhb:fuerMessweise ivhb:Hangneigung_Messweise ; ivhb:inZone ?z2 ; ivhb:parameter ?a2 . FILTER(STR(?a1) < STR(?a2))
+    BIND("Baugrundstück über Zonen mit verschiedener Bezugsfläche der Hangneigung: nicht messbar (offene Frage an Projektteam)" AS ?grund) }
 }""" ] .
 
 # R2 Vergleichen (SHACL Core auf den Prüfknoten; streng, die Istwerte stehen auf 1 mm gerundet im Ist-Graphen, lib/rdf/istWert.ts)

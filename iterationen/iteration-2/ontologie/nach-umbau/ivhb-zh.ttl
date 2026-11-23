@@ -124,10 +124,30 @@ ivhb:massRechtsstand a owl:AnnotationProperty ;
 # TEIL 2: RECHT ALS DATEN (Prüfmodell, Zielbild 18.11.2026)
 # ############################################################################
 
-# ---- Ausnützungsziffer als Prüfgrösse --------------------------------------
-ivhb:PG_Ausnuetzungsziffer a ivhb:Pruefgroesse ; rdfs:label "Ausnützungsziffer"@de ;
-  ivhb:prueft ivhb:Ausnuetzungsziffer ; ivhb:ziel ivhb:Grundstueck ; ivhb:vergleich "max" ;
-  dct:source "§ 255 PBG"@de .
+# ---- Ausnützungsziffer als Prüfgrösse (gemessen am Grundstück, Herleitung am Ende der Datei) ----
+ivhb:Ausnuetzungsziffer a ivhb:Pruefgroesse .
+
+# ---- Operator je Mass: Voreinstellung des Kantons (Paket 4, Projektteam 21.11.2026) ----
+# Gilt, wenn weder der Grenzwert noch seine Vorlage einen Operator nennt (Regel R0a2). Ein Grenzwert der Zone, der direkt
+# auf ein Mass zeigt (z. B. Vollgeschosse), ist damit ein Höchst- oder Mindestmass nach dieser Liste.
+# [O] Fundstellen je Mass nicht einzeln belegt; die Liste übernimmt die früheren ivhb:vergleich der Prüfgrössen.
+ivhb:vollgeschossZahl ivhb:operator ivhb:Hoechstens .
+ivhb:dachgeschossZahl ivhb:operator ivhb:Hoechstens .
+ivhb:attikageschossZahl ivhb:operator ivhb:Hoechstens .
+ivhb:dachUndAttikageschossZahl ivhb:operator ivhb:Hoechstens .
+ivhb:untergeschossZahl ivhb:operator ivhb:Hoechstens .
+ivhb:gesamtHoehe ivhb:operator ivhb:Hoechstens .
+ivhb:fassadenHoehe ivhb:operator ivhb:Hoechstens .
+ivhb:kniestockHoehe ivhb:operator ivhb:Hoechstens .
+ivhb:lichteHoehe ivhb:operator ivhb:Mindestens .
+ivhb:gebaeudeLaenge ivhb:operator ivhb:Hoechstens .
+ivhb:gebaeudeBreite ivhb:operator ivhb:Hoechstens .
+ivhb:grenzAbstand ivhb:operator ivhb:Mindestens .
+ivhb:gebaeudeAbstand ivhb:operator ivhb:Mindestens .
+ivhb:baumassenziffer ivhb:operator ivhb:Hoechstens .
+ivhb:ueberbauungsziffer ivhb:operator ivhb:Hoechstens .
+ivhb:gruenflaechenziffer ivhb:operator ivhb:Mindestens .
+ivhb:Ausnuetzungsziffer ivhb:operator ivhb:Hoechstens .
 
 # ---- Hauptwohnseite --------------------------------------------------------
 ivhb:Hauptwohnseite a owl:Class ; rdfs:subClassOf ivhb:Gebaeudeseite ;
@@ -144,16 +164,16 @@ ivhb:AndereGebaeudeseite a owl:Class ; rdfs:subClassOf ivhb:Gebaeudeseite ;
 #   2. Sonst gilt auch für Kleinbauten der ordentliche Grundabstand der Zone (klein oder gross nach der Hauptwohnseite).
 #   3. Nur wenn die BZO gar keinen Grenzabstand nennt, gilt das PBG (ZH_Grundabstand_Kanton, Ebene Kanton).
 # Gross = Hauptwohnseite, klein = nicht Hauptwohnseite.
-ivhb:ZH_KleinerGrundabstand a ivhb:Vorlage ; rdfs:label "kleiner Grundabstand"@de ;
-  ivhb:groesse ivhb:PG_Grenzabstand ;
+ivhb:ZH_KleinerGrundabstand a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; rdfs:label "kleiner Grundabstand"@de ;
+  ivhb:fuerMass ivhb:grenzAbstand ;
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ;
   dct:source "BZO der Gemeinden; § 260 PBG"@de .
-ivhb:ZH_GrosserGrundabstand a ivhb:Vorlage ; rdfs:label "grosser Grundabstand"@de ;
-  ivhb:groesse ivhb:PG_Grenzabstand ;
+ivhb:ZH_GrosserGrundabstand a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; rdfs:label "grosser Grundabstand"@de ;
+  ivhb:fuerMass ivhb:grenzAbstand ;
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ;
   dct:source "BZO der Gemeinden; § 260 PBG"@de .
-ivhb:ZH_KleinbautenGrenzabstand a ivhb:Vorlage ; rdfs:label "Grenzabstand für Kleinbauten und Anbauten"@de ;
-  ivhb:groesse ivhb:PG_Grenzabstand ;
+ivhb:ZH_KleinbautenGrenzabstand a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; rdfs:label "Grenzabstand für Kleinbauten und Anbauten"@de ;
+  ivhb:fuerMass ivhb:grenzAbstand ;
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ;
   ivhb:vorrangVor ivhb:ZH_KleinerGrundabstand , ivhb:ZH_GrosserGrundabstand ;
   rdfs:comment "Nur mit einem Wert der BZO. Ohne diesen Wert gibt es keinen eigenen Kleinbautenabstand: es gilt der ordentliche Grundabstand der Zone (Regel Projektteam 18.11.2026), nicht der Kanton."@de ;
@@ -164,17 +184,17 @@ ivhb:ZH_KleinbautenGrenzabstand a ivhb:Vorlage ; rdfs:label "Grenzabstand für K
 # mit ivhb:entfaellt true). Anteil, Schwelle und Höchstwert setzt die Zone. Kleinbauten zählen für die
 # Mehrlänge nicht (§ 25 ABV): die Vorlagen tragen N1 istKleinbaute. Reihenfolge: erst Mehrlänge, dann Mehrhöhe.
 ivhb:ZH_MehrlaengeKlein a ivhb:Vorlage ; rdfs:label "Mehrlängenzuschlag zum kleinen Grundabstand"@de ;
-  ivhb:groesse ivhb:PG_Grenzabstand ; ivhb:betragsart ivhb:AnteilUeberSchwelle ; ivhb:mass ivhb:fassadenLaenge ; ivhb:reihenfolge 1 ;
+  ivhb:fuerMass ivhb:grenzAbstand ; ivhb:betragsart ivhb:AnteilUeberSchwelle ; ivhb:mass ivhb:fassadenLaenge ; ivhb:reihenfolge 1 ;
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ,
                  [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ;
   dct:source "§§ 21–25 ABV; BZO der Gemeinden"@de .
 ivhb:ZH_MehrlaengeGross a ivhb:Vorlage ; rdfs:label "Mehrlängenzuschlag zum grossen Grundabstand"@de ;
-  ivhb:groesse ivhb:PG_Grenzabstand ; ivhb:betragsart ivhb:AnteilUeberSchwelle ; ivhb:mass ivhb:fassadenLaenge ; ivhb:reihenfolge 1 ;
+  ivhb:fuerMass ivhb:grenzAbstand ; ivhb:betragsart ivhb:AnteilUeberSchwelle ; ivhb:mass ivhb:fassadenLaenge ; ivhb:reihenfolge 1 ;
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ,
                  [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ;
   dct:source "§§ 21–25 ABV; BZO der Gemeinden"@de .
 ivhb:ZH_Mehrhoehe a ivhb:Vorlage ; rdfs:label "Mehrhöhenzuschlag zum Grundabstand"@de ;
-  ivhb:groesse ivhb:PG_Grenzabstand ; ivhb:reihenfolge 2 ;
+  ivhb:fuerMass ivhb:grenzAbstand ; ivhb:reihenfolge 2 ;
   rdfs:comment "Ohne Werte: die Zone setzt Betragsart und Zahlen, falls ihre BZO einen Mehrhöhenzuschlag kennt."@de ;
   dct:source "§ 21 Abs. 2 ABV; BZO der Gemeinden"@de .
 
@@ -182,18 +202,18 @@ ivhb:ZH_Mehrhoehe a ivhb:Vorlage ; rdfs:label "Mehrhöhenzuschlag zum Grundabsta
 # Die Bedingungen liegen an der Gebäudeseite. Heute misst TypeScript die Fassadenhöhe am Gebäude;
 # solange keine Fassadenhöhe je Seite vorliegt, greifen diese Zuschläge nicht (Lücke TS, Umbauplan).
 ivhb:ZH_GiebelZuschlag a ivhb:Vorlage ; rdfs:label "Giebelzuschlag zur Fassadenhöhe"@de ;
-  ivhb:groesse ivhb:PG_Fassadenhoehe ;
+  ivhb:fuerMass ivhb:fassadenHoehe ;
   ivhb:betragsart ivhb:AnteilUeberSchwelle ; ivhb:mass ivhb:fassadenLaenge ;
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:giebelseite ] ;
   # Anteil (45°) und Schwelle: recht-zh.ttl
   rdfs:comment "Höhe aus 45° Dachneigung = halbe Giebelbreite (Anteil 0.5 der Fassadenlänge der Giebelseite). Den Höchstwert nennt der Kanton (7 m) oder die BZO."@de ;
   dct:source "§ 280 Abs. 1 PBG; Leitfaden S. 24"@de .
 ivhb:ZH_AttikaZuschlag a ivhb:Vorlage ; rdfs:label "Attikazuschlag zur Fassadenhöhe"@de ;
-  ivhb:groesse ivhb:PG_Fassadenhoehe ;
+  ivhb:fuerMass ivhb:fassadenHoehe ;
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:attikaFassadenbuendig ] ;
   dct:source "§ 280 Abs. 2 PBG; Leitfaden S. 24"@de .
 ivhb:ZH_BruestungZuschlag a ivhb:Vorlage ; rdfs:label "Brüstungszuschlag zur Fassadenhöhe"@de ;
-  ivhb:groesse ivhb:PG_Fassadenhoehe ;
+  ivhb:fuerMass ivhb:fassadenHoehe ;
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:bruestungInFassadenflucht ] ;
   ivhb:bedingung [ ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ivhb:attikageschossZahl ; ivhb:schwelle 0 ] ;
   rdfs:comment "Ohne Wert: die Zone setzt ihn (z. B. zonenFassadenhoeheBruestungZuschlag im alten Stand). Nur bei Flachdachbauten mit Attikageschoss (BZO Bassersdorf Art. 26, Fussnote **; Entscheid Projektteam 2026-11-18). [O] Flachdach hat noch keine Quelle im Ist-Graphen (ivhb:schraegdach wird im Viewer nicht gesetzt); bis dahin steht das Attikageschoss (ivhb:attikageschossZahl > 0) für «Flachdachbau mit Attikageschoss»."@de ;
@@ -287,3 +307,4 @@ ivhb:azGeschossflaeche ivhb:herleitungsart "Summe (nur anrechenbare Flächen)"@d
 ivhb:Ausnuetzungsziffer ivhb:herleitungsart "Verhältnis (Zähler: Summe der AZ-anrechenbaren Geschossflächen aller Geschosse)"@de ;
   ivhb:gemessenAn ivhb:Grundstueck ;
   ivhb:zaehler ivhb:azGeschossflaeche ; ivhb:nenner ivhb:anrechenbareGrundstuecksflaeche .
+

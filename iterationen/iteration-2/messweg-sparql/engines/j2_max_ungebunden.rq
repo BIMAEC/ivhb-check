@@ -1,0 +1,4 @@
+PREFIX : <http://ex/>
+SELECT ?g (MAX(?u) AS ?unter) (MIN(?u) AS ?min) (SUM(?b) AS ?summe) (COUNT(?u) AS ?n) WHERE {
+  VALUES (?g ?u ?b) { (:a UNDEF 0.0) (:a 3.5 -3.0) (:b UNDEF 1.0) }
+} GROUP BY ?g ORDER BY ?g

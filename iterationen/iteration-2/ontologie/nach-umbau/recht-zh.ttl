@@ -32,6 +32,9 @@
 # ---- Einstufung Kleinbaute / Anbaute (R0, § 2a ABV) -------------------------
 # Zwei Einstufungsregeln mit derselben Eigenschaft = ODER. Anbauten (berühren ein anderes Gebäude)
 # haben dieselben Masse; ivhb:istKleinbaute steht für beide.
+# DECISIONS Nr. 42: Kleinbaute über Grundfläche und Gesamthöhe, wie § 2a Abs. 1 ABV
+# (Stand 1.7.2019) und Leitfaden 2017 S. 8; gegen beide Texte gelesen 22.11.2026. Die dritte Bedingung
+# «nur Nebennutzflächen» prüft die Einstufung nicht; fehlen Räume, meldet der Bericht «Nutzung nicht prüfbar».
 ivhb:ZH_Einstufung_Kleinbaute_Flach a ivhb:Einstufungsregel ;
   rdfs:label "Kleinbaute/Anbaute (Gesamthöhe ≤ 4.0 m)"@de ;
   ivhb:setzt ivhb:istKleinbaute ; ivhb:anKlasse bot:Building ; ivhb:ebene ivhb:Ebene_Kanton ;
@@ -170,7 +173,7 @@ ivhb:ZH_Wintergarten_Baumasse a ivhb:ZuercherMass ;
 
 # ---- Grundabstand (§ 270 Abs. 1 PBG) ----------------------------------------
 ivhb:ZH_Grundabstand_Kanton a ivhb:Grenzwert ;
-  ivhb:groesse ivhb:PG_Grenzabstand ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 3.5 ;
+  ivhb:fuerMass ivhb:grenzAbstand ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 3.5 ;
   ivhb:fundstelle "§ 270 Abs. 1 PBG"@de ;
   rdfs:comment "Gilt nur, wenn die BZO keinen Grenzabstand nennt (jeder Grenzwert der Zone hat den besseren Rang). [O] Wert und Lesart nicht gegen den Gesetzestext geprüft."@de .
 
@@ -187,7 +190,7 @@ ivhb:ZH_AttikaZuschlag_Kanton a ivhb:Zuschlag ;
 
 # ---- Lichte Höhe (§ 304 Abs. 2 PBG) -----------------------------------------
 ivhb:ZH_LichteHoehe_Kanton a ivhb:Grenzwert ;
-  ivhb:groesse ivhb:PG_LichteHoehe ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 2.4 ;
+  ivhb:fuerMass ivhb:lichteHoehe ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 2.4 ;
   ivhb:fundstelle "§ 304 Abs. 2 PBG"@de ;
   rdfs:comment "[O] Gilt für Wohn-, Schlaf- und Arbeitsräume. Der Ist-Graph kennt die Raumnutzung noch nicht; bis TypeScript ivhb:istWohnraum setzt, gilt der Wert ohne diese Bedingung."@de .
 

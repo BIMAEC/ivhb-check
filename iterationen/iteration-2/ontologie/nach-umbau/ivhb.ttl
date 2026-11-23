@@ -580,7 +580,7 @@ ivhb:herleitungsart a owl:AnnotationProperty ; rdfs:label "Art der Herleitung"@d
 ivhb:messrichtung a owl:AnnotationProperty ; rdfs:label "Messrichtung"@de ;
   rdfs:comment "«horizontal» (im Grundriss, mit GeoSPARQL in 2D prüfbar) oder «lotrecht» (Höhe, misst der Viewer/Messdienst)."@de ; dct:source "Prüfmodell"@de .
 ivhb:gemessenAn a owl:AnnotationProperty ; rdfs:label "gilt an"@de ;
-  rdfs:comment "Das Ding, das den Wert trägt (Gebäude, Gebäudeseite, Geschoss, Raum, Grundstück). Bewusst kein rdfs:domain, damit kein Typ gefolgert wird."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Das Ding, das den Wert trägt (Gebäude, Gebäudeseite, Geschoss, Raum, Grundstück). Bewusst kein rdfs:domain, damit kein Typ gefolgert wird. Bei einer Prüfgrösse lesen die Regeln R0c, R1a und R3 daraus, an welchen Knoten geprüft wird (Paket 4)."@de ; dct:source "Prüfmodell"@de .
 ivhb:gemessenVon a owl:AnnotationProperty ; rdfs:label "gemessen von"@de ;
   rdfs:comment "Bei lotrechten Massen der obere Punkt, gemessenBis der untere, unabhängig von der Reihenfolge im IVHB-Text."@de ; dct:source "Prüfmodell"@de .
 ivhb:gemessenBis a owl:AnnotationProperty ; rdfs:label "gemessen bis"@de ; dct:source "Prüfmodell"@de .
@@ -667,9 +667,9 @@ ivhb:gruenflaechenziffer ivhb:herleitungsart "Verhältnis"@de ; ivhb:gemessenAn 
 # ############################################################################
 # PRÜFMODELL (Zielbild 18.11.2026)
 #
-# Recht steht als Daten: Prüfgrösse, Grenzwert, Zuschlag, Bedingung, Ebene mit Rang,
+# Recht steht als Daten: Prüfgrösse (das Mass), Grenzwert, Zuschlag, Bedingung, Ebene mit Rang,
 # Messparameter. Gemessen wird in TypeScript (Ist-Fakten am Fokus). Geurteilt wird mit
-# den allgemeinen Regeln R0–R3 (regeln.ttl); keine Regel nennt eine bestimmte Prüfgrösse.
+# den allgemeinen Regeln R0–R3 (regeln.ttl); keine Regel nennt ein bestimmtes Mass.
 # Herkunft je Element: dct:source «Prüfmodell» (eigener Begriff, kein IVHB-Text).
 # Grundlagen: reports/drafts/zielbild-ontologie.md, zielbild-durchspiel-v5.md, zielbild-umbauplan.md;
 # Entscheide Projektteam: DECISIONS Nr. 34 (eine Regelschicht), 35 (kein Plausibilitätscheck),
@@ -683,7 +683,7 @@ ivhb:Gebaeudeseite a owl:Class ;
   rdfs:comment "Messknoten für Abstände: eine Seite eines Gebäudes gegen ein Grenzstück bzw. eine Nachbarparzelle. Trägt die gemessenen Werte (Grenzabstand, Fassadenlänge, Azimut) und Merkmale (istHauptwohnseite, giebelseite, attikaFassadenbuendig). Kleiner und grosser Grundabstand sowie die Hauptwohnseite stehen in ivhb-zh.ttl."@de ;
   dct:source "Prüfmodell"@de .
 ivhb:nurGemessen a owl:AnnotationProperty ; rdfs:label "nur gemessene Werte prüfen"@de ;
-  rdfs:comment "An einer Klasse von Messknoten: ein Prüfknoten entsteht nur, wo der Knoten den Wert der Prüfgrösse trägt. Eine Seite ohne Grenze davor oder ohne gemessene Höhe ist nicht «Istwert fehlt», sondern nicht betroffen (Schritt 6)."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "An einer Klasse von Messknoten: ein Prüfknoten entsteht nur, wo der Knoten den Wert des Masses trägt. Eine Seite ohne Grenze davor oder ohne gemessene Höhe ist nicht «Istwert fehlt», sondern nicht betroffen (Schritt 6)."@de ; dct:source "Prüfmodell"@de .
 ivhb:Himmelsrichtung a owl:Class ; rdfs:label "Himmelsrichtung"@de ;
   rdfs:comment "Richtung als Winkel (Grad, im Uhrzeigersinn ab Norden, wie ivhb:azimut der Seite); ivhb:kennung ist das Wort, mit dem eine Zone den Messparameter nennt (z. B. «sued»)."@de ; dct:source "Prüfmodell"@de .
 ivhb:kennung a owl:DatatypeProperty ; rdfs:range xsd:string ; rdfs:label "Kennung"@de ;
@@ -749,30 +749,36 @@ ivhb:raumName a owl:DatatypeProperty ; rdfs:domain bot:Space ; rdfs:range xsd:st
   rdfs:comment "Name des Raums aus dem Modell (IfcSpace LongName, sonst Name)."@de ; dct:source "Prüfmodell"@de .
 ivhb:istWohnraum a owl:DatatypeProperty ; rdfs:domain bot:Space ; rdfs:range xsd:boolean ; rdfs:label "Wohn-, Schlaf- oder Arbeitsraum"@de ; dct:source "Prüfmodell"@de .
 
-# ---- Prüfgrösse ------------------------------------------------------------
+# ---- Prüfgrösse (Paket 4, Projektteam 21.11.2026: die Prüfgrösse ist das Mass selbst) ----
+# Ein Mass, für das das Recht einen Grenzwert setzen kann, ist vom Typ ivhb:Pruefgroesse. Wo es geprüft wird, sagt
+# ivhb:gemessenAn am Mass (Abschnitt 9); ≥ oder ≤ steht am Grenzwert bzw. an der Vorlage (ivhb:operator), sonst gilt die
+# Voreinstellung des Kantons am Mass (ivhb-zh.ttl). Die früheren Knoten ivhb:PG_… mit prueft, ziel, vergleich entfallen.
 ivhb:Pruefgroesse a owl:Class ; rdfs:label "Prüfgrösse"@de ;
-  rdfs:comment "Was geprüft wird: die Ist-Eigenschaft (prueft), an welcher Klasse (ziel) und ob max oder min (vergleich)."@de ; dct:source "Prüfmodell"@de .
-ivhb:prueft a owl:ObjectProperty ; rdfs:domain ivhb:Pruefgroesse ; rdfs:label "prüft (Ist-Eigenschaft)"@de ; dct:source "Prüfmodell"@de .
-ivhb:ziel a owl:ObjectProperty ; rdfs:domain ivhb:Pruefgroesse ; rdfs:label "Zielklasse"@de ; dct:source "Prüfmodell"@de .
-ivhb:vergleich a owl:DatatypeProperty ; rdfs:domain ivhb:Pruefgroesse ; rdfs:range xsd:string ; rdfs:label "Vergleich (max oder min)"@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Mass (Ist-Eigenschaft), das gegen einen Grenzwert geprüft wird. Die Regeln lesen am Mass ivhb:gemessenAn (an welchen Knoten) und am Grenzwert ivhb:fuerMass und ivhb:operator."@de ; dct:source "Prüfmodell"@de .
 ivhb:standardMessweise a owl:ObjectProperty ; rdfs:domain ivhb:Pruefgroesse ; rdfs:range ivhb:Messweise ; rdfs:label "Standard-Messweise"@de ; dct:source "Prüfmodell"@de .
+ivhb:Operator a owl:Class ; rdfs:label "Operator (Vergleich)"@de ; dct:source "Prüfmodell"@de .
+ivhb:operator a owl:ObjectProperty ; rdfs:range ivhb:Operator ; rdfs:label "Operator"@de ;
+  rdfs:comment "Am Grenzwert, an der Vorlage oder (als Voreinstellung des Kantons) am Mass. Reihenfolge: Grenzwert, dann Vorlage (R0a), dann Mass (R0a2)."@de ; dct:source "Prüfmodell"@de .
+ivhb:Hoechstens a ivhb:Operator ; rdfs:label "höchstens (≤)"@de ; ivhb:zeichen "≤" ; dct:source "Prüfmodell"@de .
+ivhb:Mindestens a ivhb:Operator ; rdfs:label "mindestens (≥)"@de ; ivhb:zeichen "≥" ; dct:source "Prüfmodell"@de .
+ivhb:zeichen a owl:DatatypeProperty ; rdfs:domain ivhb:Operator ; rdfs:range xsd:string ; rdfs:label "Zeichen"@de ; dct:source "Prüfmodell"@de .
 
-ivhb:PG_Vollgeschosse a ivhb:Pruefgroesse ; rdfs:label "Vollgeschosse"@de ; ivhb:prueft ivhb:vollgeschossZahl ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 6.1"@de .
-ivhb:PG_Dachgeschosse a ivhb:Pruefgroesse ; rdfs:label "Dachgeschosse"@de ; ivhb:prueft ivhb:dachgeschossZahl ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 6.3"@de .
-ivhb:PG_Attikageschosse a ivhb:Pruefgroesse ; rdfs:label "Attikageschosse"@de ; ivhb:prueft ivhb:attikageschossZahl ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 6.4"@de .
-ivhb:PG_DachUndAttikageschosse a ivhb:Pruefgroesse ; rdfs:label "Dach- und Attikageschosse"@de ; ivhb:prueft ivhb:dachUndAttikageschossZahl ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "Prüfmodell (Checkliste v5, Punkt dach_attika_geschosse)"@de .
-ivhb:PG_Untergeschosse a ivhb:Pruefgroesse ; rdfs:label "Untergeschosse"@de ; ivhb:prueft ivhb:untergeschossZahl ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 6.2"@de .
-ivhb:PG_Gesamthoehe a ivhb:Pruefgroesse ; rdfs:label "Gesamthöhe"@de ; ivhb:prueft ivhb:gesamtHoehe ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 5.1"@de .
-ivhb:PG_Fassadenhoehe a ivhb:Pruefgroesse ; rdfs:label "Fassadenhöhe"@de ; ivhb:prueft ivhb:fassadenHoehe ; ivhb:ziel bot:Building , ivhb:Gebaeudeseite ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 5.2"@de .
-ivhb:PG_Kniestockhoehe a ivhb:Pruefgroesse ; rdfs:label "Kniestockhöhe"@de ; ivhb:prueft ivhb:kniestockHoehe ; ivhb:ziel ivhb:Dachgeschoss ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 5.3"@de .
-ivhb:PG_LichteHoehe a ivhb:Pruefgroesse ; rdfs:label "Raumhöhe (lichte Höhe)"@de ; ivhb:prueft ivhb:lichteHoehe ; ivhb:ziel bot:Space ; ivhb:vergleich "min" ; dct:source "IVHB Anhang 1, Ziffer 5.4"@de .
-ivhb:PG_Gebaeudelaenge a ivhb:Pruefgroesse ; rdfs:label "Gebäudelänge"@de ; ivhb:prueft ivhb:gebaeudeLaenge ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; ivhb:standardMessweise ivhb:Gebaeudelaenge_Messweise ; dct:source "IVHB Anhang 1, Ziffer 4.1"@de .
-ivhb:PG_Gebaeudebreite a ivhb:Pruefgroesse ; rdfs:label "Gebäudebreite"@de ; ivhb:prueft ivhb:gebaeudeBreite ; ivhb:ziel bot:Building ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 4.2"@de .
-ivhb:PG_Grenzabstand a ivhb:Pruefgroesse ; rdfs:label "Grenzabstand"@de ; ivhb:prueft ivhb:grenzAbstand ; ivhb:ziel ivhb:Gebaeudeseite ; ivhb:vergleich "min" ; ivhb:standardMessweise ivhb:Grenzabstand_Messweise ; dct:source "IVHB Anhang 1, Ziffer 7.1"@de .
-ivhb:PG_Gebaeudeabstand a ivhb:Pruefgroesse ; rdfs:label "Gebäudeabstand"@de ; ivhb:prueft ivhb:gebaeudeAbstand ; ivhb:ziel bot:Building ; ivhb:vergleich "min" ; dct:source "IVHB Anhang 1, Ziffer 7.2"@de .
-ivhb:PG_Baumassenziffer a ivhb:Pruefgroesse ; rdfs:label "Baumassenziffer"@de ; ivhb:prueft ivhb:baumassenziffer ; ivhb:ziel ivhb:Grundstueck ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 8.3"@de .
-ivhb:PG_Ueberbauungsziffer a ivhb:Pruefgroesse ; rdfs:label "Überbauungsziffer"@de ; ivhb:prueft ivhb:ueberbauungsziffer ; ivhb:ziel ivhb:Grundstueck ; ivhb:vergleich "max" ; dct:source "IVHB Anhang 1, Ziffer 8.4"@de .
-ivhb:PG_Gruenflaechenziffer a ivhb:Pruefgroesse ; rdfs:label "Grünflächenziffer"@de ; ivhb:prueft ivhb:gruenflaechenziffer ; ivhb:ziel ivhb:Grundstueck ; ivhb:vergleich "min" ; dct:source "IVHB Anhang 1, Ziffer 8.5"@de .
+ivhb:vollgeschossZahl a ivhb:Pruefgroesse .
+ivhb:dachgeschossZahl a ivhb:Pruefgroesse .
+ivhb:attikageschossZahl a ivhb:Pruefgroesse .
+ivhb:dachUndAttikageschossZahl a ivhb:Pruefgroesse .
+ivhb:untergeschossZahl a ivhb:Pruefgroesse .
+ivhb:gesamtHoehe a ivhb:Pruefgroesse .
+ivhb:fassadenHoehe a ivhb:Pruefgroesse .
+ivhb:kniestockHoehe a ivhb:Pruefgroesse .
+ivhb:lichteHoehe a ivhb:Pruefgroesse .
+ivhb:gebaeudeLaenge a ivhb:Pruefgroesse ; ivhb:standardMessweise ivhb:Gebaeudelaenge_Messweise .
+ivhb:gebaeudeBreite a ivhb:Pruefgroesse .
+ivhb:grenzAbstand a ivhb:Pruefgroesse ; ivhb:standardMessweise ivhb:Grenzabstand_Messweise .
+ivhb:gebaeudeAbstand a ivhb:Pruefgroesse .
+ivhb:baumassenziffer a ivhb:Pruefgroesse .
+ivhb:ueberbauungsziffer a ivhb:Pruefgroesse .
+ivhb:gruenflaechenziffer a ivhb:Pruefgroesse .
 # Ausnützungsziffer (Zürcher Ziffer) steht in ivhb-zh.ttl.
 
 # ---- Ebene mit Rang (R1a, Entscheid Projektteam 18.11.: Rang als Daten an der Ebene) -------
@@ -785,21 +791,22 @@ ivhb:Ebene_Kanton a ivhb:Ebene ; rdfs:label "Kantonales Recht (PBG, ABV)"@de ; i
 
 # ---- Grenzwert, Zuschlag, Vorlage ------------------------------------------
 ivhb:Rechtswert a owl:Class ; rdfs:label "Rechtswert"@de ;
-  rdfs:comment "Oberbegriff von Grenzwert und Zuschlag: gehört zu einer Prüfgrösse (direkt oder über die Vorlage), hat eine Ebene, gilt in einer Zone (ivhb:inZone; ohne Zone überall) und nur, wenn alle Bedingungen erfüllt sind (UND, N2)."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Oberbegriff von Grenzwert und Zuschlag: gehört zu einem Mass (ivhb:fuerMass, direkt oder über die Vorlage), hat eine Ebene, gilt in einer Zone (ivhb:inZone; ohne Zone überall) und nur, wenn alle Bedingungen erfüllt sind (UND, N2)."@de ; dct:source "Prüfmodell"@de .
 ivhb:Grenzwert a owl:Class ; rdfs:subClassOf ivhb:Rechtswert ; rdfs:label "Grenzwert"@de ; dct:source "Prüfmodell"@de .
 ivhb:Zuschlag a owl:Class ; rdfs:subClassOf ivhb:Rechtswert ; rdfs:label "Zuschlag"@de ;
   rdfs:comment "Wird zum geltenden Grenzwert addiert (negativ = Herabsetzung). Je Vorlage gilt der Zuschlag mit dem besten Rang (z. B. Giebelzuschlag der BZO vor § 280 PBG)."@de ; dct:source "Prüfmodell"@de .
 ivhb:Vorlage a owl:Class ; rdfs:label "Vorlage"@de ;
-  rdfs:comment "Begriff mit Prüfgrösse und Bedingungen, auf den sich Werte einer Zone beziehen, z. B. «kleiner Grundabstand» (ivhb-zh.ttl). Felder, die der Wert selbst nicht nennt, kommen aus der Vorlage; die Bedingungen der Vorlage gelten zusätzlich zu denen des Werts."@de ; dct:source "Prüfmodell"@de .
-ivhb:groesse a owl:ObjectProperty ; rdfs:range ivhb:Pruefgroesse ; rdfs:label "Prüfgrösse"@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Begriff mit Mass, Operator und Bedingungen, auf den sich Werte einer Zone beziehen, z. B. «kleiner Grundabstand» (ivhb-zh.ttl). Felder, die der Wert selbst nicht nennt, kommen aus der Vorlage; die Bedingungen der Vorlage gelten zusätzlich zu denen des Werts."@de ; dct:source "Prüfmodell"@de .
+ivhb:fuerMass a owl:ObjectProperty ; rdfs:range ivhb:Pruefgroesse ; rdfs:label "für Mass"@de ;
+  rdfs:comment "Das Mass, das der Rechtswert begrenzt (Grenzwert) oder verändert (Zuschlag). Ersetzt ivhb:groesse → ivhb:PG_… (Paket 4)."@de ; dct:source "Prüfmodell"@de .
 ivhb:vorlage a owl:ObjectProperty ; rdfs:domain ivhb:Rechtswert ; rdfs:range ivhb:Vorlage ; rdfs:label "Vorlage"@de ; dct:source "Prüfmodell"@de .
 ivhb:ebene a owl:ObjectProperty ; rdfs:range ivhb:Ebene ; rdfs:label "Ebene"@de ; dct:source "Prüfmodell"@de .
 ivhb:inZone a owl:ObjectProperty ; rdfs:label "gilt in Zone"@de ; dct:source "Prüfmodell"@de .
 ivhb:wert a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Wert"@de ; dct:source "Prüfmodell"@de .
 ivhb:fundstelle a owl:DatatypeProperty ; rdfs:label "Fundstelle"@de ; dct:source "Prüfmodell"@de .
 ivhb:wortlaut a owl:DatatypeProperty ; rdfs:label "Wortlaut"@de ; dct:source "Prüfmodell"@de .
-ivhb:vorrangVor a owl:ObjectProperty ; rdfs:domain ivhb:Vorlage ; rdfs:range ivhb:Vorlage ; rdfs:label "hat bei gleichem Rang Vorrang vor"@de ;
-  rdfs:comment "Speziellere Vorlage: gelten zwei Werte derselben Gruppe mit gleichem Rang, gilt der Wert dieser Vorlage (z. B. Kleinbautenabstand der BZO vor dem kleinen Grundabstand)."@de ; dct:source "Prüfmodell"@de .
+ivhb:vorrangVor a owl:ObjectProperty ; rdfs:label "hat bei gleichem Rang Vorrang vor"@de ;
+  rdfs:comment "Speziellere Vorlage: gelten zwei Werte derselben Gruppe mit gleichem Rang, gilt der Wert dieser Vorlage (z. B. Kleinbautenabstand der BZO vor dem kleinen Grundabstand). 009.2 (Vorrang A, Entscheid Projektteam 23.11.2026): auch zwischen zwei Rechtswerten, z. B. Fassadenhöhe am Hang vor dem Grundmass. Darum ohne Domain und Range (Vorlage oder Rechtswert, beide Seiten gleicher Art). Nicht transitiv."@de ; dct:source "Prüfmodell"@de .
 ivhb:entfaellt a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "entfällt (Ausnahme der Zone)"@de ;
   rdfs:comment "Die Zone schaltet einen kantonalen Zuschlag oder eine kantonale Vorgabe ab (z. B. BZO beschränkt die Mehrlänge ausdrücklich, DECISIONS Nr. 36)."@de ; dct:source "Prüfmodell"@de .
 
@@ -810,14 +817,17 @@ ivhb:BetragFest a ivhb:Betragsart ; rdfs:label "fester Betrag (ivhb:wert)"@de ; 
 ivhb:AnteilUeberSchwelle a ivhb:Betragsart ; rdfs:label "Anteil über Schwelle mit Höchstwert"@de ;
   rdfs:comment "Betrag = min(hoechstwert, anteil × (Mass − schwelle)), nur wenn Mass > schwelle (Mehrlänge; Giebel mit anteil 0.5, schwelle 0)."@de ; dct:source "Prüfmodell"@de .
 ivhb:JeFehlendeEinheit a ivhb:Betragsart ; rdfs:label "je fehlende Einheit (N3)"@de ;
-  rdfs:comment "Betrag = jeEinheit × max(0, Grundwert − Ist) der bezugGroesse am Gebäude; die Grenze sinkt nicht unter grenzeNichtUnter (Herabsetzung je weggelassenes Vollgeschoss)."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Betrag = jeEinheit × max(0, Grundwert − Ist) des Bezugsmasses (ivhb:bezugMass) am Gebäude; die Grenze sinkt nicht unter grenzeNichtUnter (Herabsetzung je weggelassenes Vollgeschoss)."@de ; dct:source "Prüfmodell"@de .
 ivhb:mass a owl:ObjectProperty ; rdfs:label "Mass (Ist-Eigenschaft am Fokus)"@de ; dct:source "Prüfmodell"@de .
 ivhb:schwelle a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Schwelle"@de ; dct:source "Prüfmodell"@de .
 ivhb:anteil a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Anteil"@de ; dct:source "Prüfmodell"@de .
-ivhb:hoechstwert a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Höchstwert"@de ; dct:source "Prüfmodell"@de .
-ivhb:bezugGroesse a owl:ObjectProperty ; rdfs:range ivhb:Pruefgroesse ; rdfs:label "Bezugsgrösse (N3)"@de ; dct:source "Prüfmodell"@de .
+ivhb:hoechstwert a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Höchstwert"@de ;
+  rdfs:comment "Höchstwert des Zuschlags allein (z. B. «höchstens um 5 m zu erhöhen», BZO Neftenbach Art. 18). Eine Obergrenze für Grundabstand samt Zuschlag ist ivhb:grenzeNichtUeber (DECISIONS Nr. 54)."@de ; dct:source "Prüfmodell"@de .
+ivhb:bezugMass a owl:ObjectProperty ; rdfs:range ivhb:Pruefgroesse ; rdfs:label "Bezugsmass (N3)"@de ; dct:source "Prüfmodell"@de .
 ivhb:jeEinheit a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Betrag je Einheit (N3)"@de ; dct:source "Prüfmodell"@de .
 ivhb:grenzeNichtUnter a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Grenze nicht unter (N3)"@de ; dct:source "Prüfmodell"@de .
+ivhb:grenzeNichtUeber a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Grenze nicht über"@de ;
+  rdfs:comment "Am Zuschlag: Die Grenze (Basis plus Zuschläge) steigt nicht über diesen Wert, unabhängig von der Basis (z. B. «bis auf maximal 10.0 m», BZO Richterswil Art. 5 Abs. 1). Gegenstück zu grenzeNichtUnter; liegt die Basis schon darüber, bleibt die Basis (DECISIONS Nr. 50, 54)."@de ; dct:source "Prüfmodell"@de .
 ivhb:reihenfolge a owl:DatatypeProperty ; rdfs:range xsd:integer ; rdfs:label "Reihenfolge der Zuschläge"@de ;
   rdfs:comment "Reihenfolge nach § 21 Abs. 2 ABV ZH (erst Mehrlänge, dann Mehrhöhe). R1c addiert die Zuschläge; die Reihenfolge zählt erst, wenn ein Zuschlag vom Zwischenergebnis abhängt (heute keiner) [O]."@de ; dct:source "Prüfmodell"@de .
 
@@ -859,14 +869,14 @@ ivhb:Mehrlaenge_Messweise a ivhb:Messweise ; rdfs:label "Fassadenlänge für den
 
 # ---- Ergebnis von R1 (Prüfknoten) ------------------------------------------
 ivhb:Pruefung a owl:Class ; rdfs:label "Prüfung (Ergebnis von R1)"@de ;
-  rdfs:comment "Von R1c geschrieben, je Fokus, Prüfgrösse und geltendem Grenzwert: Basis, Summe der Zuschläge, Grenze, Ist. R2 und R3 urteilen darauf."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Von R1c geschrieben, je Fokus, Mass und geltendem Grenzwert: Basis, Summe der Zuschläge, Grenze, Ist. R2 und R3 urteilen darauf."@de ; dct:source "Prüfmodell"@de .
 ivhb:anwendbar a owl:ObjectProperty ; rdfs:label "anwendbar (R1a)"@de ; dct:source "Prüfmodell"@de .
 ivhb:gilt a owl:ObjectProperty ; rdfs:label "gilt (R1b)"@de ; dct:source "Prüfmodell"@de .
 
 
 # ---- Prüfknoten: Felder, die R1 schreibt und R2/R3 lesen (Regeln in regeln.ttl) ----
 ivhb:fokus a owl:ObjectProperty ; rdfs:domain ivhb:Pruefung ; rdfs:label "Fokus"@de ; dct:source "Prüfmodell"@de .
-ivhb:pruefgroesse a owl:ObjectProperty ; rdfs:domain ivhb:Pruefung ; rdfs:range ivhb:Pruefgroesse ; rdfs:label "Prüfgrösse"@de ; dct:source "Prüfmodell"@de .
+# Der Prüfknoten nennt sein Mass mit ivhb:fuerMass und seinen Vergleich mit ivhb:operator (beide oben).
 ivhb:grundwert a owl:ObjectProperty ; rdfs:domain ivhb:Pruefung ; rdfs:range ivhb:Grenzwert ; rdfs:label "geltender Grenzwert"@de ; dct:source "Prüfmodell"@de .
 ivhb:basis a owl:DatatypeProperty ; rdfs:domain ivhb:Pruefung ; rdfs:label "Basis (Wert des Grenzwerts)"@de ; dct:source "Prüfmodell"@de .
 ivhb:zuschlagSumme a owl:DatatypeProperty ; rdfs:domain ivhb:Pruefung ; rdfs:label "Summe der Zuschläge"@de ; dct:source "Prüfmodell"@de .
@@ -876,6 +886,52 @@ ivhb:hoechstens a owl:DatatypeProperty ; rdfs:domain ivhb:Pruefung ; rdfs:label 
 ivhb:mindestens a owl:DatatypeProperty ; rdfs:domain ivhb:Pruefung ; rdfs:label "mindestens (Grenze − 1 mm)"@de ; dct:source "Prüfmodell"@de .
 ivhb:kontext a owl:ObjectProperty ; rdfs:label "Kontext (Fokus selbst, sein Gebäude, sein Geschoss)"@de ; dct:source "Prüfmodell"@de .
 ivhb:gruppe a owl:ObjectProperty ; rdfs:domain ivhb:Rechtswert ; rdfs:label "Vorranggruppe"@de ;
-  rdfs:comment "Grenzwerte konkurrieren je Prüfgrösse, Zuschläge je Vorlage (ohne Vorlage: der Zuschlag allein)."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Grenzwerte konkurrieren je Mass, Zuschläge je Vorlage (ohne Vorlage: der Zuschlag allein)."@de ; dct:source "Prüfmodell"@de .
 ivhb:nichtPruefbar a owl:DatatypeProperty ; rdfs:label "nicht prüfbar (Grund)"@de ; dct:source "Prüfmodell"@de .
 
+
+# ---- Hangneigung (Vorlage 009; 009.1b und 009.2: Entscheid Projektteam 23.11.2026) -------------------
+# Projektteam 22.11.2026: «bebaubarer bereich ist ja überall klar»; Arealüberbauung und Terrassenhaus ausgeklammert (Branch ontologie-009-areal).
+# 009.1b Hangneigung in Prozent als Anteil, 009.2 Vorrang A (VORSCHLAEGE.md), Ja von Projektteam 23.11.2026.
+ivhb:hangneigung a owl:DatatypeProperty ; rdfs:range xsd:decimal ; rdfs:label "Hangneigung (Anteil, 0.15 = 15 %)"@de ;
+  rdfs:comment "Durchschnittliches Gefälle in der Falllinie innerhalb der Bezugsfläche (ivhb:hangBezugsflaeche, aus dem Messparameter der Zone), gemessen aus dem swisstopo-Terrain (Messdienst) nach ivhb:Hangneigung_Messweise. Einheit Prozent (BZO Richterswil 2023 Art. 3 Fn. 2, Art. 9 Abs. 3; Bassersdorf Art. 69 Abs. 2), gespeichert als Anteil. Keine Prüfgrösse: die Schwelle der BZO (über Atlas) steht als Bedingung MassUeberSchwelle; das Gebäude erreicht sie über ivhb:stehtAuf bzw. ivhb:aufBaugrundstueck (R0c). Am Grundstück; steht das Gebäude auf mehreren Grundstücken, am Baugrundstück (009.4, darum ohne rdfs:domain)."@de ; dct:source "Vorlage 009"@de .
+
+# ---- 009.3 / 009.3b: Entscheid Projektteam 23.11.2026 (VORSCHLAEGE.md) ----
+# Zurücknehmen: diesen Block, R0h in regeln.ttl und Zone Z11 im Spielfall entfernen.
+ivhb:Hangneigung_Messweise a ivhb:Messweise ;
+  rdfs:label "Hangneigung: Ausgleichsebene durch das Terrain der Bezugsfläche, Gefälle in der Falllinie"@de ;
+  rdfs:comment "009.3. «Durchschnittlich» gelesen als Ausgleichsebene: Ebene nach kleinsten Quadraten durch die Terrainpunkte (swissALTI3D) innerhalb der Bezugsfläche; Hangneigung = Tangens des Neigungswinkels der Ebene (Anteil), Falllinie = Richtung des steilsten Abfalls der Ebene. Varianten, nicht gewählt: Mittel der örtlichen Neigungen; Höhendifferenz durch Abstand in der Falllinie. Die Bezugsfläche nennt die Zone als Messparameter (ivhb:parameter = ivhb:kennung einer ivhb:Bezugsflaeche); ohne Messparameter misst der Messdienst nicht, die Bedingung ist dann nicht erfüllt. Gemessen wird im Messdienst, nicht hier."@de ;
+  dct:source "BZO Richterswil 2023 Art. 3 Abs. 1 Fn. 2; BZO Bassersdorf Art. 69 Abs. 2; Prüfmodell"@de .
+ivhb:Bezugsflaeche a owl:Class ; rdfs:label "Bezugsfläche der Hangneigung"@de ;
+  rdfs:comment "009.3. Über welche Fläche die Zone die Hangneigung misst; ivhb:kennung ist das Wort im Messparameter."@de ; dct:source "Prüfmodell"@de .
+ivhb:BF_Grundstueck a ivhb:Bezugsflaeche ; ivhb:kennung "grundstueck" ; rdfs:label "ganzes Grundstück"@de ; dct:source "BZO Richterswil 2023 Art. 3 Abs. 1 Fn. 2 («des Grundstücks»)"@de .
+ivhb:BF_BebaubarerBereich a ivhb:Bezugsflaeche ; ivhb:kennung "bebaubarer_bereich" ; rdfs:label "bebaubarer Bereich des Grundstücks"@de ; dct:source "BZO Bassersdorf Art. 69 Abs. 2"@de .
+ivhb:hangBezugsflaeche a owl:ObjectProperty ; rdfs:range ivhb:Bezugsflaeche ; rdfs:label "Hangneigung messen über"@de ;
+  rdfs:comment "009.3. Von R0h geschrieben (Grundstück → Bezugsfläche aus dem Messparameter seiner Zone); der Messdienst liest es."@de ; dct:source "Prüfmodell"@de .
+ivhb:fassung a owl:DatatypeProperty ; rdfs:range xsd:string ; rdfs:label "Fassung des Erlasses"@de ;
+  rdfs:comment "009.3b. An einem Rechtswert: aus welcher Fassung der BZO der Wert und seine Schwellen stammen (z. B. «BZO Richterswil 2023»). Dieselbe Regel kann je Fassung eine andere Einheit haben (Richterswil 1984/2015: «15° (alte Teilung)» = Anteil 0.268; 2023: «15 %» = 0.15); die Schwelle steht immer als Anteil, die Einheit im Text in ivhb:einheitImText. Keine Regel liest es."@de ; dct:source "Prüfmodell"@de .
+ivhb:einheitImText a owl:ObjectProperty ; rdfs:domain ivhb:Bedingung ; rdfs:label "Einheit im Text des Erlasses"@de ;
+  rdfs:comment "009.3b. Einheit, in der der Erlass die Schwelle nennt (qudt, z. B. unit:PERCENT, unit:DEG); ivhb:schwelle ist schon umgerechnet (Grad: Anteil = tan). Keine Regel liest es."@de ; dct:source "Prüfmodell"@de .
+# ---- 009.4: Entscheid Projektteam 23.11.2026 (VORSCHLAEGE.md) ----
+# Zurücknehmen: diesen Block entfernen, R0c in regeln.ttl auf den Stand vor 009.4, den Grund in R3 und H18–H20 im Spielfall entfernen.
+ivhb:Baugrundstueck a owl:Class ; rdfs:label "Baugrundstück (vereinigte Fläche)"@de ;
+  rdfs:comment "009.4. Die vereinigte Fläche aller Grundstücke, auf denen ein Gebäude steht. Masse des Grundstücks, die eine Bedingung liest (Hangneigung, Falllinie), misst der Messdienst dann über diese Fläche, nicht je Grundstück: sonst genügte eine angehängte steile Parzelle. Kein Grundstück im Sinn der IVHB (Ziffer 8) und kein Fokus einer Prüfgrösse. Rechtsbeleg fehlt, Entscheid Projektteam 23.11."@de ; dct:source "Prüfmodell"@de .
+ivhb:umfasst a owl:ObjectProperty ; rdfs:domain ivhb:Baugrundstueck ; rdfs:range ivhb:Grundstueck ; rdfs:label "umfasst Grundstück"@de ; dct:source "Prüfmodell"@de .
+ivhb:aufBaugrundstueck a owl:ObjectProperty ; rdfs:domain bot:Building ; rdfs:range ivhb:Baugrundstueck ; rdfs:label "steht auf Baugrundstück"@de ;
+  rdfs:comment "009.4. Schreibt der Ist-Graph, wenn das Gebäude auf mehr als einem Grundstück steht. Fehlt es dann, reicht R0c kein Grundstück in den Kontext (Bedingung am Grundstück nicht erfüllt) und R3 nennt den Grund."@de ; dct:source "Prüfmodell"@de .
+ivhb:messGrundstueck a owl:ObjectProperty ; rdfs:domain bot:Building ; rdfs:label "Masse des Grundstücks gemessen an"@de ;
+  rdfs:comment "009.4. Von R0c0 geschrieben: das Baugrundstück, sonst das eine Grundstück des Gebäudes; R0c folgt ihm in den Kontext."@de ; dct:source "Prüfmodell"@de .
+ivhb:talseitig a owl:DatatypeProperty ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range xsd:boolean ; rdfs:label "ist talseitig"@de ;
+  rdfs:comment "Die Seite schaut in die Falllinie talwärts (Richterswil 2023 Art. 3 Fn. 2 «talseits», Art. 9 Abs. 3; Bassersdorf Geschossstufe «talseits»; Neftenbach Art. 14 Abs. 3 «talseitig orientierten Fassaden»). 009.5: schreibt R0t aus Azimut der Seite, Falllinie und Grenzwinkel, wo die Daten es nicht selbst nennen. Eine Bedingung EigenschaftWahr liest es."@de ; dct:source "Vorlage 009"@de .
+
+# ---- 009.5: Entscheid Projektteam 23.11.2026 (VORSCHLAEGE.md) ----
+# Zurücknehmen: diesen Commit revertieren (Block, Beschreibung von ivhb:talseitig, R0t, Zonen Z12, Z13). Baut auf 009.4 (ivhb:messGrundstueck) und 009.3b (Spielfall Z12).
+ivhb:falllinie a owl:DatatypeProperty ; rdfs:range xsd:decimal ; qudt:unit unit:DEG ; rdfs:label "Falllinie talwärts (Azimut)"@de ;
+  rdfs:comment "009.5. Richtung des steilsten Abfalls der Ausgleichsebene (ivhb:Hangneigung_Messweise), als Azimut wie ivhb:azimut (Grad, im Uhrzeigersinn ab Norden). Am Grundstück bzw. Baugrundstück (ohne rdfs:domain, wie ivhb:hangneigung); misst der Messdienst."@de ; dct:source "Prüfmodell"@de .
+ivhb:Talseite_Messweise a ivhb:Messweise ;
+  rdfs:label "Talseite: Seite, deren Aussennormale höchstens um den Grenzwinkel von der Falllinie talwärts abweicht"@de ;
+  rdfs:comment "009.5. Variante (a) des Vorschlags; nicht gewählt: (b) Seite mit dem tiefsten massgebenden Terrain (bleibt als Gegenprobe), (c) Angabe des Planers. Den Grenzwinkel nennt ein Messparameter (ivhb:wert, Grad); einer der Zone geht der Voreinstellung vor. Bei schiefem Grundriss können zwei Seiten talseitig sein."@de ;
+  dct:source "Prüfmodell"@de .
+ivhb:MP_Talseite_Grenzwinkel a ivhb:Messparameter ; ivhb:fuerMessweise ivhb:Talseite_Messweise ; ivhb:wert 45.0 ;
+  rdfs:label "Grenzwinkel der Talseite (Voreinstellung 45°)"@de ;
+  rdfs:comment "009.5. Ohne ivhb:inZone: gilt, wo die Zone keinen eigenen Grenzwinkel nennt. 45° wie bei der Hauptwohnseite (R0e); Vorschlag, kein Rechtsbeleg."@de ; dct:source "Prüfmodell"@de .

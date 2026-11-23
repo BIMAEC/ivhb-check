@@ -1,0 +1,12 @@
+# GeoSPARQL (horizontal, 2D): überlappen sich Raumgrundrisse im selben Geschoss? Eine Überlappung würde Fläche doppelt
+# zählen. Läuft in Jena GeoSPARQL 6.0.0 auf dem Ist-Graphen (Grundrisse aus Stufe B, EPSG:2056).
+PREFIX geo:  <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+PREFIX bot:  <https://w3id.org/bot#>
+SELECT (COUNT(*) AS ?paare) (SUM(IF(geof:sfOverlaps(?wa, ?wb), 1, 0)) AS ?ueberlappen) (SUM(IF(geof:sfTouches(?wa, ?wb), 1, 0)) AS ?beruehren)
+WHERE {
+  ?st bot:hasSpace ?a , ?b .
+  FILTER(STR(?a) < STR(?b))
+  ?a geo:hasGeometry/geo:asWKT ?wa .
+  ?b geo:hasGeometry/geo:asWKT ?wb .
+}
