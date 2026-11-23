@@ -179,15 +179,21 @@ CONSTRUCT { ?t ?e true } WHERE {
   FILTER NOT EXISTS { ?r2 a ivhb:Einstufungsregel ; ivhb:setzt ?e ; ivhb:anKlasse ?k2 ; ivhb:ebene/ivhb:rang ?rang2 . ?t a ?k2 . FILTER(?rang2 < ?rang)
     FILTER(NOT EXISTS { ?r2 ivhb:inZone ?zx2 } || EXISTS { ?r2 ivhb:inZone ?zone2 . ?t (ivhb:seiteVon|ivhb:geschossVon|^bot:hasSpace)* ?x2 .
            { ?x2 ivhb:massgebendeZone ?zone2 } UNION { ?x2 ivhb:stehtAuf/ivhb:massgebendeZone ?zone2 } }) }
+  # Alle Bedingungen erfüllt: je Art ein eigener Filter ohne UNION (R.2, Projektteam 23.11.; rdflib setzt ?t sonst nicht in das
+  # innere NOT EXISTS ein, Bericht 9.12). Eine Bedingung ohne bekannte Art ist nie erfüllt.
+  FILTER NOT EXISTS { ?r ivhb:bedingung ?b . ?b ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ?be . FILTER NOT EXISTS { ?t ?be true } }
+  FILTER NOT EXISTS { ?r ivhb:bedingung ?b . ?b ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ?be . ?t ?be true }
+  FILTER NOT EXISTS { ?r ivhb:bedingung ?b . ?b ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs .
+    FILTER NOT EXISTS { ?t ?bm ?bv . FILTER(?bv > ?bs) } }
+  FILTER NOT EXISTS { ?r ivhb:bedingung ?b . ?b ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs .
+    FILTER NOT EXISTS { ?t ?bm ?bv . FILTER(?bv <= ?bs) } }
+  FILTER NOT EXISTS { ?r ivhb:bedingung ?b . ?b ivhb:art ivhb:NameEnthaelt ; ivhb:muster ?mu .
+    FILTER NOT EXISTS { ?t rdfs:label|ivhb:raumName ?nm . FILTER(REGEX(STR(?nm), ?mu, "i")) } }
+  FILTER NOT EXISTS { ?r ivhb:bedingung ?b . ?b ivhb:art ivhb:NameEnthaeltNicht ; ivhb:muster ?mu .
+    ?t rdfs:label|ivhb:raumName ?nm . FILTER(REGEX(STR(?nm), ?mu, "i")) }
   FILTER NOT EXISTS { ?r ivhb:bedingung ?b .
-    FILTER NOT EXISTS {
-      { ?b ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ?be . ?t ?be true }
-      UNION { ?b ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ?be . FILTER NOT EXISTS { ?t ?be true } }
-      UNION { ?b ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs . ?t ?bm ?bv . FILTER(?bv > ?bs) }
-      UNION { ?b ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs . ?t ?bm ?bv . FILTER(?bv <= ?bs) }
-      UNION { ?b ivhb:art ivhb:NameEnthaelt ; ivhb:muster ?mu . ?t rdfs:label|ivhb:raumName ?nm . FILTER(REGEX(STR(?nm), ?mu, "i")) }
-      UNION { ?b ivhb:art ivhb:NameEnthaeltNicht ; ivhb:muster ?mu .
-              FILTER NOT EXISTS { ?t rdfs:label|ivhb:raumName ?nm . FILTER(REGEX(STR(?nm), ?mu, "i")) } } } }
+    FILTER NOT EXISTS { ?b ivhb:art ?ba . FILTER(?ba IN (ivhb:EigenschaftWahr, ivhb:EigenschaftNichtWahr, ivhb:MassUeberSchwelle,
+                                                          ivhb:MassHoechstensSchwelle, ivhb:NameEnthaelt, ivhb:NameEnthaeltNicht)) } }
 }""" ] ;
 
   # R1a Anwendbar: Rechtswert gehört zu einem Mass, das am Fokus gemessen wird (ivhb:gemessenAn), Zone passt (ohne inZone: überall), alle Bedingungen erfüllt (UND)
@@ -202,12 +208,20 @@ CONSTRUCT { ?f ivhb:anwendbar ?w } WHERE {
   FILTER NOT EXISTS { ?pp ivhb:gemessenAn ?k2 . FILTER(?k2 != ?k) ?k2 ivhb:nurGemessen true . ?s ivhb:seiteVon ?f ; a ?k2 ; ?pp ?sx }
   FILTER(NOT EXISTS { ?w ivhb:inZone ?zx } || EXISTS { ?w ivhb:inZone ?zone . ?f ivhb:kontext ?t .
          { ?t ivhb:massgebendeZone ?zone } UNION { ?t ivhb:stehtAuf/ivhb:massgebendeZone ?zone } })
+  # Alle Bedingungen erfüllt (UND): je Art ein eigener Filter ohne UNION (R.2, wie R0d). Eine Bedingung ohne bekannte Art ist nie erfüllt.
+  FILTER NOT EXISTS { ?w ivhb:bedingung ?b . ?b ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ?be .
+    FILTER NOT EXISTS { ?f ivhb:kontext ?t . ?t ?be true } }
+  FILTER NOT EXISTS { ?w ivhb:bedingung ?b . ?b ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ?be . ?f ivhb:kontext ?t . ?t ?be true }
+  FILTER NOT EXISTS { ?w ivhb:bedingung ?b . ?b ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs .
+    FILTER NOT EXISTS { ?f ivhb:kontext ?t . ?t ?bm ?bv . FILTER(?bv > ?bs) } }
+  FILTER NOT EXISTS { ?w ivhb:bedingung ?b . ?b ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs .
+    FILTER NOT EXISTS { ?f ivhb:kontext ?t . ?t ?bm ?bv . FILTER(?bv <= ?bs) } }
+  FILTER NOT EXISTS { ?w ivhb:bedingung ?b . ?b ivhb:art ivhb:KontextInKlasse ; ivhb:klasse ?bk .
+    FILTER NOT EXISTS { ?f ivhb:kontext ?t . ?t a ?bk } }
+  FILTER NOT EXISTS { ?w ivhb:bedingung ?b . ?b ivhb:art ivhb:KontextNichtInKlasse ; ivhb:klasse ?bk . ?f ivhb:kontext ?t . ?t a ?bk }
   FILTER NOT EXISTS { ?w ivhb:bedingung ?b .
-    FILTER NOT EXISTS {
-      { ?b ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ?be . ?f ivhb:kontext ?t . ?t ?be true }
-      UNION { ?b ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ?be . FILTER NOT EXISTS { ?f ivhb:kontext ?t . ?t ?be true } }
-      UNION { ?b ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs . ?f ivhb:kontext ?t . ?t ?bm ?bv . FILTER(?bv > ?bs) }
-      UNION { ?b ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ?bm ; ivhb:schwelle ?bs . ?f ivhb:kontext ?t . ?t ?bm ?bv . FILTER(?bv <= ?bs) } } }
+    FILTER NOT EXISTS { ?b ivhb:art ?ba . FILTER(?ba IN (ivhb:EigenschaftWahr, ivhb:EigenschaftNichtWahr, ivhb:MassUeberSchwelle,
+                                                          ivhb:MassHoechstensSchwelle, ivhb:KontextInKlasse, ivhb:KontextNichtInKlasse)) } }
 }""" ] ;
 
   # R1b Vorrang: je Fokus und Gruppe gilt der anwendbare Wert mit dem besten Rang seiner Ebene; bei gleichem Rang die speziellere Vorlage (ivhb:vorrangVor)
@@ -226,7 +240,7 @@ CONSTRUCT { ?f ivhb:gilt ?w } WHERE {
 CONSTRUCT { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:fuerMass ?pp ; ivhb:grundwert ?gw ; ivhb:basis ?basis ;
               ivhb:zuschlagSumme ?zs ; ivhb:grenze ?grenze ; ivhb:operator ?op ; ivhb:ist ?ist ;
               ivhb:hoechstens ?hoechst ; ivhb:mindestens ?mindest } WHERE {
-  { SELECT ?f ?pp ?gw ?basis (SUM(?betrag) AS ?zs) (MAX(?u) AS ?unter) (MIN(?o) AS ?ueber) WHERE {
+  { SELECT ?f ?pp ?gw ?basis (SUM(?betrag) AS ?zs) (MAX(COALESCE(?u, -1.0e9)) AS ?unter0) (MIN(COALESCE(?o, 1.0e9)) AS ?ueber0) WHERE {
       ?f ivhb:gilt ?gw . ?gw a ivhb:Grenzwert ; ivhb:fuerMass ?pp ; ivhb:wert ?basis .
       FILTER NOT EXISTS { ?gw ivhb:entfaellt true }
       { BIND(0.0 AS ?betrag) }
@@ -235,7 +249,7 @@ CONSTRUCT { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:fuerMass ?pp ; ivhb:grundw
         FILTER NOT EXISTS { ?z ivhb:entfaellt true }
         OPTIONAL { ?z ivhb:betragsart ?ba0 } BIND(COALESCE(?ba0, ivhb:BetragFest) AS ?ba)
         OPTIONAL { ?z ivhb:wert ?wf } OPTIONAL { ?z ivhb:schwelle ?s0 } OPTIONAL { ?z ivhb:anteil ?a } OPTIONAL { ?z ivhb:hoechstwert ?h } OPTIONAL { ?z ivhb:grenzeNichtUeber ?o }
-        OPTIONAL { ?z ivhb:mass ?mm } OPTIONAL { ?f ?mp ?mv . FILTER(?mp = ?mm) }
+        OPTIONAL { ?z ivhb:mass ?mm . OPTIONAL { ?f ?mm ?mv } }  # R.2: ?mm im selben OPTIONAL binden (Jena-Optimierer)
         OPTIONAL { ?z ivhb:jeEinheit ?je ; ivhb:bezugMass ?bp .
                    ?f ivhb:kontext ?t . ?t ?bp ?bist ; ivhb:gilt ?bgw . ?bgw a ivhb:Grenzwert ; ivhb:fuerMass ?bp ; ivhb:wert ?bmax .
                    OPTIONAL { ?z ivhb:grenzeNichtUnter ?u } }
@@ -247,6 +261,8 @@ CONSTRUCT { ?m a ivhb:Pruefung ; ivhb:fokus ?f ; ivhb:fuerMass ?pp ; ivhb:grundw
     } GROUP BY ?f ?pp ?gw ?basis }
   ?gw ivhb:operator ?op .
   OPTIONAL { ?f ?pp ?ist }
+  # R.2: MAX/MIN über Zeilen ohne Wert rechnet Jena als «ungebunden», Comunica überspringt sie; darum Platzhalter und zurück
+  BIND(IF(?unter0 > -1.0e8, ?unter0, ?ohne) AS ?unter) BIND(IF(?ueber0 < 1.0e8, ?ueber0, ?ohne) AS ?ueber)
   BIND(?basis + ?zs AS ?roh)
   BIND(IF(BOUND(?unter) && ?zs < 0 && ?roh < ?unter, IF(?basis < ?unter, ?basis, ?unter), ?roh) AS ?grenze1)
   BIND(IF(BOUND(?ueber) && ?zs > 0 && ?grenze1 > ?ueber, IF(?basis > ?ueber, ?basis, ?ueber), ?grenze1) AS ?grenze)

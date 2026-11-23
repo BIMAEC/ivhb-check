@@ -9,6 +9,12 @@
 @prefix qudt: <http://qudt.org/schema/qudt/> .
 @prefix unit: <http://qudt.org/vocab/unit/> .
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix beo:  <https://pi.pauwel.be/voc/buildingelement#> .
+@prefix sia416: <http://example.org/sia416#> .
+@prefix bsddp: <https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/> .
+@prefix ifcp: <https://w3id.org/ivhb/ifcp/> .
+@prefix ivhba: <http://example.org/ivhb-ableitung#> .
+@prefix bk:   <http://example.org/baukasten#> .
 
 # ============================================================================
 # IVHB-Ontologie
@@ -249,6 +255,14 @@ ivhb:kniestockHoehe a owl:DatatypeProperty ;
   rdfs:label "Hauteur du mur de combles"@fr ;
   skos:definition """Mesure entre le niveau du sol brut des combles et l’intersection du plan de façade et du plan supérieur de la charpente du toit."""@fr ;
   dct:source "AIHC Annexe 1, chiffre 5.3"@fr .
+
+ivhb:lichteHoeheHalbeFlaeche a owl:DatatypeProperty ;
+  rdfs:label "Lichte Höhe über der halben Bodenfläche"@de ;
+  rdfs:range xsd:decimal ;
+  skos:definition """Grösste lichte Höhe, die über wenigstens der halben Bodenfläche eines Raums erreicht wird."""@de ;
+  rdfs:comment "010.4b: Räume im Dachgeschoss erfüllen die Mindesthöhe, wenn sie sie wenigstens über der halben Bodenfläche erreichen. Messweise: ivhba:lichteHoeheHalbeFlaeche_B (Entwurf Onto-Steuerung, Anteil ivhba:LH_Flaechenanteil)."@de ;
+  qudt:unit unit:M ;
+  dct:source "§ 304 Abs. 3 PBG; IVHB Anhang 1, Ziffer 5.4"@de .
 
 ivhb:lichteHoehe a owl:DatatypeProperty ;
   rdfs:label "Lichte Höhe"@de ;
@@ -628,6 +642,8 @@ ivhb:kniestockHoehe ivhb:herleitungsart "Abstand"@de ; ivhb:messrichtung "lotrec
   ivhb:gemessenVon ivhb:Fassadenoberkante ; ivhb:gemessenBis ivhb:Dachgeschossboden .
 ivhb:lichteHoehe ivhb:herleitungsart "Abstand"@de ; ivhb:messrichtung "lotrecht" ; ivhb:gemessenAn bot:Space ;
   ivhb:gemessenVon ivhb:FertigeDecke ; ivhb:gemessenBis ivhb:FertigerBoden .
+ivhb:lichteHoeheHalbeFlaeche ivhb:herleitungsart "Abstand"@de ; ivhb:messrichtung "lotrecht" ; ivhb:gemessenAn bot:Space ;
+  ivhb:gemessenVon ivhb:FertigeDecke ; ivhb:gemessenBis ivhb:FertigerBoden .
 ivhb:vollgeschossZahl ivhb:herleitungsart "Anzahl"@de ; ivhb:gemessenAn bot:Building ; ivhb:zaehlt ivhb:Vollgeschoss .
 ivhb:untergeschossZahl ivhb:herleitungsart "Anzahl"@de ; ivhb:gemessenAn bot:Building ; ivhb:zaehlt ivhb:Untergeschoss .
 ivhb:dachgeschossZahl ivhb:herleitungsart "Anzahl"@de ; ivhb:gemessenAn bot:Building ; ivhb:zaehlt ivhb:Dachgeschoss .
@@ -772,6 +788,7 @@ ivhb:gesamtHoehe a ivhb:Pruefgroesse .
 ivhb:fassadenHoehe a ivhb:Pruefgroesse .
 ivhb:kniestockHoehe a ivhb:Pruefgroesse .
 ivhb:lichteHoehe a ivhb:Pruefgroesse .
+ivhb:lichteHoeheHalbeFlaeche a ivhb:Pruefgroesse .
 ivhb:gebaeudeLaenge a ivhb:Pruefgroesse ; ivhb:standardMessweise ivhb:Gebaeudelaenge_Messweise .
 ivhb:gebaeudeBreite a ivhb:Pruefgroesse .
 ivhb:grenzAbstand a ivhb:Pruefgroesse ; ivhb:standardMessweise ivhb:Grenzabstand_Messweise .
@@ -848,6 +865,11 @@ ivhb:NameEnthaelt a ivhb:Bedingungsart ; rdfs:label "Name enthält Muster"@de ;
   rdfs:comment "Erfüllt, wenn rdfs:label oder ivhb:raumName des Trägers das Muster enthält (ivhb:muster, regulärer Ausdruck, ohne Gross/klein). Nur in R0d (Einstufung)."@de ; dct:source "Prüfmodell"@de .
 ivhb:NameEnthaeltNicht a ivhb:Bedingungsart ; rdfs:label "Name enthält Muster nicht"@de ;
   rdfs:comment "Erfüllt, wenn kein rdfs:label und kein ivhb:raumName des Trägers das Muster enthält. Nur in R0d (Einstufung)."@de ; dct:source "Prüfmodell"@de .
+ivhb:KontextInKlasse a ivhb:Bedingungsart ; rdfs:label "Kontext in Klasse"@de ;
+  rdfs:comment "Erfüllt, wenn der Fokus oder etwas, wozu er gehört (ivhb:kontext, z. B. das Geschoss eines Raums), in der Klasse ivhb:klasse ist. 010.4b."@de ; dct:source "Prüfmodell"@de .
+ivhb:KontextNichtInKlasse a ivhb:Bedingungsart ; rdfs:label "Kontext nicht in Klasse"@de ;
+  rdfs:comment "Erfüllt, wenn weder der Fokus noch etwas, wozu er gehört, in der Klasse ivhb:klasse ist."@de ; dct:source "Prüfmodell"@de .
+ivhb:klasse a owl:ObjectProperty ; rdfs:domain ivhb:Bedingung ; rdfs:label "Klasse"@de ; dct:source "Prüfmodell"@de .
 ivhb:muster a owl:DatatypeProperty ; rdfs:domain ivhb:Bedingung ; rdfs:range xsd:string ; rdfs:label "Muster (regulärer Ausdruck)"@de ; dct:source "Prüfmodell"@de .
 
 # ---- Einstufung (R0) -------------------------------------------------------
@@ -865,6 +887,7 @@ ivhb:fuerMessweise a owl:ObjectProperty ; rdfs:domain ivhb:Messparameter ; rdfs:
 ivhb:parameter a owl:DatatypeProperty ; rdfs:domain ivhb:Messparameter ; rdfs:label "Parameter"@de ; dct:source "Prüfmodell"@de .
 ivhb:Gebaeudelaenge_Messweise a ivhb:Messweise ; rdfs:label "Gebäudelänge: längere Seite des flächenkleinsten Rechtecks um die projizierte Fassadenlinie"@de ; dct:source "IVHB Anhang 1, Ziffer 4.1"@de .
 ivhb:Grenzabstand_Messweise a ivhb:Messweise ; rdfs:label "Grenzabstand: Entfernung projizierte Fassadenlinie – Parzellengrenze"@de ; dct:source "IVHB Anhang 1, Ziffer 7.1"@de .
+ivhb:Fassadenflucht_Messweise a ivhb:Messweise ; rdfs:label "Fassadenflucht: Mantelfläche über den äussersten Punkten, ohne vorspringende und unbedeutend rückspringende Gebäudeteile"@de ; dct:source "IVHB Anhang 1, Ziffer 3.1"@de .
 ivhb:Mehrlaenge_Messweise a ivhb:Messweise ; rdfs:label "Fassadenlänge für den Mehrlängenzuschlag"@de ; dct:source "Prüfmodell"@de .
 
 # ---- Ergebnis von R1 (Prüfknoten) ------------------------------------------
@@ -935,3 +958,418 @@ ivhb:Talseite_Messweise a ivhb:Messweise ;
 ivhb:MP_Talseite_Grenzwinkel a ivhb:Messparameter ; ivhb:fuerMessweise ivhb:Talseite_Messweise ; ivhb:wert 45.0 ;
   rdfs:label "Grenzwinkel der Talseite (Voreinstellung 45°)"@de ;
   rdfs:comment "009.5. Ohne ivhb:inZone: gilt, wo die Zone keinen eigenen Grenzwinkel nennt. 45° wie bei der Hauptwohnseite (R0e); Vorschlag, kein Rechtsbeleg."@de ; dct:source "Prüfmodell"@de .
+
+# ============================================================================
+# 9.M Messweise (IFC): WIE der Wert eines Masses aus dem IFC-Modell entsteht
+# 010.1: die Messweise steht direkt beim Mass in der
+# Basisontologie, nicht mehr in einer eigenen Datei (bis 23.11. ontologie/zielbild/ableitung.ttl, Inhalt unverändert
+# übernommen). IRIs bleiben unter ivhba: (Plan 010.1 a). Jeder Block steht zwischen «# >>> Messweise (IFC)» und
+# «# <<< Messweise (IFC)», damit er mechanisch wieder herausgelöst werden kann (Plan 010.1 b).
+# Die Vorbedingungen (sh:NodeShape) tragen kein sh:targetClass (Plan 010.1 c): sie hängen nur über ivhba:vorbedingung
+# an einer Ableitung; der Fokus kommt aus ivhb:gemessenAn des Masses. So erzeugen sie in R0–R3, test-it2 und im Viewer
+# keine Meldungen. Bisheriger Kopf der Datei:
+# Ableitung: WIE der Wert eines Masses entsteht (DECISIONS Nr. 41, Projektteam 22.11.2026, Option B)
+#
+# Nur Anmerkungen. Der Viewer, der Generator und die Regeln R0–R3 lesen diese Datei nicht;
+# sie ändert kein Prüfergebnis. Leser ist der Ableiter der Prüfarchitektur (tools/dispatcher).
+# Grundlage: Entwurf «Prüfarchitektur» docs/entwuerfe/ableitung-muster-2026-11-21.ttl
+# (Branch architektur-ontologiegesteuert, bf718b5). 001.R: der Entwurf ist hier
+# zusammengeführt; er bleibt als Beleg liegen, Quelle ist nur noch diese Datei (mit geo3d.ttl für Funktionen und das
+# Rezept der Fassadenflucht). Nicht übernommen: Stufe A der Gesamthöhe (Nr. 41, R.1). Verfahren heissen hier
+# ivhba:Merkmal und ivhba:Berechnung (im Entwurf ivhba:Abfrage).
+#
+# Stufen (der Fokus nimmt die erste Stufe, deren Vorbedingung er erfüllt; sonst bleibt das Mass
+# leer und R3 meldet «nicht prüfbar»):
+#   A (1, 1.5)  Wert aus dem IFC (Quantity Set). NUR für Raumflächen und Wandflächen (Nr. 41).
+#   B (2, 2.5)  Messen aus der Geometrie mit den Basisoperationen des Baukastens, oder Rechnen aus
+#               anderen, schon abgeleiteten Massen. Höhen und alle anderen Masse haben nur Stufe B;
+#               ein IFC-Wert dient dort höchstens als Gegenprobe.
+#
+# Die Vorbedingungen sind Standard-SHACL (sh:NodeShape). Der Ableiter wertet sie einzeln aus;
+# diese Datei gehört nicht in einen SHACL-Prüflauf zusammen mit den Daten.
+# Die SPARQL-Texte ohne PREFIX nutzen die Präfixe oben in dieser Datei; der Ableiter setzt sie vor (oder sh:prefixes).
+# Merkmale aus dem IFC nach DECISIONS Nr. 53 (Namen in merkmale.ttl): Standard-Psets als bSDD-URI (bsddp:),
+# eigene Psets und Qto als ifcp:<Pset>.<Name> (prozentkodiert); geschrieben von «IFC zu Graph».
+# [O] = offen, Fundstelle oder Entscheid fehlt.
+# ============================================================================
+
+
+# >>> Messweise (IFC) 9.M1 -----------------------------------------------------------
+# 9.M1 Vokabular (alles Anmerkungen)
+# ---------------------------------------------------------------------------
+ivhba:Ableitung a owl:Class ; rdfs:label "Ableitung (eine Stufe der Messvorschrift)"@de .
+ivhba:Verfahren a owl:Class ; rdfs:label "Verfahren einer Ableitung"@de .
+
+ivhba:ableitung a owl:AnnotationProperty ; rdfs:label "wird abgeleitet durch"@de ;
+  rdfs:comment "Am Mass. Mehrere Ableitungen: der Fokus nimmt die mit der kleinsten Stufe, deren Vorbedingung er erfüllt."@de .
+ivhba:stufe a owl:AnnotationProperty ; rdfs:label "Stufe"@de ;
+  rdfs:comment "1 und 1.5 = A (Wert aus dem IFC), 2 und 2.5 = B (Geometrie oder Rechnung). Reihenfolge der Kaskade."@de .
+ivhba:vorbedingung a owl:AnnotationProperty ; rdfs:label "Vorbedingung"@de ;
+  rdfs:comment "Datenqualitätsregel (sh:NodeShape): nur Fokusknoten, die diese Form erfüllen, nehmen die Ableitung."@de .
+ivhba:regel a owl:AnnotationProperty ; rdfs:label "Regel"@de ;
+  rdfs:comment "sh:SPARQLRule (SHACL-AF), $this = Fokus."@de .
+ivhba:verfahren a owl:AnnotationProperty ; rdfs:label "Verfahren"@de .
+ivhba:benoetigt a owl:AnnotationProperty ; rdfs:label "benötigt"@de ;
+  rdfs:comment "Andere Masse, die vorher abgeleitet sein müssen."@de .
+ivhba:fokusFilter a owl:AnnotationProperty ; rdfs:label "Fokusfilter"@de ;
+  rdfs:comment "SPARQL-Filter auf ?this, schränkt ivhb:gemessenAn ein."@de .
+ivhba:aufloesung a owl:AnnotationProperty ; rdfs:label "Auflösung"@de ;
+  rdfs:comment "Istwert einmal beim Schreiben runden (D-023 Nr. 5: 1 mm)."@de .
+ivhba:elemente a owl:AnnotationProperty ; rdfs:label "Elemente"@de ;
+  rdfs:comment "SPARQL SELECT ?e mit $this: welche Elemente einen Messpunkt oder eine Elementmenge bilden."@de .
+ivhba:bestimmtDurch a owl:AnnotationProperty ; rdfs:label "bestimmt durch"@de ;
+  rdfs:comment "Rezept eines Messpunkts: Basisoperation, worauf, mit welchen Parametern."@de .
+ivhba:operation a owl:AnnotationProperty ; rdfs:label "Basisoperation"@de .
+ivhba:auf a owl:AnnotationProperty ; rdfs:label "angewendet auf"@de .
+ivhba:abzug a owl:AnnotationProperty ; rdfs:label "Abzug"@de ;
+  rdfs:comment "Vor dem Messen von der Oberseite abziehen."@de .
+ivhba:muster a owl:AnnotationProperty ; rdfs:label "Muster"@de .
+ivhba:quelle a owl:AnnotationProperty ; rdfs:label "Datenquelle"@de .
+ivhba:abstand a owl:AnnotationProperty ; rdfs:label "Abstand (m)"@de .
+ivhba:mindesthoehe a owl:AnnotationProperty ; rdfs:label "Mindesthöhe"@de .
+ivhba:darueber a owl:AnnotationProperty ; rdfs:label "Elemente darüber"@de .
+ivhba:raster a owl:AnnotationProperty ; rdfs:label "Raster (m)"@de ; rdfs:comment "Rasterweite des Raycastings."@de .
+ivhba:gegenprobe a owl:AnnotationProperty ; rdfs:label "Gegenprobe"@de ;
+  rdfs:comment "Am Mass: eine Ableitung aus einem IFC-Wert, die das Mass nicht bestimmt (Nr. 41: Höhen werden gemessen), aber als Herkunft oder zum Vergleich benannt wird."@de .
+ivhba:hinweis a owl:AnnotationProperty ; rdfs:label "Hinweis im Bericht"@de ;
+  rdfs:comment "SPARQL SELECT ?e mit $this: für jedes gefundene Element gibt der Bericht den Hinweis in rdfs:label aus; das Mass wird trotzdem bestimmt."@de .
+
+ivhba:Merkmal a ivhba:Verfahren ; rdfs:label "Stufe A: Wert aus dem IFC per SPARQL-Regel"@de .
+ivhba:Berechnung a ivhba:Verfahren ; rdfs:label "Stufe B: SPARQL-Regel über schon abgeleitete Masse (kein IFC-Wert)"@de .
+ivhba:LotrechterAbstand a ivhba:Verfahren ;
+  rdfs:label "z(gemessenVon) − z(gemessenBis); der untere Punkt wird lotrecht unter der Lage des oberen gesucht"@de .
+ivhba:LaengeMalDicke a ivhba:Verfahren ;
+  rdfs:label "Länge × Dicke der Wand im Grundriss (wie Viewer innenwaende.ts); an Ecken überlappen sich die Wände"@de .
+ivhba:RaumWandGrenze a ivhba:Verfahren ;
+  rdfs:label "Raum-Wand-Grenze aus der Geometrie (wie Viewer raumWandGrenzen), wenn IfcRelSpaceBoundary fehlt"@de .
+ivhba:InnenflaecheHuelle a ivhba:Verfahren ;
+  rdfs:label "Fläche der Fassadenlinie des Geschosses minus Umfang × mittlere Dicke der Aussenwände (wie Viewer innenwaende.ts)"@de .
+ivhba:Grundrissflaeche a ivhba:Verfahren ;
+  rdfs:label "Fläche der Grundrissprojektion des Fokus; mit ivhba:mindesthoehe nur der Teil mit dieser lichten Höhe"@de .
+
+# 010.2: der Läufer schreibt jede Elementgruppe einmal als Tripel, die Abfragen lesen sie
+# und enthalten die Auswahl nicht ein zweites Mal. Je Gebäude und Auswahl ein Gruppenknoten (z. B. <urn:gruppe:…>):
+#   ?g a ivhba:Elementgruppe ; ivhba:auswahl ivhba:Aussenwaende ; ivhba:von ?gebaeude .  ?e ivhba:inElementgruppe ?g .
+# Im Entwurf Onto-Steuerung hiessen die Namen ivhba:gruppe und ivhba:inGruppe; ivhba:gruppe kollidiert mit ivhb:gruppe
+# (Vorranggruppe), darum NS.2. ivhba:von bleibt.
+ivhba:Elementgruppe a owl:Class ; rdfs:label "Elementgruppe (vom Läufer geschrieben)"@de ;
+  rdfs:comment "Die Elemente eines Gebäudes, die eine Auswahl mit ivhba:elemente liefert."@de .
+ivhba:auswahl a owl:AnnotationProperty ; rdfs:label "nach der Auswahl"@de ;
+  rdfs:comment "Vom Gruppenknoten zum Begriff mit ivhba:elemente (Messpunkt oder Elementmenge, z. B. ivhba:Aussenwaende)."@de .
+ivhba:von a owl:AnnotationProperty ; rdfs:label "Gruppe gehört zum Gebäude"@de .
+ivhba:inElementgruppe a owl:AnnotationProperty ; rdfs:label "Element gehört zur Elementgruppe"@de .
+ivhba:geometrie a owl:AnnotationProperty ; rdfs:label "Gruppe braucht Geometrie (TIN Z)"@de ;
+  rdfs:comment "true: der Läufer schreibt für jedes Element der Gruppe geo:hasGeometry/geo:asWKT (heute für alle Gruppen, Nr. 49)."@de .
+
+bk:Operation a owl:Class ; rdfs:label "Basisoperation des Geometrie-Baukastens"@de .
+bk:Grundrissprojektion a bk:Operation .
+bk:SchichtdickeOben a bk:Operation .
+bk:HoechsteLinieOberseite a bk:Operation .
+bk:TerrainMinimum a bk:Operation .
+bk:FlaecheMitMindesthoehe a bk:Operation .
+
+# <<< Messweise (IFC)
+
+# >>> Messweise (IFC) 9.M2 -----------------------------------------------------------
+# 9.M2 Messpunkte (Stufe B): je ein Rezept, gilt für alle Masse, die den Punkt nennen
+# ---------------------------------------------------------------------------
+# Dachkonstruktion ohne Eindeckung (DECISIONS Nr. 39): Dachelemente des Gebäudes, Teile eines Dachs einzeln;
+# DECISIONS Nr. 47: eine Platte mit LoadBearing = falsch fällt nur weg, wenn dasselbe
+# Gebäude noch ein anderes Dachelement hat, das nicht «falsch» ist. Sonst zählt sie, mit Hinweis im Bericht.
+# Die Zahl der übrigen Dachelemente steht in einer Unterabfrage mit GROUP BY (001.R, aus dem Entwurf: kein verschachteltes
+# EXISTS, das rdflib falsch auswertet). Gleiche Auswahl wie vorher: «falsch» zählt genau dann nicht, wenn es ein Element gibt,
+# das nicht «falsch» ist (dieses ist dann ein anderes).
+ivhb:Dachkonstruktion
+  ivhba:elemente """SELECT DISTINCT ?e WHERE {
+      $this bot:hasStorey/bot:containsElement ?d .
+      { ?d a beo:Roof } UNION { ?d a beo:Slab-ROOF }
+      OPTIONAL { ?d bot:hasSubElement ?t }
+      BIND(COALESCE(?t, ?d) AS ?e)
+      OPTIONAL { SELECT ?this (COUNT(DISTINCT ?x) AS ?tragend) WHERE {
+          ?this bot:hasStorey/bot:containsElement ?d2 .
+          { ?d2 a beo:Roof } UNION { ?d2 a beo:Slab-ROOF }
+          OPTIONAL { ?d2 bot:hasSubElement ?t2 }
+          BIND(COALESCE(?t2, ?d2) AS ?x)
+          FILTER NOT EXISTS { ?x bsddp:LoadBearing false } } GROUP BY ?this }
+      FILTER(COALESCE(?tragend, 0) = 0 || NOT EXISTS { ?e bsddp:LoadBearing false }) }""" ;
+  ivhba:hinweis [ rdfs:label "LoadBearing = falsch am einzigen Dach: zählt trotzdem zur Dachkonstruktion (DECISIONS Nr. 47)"@de ;
+    ivhba:elemente """SELECT DISTINCT ?e WHERE {
+      $this bot:hasStorey/bot:containsElement ?d .
+      { ?d a beo:Roof } UNION { ?d a beo:Slab-ROOF }
+      OPTIONAL { ?d bot:hasSubElement ?t }
+      BIND(COALESCE(?t, ?d) AS ?e)
+      ?e bsddp:LoadBearing false .
+      OPTIONAL { SELECT ?this (COUNT(DISTINCT ?x) AS ?tragend) WHERE {
+          ?this bot:hasStorey/bot:containsElement ?d2 .
+          { ?d2 a beo:Roof } UNION { ?d2 a beo:Slab-ROOF }
+          OPTIONAL { ?d2 bot:hasSubElement ?t2 }
+          BIND(COALESCE(?t2, ?d2) AS ?x)
+          FILTER NOT EXISTS { ?x bsddp:LoadBearing false } } GROUP BY ?this }
+      FILTER(COALESCE(?tragend, 0) = 0) }""" ] ;
+  ivhba:abzug [ ivhba:operation bk:SchichtdickeOben ; ivhba:muster ivhba:Eindeckungsschichten ] .
+
+ivhba:Eindeckungsschichten a ivhb:Messparameter ;
+  rdfs:label "Schichten, die als Eindeckung gelten (Teilwort im Schicht- oder Materialnamen)"@de ;
+  ivhb:parameter "ziegel", "kies", "schiefer", "blech", "eternit", "faserzement", "substrat", "begrünung", "begruenung",
+                 "vlies", "flies", "lattung", "luftschicht", "hinterlüftung", "hinterlueftung",
+                 "bitumen", "abdichtung", "dachhaut", "dachbahn" ;
+  ivhb:ebene ivhb:Ebene_Kanton ;
+  dct:source "DECISIONS Nr. 39; Projektteam 19.11.2026 (Bitumen abziehen); heute als Liste im Code (Messdienst EINDECKUNG_NAMEN, Viewer eindeckung.ts)"@de .
+
+# Elementgruppen für geo3d (DECISIONS Nr. 49): Die ivhba:elemente dienen zugleich als Auswahl, welche Elemente geo3d als TIN Z
+# schreibt (heute liest «Prüfarchitektur» dafür alle ivhba:elemente; Namen in geo3d.ttl). Aussenwand nur aus IsExternal (Nr. 51 a).
+# CW.1: auch Vorhangfassaden (beo:CurtainWall, IfcCurtainWall) mit IsExternal, wie im Messdienst;
+# sonst wäre die Fassadenflucht bei Glasfassaden falsch, ohne Hinweis. Wirkt im Dispatcher erst, wenn er diese Datei statt des Entwurfs liest (001.R). ivhb:istAussenwand (AZ) bleibt bei beo:Wall (Nr. 51 a).
+ivhba:Aussenwaende
+  ivhba:elemente """SELECT DISTINCT ?e WHERE {
+      $this bot:hasStorey/bot:containsElement ?e . { ?e a beo:Wall } UNION { ?e a beo:CurtainWall } ?e bsddp:IsExternal true }""" .
+# Geschossböden: Platten ausser Dach und Podest (IFC FLOOR, BASESLAB, NOTDEFINED, USERDEFINED oder ohne Typ).
+# [O] Die IFC4X3-Typen PAVING, SIDEWALK, WEARING, APPROACH_SLAB, TRACKSLAB haben keine BEO-Klasse und zählen hier mit.
+ivhba:Geschossboeden
+  ivhba:elemente """SELECT DISTINCT ?e WHERE {
+      $this bot:hasStorey/bot:containsElement ?e . ?e a beo:Slab .
+      FILTER NOT EXISTS { ?e a beo:Slab-ROOF } FILTER NOT EXISTS { ?e a beo:Slab-LANDING } }""" .
+
+ivhb:HoechsterPunktDachkonstruktion
+  ivhba:bestimmtDurch [ ivhba:operation bk:HoechsteLinieOberseite ; ivhba:auf ivhb:Dachkonstruktion ; ivhba:abstand ivhba:MP_Oberkante_Abstand ] ;
+  rdfs:comment "Regel Projektteam 19.11.2026: Firstlinie (Sattel-, Walmdach), Hochkante (Pultdach) oder ganze Fläche (Flachdach); die Operation liefert die Lage, nicht nur einen Punkt."@de .
+
+ivhb:MassgebendesTerrain
+  ivhba:bestimmtDurch [ ivhba:operation bk:TerrainMinimum ; ivhba:quelle ivhba:Terrainquelle ] ;
+  rdfs:comment "Lotrecht unter der Lage des oberen Messpunkts, der tiefste Punkt. [O] Heute swissALTI3D (Proben des Viewerlaufs) als Stellvertreter des massgebenden Terrains."@de .
+ivhba:Terrainquelle a owl:Class ; rdfs:comment "Klasse des Terrainknotens (heute urn:terrain:proben), Geometrie als TIN Z in geo:asWKT (geo3d.ttl)."@de ;
+  rdfs:label "Terrainpunkte [e, n, h] in LV95/LN02 vom Aufrufer (swissALTI3D, Viewerproben)"@de .
+
+# <<< Messweise (IFC)
+
+# >>> Messweise (IFC) 9.M3 -----------------------------------------------------------
+# 9.M3 Gesamthöhe: nur Stufe B (Nr. 41: Höhen werden gemessen)
+#    Aus ivhb.ttl: herleitungsart Abstand, messrichtung lotrecht, gemessenAn bot:Building,
+#    gemessenVon ivhb:HoechsterPunktDachkonstruktion, gemessenBis ivhb:MassgebendesTerrain.
+#    Qto_BuildingBaseQuantities.Height ist höchstens Gegenprobe.
+# ---------------------------------------------------------------------------
+ivhb:gesamtHoehe ivhba:ableitung ivhba:gesamtHoehe_B ; ivhba:aufloesung 0.001 .
+
+ivhba:gesamtHoehe_B a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:LotrechterAbstand ;
+  ivhba:vorbedingung ivhba:DQ_DachVorhanden .
+
+ivhba:DQ_DachVorhanden a sh:NodeShape ;
+  sh:sparql [ sh:message "kein Dachelement (beo:Roof oder beo:Slab-ROOF) im Gebäude" ; sh:select """
+      PREFIX bot: <https://w3id.org/bot#> PREFIX beo: <https://pi.pauwel.be/voc/buildingelement#>
+      SELECT $this WHERE { FILTER NOT EXISTS { $this bot:hasStorey/bot:containsElement ?d .
+                                              { ?d a beo:Roof } UNION { ?d a beo:Slab-ROOF } } }""" ] .
+
+# <<< Messweise (IFC)
+
+# >>> Messweise (IFC) 9.M4 -----------------------------------------------------------
+# 9.M4 Raumfläche (Hilfsmass für die AZ): Stufe A erlaubt
+# ---------------------------------------------------------------------------
+ivhba:raumflaeche a owl:AnnotationProperty ; rdfs:label "Raumfläche"@de ;
+  ivhb:herleitungsart "Fläche"@de ; ivhb:messrichtung "horizontal" ; ivhb:gemessenAn bot:Space ;
+  ivhba:fokusFilter """FILTER NOT EXISTS { ?this ifcp:PredefinedType "GFA" }""" ;
+  ivhba:aufloesung 0.001 ;
+  ivhba:ableitung ivhba:raumflaeche_A1 , ivhba:raumflaeche_A2 , ivhba:raumflaeche_B1 .
+
+ivhba:raumflaeche_A1 a ivhba:Ableitung ; ivhba:stufe 1 ; ivhba:verfahren ivhba:Merkmal ;
+  ivhba:vorbedingung ivhba:DQ_NettoflaecheImModell ;
+  ivhba:regel [ a sh:SPARQLRule ; sh:construct """
+      CONSTRUCT { $this ivhba:raumflaeche ?w } WHERE { $this ifcp:Qto_SpaceBaseQuantities.NetFloorArea ?w }""" ] .
+
+ivhba:raumflaeche_A2 a ivhba:Ableitung ; ivhba:stufe 1.5 ; ivhba:verfahren ivhba:Merkmal ;
+  ivhba:vorbedingung ivhba:DQ_BruttoflaecheImModell ;
+  ivhba:regel [ a sh:SPARQLRule ; sh:construct """
+      CONSTRUCT { $this ivhba:raumflaeche ?w } WHERE { $this ifcp:Qto_SpaceBaseQuantities.GrossFloorArea ?w }""" ] .
+
+# B1: Grundrissprojektion des Raumkörpers, wenn die Menge im Modell fehlt.
+# DECISIONS Nr. 48: unter Dachschrägen wird für die AZ nichts abgezogen; der Raum im Dachgeschoss nimmt dieselben Stufen.
+ivhba:raumflaeche_B1 a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Grundrissflaeche .
+
+ivhba:DQ_NettoflaecheImModell a sh:NodeShape ;
+  sh:property [ sh:path ifcp:Qto_SpaceBaseQuantities.NetFloorArea ; sh:minCount 1 ; sh:minExclusive 0 ;
+                sh:message "Qto_SpaceBaseQuantities.NetFloorArea fehlt" ] .
+ivhba:DQ_BruttoflaecheImModell a sh:NodeShape ;
+  sh:property [ sh:path ifcp:Qto_SpaceBaseQuantities.GrossFloorArea ; sh:minCount 1 ; sh:minExclusive 0 ;
+                sh:message "Qto_SpaceBaseQuantities.GrossFloorArea fehlt" ] .
+
+# DECISIONS Nr. 48: PBG, ABV und Leitfaden nennen für die AZ keine Mindesthöhe
+# unter der Dachschräge (§ 255 PBG, § 10 ABV, Leitfaden 2017; § 304 Abs. 3 PBG ist Wohnhygiene, kein AZ-Mass).
+# Darum wird nichts abgezogen und der Parameter bleibt ohne Wert. Nennt eine BZO eine Zahl, kommt sie als Grenzwert der Zone.
+ivhba:AZ_MindesthoeheDachschraege a ivhb:Messparameter ;
+  rdfs:label "Fläche unter Dachschrägen zählt erst ab dieser lichten Höhe"@de ;
+  ivhb:ebene ivhb:Ebene_Kanton ;
+  dct:source "DECISIONS Nr. 48: ohne Wert, kein Abzug"@de .
+
+# <<< Messweise (IFC)
+
+# >>> Messweise (IFC) 9.M5 -----------------------------------------------------------
+# 9.M5 Wände (DECISIONS Nr. 51, Projektteam 22.11.2026)
+#    Aus ivhb-zh.ttl: ivhb:istAussenwand und ivhb:wandGrundflaeche an beo:Wall.
+# ---------------------------------------------------------------------------
+# 5.1 Aussenwand: nur aus Pset_WallCommon.IsExternal (Nr. 51 a, Ausnahme zu Nr. 41). Fehlt das Merkmal, bleibt das Mass
+# leer und R3 meldet «nicht prüfbar» mit dem Grund der Vorbedingung. Keine Ableitung aus der Geometrie (nicht beschlossen).
+# ivhb:gemessenAn (Befund Prüfarchitektur 23.11.2026): rdfs:domain allein reicht dem Ableiter nicht, um die Fokusknoten zu finden.
+ivhb:istAussenwand ivhb:gemessenAn beo:Wall ; ivhba:ableitung ivhba:istAussenwand_A1 .
+
+ivhba:istAussenwand_A1 a ivhba:Ableitung ; ivhba:stufe 1 ; ivhba:verfahren ivhba:Merkmal ;
+  ivhba:vorbedingung ivhba:DQ_IsExternalImModell ;
+  ivhba:regel [ a sh:SPARQLRule ; sh:construct """
+      CONSTRUCT { $this ivhb:istAussenwand ?w } WHERE { $this bsddp:IsExternal ?w }""" ] .
+
+ivhba:DQ_IsExternalImModell a sh:NodeShape ;
+  sh:property [ sh:path bsddp:IsExternal ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:message "Pset_WallCommon.IsExternal fehlt an der Wand" ] .
+
+# 5.2 Grundfläche der Wand: A1 aus dem Quantity Set (Nr. 41), sonst B1 Länge × Dicke wie im Viewer.
+ivhb:wandGrundflaeche ivhba:aufloesung 0.001 ;
+  ivhba:ableitung ivhba:wandGrundflaeche_A1 , ivhba:wandGrundflaeche_B1 .
+
+# [O] GrossFootprintArea (mit Öffnungen am Boden) oder NetFootprintArea; Vorschlag Gross, weil Türöffnungen
+# im Grundriss zur Wand gehören. Zu bestätigen. In den 3 Testmodellen fehlt das Quantity Set, dort gilt B1.
+ivhba:wandGrundflaeche_A1 a ivhba:Ableitung ; ivhba:stufe 1 ; ivhba:verfahren ivhba:Merkmal ;
+  ivhba:vorbedingung ivhba:DQ_WandgrundflaecheImModell ;
+  ivhba:regel [ a sh:SPARQLRule ; sh:construct """
+      CONSTRUCT { $this ivhb:wandGrundflaeche ?w } WHERE { $this ifcp:Qto_WallBaseQuantities.GrossFootprintArea ?w }""" ] .
+
+ivhba:wandGrundflaeche_B1 a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:LaengeMalDicke .
+
+ivhba:DQ_WandgrundflaecheImModell a sh:NodeShape ;
+  sh:property [ sh:path ifcp:Qto_WallBaseQuantities.GrossFootprintArea ; sh:minCount 1 ; sh:minExclusive 0 ;
+                sh:message "Qto_WallBaseQuantities.GrossFootprintArea fehlt" ] .
+
+# 5.3 Welche Räume eine Wand begrenzt: zuerst die Raumbegrenzung aus dem IFC (bot:adjacentElement, Rohfakt), sonst aus der Geometrie.
+ivhba:wandBegrenztRaum a owl:AnnotationProperty ; rdfs:label "begrenzt den Raum"@de ; ivhb:gemessenAn beo:Wall ;
+  ivhba:ableitung ivhba:wandBegrenztRaum_A1 , ivhba:wandBegrenztRaum_B1 .
+ivhba:wandBegrenztRaum_A1 a ivhba:Ableitung ; ivhba:stufe 1 ; ivhba:verfahren ivhba:Merkmal ;
+  ivhba:regel [ a sh:SPARQLRule ; sh:construct """
+      CONSTRUCT { $this ivhba:wandBegrenztRaum ?r } WHERE { ?r a bot:Space ; bot:adjacentElement $this }""" ] .
+ivhba:wandBegrenztRaum_B1 a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:RaumWandGrenze .
+
+# 5.4 Fläche innerhalb der Aussenwände je Geschoss (Deckel gegen Doppelzählung bei brutto gezeichneten Räumen).
+ivhba:flaecheInnerhalbAussenwaende a owl:AnnotationProperty ; rdfs:label "Fläche innerhalb der Aussenwände"@de ;
+  ivhb:gemessenAn bot:Storey ; ivhba:benoetigt ivhb:istAussenwand ; ivhba:aufloesung 0.001 ;
+  ivhba:ableitung [ a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:InnenflaecheHuelle ] .
+
+# <<< Messweise (IFC)
+
+# >>> Messweise (IFC) 9.M6 -----------------------------------------------------------
+# 9.M6 AZ-Geschossfläche und Ausnützungsziffer: Stufe B (Rechnung über abgeleitete Masse)
+#    Aus ivhb-zh.ttl: azGeschossflaeche gemessenAn bot:Storey, angerechnet HNF, Sanitärraum, VF, Innenwand;
+#    Ausnuetzungsziffer zaehler azGeschossflaeche, nenner anrechenbareGrundstuecksflaeche, operator Hoechstens.
+# ---------------------------------------------------------------------------
+# [O] Welche Räume anrechenbar sind, folgt der Nutzung (Flächenart nach SIA 416 / d0165, Paket 2), nicht einem
+# Merkmal des Planers. Bis dahin: Stufe A1 aus der Angabe des Planers (unten).
+# [O] § 255 Abs. 3 PBG (Dach-, Attika-, Untergeschoss nur über der Normalgeschossfläche) und «dazugehörige» VF fehlen noch.
+# 001.R: bis die Nutzung abgeleitet ist, gilt wie im Viewer und im Entwurf die Angabe des Planers (IDS IVHB-06), Stufe A1.
+ivhba:azAnrechenbar a owl:AnnotationProperty ; rdfs:label "für die AZ anrechenbar"@de ; ivhb:gemessenAn bot:Space ;
+  ivhba:fokusFilter """FILTER NOT EXISTS { ?this ifcp:PredefinedType "GFA" }""" ;
+  ivhba:ableitung ivhba:azAnrechenbar_A1 .
+ivhba:azAnrechenbar_A1 a ivhba:Ableitung ; ivhba:stufe 1 ; ivhba:verfahren ivhba:Merkmal ;
+  ivhba:vorbedingung ivhba:DQ_AnrechenbarImModell ;
+  ivhba:regel [ a sh:SPARQLRule ; sh:construct """
+      CONSTRUCT { $this ivhba:azAnrechenbar ?w } WHERE { $this ifcp:CustomPset_Ausnuetzung.Ausnutzbare%20Geschossfl%C3%A4che ?w }""" ] .
+ivhba:DQ_AnrechenbarImModell a sh:NodeShape ;
+  sh:property [ sh:path ifcp:CustomPset_Ausnuetzung.Ausnutzbare%20Geschossfl%C3%A4che ; sh:minCount 1 ; sh:datatype xsd:boolean ;
+                sh:message "CustomPset_Ausnuetzung.«Ausnutzbare Geschossfläche» fehlt (IDS IVHB-06)" ] .
+
+# DECISIONS Nr. 51 b (wie heute im Viewer, innenwaende.ts; § 255 Abs. 2 PBG «samt inneren Trennwänden»):
+#  - eine Innenwand zählt, wenn sie an mindestens einen anrechenbaren Raum grenzt; fehlen die Raum-Wand-Grenzen im ganzen
+#    Geschoss, zählen alle Innenwände (Hinweis);
+#  - Räume und Innenwände zusammen höchstens die Fläche innerhalb der Aussenwände (Hinweis, wenn der Deckel greift).
+# Die Lesart zur Trennwand an nicht anrechenbaren Räumen ist nicht an einer Fundstelle geprüft (Nr. 51).
+# Abweichung zum Viewer: Dort gilt ein Raum ohne Angabe als anrechenbar, und eine Wand ohne IsExternal wird nach ihrer Lage
+# eingeteilt; hier zählt nur azAnrechenbar true, und eine Wand ohne IsExternal hat kein istAussenwand (Nr. 51 a).
+ivhb:azGeschossflaeche ivhba:benoetigt ivhba:raumflaeche , ivhba:azAnrechenbar , ivhb:wandGrundflaeche , ivhb:istAussenwand ,
+    ivhba:wandBegrenztRaum , ivhba:flaecheInnerhalbAussenwaende ;
+  ivhba:ableitung [ a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Berechnung ;
+    ivhba:regel [ a sh:SPARQLRule ; sh:construct """
+      CONSTRUCT { $this ivhb:azGeschossflaeche ?s } WHERE {
+        { SELECT $this (SUM(?f) AS ?roh) WHERE {
+            $this a bot:Storey .
+            { $this bot:hasSpace ?r . ?r ivhba:azAnrechenbar true ; ivhba:raumflaeche ?f }
+            UNION
+            { SELECT $this ?w (SAMPLE(?fw) AS ?f) WHERE {
+                $this bot:containsElement ?w . ?w a beo:Wall ; ivhb:istAussenwand false ; ivhb:wandGrundflaeche ?fw .
+                { ?w ivhba:wandBegrenztRaum ?r2 . ?r2 ivhba:azAnrechenbar true }
+                UNION
+                { FILTER NOT EXISTS { $this bot:containsElement ?x . ?x ivhba:wandBegrenztRaum ?y } } } GROUP BY $this ?w }
+          } GROUP BY $this }
+        OPTIONAL { $this ivhba:flaecheInnerhalbAussenwaende ?deckel }
+        BIND(IF(BOUND(?deckel) && ?roh > ?deckel, ?deckel, ?roh) AS ?s) }""" ] ] ;
+  ivhba:hinweis [ rdfs:label "Raum-Wand-Grenzen fehlen im Geschoss: alle Innenwände zählen"@de ;
+    ivhba:elemente """SELECT ?e WHERE { $this a bot:Storey . BIND($this AS ?e)
+      FILTER NOT EXISTS { $this bot:containsElement ?x . ?x ivhba:wandBegrenztRaum ?y } }""" ] .
+
+ivhb:Ausnuetzungsziffer ivhba:benoetigt ivhb:azGeschossflaeche ;
+  ivhba:ableitung [ a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Berechnung ;
+    ivhba:vorbedingung ivhba:DQ_GrundstuecksflaecheAusAV ;
+    ivhba:regel [ a sh:SPARQLRule ; sh:construct """
+      CONSTRUCT { $this ivhb:Ausnuetzungsziffer ?az } WHERE {
+        { SELECT $this (SUM(?f) AS ?s) WHERE { ?b ivhb:stehtAuf $this ; bot:hasStorey ?st . ?st ivhb:azGeschossflaeche ?f } GROUP BY $this }
+        $this ivhb:anrechenbareGrundstuecksflaeche ?g . BIND(?s / ?g AS ?az) }""" ] ] .
+
+ivhba:DQ_GrundstuecksflaecheAusAV a sh:NodeShape ;
+  sh:property [ sh:path ivhb:anrechenbareGrundstuecksflaeche ; sh:minCount 1 ; sh:minExclusive 0 ;
+                sh:message "anrechenbare Grundstücksfläche fehlt (AV / ÖREB)" ] .
+
+# <<< Messweise (IFC)
+
+# >>> Messweise (IFC) 9.M7 -----------------------------------------------------------
+# 9.M7 Herkunft an Räumen und Geschossen (E1.N, vorläufig Projektteam 23.11.2026; Namen wie im Viewer herkunft.ts)
+#    «IFC zu Graph» schreibt diese Namen als Herkunft eines Werts. Nr. 41: Höhen werden gemessen; ein IFC-Wert bestimmt
+#    das Mass nicht. Darum hängen die A-Wege der lichten Höhe als ivhba:gegenprobe am Mass, nicht als ivhba:ableitung.
+#    Reihenfolge der lichten Höhe: gemessen (ivhba:lichteHoehe_B, Entwurf Onto-Steuerung, Stufe 2) vor der
+#    Bounding Box (_B1, Stufe 2.5). Keine Nummer kollidiert; _B und _B1 sind zwei Wege zum selben Mass.
+# ---------------------------------------------------------------------------
+ivhba:Viewermessung a ivhba:Verfahren ; rdfs:label "Messung im Viewer (TypeScript), noch ohne Basisoperation des Baukastens"@de .
+ivhba:BoundingBox a ivhba:Verfahren ; rdfs:label "Höhe der Bounding Box des Raumkörpers (heutiger Viewer-Weg)"@de .
+ivhba:Geschosserkennung a ivhba:Verfahren ; rdfs:label "Erkennung der Geschossart nach Regel B (Viewer)"@de .
+
+ivhb:lichteHoehe ivhba:ableitung ivhba:lichteHoehe_B1 ; ivhba:gegenprobe ivhba:lichteHoehe_A1 , ivhba:lichteHoehe_A2 .
+ivhba:lichteHoehe_A1 a ivhba:Ableitung ; ivhba:verfahren ivhba:Merkmal ;
+  rdfs:comment "Eigenschaft eines Psets am Raum, deren Name «height» enthält."@de .
+ivhba:lichteHoehe_A2 a ivhba:Ableitung ; ivhba:verfahren ivhba:Merkmal ;
+  rdfs:comment "Menge eines Qto am Raum, deren Name «height» enthält (z. B. Qto_SpaceBaseQuantities.FinishCeilingHeight)."@de .
+ivhba:lichteHoehe_B1 a ivhba:Ableitung ; ivhba:stufe 2.5 ; ivhba:verfahren ivhba:BoundingBox .
+
+ivhba:geschossart a owl:AnnotationProperty ; rdfs:label "Geschossart"@de ; ivhb:gemessenAn bot:Storey ;
+  rdfs:comment "Hilfsmass: Ergebnis ist die Klasse des Geschosses (ivhb:Vollgeschoss, ivhb:Dachgeschoss, ivhb:Attikageschoss, ivhb:Untergeschoss)."@de ;
+  ivhba:ableitung ivhba:geschossart_A1 , ivhba:geschossart_B1 .
+ivhba:geschossart_A1 a ivhba:Ableitung ; ivhba:stufe 1 ; ivhba:verfahren ivhba:Merkmal ;
+  rdfs:comment "IFC-Angabe des Planers ifcp:CustomPset_Geschosstyp.Geschosstyp (IDS IVHB-05). [O] Nr. 41 erlaubt Stufe A nur für Flächen; die Geschossart ist kein Mass, darum hier Stufe A wie im Viewer. Zu bestätigen."@de .
+ivhba:geschossart_B1 a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Geschosserkennung .
+
+ivhba:bodenUeberTerrain a owl:AnnotationProperty ; rdfs:label "Boden über dem massgebenden Terrain"@de ; ivhb:gemessenAn bot:Storey ;
+  rdfs:comment "Hilfsmass für die Geschossart (IVHB 6.2, Untergeschoss)."@de ; ivhba:ableitung ivhba:bodenUeberTerrain_B1 .
+ivhba:bodenUeberTerrain_B1 a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Viewermessung .
+ivhb:kniestockHoehe ivhba:ableitung ivhba:kniestockHoehe_B1 .
+ivhba:kniestockHoehe_B1 a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Viewermessung .
+
+# <<< Messweise (IFC)
+
+# >>> Messweise (IFC) 9.M8 -----------------------------------------------------------
+# 9.M8 Zahlen der Messweise (010.3, Projektteam 23.11.2026 «A»): jede Zahl, die ein Urteil ändern kann, als ivhb:Messparameter mit
+#    ivhb:wert und Quelle «Annahme Messdienst» (Name der Konstante im Messdienst). Rezepte nennen den Parameter, nicht die Zahl.
+#    Die Abfragen in tools/dispatcher/geo3d.py tragen die Zahlen heute noch selbst (Leser: Prüfarchitektur).
+#    Nicht hier: Rechengenauigkeit ohne Baurecht (RASTER_VEREINIGUNG_M, STEIL_NZ im Baukasten).
+# ---------------------------------------------------------------------------
+ivhba:MP_Fassadenflucht_Schliessen a ivhb:Messparameter ; ivhb:wert 0.05 ;
+  rdfs:label "Fassadenflucht: Spalten im Umriss schliessen bis (m)"@de ; dct:source "Annahme Messdienst (UMRISS_SCHLIESSEN_M)"@de .
+ivhba:MP_Fassadenflucht_Vereinfachen a ivhb:Messparameter ; ivhb:wert 0.05 ;
+  rdfs:label "Fassadenflucht: Toleranz der Vereinfachung, Douglas-Peucker (m)"@de ; dct:source "Annahme Messdienst (UMRISS_VEREINFACHUNG_M)"@de .
+ivhba:MP_Baukoerper_Mindestflaeche a ivhb:Messparameter ; ivhb:wert 5.0 ;
+  rdfs:label "kleinste Fläche eines Baukörpers (m²)"@de ; dct:source "Annahme Messdienst (MIN_BAUKOERPER_M2)"@de .
+ivhba:MP_Baukoerper_Zone a ivhb:Messparameter ; ivhb:wert 3.0 ;
+  rdfs:label "Elemente gehören zum Baukörper, wenn ihr Mittelpunkt im Umriss plus diesem Abstand liegt (m)"@de ; dct:source "Annahme Messdienst (Umriss + 3 m)"@de .
+ivhba:MP_Oberkante_Abstand a ivhb:Messparameter ; ivhb:wert 0.5 ;
+  rdfs:label "Oberkante der Dachkonstruktion: Probeabstand entlang der Fassadenflucht und Tiefe nach hinten (m)"@de ; dct:source "Annahme Messdienst"@de .
+ivhba:MP_Fassadenlinie_Probe a ivhb:Messparameter ; ivhb:wert 0.5 ;
+  rdfs:label "Fassadenlinie: Probeabstand auf dem Terrain (m)"@de ; dct:source "Annahme Messdienst"@de .
+ivhba:MP_Seite_Mindestlaenge a ivhb:Messparameter ; ivhb:wert 1.0 ;
+  rdfs:label "Seiten des Baukörpers unter dieser Länge zählen nicht (m)"@de ; dct:source "Annahme Messdienst (MIN_SEITE_M)"@de .
+ivhba:MP_Giebel_Mindestanstieg a ivhb:Messparameter ; ivhb:wert 0.75 ;
+  rdfs:label "Seite giebelseitig, wenn die Oberkante entlang der Seite mindestens so viel ansteigt (m)"@de ; dct:source "Annahme Messdienst (GIEBEL_MIN_ANSTIEG_M)"@de .
+ivhba:MP_Kniestock_Mindestabstand a ivhb:Messparameter ; ivhb:wert 0.3 ;
+  rdfs:label "Kniestock: der Geschossboden liegt mindestens so tief unter der Oberkante (m)"@de ; dct:source "Annahme Messdienst (KNIESTOCK_MIN_ABSTAND_M)"@de .
+ivhba:MP_Kniestock_ZoneBoden a ivhb:Messparameter ; ivhb:wert 0.5 ;
+  rdfs:label "Kniestock: Geschossböden zählen, wenn ihr Mittelpunkt im Umriss plus diesem Abstand liegt (m)"@de ; dct:source "Annahme Messdienst"@de .
+# <<< Messweise (IFC)

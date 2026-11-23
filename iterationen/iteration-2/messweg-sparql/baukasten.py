@@ -2,7 +2,7 @@
 
 Regel für diese Datei: keine Paragrafen, keine Begriffe der IVHB, keine Grenzwerte, keine Muster. Jede Operation bekommt
 Dreiecksnetze (LV95, Meter) und Zahlen als Parameter und gibt Zahlen und Geometrie zurück. Was gemessen wird, an welchen
-Elementen und mit welchen Parametern, sagt die Ontologie (docs/entwuerfe/ableitung-muster-2026-11-21.ttl); der Dispatcher
+Elementen und mit welchen Parametern, sagt die Ontologie (ontologie/zielbild/ivhb.ttl Abschnitt 9.M, Rezept der Fassadenflucht in geo3d.ttl); der Dispatcher
 ruft die Operation nur auf.
 
 Herkunft: Die Rechenkerne sind aus dem Messdienst (tools/messdienst-ios, Repo-Stand 03cb595) herausgelöst und dort mit

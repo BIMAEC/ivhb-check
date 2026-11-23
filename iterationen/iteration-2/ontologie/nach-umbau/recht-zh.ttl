@@ -192,13 +192,31 @@ ivhb:ZH_AttikaZuschlag_Kanton a ivhb:Zuschlag ;
 ivhb:ZH_LichteHoehe_Kanton a ivhb:Grenzwert ;
   ivhb:fuerMass ivhb:lichteHoehe ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 2.4 ;
   ivhb:fundstelle "§ 304 Abs. 2 PBG"@de ;
-  rdfs:comment "[O] Gilt für Wohn-, Schlaf- und Arbeitsräume. Der Ist-Graph kennt die Raumnutzung noch nicht; bis TypeScript ivhb:istWohnraum setzt, gilt der Wert ohne diese Bedingung."@de .
+  ivhb:bedingung [ ivhb:art ivhb:KontextNichtInKlasse ; ivhb:klasse ivhb:Dachgeschoss ] ;
+  rdfs:comment "Nicht im Dachgeschoss (dort ivhb:ZH_LichteHoehe_Dachraum, 010.4b). [O] Gilt für Wohn-, Schlaf- und Arbeitsräume. Der Ist-Graph kennt die Raumnutzung noch nicht; bis TypeScript ivhb:istWohnraum setzt, gilt der Wert ohne diese Bedingung."@de .
+
+ivhb:ZH_LichteHoehe_Dachraum a ivhb:Grenzwert ;
+  ivhb:fuerMass ivhb:lichteHoeheHalbeFlaeche ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 2.4 ;
+  ivhb:fundstelle "§ 304 Abs. 3 PBG"@de ;
+  ivhb:bedingung [ ivhb:art ivhb:KontextInKlasse ; ivhb:klasse ivhb:Dachgeschoss ] ;
+  rdfs:comment "010.4b: im Dachgeschoss genügt die Mindesthöhe über wenigstens der halben Bodenfläche. [O] Wie § 304 Abs. 2 für Wohn-, Schlaf- und Arbeitsräume."@de .
 
 # ---- Messparameter -----------------------------------------------------------
 ivhb:ZH_MP_Gebaeudelaenge_OhneKleinbauten a ivhb:Messparameter ;
   ivhb:fuerMessweise ivhb:Gebaeudelaenge_Messweise ; ivhb:ebene ivhb:Ebene_Kanton ;
   ivhb:parameter "Kleinbauten und Anbauten zählen nicht zur Gebäudelänge" ;
   rdfs:comment "DECISIONS Nr. 37; feste Zürcher Regel, Ausnahmen der Zone möglich. [O] Fundstelle (PBG oder ABV) offen."@de .
+# M.2c: «unbedeutend rückspringend» (§ 6d Abs. 2 ABV) als Zahlen der Messweise, wie ZH_UnbedeutendRueckspringend_*.
+# Ein Gebäudeteil, der um höchstens die Tiefe zurückspringt und höchstens den Anteil des zugehörigen Fassadenabschnitts
+# ausmacht, bleibt in der Fassadenflucht (beide Bedingungen).
+ivhb:ZH_MP_UnbedeutendRueckspringend_Tiefe a ivhb:Messparameter ;
+  ivhb:fuerMessweise ivhb:Fassadenflucht_Messweise ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 1.5 ;
+  rdfs:label "unbedeutend rückspringend: höchstens so weit zurückversetzt (m)"@de ;
+  ivhb:fundstelle "§ 6d Abs. 2 ABV; Leitfaden 2017 S. 19"@de .
+ivhb:ZH_MP_UnbedeutendRueckspringend_Anteil a ivhb:Messparameter ;
+  ivhb:fuerMessweise ivhb:Fassadenflucht_Messweise ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 0.2 ;
+  rdfs:label "unbedeutend rückspringend: höchstens dieser Anteil des zugehörigen Fassadenabschnitts (ein Fünftel)"@de ;
+  ivhb:fundstelle "§ 6d Abs. 2 ABV; Leitfaden 2017 S. 19"@de .
 ivhb:ZH_MP_Mehrlaenge_OhneKleinbauten a ivhb:Messparameter ;
   ivhb:fuerMessweise ivhb:Mehrlaenge_Messweise ; ivhb:ebene ivhb:Ebene_Kanton ;
   ivhb:parameter "Kleinbauten zählen für die Mehrlänge nicht" ;

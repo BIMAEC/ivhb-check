@@ -37,6 +37,10 @@ RD = Namespace("http://example.org/regeldatei#")
 CRS = "<http://www.opengis.net/def/crs/EPSG/0/2056> "
 
 HIER = Path(__file__).resolve().parent
+#: Quelle der Ableitungen (Messweise): seit 010.1 ivhb.ttl Abschnitt 9.M; bis dahin ableitung.ttl (001.R),
+#: davor der Entwurf in docs/entwuerfe.
+ZIELBILD = HIER.parents[1] / "ontologie" / "zielbild"
+ABLEITUNG = ZIELBILD / "ivhb.ttl"
 WERKZEUGE = Path(r"<lokal>/werkzeuge")
 JAVA = WERKZEUGE / "jdk21" / "bin" / "java.exe"
 JENA_CP = f"{WERKZEUGE / 'geosparql' / 'lib2'}\\*;{WERKZEUGE / 'm2/repository/org/apache/jena/jena-shacl/6.0.0/jena-shacl-6.0.0.jar'}"
@@ -64,6 +68,18 @@ def binde(abfrage: str, fokus) -> str:
 
 def prefixe(g: Graph) -> str:
     return "".join(f"PREFIX {p}: <{n}>\n" for p, n in g.namespaces() if p)
+
+
+def zahl(O: Graph, x, vorgabe: float | None = None) -> float | None:
+    """Zahl eines Rezepts: Literal, oder ivhb:Messparameter mit ivhb:wert (010.3, Projektteam 23.11.)."""
+    if x is None:
+        return vorgabe
+    if isinstance(x, Literal):
+        return float(x)
+    w = O.value(x, IVHB.wert)
+    if w is None:
+        raise ValueError(f"Messparameter {x} ohne ivhb:wert")
+    return float(w)
 
 
 # ---------------------------------------------------------------------------- Eingaben
@@ -98,8 +114,10 @@ def gis_aus_lauf(pfad: str, variante: str = "A-G1"):
 # ---------------------------------------------------------------------------- Dispatcher
 
 class Dispatcher:
-    def __init__(self, ifc: str, ontologie: list[str], muster: str, lauf: str | None, aus: Path, nur_stufe: str | None,
+    def __init__(self, ifc: str, ontologie: list[str], ableitung: str, lauf: str | None, aus: Path, nur_stufe: str | None,
                  dq: str = "jena"):
+        """ableitung: Datei mit den Ableitungen und ihren Vorbedingungen (ontologie/zielbild/ivhb.ttl, Abschnitt 9.M); die
+        Formen der Datenqualität baut formen_mit_ziel() daraus. Steht sie schon in ontologie, wird sie nicht zweimal gelesen."""
         self.aus = aus; aus.mkdir(parents=True, exist_ok=True)
         self.dq = dq  # "jena" (Java, Prozess) oder "pyshacl" (Python, im Prozess)
         self.terrain_art = None
@@ -111,9 +129,10 @@ class Dispatcher:
         self.O = Graph()
         for p in ontologie:
             self.O.parse(p)
-        self.O.parse(muster)
-        self.muster = muster
-        self.ontologie = ontologie
+        if Path(ableitung).resolve() not in {Path(p).resolve() for p in ontologie}:
+            self.O.parse(ableitung)
+        self.ableitung = str(ableitung)
+        self.ontologie = list(dict.fromkeys(list(ontologie) + [self.ableitung]))
         self.I = Graph()  # Ist-Graph (abgeleitete Werte + Herleitung)
         for p, n in [("ivhb", IVHB), ("ivhba", IVHBA), ("bot", BOT), ("geo", GEO), ("prov", PROV), ("bk", BKN), ("rd", RD)]:
             self.I.bind(p, n); self.F.bind(p, n)
@@ -186,18 +205,20 @@ class Dispatcher:
     def datenqualitaet(self, ableitungen: list[URIRef]):
         formen = {s for a in ableitungen for s in self.O.objects(a, IVHBA.vorbedingung)}
         self.dq_fehler: dict[tuple, list[str]] = {}
+        self.dq_formen = self.formen_mit_ziel(formen)
         if not formen:
             return
         t = time.time()
         if self.dq == "pyshacl":
             import pyshacl
-            S = Graph().parse(self.muster)
-            _, R, _ = pyshacl.validate(self.F, shacl_graph=S, advanced=True, inference="none", allow_warnings=True)
+            _, R, _ = pyshacl.validate(self.F, shacl_graph=self.dq_formen, advanced=True, inference="none", allow_warnings=True)
         else:
             daten = self.aus / "fakten.ttl"
             self.F.serialize(daten, format="turtle")
+            fd = self.aus / "dq-formen.ttl"
+            self.dq_formen.serialize(fd, format="turtle")
             bericht = self.aus / "dq-bericht.ttl"
-            jena("shacl", str(bericht), self.muster, str(daten))
+            jena("shacl", str(bericht), str(fd), str(daten))
             R = Graph().parse(bericht)
         self.t_dq = time.time() - t
         pfad_zu_form = {}
@@ -210,6 +231,23 @@ class Dispatcher:
             if form is None:
                 continue
             self.dq_fehler.setdefault((form, fokus), []).append(str(R.value(r, SH.resultMessage)))
+
+    def formen_mit_ziel(self, formen: set) -> Graph:
+        """Formen-Graph der Datenqualität: je Vorbedingung ihre Beschreibung aus der Ontologie (mit Blank Nodes) und als Ziel
+        die Klassen aus ivhb:gemessenAn der Masse, deren Ableitung sie nennt. Die Vorbedingungen tragen seit 010.1 kein
+        sh:targetClass (sonst meldeten sie sich in R0–R3); ohne Ziel hätte SHACL keine Fokusknoten und die Fehler fielen still weg."""
+        S = Graph()
+        for p, n in self.O.namespaces():
+            S.bind(p, n)
+        for f in formen:
+            S += self.O.cbd(f)
+            for ab in self.O.subjects(IVHBA.vorbedingung, f):
+                for m in self.O.subjects(IVHBA.ableitung, ab):
+                    for k in self.O.objects(m, IVHB.gemessenAn):
+                        S.add((f, SH.targetClass, k))
+            if (f, SH.targetClass, None) not in S:
+                raise ValueError(f"Vorbedingung {f} ohne Ziel: kein Mass mit ivhb:gemessenAn nennt sie")
+        return S
 
     def dq_ok(self, ab: URIRef, fokus: URIRef) -> tuple[bool, list[str]]:
         gruende = []
@@ -232,6 +270,18 @@ class Dispatcher:
             self.I.add((s, p, o)); werte.append(o)
         return {"wert": werte[0]}
 
+    def hinweise(self, traeger: URIRef, fokus: URIRef, nur: set[str] | None = None) -> list[str]:
+        """ivhba:hinweis [ rdfs:label; ivhba:elemente ] am Mass oder an einer Elementmenge: je gefundenes Element
+        «GUID: Text». nur: nur Elemente, die tatsächlich gezählt werden. Bindet die Abfrage ?e nicht, gilt der Fokus."""
+        out = set()
+        for h in self.O.objects(traeger, IVHBA.hinweis):
+            txt = str(self.O.value(h, RDFS.label))
+            for r in self.sel(str(self.O.value(h, IVHBA.elemente)), fokus):
+                e = self.gid(r[0] if r[0] is not None else fokus)
+                if nur is None or e in nur:
+                    out.add(f"{e}: {txt}")
+        return sorted(out)
+
     # -- Messpunkt-Rezepte (Stufe B)
     def elemente(self, gruppe: URIRef, fokus: URIRef) -> list[str]:
         return [self.gid(r[0]) for r in self.sel(str(self.O.value(gruppe, IVHBA.elemente)), fokus)]
@@ -250,12 +300,10 @@ class Dispatcher:
                 for n in netze:
                     r = bk.op_schichtdicke_oben(self.ifc, n.gid, muster)
                     abzug[n.gid] = r["dicke"]; schichten[n.gid] = r.get("schichten")
-            r = bk.op_hoechste_linie_oberseite(netze, abzug, float(self.O.value(rez, IVHBA.abstand) or 0.5))
+            r = bk.op_hoechste_linie_oberseite(netze, abzug, zahl(self.O, self.O.value(rez, IVHBA.abstand), 0.5))
             r.update(elemente=[n.gid for n in netze], abzug=abzug, schichten=schichten, operationen=[op, "SchichtdickeOben"])
             # Hinweise der Gruppe (z. B. DECISIONS 47): nur für Elemente, die tatsächlich gezählt werden
-            hq = self.O.value(gruppe, IVHBA.hinweise)
-            r["hinweise"] = [] if hq is None else sorted({f"{self.gid(e)}: {txt}" for e, txt in self.sel(str(hq), fokus)
-                                                          if self.gid(e) in r["elemente"]})
+            r["hinweise"] = self.hinweise(gruppe, fokus, set(r["elemente"]))
             return r
         if op == "TerrainMinimum":
             if self.terrain is None:
@@ -286,9 +334,9 @@ class Dispatcher:
             return {"fehler": "keine Geometrie"}
         mh = self.O.value(ab, IVHBA.mindesthoehe)
         if mh is not None:
-            h = float(self.O.value(mh, IVHB.wert))
+            h = zahl(self.O, mh)
             darueber = self.lade({self.gid(r[0]) for r in self.sel(str(self.O.value(ab, IVHBA.darueber)), fokus)})
-            r = bk.op_flaeche_mit_mindesthoehe(raum[0], darueber, h, float(self.O.value(ab, IVHBA.raster) or 0.25))
+            r = bk.op_flaeche_mit_mindesthoehe(raum[0], darueber, h, zahl(self.O, self.O.value(ab, IVHBA.raster), 0.25))
             ops = ["FlaecheMitMindesthoehe", "Grundrissprojektion"]
         else:
             r = bk.op_grundrissprojektion(raum)
@@ -323,11 +371,11 @@ class Dispatcher:
     def formen_shacl_af(self, mass: URIRef) -> Graph:
         """Aus den Ableitungen der Stufe A eines Masses echte SHACL-AF-Formen erzeugen: Ziel = ivhb:gemessenAn,
         sh:rule = die Regel, sh:condition = die Vorbedingungen, sh:order = Stufe; Wächter «Mass noch leer» für die Kaskade."""
-        S = Graph().parse(self.muster)
+        S = Graph() + self.dq_formen  # Formen der Vorbedingungen (sh:condition), mit Ziel aus datenqualitaet()
         filt = " ".join(str(x) for x in self.O.objects(mass, IVHBA.fokusFilter))
         n = 0
         for ab in self.ableitungen(mass):
-            if str(self.O.value(ab, IVHBA.verfahren)).split("#")[-1] != "Abfrage":
+            if self.O.value(ab, IVHBA.regel) is None:  # Verfahren mit Regel (ivhba:Merkmal, ivhba:Berechnung)
                 continue
             q = str(self.O.value(self.O.value(ab, IVHBA.regel), SH.construct))
             i = q.rstrip().rfind("}")
@@ -368,7 +416,9 @@ class Dispatcher:
             for fokus in self.foki(mass):
                 if (fokus, mass, None) in self.I:
                     if erlaubt and not (URIRef(f"urn:herleitung:{mass.split('#')[-1]}:{self.gid(fokus)}"), None, None) in self.I:
-                        self.herleitung(mass, fokus, {"stufe": "A", "ableitung": BNode(), "verfahren": "SHACL-AF (pyshacl)",
+                        st = min(float(self.O.value(a, IVHBA.stufe)) for a in self.ableitungen(mass)
+                                 if self.O.value(a, IVHBA.regel) is not None)
+                        self.herleitung(mass, fokus, {"stufe": "A" if st < 2 else "B", "ableitung": BNode(), "verfahren": "SHACL-AF (pyshacl)",
                                                       "wert": self.I.value(fokus, mass)}, [])
                     continue
                 gruende, eintrag = [], None
@@ -386,8 +436,14 @@ class Dispatcher:
                         gruende += g
                         continue
                     verf = str(self.O.value(ab, IVHBA.verfahren)).split("#")[-1]
+                    # Mit ivhba:regel (Merkmal, Berechnung): die Regel ausführen; sonst ein Verfahren des Baukastens
+                    f = self.abfrage if self.O.value(ab, IVHBA.regel) is not None else \
+                        {"LotrechterAbstand": self.lotrecht, "Grundrissflaeche": self.grundriss}.get(verf)
+                    if f is None:
+                        gruende.append(f"{ab.split('#')[-1] if '#' in ab else 'Ableitung'}: Verfahren {verf} im Dispatcher nicht umgesetzt")
+                        continue
                     t = time.time()
-                    r = {"Abfrage": self.abfrage, "LotrechterAbstand": self.lotrecht, "Grundrissflaeche": self.grundriss}[verf](mass, ab, fokus)
+                    r = f(mass, ab, fokus)
                     if r is None or "fehler" in r:
                         gruende.append(f"{ab.split('#')[-1] if '#' in ab else 'Regel'}: {r.get('fehler') if r else 'Regel ergab keinen Wert'}")
                         continue
@@ -408,6 +464,7 @@ class Dispatcher:
             self.I.add((h, IVHBA.stufe, Literal("keine")))
             z["stufe"] = None
         else:
+            e = {**e, "hinweise": sorted(set(e.get("hinweise", [])) | set(self.hinweise(mass, fokus)))}  # Hinweise am Mass
             self.I.add((h, IVHBA.stufe, Literal(e["stufe"])))
             if not isinstance(e["ableitung"], BNode):
                 self.I.add((h, IVHBA.ableitung, URIRef(e["ableitung"])))
@@ -429,7 +486,7 @@ class Dispatcher:
     def schreibe(self):
         self.I.serialize(self.aus / "ist.ttl", format="turtle")
         self.F.serialize(self.aus / "fakten.ttl", format="turtle")
-        her = {"ontologie": {p: hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12] for p in self.ontologie + [self.muster]},
+        her = {"ontologie": {p: hashlib.sha256(Path(p).read_bytes()).hexdigest()[:12] for p in self.ontologie},
                "ifc": self.ifc_pfad, "ifc_sha256": hashlib.sha256(Path(self.ifc_pfad).read_bytes()).hexdigest()[:12]}
         json.dump({"herkunft": her, "nur_stufe": self.nur_stufe, "sek_fakten": round(self.t_fakten, 2),
                    "sek_dq_jena": round(getattr(self, "t_dq", 0), 2), "protokoll": self.protokoll},
@@ -447,8 +504,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("ifc")
     ap.add_argument("--lauf", help="Viewerlauf (JSON) mit Terrainproben und Parzellenfläche")
-    ap.add_argument("--ontologie", default=str(HIER.parents[1] / "ontologie" / "zielbild"))
-    ap.add_argument("--muster", default=str(HIER.parents[1] / "docs" / "entwuerfe" / "ableitung-muster-2026-11-21.ttl"))
+    ap.add_argument("--ontologie", default=str(ZIELBILD))
+    ap.add_argument("--ableitung", default=str(ABLEITUNG))
     ap.add_argument("--mass", nargs="*", default=["gesamtHoehe", "Ausnuetzungsziffer"])
     ap.add_argument("--nur-stufe", choices=["A", "B"])
     ap.add_argument("--grenzwerte", nargs="*", default=[])
@@ -457,7 +514,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     onto = sorted(str(p) for p in Path(a.ontologie).glob("*.ttl") if p.name != "regeln.ttl")
     t = time.time()
-    d = Dispatcher(a.ifc, onto, a.muster, a.lauf, Path(a.aus), a.nur_stufe)
+    d = Dispatcher(a.ifc, onto, a.ableitung, a.lauf, Path(a.aus), a.nur_stufe)
     d.lauf([IVHB[m] if not m.startswith("ivhba:") else IVHBA[m[6:]] for m in a.mass])
     d.schreibe()
     for z in d.protokoll:

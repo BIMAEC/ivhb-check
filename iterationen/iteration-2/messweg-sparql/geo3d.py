@@ -295,16 +295,18 @@ def terrain_tin(punkte=None, konstant=None) -> str:
 
 
 def fassadenflucht_rezept(O: Graph) -> dict:
-    """Rezept der Fassadenflucht aus dem Muster (Vorlage 008.1): Operation, Elementgruppe, Parameter."""
+    """Rezept der Fassadenflucht (Vorlage 008.1; geo3d.ttl, Zahlen als Messparameter in ivhb.ttl 9.M, 010.3):
+    Operation, Elementgruppe, Parameter."""
+    from dispatcher import zahl
     r = O.value(URIRef("http://example.org/ivhb#Fassadenflucht"), IVHBA.bestimmtDurch)
     if r is None:
-        raise ValueError("Muster ohne Rezept für ivhb:Fassadenflucht")
+        raise ValueError("Ontologie ohne Rezept für ivhb:Fassadenflucht")
     return {"operation": str(O.value(r, IVHBA.operation)).rsplit("#", 1)[1], "auf": O.value(r, IVHBA.auf),
-            "schliessen": float(O.value(r, IVHBA.schliessen)), "vereinfachen": float(O.value(r, IVHBA.vereinfachen)),
-            "mindestflaeche": float(O.value(r, IVHBA.mindestflaeche))}
+            "schliessen": zahl(O, O.value(r, IVHBA.schliessen)), "vereinfachen": zahl(O, O.value(r, IVHBA.vereinfachen)),
+            "mindestflaeche": zahl(O, O.value(r, IVHBA.mindestflaeche))}
 
 
-def baukoerper_tripel(F: Graph, netze: dict, muster: Path | None = None, quelle: str = "baukasten", ifc: str | None = None) -> dict:
+def baukoerper_tripel(F: Graph, netze: dict, onto: Graph | None = None, quelle: str = "baukasten", ifc: str | None = None) -> dict:
     """Baukörper mit Fassadenflucht (g3:umriss), Zonen und Seiten als Tripel.
     quelle "baukasten" (Vorlage 008.1, Projektteam 23.11.): bk.op_fassadenflucht auf den Netzen der Elementgruppe, die das Rezept
     nennt (ivhba:Aussenwaende), Zahlen aus dem Rezept. quelle "messdienst": wie bis 22.11. (nur noch zum Vergleich)."""
@@ -316,7 +318,7 @@ def baukoerper_tripel(F: Graph, netze: dict, muster: Path | None = None, quelle:
         umr, innen, n_w = baukoerper_umrisse(m), innere_ringe(m), None
     else:
         from dispatcher import binde, prefixe
-        O = Graph().parse(muster or MUSTER)
+        O = onto if onto is not None else ableitung_graph()
         rz = fassadenflucht_rezept(O)
         q = prefixe(O) + str(O.value(rz["auf"], IVHBA.elemente))
         gids = set()
@@ -345,17 +347,27 @@ def baukoerper_tripel(F: Graph, netze: dict, muster: Path | None = None, quelle:
 
 # ---------------------------------------------------------------------------- Materialisieren (einmal je Modell)
 
-MUSTER = HIER.parents[1] / "docs/entwuerfe/ableitung-muster-2026-11-21.ttl"
+#: Quelle: ivhb.ttl Abschnitt 9.M (Elementmengen, Messparameter; seit 010.1, vorher ableitung.ttl) und geo3d.ttl (Rezept
+#: der Fassadenflucht). Vor 001.R Entwurf docs/entwuerfe/ableitung-muster-2026-11-21.ttl.
+ZIELBILD = HIER.parents[1] / "ontologie" / "zielbild"
+ABLEITUNG = ZIELBILD / "ivhb.ttl"
 
 
-def rezept_elemente(F: Graph, muster: Path = MUSTER) -> set[str]:
-    """GUIDs der Elemente, die ein Rezept anfordert: alle ivhba:elemente des Musters, je bot:Building als $this.
-    So folgt die Auswahl aus der Ontologie (Muster) und nicht aus dem Code (DECISIONS 49, Vorlage 002 Teilfrage 2)."""
+def ableitung_graph() -> Graph:
+    return Graph().parse(ABLEITUNG).parse(ZIELBILD / "geo3d.ttl")
+
+
+def rezept_elemente(F: Graph, onto: Graph | None = None) -> set[str]:
+    """GUIDs der Elemente, die ein Rezept anfordert: alle ivhba:elemente der Ontologie (ohne die Abfragen der Hinweise),
+    je bot:Building als $this. So folgt die Auswahl aus der Ontologie und nicht aus dem Code (DECISIONS 49, Vorlage 002 Teilfrage 2)."""
     from dispatcher import binde, prefixe
-    O = Graph().parse(muster)
+    O = onto if onto is not None else ableitung_graph()
     pf = prefixe(O)
     out = set()
-    for q in O.objects(None, IVHBA.elemente):
+    hinweise = set(O.objects(None, IVHBA.hinweis))
+    for s, q in O.subject_objects(IVHBA.elemente):
+        if s in hinweise:
+            continue
         for b in F.subjects(RDF.type, URIRef("https://w3id.org/bot#Building")):
             out |= {str(r[0]).rsplit(":", 1)[1] for r in F.query(pf + binde(str(q), b))}
     return out
@@ -663,7 +675,7 @@ def main():
     lauf = REPO / "experiments/runs/testmodelle-it2/EFH_M0_bassersdorf_20261120-095524_terrainproben.json"
     punkte, _, _ = gis_aus_lauf(str(lauf))
     g, info = materialisiere(str(ifc), punkte)
-    g.parse(HIER.parents[1] / "docs/entwuerfe/ableitung-muster-2026-11-21.ttl")
+    g.parse(ABLEITUNG)
     aus = HIER / "aus" / "geo3d"; aus.mkdir(parents=True, exist_ok=True)
     nt = aus / "m0-geo3d.nt"
     g.serialize(nt, format="nt", encoding="utf-8")

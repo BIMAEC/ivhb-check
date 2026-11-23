@@ -5,7 +5,7 @@
    J2 MAX/MIN über eine Gruppe mit ungebundenem Wert                      (j2_max_ungebunden.rq, Jena, Comunica)
    R1 rdflib: äussere Variable in FILTER NOT EXISTS in UNION in FILTER NOT EXISTS (r1_rdflib_not_exists.py)
 2. Spielfall in allen Wegen: Node/Comunica, P1 rdflib, P2 pyshacl, P3 Jena (Optimierer an und aus),
-   je mit regeln.ttl wie im Repo und mit dem Vorschlag aus umschreiben.py.
+   mit regeln.ttl wie im Repo (seit R.2, Projektteam 23.11., umgeschrieben wie der Vorschlag aus umschreiben.py, der damit erledigt ist).
 Aufruf (aus tools/dispatcher): python engines/pruefe_engines.py <arbeitsordner>
 """
 import os
@@ -40,8 +40,6 @@ print("== J2 Jena", jena_mini("j2_max_ungebunden.rq"))
 print("== J2 Comunica\n" + run("node", HIER / "comunica.mjs", HIER / "mini.ttl", HIER / "j2_max_ungebunden.rq").stdout)
 print("== R1 rdflib\n" + run(PY, HIER / "r1_rdflib_not_exists.py").stdout)
 
-vorschlag = ARBEIT / "onto-vorschlag"
-print(run(PY, HIER / "umschreiben.py", vorschlag).stdout)
 original = HIER.parents[2] / "ontologie" / "zielbild"
 repo = HIER.parents[2]
 
@@ -68,9 +66,9 @@ def zaehle(name, weg):
     print(f"   {name}: {ok}/{len(e) + len(e3) + 1}" + ("" if not falsch else "  falsch: " + "; ".join(falsch)))
 
 
-for titel, ordner in (("regeln.ttl wie im Repo", original), ("Vorschlag umschreiben.py", vorschlag)):
+for titel, ordner in (("regeln.ttl wie im Repo", original),):
     print(f"== Spielfall, {titel}")
-    s = run("node", HIER / "spielfall_ordner.mjs", ordner, cwd=repo).stdout
+    s = run("node", repo / "tools" / "zielbild" / "spielfall.mjs", cwd=repo).stdout  # Spielfall des Repos (80 Prüfungen; spielfall_ordner.mjs ist ein älterer Stand mit 79)
     print("   Node/Comunica:", [z for z in s.splitlines() if "Prüfungen stimmen" in z][0].split(";")[0])
     r.ONTO = [ordner / p.name for p in ONTO0]
     zaehle("P1 rdflib", r.p1)

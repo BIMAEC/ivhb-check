@@ -23,7 +23,7 @@
 #     [O] w3id-Eintrag noch nicht registriert (Veröffentlichen: Entscheid Projektteam); der Name gilt schon.
 #
 # Nur Anmerkungen und Namen, keine Regeln. Viewer, Generator und R0–R3 lesen diese Datei nicht.
-# Geschrieben werden die Namen von «IFC zu Graph»; gelesen von ableitung.ttl.
+# Geschrieben werden die Namen von «IFC zu Graph»; gelesen von der Messweise (IFC) in ivhb.ttl, Abschnitt 9.M.
 # ifcowl: wie in BEO (IFC4_ADD2). [O] Für IFC4X3 ADD2 ist keine ifcOWL-Fassung veröffentlicht (Vorlage 005).
 # ============================================================================
 
@@ -44,8 +44,8 @@ bot:Space    rdfs:seeAlso ifcowl:IfcSpace .
 
 # ---- (b) Standard-Psets: bSDD-URI ---------------------------------------------
 bsddp:IsExternal a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "IsExternal"@de ;
-  ifcp:pset "Pset_WallCommon" , "Pset_SlabCommon" , "Pset_SpaceCommon" ;
-  rdfs:comment "Am Element: liegt aussen (Gebäudehülle). Für ivhb:istAussenwand gilt nur die Angabe an beo:Wall (Pset_WallCommon, DECISIONS Nr. 51 a)."@de ;
+  ifcp:pset "Pset_WallCommon" , "Pset_SlabCommon" , "Pset_SpaceCommon" , "Pset_CurtainWallCommon" ;
+  rdfs:comment "Am Element: liegt aussen (Gebäudehülle). Für ivhb:istAussenwand gilt nur die Angabe an beo:Wall (Pset_WallCommon, DECISIONS Nr. 51 a); für die Gruppe ivhba:Aussenwaende auch an beo:CurtainWall (Pset_CurtainWallCommon, CW.1)."@de ;
   rdfs:isDefinedBy <https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3> .
 bsddp:LoadBearing a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "LoadBearing"@de ;
   ifcp:pset "Pset_SlabCommon" , "Pset_WallCommon" ;

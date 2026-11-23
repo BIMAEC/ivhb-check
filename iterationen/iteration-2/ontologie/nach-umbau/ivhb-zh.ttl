@@ -140,6 +140,7 @@ ivhb:gesamtHoehe ivhb:operator ivhb:Hoechstens .
 ivhb:fassadenHoehe ivhb:operator ivhb:Hoechstens .
 ivhb:kniestockHoehe ivhb:operator ivhb:Hoechstens .
 ivhb:lichteHoehe ivhb:operator ivhb:Mindestens .
+ivhb:lichteHoeheHalbeFlaeche ivhb:operator ivhb:Mindestens .
 ivhb:gebaeudeLaenge ivhb:operator ivhb:Hoechstens .
 ivhb:gebaeudeBreite ivhb:operator ivhb:Hoechstens .
 ivhb:grenzAbstand ivhb:operator ivhb:Mindestens .

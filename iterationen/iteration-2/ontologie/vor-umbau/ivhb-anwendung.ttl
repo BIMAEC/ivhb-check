@@ -596,6 +596,12 @@ ivhb:Attikageschoss ivhb:zaehltZurVollgeschosszahl "nie" .
   rdfs:label "abgeleitet aus"@de ;
   rdfs:comment "Herkunft eines Knotens im Ist-Graphen: das IFC-Element (urn:ifc:<GlobalId>), aus dem er gewonnen wurde."@de .
 
+# prov:wasGeneratedBy nennt die Ableitung (ivhba:, z. B. ivhba:lichteHoehe_A1), die einen Wert
+# am Knoten erzeugt hat (E1). Vorlaeufig, Projektteam 23.11., O.2.
+<http://www.w3.org/ns/prov#wasGeneratedBy> a owl:ObjectProperty ;
+  rdfs:label "erzeugt durch"@de ;
+  rdfs:comment "Herkunft eines Werts im Ist-Graphen: die Ableitung (ivhba:), mit der der Viewer ihn am Knoten gewonnen hat."@de .
+
 # ----------------------------------------------------------------------------
 # 6. Bezugsterrain
 #
