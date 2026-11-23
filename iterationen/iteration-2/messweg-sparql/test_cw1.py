@@ -38,3 +38,21 @@ def auswahl() -> set[str]:
 
 def test_cw1_vorhangfassade_aussen_zaehlt():
     assert auswahl() == {"WandAussen", "VFAussen"}
+
+
+def test_cw2_vorhangfassade_ist_aussenwand():
+    """CW.2: istAussenwand gemessen an beo:CurtainWall, Regel A1 liefert IsExternal."""
+    O = Graph().parse(ABLEITUNG)
+    IVHB = "http://example.org/ivhb#"
+    an = {str(o) for o in O.objects(URIRef(IVHB + "istAussenwand"), URIRef(IVHB + "gemessenAn"))}
+    assert "https://pi.pauwel.be/voc/buildingelement#CurtainWall" in an
+    SH = "http://www.w3.org/ns/shacl#"
+    rg = O.value(URIRef(IVHBA + "istAussenwand_A1"), URIRef(IVHBA + "regel"))
+    q = str(O.value(rg, URIRef(SH + "construct")))
+    pf = "".join(f"PREFIX {p}: <{n}>\n" for p, n in O.namespaces() if p)
+    F = Graph().parse(data=SPIEL, format="turtle")
+    werte = {}
+    for e in ("VFAussen", "VFInnen"):
+        for _, _, w in F.query(pf + q.replace("$this", f"<http://example.org/spiel#{e}>")):
+            werte[e] = w.toPython()
+    assert werte == {"VFAussen": True, "VFInnen": False}

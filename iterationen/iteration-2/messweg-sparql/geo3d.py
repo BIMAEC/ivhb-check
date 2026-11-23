@@ -7,11 +7,13 @@ er steht hinter den Funktionen.
 
 Funktionen (Namensraum geo3d:, Vorschlag; Argumente und Ergebnis sind WKT-Literale oder Zahlen, wie geof:):
   geo3d:maxZ(g)                      höchste z (GeoSPARQL 1.1 kennt geof:maxZ; Jena 6 und Oxigraph 0.5 haben es nicht)
-  geo3d:mitAbzug(g, d)               TIN Z -> TIN ZM; M = Abzug d (m, senkrecht zur Oberseite) für jeden Eckpunkt
+  geo3d:mitAbzug(g, d)               TIN Z -> TIN ZM; M = Abzug d (nur noch alte Gesamthöhe zum Vergleich)
+  U.1: versetzeOberseite, hoechsteLinie, lotrechtAuf, probenEntlang, nachInnen, lotrechtJePunkt, leerIn, ersetzeLeer,
+       maxJePunkt, ohneLeer (allgemein); was gemessen wird, steht in ivhb.ttl 9.M (ivhba:geo3d)
   geo3d:hoechsteOberseite(gc, a)     GEOMETRYCOLLECTION von TIN ZM -> MULTIPOINT Z: Probepunkte auf der Linie der höchsten
                                      Oberseite (Abstand a), je mit der gesenkten Höhe (bk.op_hoechste_linie_oberseite)
   geo3d:minZUnter(terrain, pts)      kleinste Terrainhöhe lotrecht unter den Punkten (linear im TIN, sonst nächster Punkt;
-                                     wie bk.Terrain + bk.op_terrain_minimum)
+                                     wie bk.Terrain)
 Engines: rdflib (register_custom_function) und Oxigraph (pyoxigraph, custom_functions). Aufruf:
   python geo3d.py            materialisiert M0 Bassersdorf, rechnet die Gesamthöhe in beiden Engines, vergleicht mit 3.1
 """
@@ -21,6 +23,7 @@ import json
 import re
 import sys
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import ifcopenshell
@@ -28,6 +31,8 @@ import numpy as np
 from rdflib import BNode, Graph, Literal, Namespace, RDF, URIRef
 from rdflib.namespace import XSD
 from scipy.spatial import Delaunay, cKDTree
+import shapely
+from shapely.geometry import Point, Polygon
 
 import baukasten as bk
 from fakten import BSDDP_IRI, IFCP_IRI, fakten, knoten
@@ -39,7 +44,7 @@ GEO = Namespace("http://www.opengis.net/ont/geosparql#")
 #: Namensraum der geo3d-Funktionen und -Knoten (NS.1, Projektteam 23.11.; Namen nach ontologie/zielbild/geo3d.ttl).
 GEO3D_IRI = "https://w3id.org/ivhb/geo3d#"
 G3 = Namespace(GEO3D_IRI)
-IFCM = Namespace("https://example.org/ifcm#")      # Materialschichten (Rohfakten)
+IFCM = Namespace("https://w3id.org/ivhb/ifcm#")    # Materialschichten (Rohfakten); NS.3, wie geo3d.ttl
 IVHBA = Namespace("http://example.org/ivhb-ableitung#")
 CRS = "<http://www.opengis.net/def/crs/EPSG/0/2056> "
 ZAHL = r"[-+0-9.eE]+"
@@ -164,27 +169,6 @@ def f_mitte2D(g: str) -> str:
     return CRS + f"POINT({float(e)!r} {float(n)!r})"
 
 
-class _Flaeche:
-    """Oberseite einer Sammlung von TIN ZM (M = Abzug), wie bk._oberseite_hoehe / Messdienst Dach.hoehe_an."""
-    _cache: dict[int, "_Flaeche"] = {}
-
-    def __init__(self, gc: str):
-        tins = lies_tins(gc) if gc else []
-        self.T = np.concatenate([T for T, _ in tins]) if tins else np.zeros((0, 3, 3))
-        self.ab = np.concatenate([M if M is not None else np.zeros(len(T)) for T, M in tins]) if tins else np.zeros(0)
-        self.nz = bk._nz(self.T) if len(self.T) else np.zeros(0)
-
-    @classmethod
-    def von(cls, gc: str):
-        k = hash(gc)
-        if k not in cls._cache:
-            cls._cache[k] = cls(gc)
-        return cls._cache[k]
-
-    def hoehe(self, e, n):
-        return bk._oberseite_hoehe(self.T, self.nz, self.ab, e, n) if len(self.T) else None
-
-
 def _proben(x0, y0, x1, y1, abstand):
     L = float(np.hypot(x1 - x0, y1 - y0))
     k = max(2, int(np.ceil(round(L, 3) / abstand)) + 1)
@@ -199,29 +183,87 @@ def _nach_innen(umriss, x0, y0, x1, y1, e, n, d):
     return p if umriss.contains(Point(p)) else (e - d * nx, n - d * ny)
 
 
-def f_oberkanteEntlang(dach: str, krone: str, seite: str, umriss: str, zurueck: str, abstand: float, hinten: float) -> str:
-    """Probepunkte entlang einer Linie (beide Enden, höchstens `abstand`); je Punkt die Oberseite von `dach`, sonst `hinten`
-    Meter dahinter (nicht in `zurueck`); liegt die Oberseite von `krone` knapp innen (0.05 m) höher, zählt sie.
-    Ergebnis MULTIPOINT Z der Punkte mit einer Höhe. Geometrie ohne Recht; welche Flächen Dach und Krone sind, sagt die Abfrage."""
+def _mp(s: str) -> np.ndarray:
+    """MULTIPOINT / MULTIPOINT Z als (k, 2) oder (k, 3); z darf nan sein (Punkt ohne Höhe, Stelle bleibt)."""
+    s = _ohne_crs(s)
+    if "EMPTY" in s.upper() or "(" not in s:
+        return np.zeros((0, 3))
+    body = s[s.index("(") + 1:s.rindex(")")]
+    pts = [list(map(float, q.split())) for q in re.findall(r"\(\s*([^()]+?)\s*\)", body)]
+    return np.array(pts, dtype=float) if pts else np.zeros((0, 3))
+
+
+def _mp_wkt(P) -> str:
+    if not len(P):
+        return CRS + "MULTIPOINT Z EMPTY"
+    if len(P[0]) == 2:
+        return CRS + "MULTIPOINT (" + ", ".join(f"({float(e)!r} {float(n)!r})" for e, n in P) + ")"
+    return CRS + "MULTIPOINT Z (" + ", ".join(f"({float(e)!r} {float(n)!r} {float(z)!r})" for e, n, z in P) + ")"
+
+
+def f_probenEntlang(linie: str, abstand: float) -> str:
+    """Punkte entlang der Strecke vom ersten zum letzten Punkt der Linie, beide Enden, Abstand höchstens `abstand`."""
+    (x0, y0), (x1, y1) = lies_punkte(linie)[[0, -1], :2]
+    return _mp_wkt(_proben(x0, y0, x1, y1, abstand))
+
+
+def f_nachInnen(pts: str, linie: str, umriss: str, d: float) -> str:
+    """Jeden Punkt um d senkrecht zur Linie verschieben, auf die Seite, die im Polygon `umriss` liegt."""
+    import shapely
+    (x0, y0), (x1, y1) = lies_punkte(linie)[[0, -1], :2]
+    u = shapely.from_wkt(_ohne_crs(umriss))
+    return _mp_wkt([_nach_innen(u, x0, y0, x1, y1, e, n, d) for e, n, *_ in _mp(pts)])
+
+
+class _Oberseite:
+    _cache: dict[int, "_Oberseite"] = {}
+
+    def __init__(self, gc: str):
+        tins = lies_tins(gc) if gc else []
+        self.T = np.concatenate([T for T, _ in tins]) if tins else np.zeros((0, 3, 3))
+
+    @classmethod
+    def von(cls, gc: str):
+        k = hash(gc)
+        if k not in cls._cache:
+            cls._cache[k] = cls(gc)
+        return cls._cache[k]
+
+    def hoehe(self, e, n):
+        z, _ = bk._baryz(self.T, e, n) if len(self.T) else (np.zeros(0), None)
+        return float(z.max()) if len(z) else float("nan")
+
+
+def f_lotrechtJePunkt(pts: str, gc: str) -> str:
+    """Je Punkt die höchste Stelle der Fläche `gc` lotrecht darüber oder darunter (MULTIPOINT Z); ohne Fläche z = nan."""
+    F = _Oberseite.von(gc)
+    return _mp_wkt([(e, n, F.hoehe(e, n)) for e, n, *_ in _mp(pts)])
+
+
+def f_leerIn(pts: str, poly: str) -> str:
+    """z = nan für jeden Punkt, der im Polygon liegt."""
     import shapely
     from shapely.geometry import Point
-    D, K = _Flaeche.von(dach), _Flaeche.von(krone)
-    (x0, y0), (x1, y1) = lies_punkte(seite)[[0, -1], :2]
-    u = shapely.from_wkt(_ohne_crs(umriss))
-    zr = shapely.from_wkt(_ohne_crs(zurueck)) if zurueck and zurueck.strip() else None
-    out = []
-    for e, n in _proben(x0, y0, x1, y1, abstand):
-        hd = D.hoehe(e, n)
-        if hd is None and len(D.T):
-            ei, ni = _nach_innen(u, x0, y0, x1, y1, e, n, hinten)
-            if zr is None or not zr.contains(Point(ei, ni)):
-                hd = D.hoehe(ei, ni)
-        hw = K.hoehe(*_nach_innen(u, x0, y0, x1, y1, e, n, 0.05)) if (len(D.T) and len(K.T)) else None
-        if hw is not None and (hd is None or hw > hd):
-            hd = hw
-        if hd is not None:
-            out.append((float(e), float(n), float(hd)))
-    return CRS + ("MULTIPOINT Z (" + ", ".join(f"({e!r} {n!r} {z!r})" for e, n, z in out) + ")" if out else "MULTIPOINT Z EMPTY")
+    zr = shapely.from_wkt(_ohne_crs(poly)) if poly and poly.strip() else None
+    return _mp_wkt([(e, n, float("nan") if zr is not None and zr.contains(Point(e, n)) else z) for e, n, z in _mp(pts)])
+
+
+def f_ersetzeLeer(a: str, b: str) -> str:
+    """Punktweise: Lage von a; z von a, wo es fehlt z von b."""
+    A, B = _mp(a), _mp(b)
+    return _mp_wkt([(e, n, z if not np.isnan(z) else B[i][2]) for i, (e, n, z) in enumerate(A)])
+
+
+def f_maxJePunkt(a: str, b: str) -> str:
+    """Punktweise: Lage von a; das grössere z von a und b (ein fehlendes zählt nicht)."""
+    A, B = _mp(a), _mp(b)
+    return _mp_wkt([(e, n, float(np.nanmax([z, B[i][2]])) if not (np.isnan(z) and np.isnan(B[i][2])) else float("nan"))
+                    for i, (e, n, z) in enumerate(A)])
+
+
+def f_ohneLeer(pts: str) -> str:
+    """Punkte ohne z (nan) weglassen."""
+    return _mp_wkt([q for q in _mp(pts) if not np.isnan(q[2])])
 
 
 def f_enthaelt2D(a: str, b: str) -> bool:
@@ -279,8 +321,417 @@ def f_maxUeberLinie(pts: str, linie: str) -> float:
     return float(max(out))
 
 
-FUNKTIONEN = {"aufTerrain": f_aufTerrain, "maxUeberLinie": f_maxUeberLinie, "maxZ": f_maxZ, "mitAbzug": f_mitAbzug, "hoechsteOberseite": f_hoechsteOberseite, "minZUnter": f_minZUnter,
-              "minZ": f_minZ, "anzahl": f_anzahl, "mitte2D": f_mitte2D, "oberkanteEntlang": f_oberkanteEntlang,
+# ---------------------------------------------------------------------------- Raster und lotrechte Strahlen (U.2)
+# Aus tools/onto-steuerung/geo3d_raster.py (Entwurf 22.11., Rechenweg wie Messdienst lichte_hoehe.py) unverändert übernommen.
+# Ohne Baurecht: welche Elemente Boden und Decke sind und welche Zahlen gelten, steht in ivhb.ttl 9.M9.
+
+@lru_cache(maxsize=64)
+def _strahl(gc: str):
+    tins = lies_tins(gc)
+    if not tins:
+        return np.zeros((0, 3, 3)), np.zeros((0, 2)), np.zeros((0, 2))
+    T = np.concatenate([t for t, _ in tins])
+    nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    ln = np.linalg.norm(nrm, axis=1)
+    nz = np.where(ln > 0, np.abs(nrm[:, 2]) / np.where(ln > 0, ln, 1), 0.0)
+    T = T[nz >= bk.STEIL_NZ]
+    return T, T[:, :, :2].min(1), T[:, :, :2].max(1)
+
+
+def _treffer(S, e: float, n: float) -> np.ndarray:
+    T, lo, hi = S
+    sel = (lo[:, 0] <= e + 1e-9) & (hi[:, 0] >= e - 1e-9) & (lo[:, 1] <= n + 1e-9) & (hi[:, 1] >= n - 1e-9)
+    T = T[sel]
+    if not len(T):
+        return np.zeros(0)
+    a, b, c = T[:, 0], T[:, 1], T[:, 2]
+    v0, v1, v2 = b[:, :2] - a[:, :2], c[:, :2] - a[:, :2], np.array([e, n]) - a[:, :2]
+    d00 = (v0 * v0).sum(1); d01 = (v0 * v1).sum(1); d11 = (v1 * v1).sum(1)
+    d20 = (v2 * v0).sum(1); d21 = (v2 * v1).sum(1)
+    den = d00 * d11 - d01 * d01
+    ok = np.abs(den) > 1e-12
+    with np.errstate(divide="ignore", invalid="ignore"):
+        v = (d11 * d20 - d01 * d21) / den
+        w = (d00 * d21 - d01 * d20) / den
+        u = 1 - v - w
+    tol = -1e-7
+    innen = ok & (u >= tol) & (v >= tol) & (w >= tol)
+    return u[innen] * a[innen, 2] + v[innen] * b[innen, 2] + w[innen] * c[innen, 2]
+
+
+def _zahlen(s: str) -> list[list[float]]:
+    s = _ohne_crs(s)
+    return [list(map(float, p.split())) for p in re.findall(r"\(([^()]+)\)", s)]
+
+
+def f_rasterIn(tin: str, schritt: float, rand: float) -> str:
+    T, _ = lies_tins(tin)[0]
+    teile = [Polygon(t[:, :2]) for t in T]
+    teile = [p for p in teile if p.is_valid and p.area > 1e-8]
+    if not teile:
+        return "MULTIPOINT EMPTY"
+    u = shapely.union_all(teile, grid_size=bk.RASTER_VEREINIGUNG_M)
+    gr = u if u.geom_type == "Polygon" else max(u.geoms, key=lambda g: g.area)
+    innen = gr.buffer(-rand)
+    if innen.is_empty:
+        innen = gr
+    if innen.geom_type != "Polygon":
+        innen = max(innen.geoms, key=lambda g: g.area)
+    x0, y0, x1, y1 = innen.bounds
+    pts = [(x, y) for x in np.arange(x0 + schritt / 2, x1, schritt) for y in np.arange(y0 + schritt / 2, y1, schritt)
+           if innen.contains(Point(x, y))]
+    if not pts:
+        p = innen.representative_point()
+        pts = [(p.x, p.y)]
+    return CRS + "MULTIPOINT (" + ", ".join(f"({float(x)!r} {float(y)!r})" for x, y in pts) + ")"
+
+
+def f_trefferOben(gc: str, pkt: str, zvon: float, zbis: float) -> str:
+    S = _strahl(gc)
+    out = []
+    for p in _zahlen(pkt):
+        z = _treffer(S, p[0], p[1])
+        z = z[(z >= zvon) & (z <= zbis)]
+        if len(z):
+            out.append((p[0], p[1], float(z.max())))
+    if not out:
+        return "MULTIPOINT Z EMPTY"
+    return CRS + "MULTIPOINT Z (" + ", ".join(f"({x!r} {y!r} {z!r})" for x, y, z in out) + ")"
+
+
+def f_trefferDarueber(gc: str, pkt: str, spalt: float, zbis: float) -> str:
+    S = _strahl(gc)
+    out = []
+    for p in _zahlen(pkt):
+        if len(p) < 3:
+            continue
+        z = _treffer(S, p[0], p[1])
+        z = z[(z > p[2] + spalt) & (z <= zbis)]
+        if len(z):
+            zd = float(z.min())
+            out.append((p[0], p[1], zd, zd - p[2]))
+    if not out:
+        return "MULTIPOINT ZM EMPTY"
+    return CRS + "MULTIPOINT ZM (" + ", ".join(f"({x!r} {y!r} {z!r} {m!r})" for x, y, z, m in out) + ")"
+
+
+def f_minM(g: str) -> float:
+    return float(min(p[3] for p in _zahlen(g)))
+
+
+def f_maxM(g: str) -> float:
+    return float(max(p[3] for p in _zahlen(g)))
+
+
+def f_punktzahl(g: str) -> float:
+    return 0.0 if "EMPTY" in g else float(len(_zahlen(g)))
+
+
+def _hoehen(pd: str, pb: str) -> tuple[list[float], int]:
+    """Höhen (M) der Messpunkte, absteigend, und Nenner = Zahl der Rasterpunkte mit Bodentreffer (010.4b, vorläufig Projektteam)."""
+    m = [] if "EMPTY" in pd else sorted((p[3] for p in _zahlen(pd)), reverse=True)
+    n = 0 if "EMPTY" in pb else len(_zahlen(pb))
+    return m, n
+
+
+def f_anteilAb(pd: str, pb: str, grenze: float) -> float:
+    """Anteil der Bodenfläche mit lichter Höhe >= grenze: |{p in pd : M >= grenze}| / |pb|. Punkte ohne Boden zählen nicht;
+    Boden ohne Decke im Suchbereich zählt im Nenner, nicht im Zähler."""
+    m, n = _hoehen(pd, pb)
+    if not n:
+        raise ValueError("kein Rasterpunkt mit Boden")
+    return sum(x >= grenze for x in m) / n
+
+
+def f_quantilM(pd: str, pb: str, q: float) -> float:
+    """Grösste Höhe, die auf mindestens dem Anteil q der Bodenfläche erreicht wird: absteigend sortiert die Stelle ceil(q·|pb|);
+    Punkte mit Boden ohne Decke zählen als nicht erreicht (0.0). Damit gilt: quantilM >= g genau dann, wenn anteilAb >= q."""
+    import math
+    m, n = _hoehen(pd, pb)
+    if not n:
+        raise ValueError("kein Rasterpunkt mit Boden")
+    k = max(1, math.ceil(q * n - 1e-9))
+    return float(m[k - 1]) if k <= len(m) else 0.0
+
+
+def f_flaeche2D(tin: str) -> float:
+    """Fläche der Grundrissprojektion eines TIN Z (Vereinigung der Dreiecke im Grundriss, wie bk.op_grundrissprojektion).
+    Ersatz für geof:area, das Jena 6 und Oxigraph 0.5 nicht rechnen."""
+    if "TIN" not in tin:  # U.4 Schritt 5: Polygon (z. B. geo3d:vereinige, geo3d:umriss): Fläche im Grundriss
+        return float(shapely.force_2d(_g(tin)).area)
+    T, _ = lies_tins(tin)[0]
+    r = bk.op_grundrissprojektion([bk.Netz("t", "TIN", T.reshape(-1, 3), np.arange(len(T) * 3).reshape(-1, 3))])
+    return float(r["flaeche"]) if r.get("ok") else 0.0
+
+# ---------------------------------------------------------------------------- Allgemeine Bausteine (U.1, Projektteam 23.11.)
+# Nur Geometrie: was Dach, Krone oder Eindeckung ist, sagt die Abfrage in der Ontologie (ivhb.ttl 9.M).
+
+def f_versetzeOberseite(g: str, d: float) -> str:
+    """Oberseite eines TIN Z (Dreiecke mit |n_z| >= STEIL_NZ), jedes Dreieck um d senkrecht zu seiner Fläche nach unten
+    versetzt (lotrecht d / |n_z|). Ergebnis TIN Z. Stirnflächen fallen weg."""
+    T = np.concatenate([t for t, _ in lies_tins(g)]) if lies_tins(g) else np.zeros((0, 3, 3))
+    if not len(T):
+        return CRS + "TIN Z ()"
+    nz = bk._nz(T)
+    k = nz >= bk.STEIL_NZ
+    T, nz = T[k].copy(), nz[k]
+    T[:, :, 2] -= (float(d) / nz)[:, None]
+    return tin_wkt(T)
+
+
+def f_hoechsteLinie(gc: str, abstand: float) -> str:
+    """Probepunkte (MULTIPOINT, Grundriss) auf der Linie der höchsten Kanten der Oberseite einer Sammlung von TIN Z, im
+    Abstand `abstand`; ist alles flach, auf der ganzen Oberseite und ihrem Rand (U.3, wie Messdienst hoechster_teil;
+    bk.op_hoechste_linie_oberseite ohne Abzug)."""
+    netze = []
+    for i, (T, _) in enumerate(lies_tins(gc)):
+        V = T.reshape(-1, 3)
+        netze.append(bk.Netz(f"t{i}", "TIN", V, np.arange(len(V)).reshape(-1, 3)))
+    r = bk.op_hoechste_linie_oberseite(netze, {}, abstand, rand=True)
+    if not r.get("ok"):
+        return CRS + "MULTIPOINT EMPTY"
+    return CRS + "MULTIPOINT (" + ", ".join(f"({float(e)!r} {float(n)!r})" for e, n in r["probepunkte"]) + ")"
+
+
+def f_lotrechtAuf(pts: str, gc: str) -> str:
+    """Je Punkt die höchste Stelle der Fläche `gc` lotrecht darüber oder darunter (MULTIPOINT Z); Punkte ohne Fläche
+    fallen weg."""
+    tins = lies_tins(gc)
+    T = np.concatenate([t for t, _ in tins]) if tins else np.zeros((0, 3, 3))
+    out = []
+    for e, n, *_ in (lies_punkte(pts) if "EMPTY" not in pts else []):
+        z, _ = bk._baryz(T, e, n) if len(T) else (np.zeros(0), None)
+        if len(z):
+            out.append((float(e), float(n), float(z.max())))
+    return CRS + ("MULTIPOINT Z (" + ", ".join(f"({e!r} {n!r} {z!r})" for e, n, z in out) + ")" if out else "MULTIPOINT Z EMPTY")
+
+
+# ---- U.3 Teil 2: Bausteine für Umrisse (Baukörper als Regel in ivhb.ttl 9.M3); ohne Recht, Zahlen kommen aus der Regel
+def _netze(gc: str) -> list:
+    """Je TIN ein Netz; V = verschiedene Eckpunkte (wie Netz.V des Messdiensts), F über alle Dreiecke."""
+    out = []
+    for i, (T, _) in enumerate(lies_tins(gc)):
+        P = T.reshape(-1, 3)
+        V, inv = np.unique(P, axis=0, return_inverse=True)
+        out.append(bk.Netz(f"t{i}", "TIN", V, inv.reshape(-1, 3)))
+    return out
+
+
+def _g(s: str):
+    s = _ohne_crs(s)
+    return shapely.from_wkt(s) if s else shapely.from_wkt("GEOMETRYCOLLECTION EMPTY")
+
+
+def _sammlung(teile) -> str:
+    return CRS + (shapely.GeometryCollection(list(teile)).wkt if teile else "GEOMETRYCOLLECTION EMPTY")
+
+
+@lru_cache(maxsize=32)
+def _flucht(gc: str, s: float, v: float, m: float) -> dict:
+    return bk.op_fassadenflucht(_netze(gc), s, v, m)
+
+
+def f_aussenRinge(gc: str, s: float, v: float, m: float) -> str:
+    """Äussere Ringe der Vereinigung im Grundriss (bk.op_fassadenflucht: schliessen s, vereinfachen v, Mindestfläche m)."""
+    return _sammlung(_flucht(gc, s, v, m)["aussen"])
+
+
+def f_innenRinge(gc: str, s: float, v: float, m: float) -> str:
+    """Ringe, die in einem anderen liegen (wie f_aussenRinge)."""
+    return _sammlung(_flucht(gc, s, v, m)["innen"])
+
+
+def f_anzahlTeile(g: str) -> float:
+    x = _g(g)
+    return 0.0 if x.is_empty else float(len(getattr(x, "geoms", [x])))
+
+
+def f_teil(g: str, i: float) -> str:
+    """Das i-te Teil (ab 1) einer Sammlung."""
+    return CRS + list(_g(g).geoms)[int(i) - 1].wkt
+
+
+def f_puffer(g: str, d: float) -> str:
+    return CRS + _g(g).buffer(d).wkt
+
+
+def f_teileIn(g: str, poly: str) -> str:
+    """Die Teile der Sammlung, die ganz im Polygon liegen."""
+    p = _g(poly)
+    return _sammlung([t for t in getattr(_g(g), "geoms", []) if p.contains(t)])
+
+
+def f_huellenPuffer(g: str, d: float) -> str:
+    """Vereinigung der konvexen Hüllen der Teile, je um d gepuffert (leer: POLYGON EMPTY)."""
+    zr = [t.convex_hull.buffer(d) for t in getattr(_g(g), "geoms", [])]
+    return CRS + (shapely.union_all(zr).wkt if zr else "POLYGON EMPTY")
+
+
+def f_seiten(u: str) -> str:
+    """Seiten des äusseren Rings in seiner Reihenfolge (MULTILINESTRING, bk.seiten)."""
+    return CRS + shapely.MultiLineString(bk.seiten(_g(u))).wkt
+
+
+def f_azimut(linie: str, flaeche: str) -> float:
+    """Richtung der Normale der Linie (erstes bis letztes Punkt) aus der Fläche hinaus, Grad im Uhrzeigersinn ab Norden."""
+    import math
+    L = _g(linie)
+    if L.geom_type == "MultiLineString":
+        L = L.geoms[0]
+    (x0, y0), (x1, y1) = L.coords[0][:2], L.coords[-1][:2]
+    dx, dy = x1 - x0, y1 - y0
+    nx, ny = dy, -dx  # rechts der Richtung
+    n = math.hypot(nx, ny) or 1.0
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    if _g(flaeche).contains(Point(mx + 0.01 * nx / n, my + 0.01 * ny / n)):
+        nx, ny = -nx, -ny
+    return round(math.degrees(math.atan2(nx, ny)) % 360.0, 6)
+
+
+def f_minRechteck(g: str) -> str:
+    """Flächenkleinstes Rechteck um die Projektion in den Grundriss (shapely minimum_rotated_rectangle: Kanten der konvexen
+    Hülle, wie footprintOBB im Viewer)."""
+    return CRS + shapely.minimum_rotated_rectangle(shapely.force_2d(_g(g))).wkt
+
+
+def f_laenge(g: str) -> float:
+    return float(_g(g).length)
+
+
+def _projektion(T: np.ndarray):
+    return shapely.union_all([p for p in (Polygon(t[:, :2]) for t in T) if p.area > 1e-9],
+                             grid_size=bk.RASTER_VEREINIGUNG_M).buffer(0)
+
+
+def f_schwerpunkt2D(w: str) -> str:
+    """Schwerpunkt der Projektion eines TIN in den Grundriss (POINT)."""
+    T, _ = lies_tins(w)[0]
+    pr = _projektion(T)
+    return CRS + (pr.centroid.wkt if not pr.is_empty else "POINT EMPTY")
+
+
+@lru_cache(maxsize=8)
+def _traeger(gc: str) -> list:
+    return [(Point(n.V[:, :2].mean(0)), float(n.V[:, 2].max())) for n in _netze(gc)]
+
+
+def f_getragen(w: str, traeger: str, abstand: float, toleranz: float) -> bool:
+    """Wahr, wenn ein Netz aus `traeger` (Mittelpunkt in der Projektion + abstand) oben höchstens `toleranz` von der Unterseite
+    des TIN `w` endet (wie bk.op_dachprojektion)."""
+    T, _ = lies_tins(w)[0]
+    pr = _projektion(T)
+    if pr.is_empty:
+        return False
+    unten, zone = float(T[:, :, 2].min()), pr.buffer(abstand)
+    return any(zone.contains(p) and abs(z - unten) <= toleranz for p, z in _traeger(traeger))
+
+
+@lru_cache(maxsize=8)
+def _vereinigt(gc: str, m: float) -> list:
+    """B.U3: Teile = Zusammenhangskomponenten der sich schneidenden Projektionen (unabhängig von der Reihenfolge)."""
+    pr = [_projektion(T) for T, _ in lies_tins(gc)]
+    gruppe = list(range(len(pr)))
+
+    def wurzel(i):
+        while gruppe[i] != i:
+            i = gruppe[i]
+        return i
+    for i in range(len(pr)):
+        for j in range(i):
+            if pr[i].intersects(pr[j]):
+                gruppe[wurzel(i)] = wurzel(j)
+    teile = {}
+    for i, p in enumerate(pr):
+        teile.setdefault(wurzel(i), []).append(p)
+    out = [shapely.union_all(t, grid_size=bk.RASTER_VEREINIGUNG_M).buffer(0) for t in teile.values()]
+    return [bk.ring_ab_festem_punkt(Polygon(p.exterior)) for p in out if p.geom_type == "Polygon" and p.area >= m]
+
+
+def f_vereinigeSchneidende(gc: str, m: float) -> str:
+    """Projektionen der TINs, die sich (auch über andere) schneiden, vereinigt; nur einfache Polygone ab Fläche m, Ring ab
+    festem Punkt (B.U3: ohne Reihenfolge der Eingabe; Messdienst dach_baukoerper vereinigt der Reihe nach)."""
+    return _sammlung(_vereinigt(gc, m) if "TIN" in gc else [])
+
+
+GEOF_DISTANCE = "http://www.opengis.net/def/function/geosparql/distance"
+UOM_METRE = "http://www.opengis.net/def/uom/OGC/1.0/metre"
+
+
+def f_distance(a: str, b: str, uom: str) -> float:
+    """geof:distance (GeoSPARQL 1.1) unter der Standard-IRI: kürzester Abstand im Grundriss (2D). Oxigraph 0.5 rechnet die
+    Funktion nicht (Probe 23.11.2026: ungebunden). Nur EPSG:2056 (oder ohne CRS) und uom:metre; sonst Fehler statt einer
+    stillen Umrechnung."""
+    if uom != UOM_METRE:
+        raise ValueError(f"geof:distance: nur uom:metre, nicht {uom}")
+    for w in (a, b):
+        w = w.strip()
+        if w.startswith("<") and "EPSG/0/2056" not in w[:w.index(">")]:
+            raise ValueError(f"geof:distance: nur EPSG:2056, nicht {w[:w.index('>') + 1]}")
+    ga, gb = shapely.force_2d(_g(a)), shapely.force_2d(_g(b))
+    if ga.is_empty or gb.is_empty:  # GeoSPARQL: kein Wert (ungebunden), nicht 0
+        raise ValueError("geof:distance: leere Geometrie")
+    return float(ga.distance(gb))
+
+
+GEOF_BOUNDARY = "http://www.opengis.net/def/function/geosparql/boundary"
+
+
+def f_boundary(g: str) -> str:
+    """geof:boundary (GeoSPARQL) unter der Standard-IRI: Rand der Geometrie im Grundriss (bei einem Polygon die Ringe als Linien)."""
+    return CRS + shapely.force_2d(_g(g)).boundary.wkt
+
+
+def f_streifen(linie: str, flaeche: str, tiefe: float) -> str:
+    """Rechteck auf der Aussenseite der Linie (Richtung wie geo3d:azimut, aus der Fläche hinaus), so breit wie die Linie und
+    `tiefe` tief: der Bereich, den die Seite lotrecht vor sich hat (wie streifenAbstand im Viewer, pufferband.ts)."""
+    import math
+    L = _g(linie)
+    if L.geom_type == "MultiLineString":
+        L = L.geoms[0]
+    (x0, y0), (x1, y1) = L.coords[0][:2], L.coords[-1][:2]
+    a = math.radians(f_azimut(linie, flaeche))
+    nx, ny = math.sin(a) * tiefe, math.cos(a) * tiefe
+    return CRS + Polygon([(x0, y0), (x1, y1), (x1 + nx, y1 + ny), (x0 + nx, y0 + ny)]).wkt
+
+
+def f_schnitt(a: str, b: str) -> str:
+    """Schnittmenge zweier Geometrien im Grundriss (U.4e: Überlappung einer Seite mit dem Puffer einer anderen)."""
+    return CRS + shapely.force_2d(_g(a)).intersection(shapely.force_2d(_g(b))).wkt
+
+
+def f_vereinige(g: str) -> str:
+    """Vereinigung aller Teile einer Sammlung im Grundriss (U.4 Schritt 5: Gebäudefläche ohne doppelt gezählte Überlappung)."""
+    t = [shapely.force_2d(x) for x in getattr(_g(g), "geoms", [])]
+    return CRS + (shapely.union_all(t).wkt if t else "GEOMETRYCOLLECTION EMPTY")
+
+
+def f_nachFlaeche(g: str) -> str:
+    """Die Teile einer Sammlung nach Fläche absteigend, bei gleicher Fläche (1 mm²) nach kleinstem e, dann n der Hülle (B.U3:
+    stabile Nummern, unabhängig von Datei- und Rechenreihenfolge)."""
+    t = list(getattr(_g(g), "geoms", []))
+    return _sammlung(sorted(t, key=lambda x: (-round(x.area, 6), round(x.bounds[0], 6), round(x.bounds[1], 6))))
+
+
+def f_teilNr(g: str, w: str) -> float:
+    """Nummer (ab 1) des ersten Teils, das die Projektion des TIN `w` schneidet; 0, wenn keins."""
+    pr = _projektion(lies_tins(w)[0][0])
+    for i, t in enumerate(getattr(_g(g), "geoms", []), start=1):
+        if t.intersects(pr):
+            return float(i)
+    return 0.0
+
+
+FUNKTIONEN = {"aussenRinge": f_aussenRinge, "innenRinge": f_innenRinge, "anzahlTeile": f_anzahlTeile, "teil": f_teil,
+              "puffer": f_puffer, "teileIn": f_teileIn, "huellenPuffer": f_huellenPuffer, "seiten": f_seiten, "laenge": f_laenge, "azimut": f_azimut, "minRechteck": f_minRechteck,
+              "schwerpunkt2D": f_schwerpunkt2D, "getragen": f_getragen, "vereinigeSchneidende": f_vereinigeSchneidende,
+              "teilNr": f_teilNr, "nachFlaeche": f_nachFlaeche, "vereinige": f_vereinige, "schnitt": f_schnitt, GEOF_DISTANCE: f_distance, GEOF_BOUNDARY: f_boundary, "streifen": f_streifen,
+              "versetzeOberseite": f_versetzeOberseite, "hoechsteLinie": f_hoechsteLinie, "lotrechtAuf": f_lotrechtAuf,
+              "aufTerrain": f_aufTerrain, "maxUeberLinie": f_maxUeberLinie, "maxZ": f_maxZ, "mitAbzug": f_mitAbzug, "hoechsteOberseite": f_hoechsteOberseite, "minZUnter": f_minZUnter,
+              "minZ": f_minZ, "anzahl": f_anzahl, "mitte2D": f_mitte2D, "probenEntlang": f_probenEntlang, "nachInnen": f_nachInnen,
+              "lotrechtJePunkt": f_lotrechtJePunkt, "leerIn": f_leerIn, "ersetzeLeer": f_ersetzeLeer, "maxJePunkt": f_maxJePunkt,
+              "ohneLeer": f_ohneLeer, "rasterIn": f_rasterIn, "trefferOben": f_trefferOben, "trefferDarueber": f_trefferDarueber,
+              "minM": f_minM, "maxM": f_maxM, "punktzahl": f_punktzahl, "flaeche2D": f_flaeche2D, "anteilAb": f_anteilAb,
+              "quantilM": f_quantilM,
               "maxUeber": f_maxUeber, "enthaelt2D": f_enthaelt2D}
 
 
@@ -294,55 +745,50 @@ def terrain_tin(punkte=None, konstant=None) -> str:
     return tin_wkt(np.array([[[*a, h], [*b, h], [*c, h]], [[*a, h], [*c, h], [*d, h]]]))
 
 
-def fassadenflucht_rezept(O: Graph) -> dict:
-    """Rezept der Fassadenflucht (Vorlage 008.1; geo3d.ttl, Zahlen als Messparameter in ivhb.ttl 9.M, 010.3):
-    Operation, Elementgruppe, Parameter."""
-    from dispatcher import zahl
-    r = O.value(URIRef("http://example.org/ivhb#Fassadenflucht"), IVHBA.bestimmtDurch)
-    if r is None:
-        raise ValueError("Ontologie ohne Rezept für ivhb:Fassadenflucht")
-    return {"operation": str(O.value(r, IVHBA.operation)).rsplit("#", 1)[1], "auf": O.value(r, IVHBA.auf),
-            "schliessen": zahl(O, O.value(r, IVHBA.schliessen)), "vereinfachen": zahl(O, O.value(r, IVHBA.vereinfachen)),
-            "mindestflaeche": zahl(O, O.value(r, IVHBA.mindestflaeche))}
+def alti05_gelaende(umrisse: list[str]) -> tuple[list, str]:
+    """Rasterpunkte swissALTI3D 0.5 m wie Messdienst alti05.terrain_um_modell: Kasten um alle Umrisse plus RAND_M."""
+    import math
+    sys.path.insert(0, str(HIER.parents[0] / "messdienst-ios"))
+    from messdienst import alti05
+    from shapely.ops import unary_union
+    e0, n0, e1, n1 = unary_union([shapely.from_wkt(_ohne_crs(u)) for u in umrisse]).bounds
+    r = alti05.RAND_M
+    e0, n0, e1, n1 = e0 - r, n0 - r, e1 + r, n1 + r
+    teile, namen = [], []
+    for ek in range(math.floor(e0 / 1000), math.floor(e1 / 1000) + 1):
+        for nk in range(math.floor(n0 / 1000), math.floor(n1 / 1000) + 1):
+            A, h = alti05._kachel(ek, nk, alti05.KACHELN)
+            m = (A[:, 0] >= e0) & (A[:, 0] <= e1) & (A[:, 1] >= n0) & (A[:, 1] <= n1)
+            teile.append(A[m])
+            namen.append(f"{alti05.kachel_datei(ek, nk).name} sha256 {h[:16]}")
+    P = np.vstack(teile)
+    return P.tolist(), f"swissALTI3D 0.5 m Ausgabe {alti05.AUSGABE}, linear; {len(P)} Punkte; " + "; ".join(namen)
 
 
-def baukoerper_tripel(F: Graph, netze: dict, onto: Graph | None = None, quelle: str = "baukasten", ifc: str | None = None) -> dict:
-    """Baukörper mit Fassadenflucht (g3:umriss), Zonen und Seiten als Tripel.
-    quelle "baukasten" (Vorlage 008.1, Projektteam 23.11.): bk.op_fassadenflucht auf den Netzen der Elementgruppe, die das Rezept
-    nennt (ivhba:Aussenwaende), Zahlen aus dem Rezept. quelle "messdienst": wie bis 22.11. (nur noch zum Vergleich)."""
-    import shapely
-    if quelle == "messdienst":
-        sys.path.insert(0, r"<lokal>/FHNW\P-Masterarbeit_DMLK_M365 - General\06_Design_Science\pruefung\tools\messdienst-ios")
-        from messdienst.geometrie import baukoerper_umrisse, innere_ringe, lade
-        m = lade(ifc)
-        umr, innen, n_w = baukoerper_umrisse(m), innere_ringe(m), None
-    else:
-        from dispatcher import binde, prefixe
-        O = onto if onto is not None else ableitung_graph()
-        rz = fassadenflucht_rezept(O)
-        q = prefixe(O) + str(O.value(rz["auf"], IVHBA.elemente))
-        gids = set()
-        for b in F.subjects(RDF.type, URIRef("https://w3id.org/bot#Building")):
-            gids |= {str(r[0]).rsplit(":", 1)[1] for r in F.query(binde(q, b))}
-        w = [netze[g] for g in sorted(gids) if g in netze]
-        r = bk.OPERATIONEN[rz["operation"]](w, rz["schliessen"], rz["vereinfachen"], rz["mindestflaeche"])
-        umr, innen, n_w = r["aussen"], r["innen"], len(w)
-    for nr, u in enumerate(umr, start=1):
-        k = URIRef(f"urn:baukoerper:{nr}")
-        F.add((k, RDF.type, G3.Baukoerper))
-        F.add((k, G3.nr, Literal(nr)))
-        F.add((k, G3.umriss, Literal(CRS + u.wkt, datatype=GEO.wktLiteral)))
-        F.add((k, G3.zone, Literal(CRS + u.buffer(3.0).wkt, datatype=GEO.wktLiteral)))
-        F.add((k, G3.zoneBoden, Literal(CRS + u.buffer(0.5).wkt, datatype=GEO.wktLiteral)))  # Kniestock: Böden
-        zr = [r.convex_hull.buffer(0.1) for r in innen if u.buffer(0.01).contains(r)]
-        F.add((k, G3.zurueck, Literal(CRS + (shapely.union_all(zr).wkt if zr else "POLYGON EMPTY"), datatype=GEO.wktLiteral)))
-        for i, s in enumerate(bk.seiten(u), start=1):
-            b = URIRef(f"urn:baukoerper:{nr}:seite:{i}")
-            F.add((k, G3.seite, b))
-            F.add((b, G3.nr, Literal(i)))
-            F.add((b, G3.laenge, Literal(float(s.length), datatype=XSD.double)))
-            F.add((b, GEO.asWKT, Literal(CRS + s.wkt, datatype=GEO.wktLiteral)))
-    return {"anzahl": len(umr), "quelle": quelle, "aussenwaende": n_w, "umrisse": [u.wkt for u in umr]}
+def terrain_alti05(quelle: list):
+    """Haken für oxigraph_lauf(nach_regeln=...): das massgebende Terrain, vereinfacht durch swissALTI3D 0.5 m (Projektteam 23.11.,
+    ivhb:MassgebendesTerrain ivhba:vereinfachtDurch ivhba:SwissALTI3D_05), um alle Baukörper, die die Regeln geschrieben haben.
+    Ersetzt ein Terrain des Aufrufers. Ohne Baukörper oder Kachel: Fehler «kein Terrain» (kein Rückfall). quelle bekommt den
+    Quellentext (Kacheln mit Hash)."""
+    def haken(store, cf):
+        import pyoxigraph as ox
+        pf = _praefixe(ableitung_graph())
+        umr = [r["u"].value for r in store.query(pf + "SELECT ?u WHERE { ?k a geo3d:Baukoerper ; geo3d:umriss ?u }")]
+        if not umr:
+            raise ValueError("kein Terrain: kein Baukörper")
+        try:
+            punkte, q = alti05_gelaende(umr)
+        except FileNotFoundError as e:
+            raise ValueError(f"kein Terrain: {e}") from e
+        quelle.append(q)
+        AS = ox.NamedNode(str(GEO.asWKT))
+        for r in list(store.query(pf + "SELECT ?g ?w WHERE { ?t a ivhba:Terrainquelle ; geo:hasGeometry ?g . ?g geo:asWKT ?w }")):
+            store.remove(ox.Quad(r["g"], AS, r["w"]))
+        t, gt = ox.NamedNode("urn:terrain:proben"), ox.NamedNode("urn:terrain:proben:geometrie")
+        store.add(ox.Quad(t, ox.NamedNode(str(RDF.type)), ox.NamedNode(str(IVHBA.Terrainquelle))))
+        store.add(ox.Quad(t, ox.NamedNode(str(GEO.hasGeometry)), gt))
+        store.add(ox.Quad(gt, AS, ox.Literal(terrain_tin(punkte), datatype=ox.NamedNode(str(GEO.wktLiteral)))))
+    return haken
 
 
 # ---------------------------------------------------------------------------- Materialisieren (einmal je Modell)
@@ -368,12 +814,18 @@ def rezept_elemente(F: Graph, onto: Graph | None = None) -> set[str]:
     for s, q in O.subject_objects(IVHBA.elemente):
         if s in hinweise:
             continue
-        for b in F.subjects(RDF.type, URIRef("https://w3id.org/bot#Building")):
-            out |= {str(r[0]).rsplit(":", 1)[1] for r in F.query(pf + binde(str(q), b))}
+        for b in list(F.subjects(RDF.type, URIRef("https://w3id.org/bot#Building"))):
+            es = [r[0] for r in F.query(pf + binde(str(q), b))]
+            out |= {str(e).rsplit(":", 1)[1] for e in es}
+            if isinstance(s, URIRef):  # Gruppe als Tripel (wie onto_lauf.gruppen), damit Abfragen die Menge lesen
+                gk = URIRef(f"urn:gruppe:{str(s).rsplit('#', 1)[1]}:{str(b).rsplit(':', 1)[1]}")
+                F.add((gk, IVHBA.gruppe, s)); F.add((gk, IVHBA.von, b))
+                for e in es:
+                    F.add((e, IVHBA.inGruppe, gk))
     return out
 
 
-def materialisiere(ifc: str, terrainpunkte: list | None, konstant: float | None = None,
+def materialisiere(ifc: str, terrainpunkte: list | None = None, konstant: float | None = None,
                    mit_baukoerper: bool = False, auswahl: str = "rezept", baukoerper_quelle: str = "baukasten") -> tuple[Graph, dict]:
     """auswahl "rezept": nur die Elemente aus rezept_elemente (Standard seit DECISIONS 49); "alle": jedes Element mit Geometrie."""
     t0 = time.time()
@@ -382,8 +834,9 @@ def materialisiere(ifc: str, terrainpunkte: list | None, konstant: float | None 
     gids = {p.GlobalId for p in f.by_type("IfcProduct") if getattr(p, "Representation", None) is not None
             and not p.is_a("IfcSpatialStructureElement") and not p.is_a("IfcOpeningElement")}
     n_alle = len(gids)
-    if auswahl == "rezept":
-        gids &= rezept_elemente(F)
+    if auswahl == "rezept":  # U.2: Räume (IfcSpace) zählen, wenn eine Gruppe sie nennt (ivhba:Raumkoerper)
+        gids = (gids | {p.GlobalId for p in f.by_type("IfcSpace") if getattr(p, "Representation", None) is not None}) \
+            & rezept_elemente(F)
     t1 = time.time()
     netze = bk.lade_netze(f, gids)
     t_netze = time.time() - t1
@@ -414,34 +867,35 @@ def materialisiere(ifc: str, terrainpunkte: list | None, konstant: float | None 
             F.add((b, IFCM.vonUnten, Literal(len(sch) - i)))
             F.add((b, IFCM.name, Literal(((getattr(s, "Name", None) or "") + " " + ((s.Material.Name if s.Material else "") or "")).strip())))
             F.add((b, IFCM.dicke, Literal(float(s.LayerThickness or 0), datatype=XSD.double)))
-    # Terrain: Proben als TIN Z (Delaunay wie scipy LinearNDInterpolator) oder konstant
-    tw = terrain_tin(terrainpunkte, konstant)
-    ter = URIRef("urn:terrain:proben")
-    gt = BNode()
-    F.add((ter, RDF.type, IVHBA.Terrainquelle))
-    F.add((ter, GEO.hasGeometry, gt))
-    F.add((gt, GEO.asWKT, Literal(tw, datatype=GEO.wktLiteral)))
+    # Terrain nur, wenn der Aufrufer es gibt (Vergleiche); sonst setzt terrain_alti05 nach den Regeln das massgebende Terrain
+    tw = terrain_tin(terrainpunkte, konstant) if (terrainpunkte or konstant is not None) else ""
+    if tw:
+        ter = URIRef("urn:terrain:proben")
+        F.add((ter, RDF.type, IVHBA.Terrainquelle))
+        F.add((ter, GEO.hasGeometry, URIRef("urn:terrain:proben:geometrie")))
+        F.add((URIRef("urn:terrain:proben:geometrie"), GEO.asWKT, Literal(tw, datatype=GEO.wktLiteral)))
     t_mat = time.time() - t2
+    # U.3 Teil 2: Baukörper, Zonen und Seiten schreiben die Regeln der Ontologie (ivhb.ttl 9.M3); mit_baukoerper und
+    # baukoerper_quelle bleiben nur der Aufrufer wegen.
     t3 = time.time()
-    bkr = baukoerper_tripel(F, netze, quelle=baukoerper_quelle, ifc=ifc) if mit_baukoerper else None
-    n_bk = bkr["anzahl"] if bkr else None
+    bkr, n_bk = None, None
     return F, {"auswahl": auswahl, "elemente_mit_repraesentation": n_alle, "elemente_mit_geometrie": len(netze), "dreiecke": n_dreiecke, "terrain_dreiecke": tw.count("(("),
                "baukoerper": n_bk, "tripel": len(F), "sek_fakten": round(t_fakten, 2), "sek_netze": round(t_netze, 2),
                "sek_tripel": round(t_mat, 2), "sek_baukoerper": round(time.time() - t3, 2),
                "baukoerper_quelle": bkr and bkr["quelle"], "aussenwaende": bkr and bkr["aussenwaende"],
-               "umrisse": bkr and bkr["umrisse"]}
+               "umrisse": None}
 
 
 # ---------------------------------------------------------------------------- Abfrage Gesamthöhe (deklarativ)
 
 PFX = """PREFIX bot: <https://w3id.org/bot#> PREFIX beo: <https://pi.pauwel.be/voc/buildingelement#>
-PREFIX ifc: <https://example.org/ifc#> PREFIX ifcp: <""" + IFCP_IRI + """> PREFIX bsddp: <""" + BSDDP_IRI + """> PREFIX ifcm: <https://example.org/ifcm#>
+PREFIX ifc: <https://example.org/ifc#> PREFIX ifcp: <""" + IFCP_IRI + """> PREFIX bsddp: <""" + BSDDP_IRI + """> PREFIX ifcm: <https://w3id.org/ivhb/ifcm#>
 PREFIX geo: <http://www.opengis.net/ont/geosparql#> PREFIX geo3d: <""" + GEO3D_IRI + """>
 PREFIX ivhb: <http://example.org/ivhb#> PREFIX ivhba: <http://example.org/ivhb-ableitung#>
 """
 
 # Elemente der Dachkonstruktion wie ivhb:Dachkonstruktion ivhba:elemente (Muster 21.11.); Abzug = Dicke der obersten Schichten,
-# die ein Muster aus ivhba:Eindeckungsschichten enthalten (sonst das andere Ende), wie bk.op_schichtdicke_oben;
+# die ein Muster aus ivhba:Eindeckungsschichten enthalten (sonst das andere Ende);
 # Lage und Höhe über geo3d:; Terrain lotrecht darunter; Runden auf 1 mm in SPARQL (ROUND, Hälfte nach oben).
 GESAMTHOEHE = PFX + """
 SELECT ?b ?zo ?zu ?h ?n ?lbfalsch WHERE {
@@ -509,16 +963,20 @@ SELECT ?k ?art (MAX(?hs) AS ?h) (ROUND(MAX(?hs) * 1000) / 1000 AS ?h1mm) (COUNT(
       BIND(COALESCE(?t, ?d) AS ?e)
 #LBF#      ?e geo:hasGeometry/geo:asWKT ?w .
       FILTER(geo3d:enthaelt2D(?z, geo3d:mitte2D(?w)))
-""" + "#ABZUG#" + """      BIND(geo3d:mitAbzug(?w, ?ab) AS ?wa)
+""" + "#ABZUG#" + """      BIND(geo3d:versetzeOberseite(?w, ?ab) AS ?wa)
     } GROUP BY ?k }
-  OPTIONAL { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(geo3d:mitAbzug(?ww, 0.0)); separator=", "), ")") AS ?krone) WHERE {
+  OPTIONAL { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(geo3d:versetzeOberseite(?ww, 0.0)); separator=", "), ")") AS ?krone) WHERE {
       ?k a g3:Baukoerper ; g3:zone ?z .
       ?wand a beo:Wall ; bsddp:IsExternal true ; geo:hasGeometry/geo:asWKT ?ww .
       FILTER(geo3d:enthaelt2D(?z, geo3d:mitte2D(?ww)))
     } GROUP BY ?k }
   ?k g3:umriss ?u ; g3:zurueck ?zr ; g3:seite ?s . ?s geo:asWKT ?sw ; g3:laenge ?len .
   ?ter a ivhba:Terrainquelle ; geo:hasGeometry/geo:asWKT ?tw .
-  BIND(geo3d:oberkanteEntlang(?dach, COALESCE(?krone, ""), ?sw, ?u, ?zr, 0.5, 0.5) AS ?ok)
+  BIND(geo3d:probenEntlang(?sw, 0.5) AS ?pr)
+  BIND(geo3d:ersetzeLeer(geo3d:lotrechtJePunkt(?pr, ?dach),
+       geo3d:leerIn(geo3d:lotrechtJePunkt(geo3d:nachInnen(?pr, ?sw, ?u, 0.5), ?dach), ?zr)) AS ?hd)
+  BIND(geo3d:lotrechtJePunkt(geo3d:nachInnen(?pr, ?sw, ?u, 0.05), COALESCE(?krone, "")) AS ?hk)
+  BIND(geo3d:ohneLeer(geo3d:maxJePunkt(?hd, ?hk)) AS ?ok)
   BIND(geo3d:anzahl(?ok) AS ?np)
   FILTER(?len >= 1.0 && ?np >= 2)
   BIND(IF(geo3d:maxZ(?ok) - geo3d:minZ(?ok) >= 0.75, "giebelseitig", "traufseitig") AS ?art)
@@ -532,14 +990,16 @@ FASSADENLINIE = PFX + """PREFIX g3: <""" + GEO3D_IRI + """>
 SELECT ?k ?s ?nr ?fl WHERE {
   ?k a g3:Baukoerper ; g3:seite ?s . ?s g3:nr ?nr ; geo:asWKT ?sw .
   ?ter a ivhba:Terrainquelle ; geo:hasGeometry/geo:asWKT ?tw .
-  BIND(geo3d:aufTerrain(?sw, ?tw, 0.5) AS ?fl)
+  ivhba:MP_Fassadenlinie_Probe ivhb:wert ?pa .
+  BIND(geo3d:aufTerrain(?sw, ?tw, ?pa) AS ?fl)
 } ORDER BY ?k ?nr"""
 FASSADENLINIE_TRIPEL = PFX + """PREFIX g3: <""" + GEO3D_IRI + """>
 CONSTRUCT { ?s g3:fassadenlinie ?l . ?l a ivhb:Fassadenlinie ; geo:asWKT ?fl . } WHERE {
   ?k a g3:Baukoerper ; g3:seite ?s . ?s geo:asWKT ?sw .
   ?ter a ivhba:Terrainquelle ; geo:hasGeometry/geo:asWKT ?tw .
   BIND(IRI(CONCAT(STR(?s), ":fassadenlinie")) AS ?l)
-  BIND(geo3d:aufTerrain(?sw, ?tw, 0.5) AS ?fl)
+  ivhba:MP_Fassadenlinie_Probe ivhb:wert ?pa .
+  BIND(geo3d:aufTerrain(?sw, ?tw, ?pa) AS ?fl)
 }"""
 
 
@@ -574,29 +1034,96 @@ def _lb(q: str, loadbearing: str) -> str:
 
 
 def kniestock_abfrage(loadbearing: str = "C") -> str:
-    return _lb(KNIESTOCK, loadbearing)
+    """"C": Abfrage aus der Ontologie (U.1); sonst alte Fassung im Code, nur zum Vergleich."""
+    return onto_abfrage("kniestockHoehe") if loadbearing == "C" else _lb(KNIESTOCK, loadbearing)
 
 
 def fassadenhoehe_abfrage(loadbearing: str = "C") -> str:
-    """Fassadenhöhe; Dachelemente je Gebäude ?b (für Regel C), Zuordnung zum Baukörper über die Zone."""
+    """"C": Abfrage aus der Ontologie (U.1); "streng", "ohne": alte Fassung im Code, nur zum Vergleich."""
+    if loadbearing == "C":
+        return onto_abfrage("fassadenHoehe")
     lb = LOADBEARING[loadbearing]
     if loadbearing == "C":
         lb = "      ?b a bot:Building ; bot:hasStorey/bot:containsElement ?d .\n" + lb
     return FASSADENHOEHE.replace("#LBF#", lb).replace("#ABZUG#", ABZUG)
 
 
+def onto_abfrage(mass: str, O: Graph | None = None) -> str:
+    """SELECT der geo3d-Messung eines Masses aus der Ontologie (ivhb:<mass> ivhba:geo3d/ivhba:regel/sh:select), mit den
+    PREFIX-Zeilen von PFX (Vorrang: so schreibt materialisiere die Daten) und den übrigen der Ontologie
+    (ifcm: seit NS.3 in beiden gleich)."""
+    O = O if O is not None else ableitung_graph()
+    SH = Namespace("http://www.w3.org/ns/shacl#")
+    m = O.value(URIRef(f"http://example.org/ivhb#{mass}"), IVHBA.geo3d)
+    q = O.value(O.value(m, IVHBA.regel), SH.select) if m is not None else None
+    if q is None:
+        raise ValueError(f"Ontologie ohne geo3d-Abfrage für ivhb:{mass}")
+    return _praefixe(O) + str(q)
+
+
+def _praefixe(O: Graph) -> str:
+    d = {p: str(n) for p, n in O.namespaces() if p}
+    d.update(dict(re.findall(r"PREFIX (\w+): <([^>]+)>", PFX)))
+    return "".join(f"PREFIX {p}: <{n}>\n" for p, n in d.items())
+
+
+def onto_regeln(O: Graph | None = None, masse: list[str] | None = None, terrain: bool | None = None) -> list[str]:
+    """CONSTRUCT-Regeln der Ontologie für geo3d (?x ivhba:geo3d/ivhba:regel/sh:construct), mit PREFIX-Zeilen (U.1c).
+    masse: Namen in ivhb: (z. B. "fassadenHoehe"); ohne: alle Knoten mit ivhba:geo3d. Reihenfolge (U.2): was ein Knoten mit
+    ivhba:benoetigt nennt, kommt vorher dran."""
+    O = O if O is not None else ableitung_graph()
+    SH = Namespace("http://www.w3.org/ns/shacl#")
+    pf = _praefixe(O)
+    start = [URIRef(f"http://example.org/ivhb#{m}") for m in masse] if masse else sorted(set(O.subjects(IVHBA.geo3d, None)))
+    folge, gesehen = [], set()
+
+    def tief(x):
+        if x in gesehen:
+            return
+        gesehen.add(x)
+        for v in sorted(O.objects(x, IVHBA.benoetigt)):
+            tief(v)
+        folge.append(x)
+    for x in start:
+        tief(x)
+    if terrain is not None:  # U.4: Regeln, die (über ivhba:benoetigt) das massgebende Terrain brauchen, laufen nach dem Haken
+        IV = Namespace("http://example.org/ivhb#")
+
+        def braucht(x, weg=()):
+            return x == IV.MassgebendesTerrain or any(braucht(v, weg + (x,)) for v in O.objects(x, IVHBA.benoetigt) if v not in weg)
+        folge = [x for x in folge if braucht(x) == terrain]
+    return [pf + str(c) for x in folge for m in sorted(O.objects(x, IVHBA.geo3d))
+            for r in O.objects(m, IVHBA.regel) for c in O.objects(r, SH.construct)]
+
+
 def gesamthoehe_abfrage(loadbearing: str = "C") -> str:
+    """"C" (DECISIONS 47): Abfrage aus der Ontologie (U.1). "streng" und "ohne": alte Fassungen im Code, nur zum Vergleich."""
+    if loadbearing == "C":
+        return onto_abfrage("gesamtHoehe")
     return GESAMTHOEHE.replace("#LB#", LOADBEARING[loadbearing])
 
 
-def oxigraph_lauf(nt: Path, abfragen: dict[str, str]) -> dict:
-    """Lädt N-Triples in Oxigraph und führt die Abfragen mit den geo3d-Funktionen aus; Zeilen als Listen, Zeiten in s."""
+def oxigraph_lauf(nt: Path, abfragen: dict[str, str], masse: list[str] | None = None, nach_regeln=None) -> dict:
+    """Lädt N-Triples in Oxigraph, wendet die CONSTRUCT-Regeln an (masse: nur die dieser Masse samt ivhba:benoetigt; ohne:
+    alle) und führt die Abfragen mit den geo3d-Funktionen aus; Zeilen als Listen, Zeiten in s."""
     import pyoxigraph as ox
     s = ox.Store()
     t = time.time()
     s.load(path=str(nt), format=ox.RdfFormat.N_TRIPLES)
     out = {"sek_laden": round(time.time() - t, 3)}
     cf = _oxigraph_funktionen()
+    # U.1c: zuerst die Regeln der Ontologie (ivhba:geo3d mit sh:construct, z. B. ivhb:giebelseite), Ergebnis in den Store.
+    # Die Zeit zählt zu sek_laden (die Abfragen lesen das Ergebnis nur noch).
+    t = time.time()
+    for c in onto_regeln(masse=masse, terrain=False):
+        neu = [ox.Quad(x.subject, x.predicate, x.object) for x in s.query(c, custom_functions=cf)]
+        s.extend(neu)
+    if nach_regeln is not None:  # U.3: z. B. das Terrain um die Baukörper, die erst die Regeln schreiben
+        nach_regeln(s, cf)
+    for c in onto_regeln(masse=masse, terrain=True):  # U.4: Regeln, die das Terrain brauchen
+        neu = [ox.Quad(x.subject, x.predicate, x.object) for x in s.query(c, custom_functions=cf)]
+        s.extend(neu)
+    out["sek_laden"] = round(out["sek_laden"] + time.time() - t, 3)
     for name, q in abfragen.items():
         t = time.time()
         res = s.query(q, custom_functions=cf)
@@ -620,7 +1147,7 @@ def _rdflib_registrieren():
                 return Literal(r)
             return Literal(r, datatype=XSD.double) if isinstance(r, float) else Literal(r, datatype=GEO.wktLiteral)
         try:
-            register_custom_function(G3[name], wrap)
+            register_custom_function(URIRef(name) if name.startswith("http") else G3[name], wrap)
         except ValueError:
             pass
 
@@ -641,7 +1168,7 @@ def _oxigraph_funktionen():
             if isinstance(r, bool):
                 return ox.Literal("true" if r else "false", datatype=ox.NamedNode(str(XSD.boolean)))
             return ox.Literal(repr(r), datatype=D) if isinstance(r, float) else ox.Literal(r, datatype=W)
-        out[ox.NamedNode(str(G3[name]))] = wrap
+        out[ox.NamedNode(name if name.startswith("http") else str(G3[name]))] = wrap
     return out
 
 

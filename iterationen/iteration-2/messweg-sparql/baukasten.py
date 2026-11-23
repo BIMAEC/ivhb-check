@@ -77,7 +77,8 @@ def lade_netze(f: ifcopenshell.file, gids: set[str]) -> dict[str, Netz]:
                 out[el.GlobalId] = Netz(el.GlobalId, el.is_a(), V, F)
             if not it.next():
                 break
-    return out
+    # U.3: feste Reihenfolge nach der Nummer in der IFC-Datei (wie der Messdienst die Baukörper nummeriert)
+    return dict(sorted(out.items(), key=lambda t: f.by_guid(t[0]).id()))
 
 
 def _nz(T: np.ndarray) -> np.ndarray:
@@ -116,47 +117,6 @@ def op_grundrissprojektion(netze: list[Netz]) -> dict:
     return {"ok": True, "flaeche": float(u.area), "wkt": u.wkt}
 
 
-def op_schichtdicke_oben(f: ifcopenshell.file, gid: str, muster: list[str]) -> dict:
-    """Dicke der obersten Materialschichten, deren Schicht- oder Materialname eines der Muster enthält (klein, Teilwort),
-    von oben bis zur ersten anderen Schicht. Richtung nach IfcMaterialLayerSetUsage.DirectionSense; liegt das Muster nur am
-    anderen Ende, wird dieses genommen und gemeldet (wie Messdienst `eindeckung`)."""
-    el = f.by_guid(gid)
-    usage = None
-    for r in getattr(el, "HasAssociations", []) or []:
-        if r.is_a("IfcRelAssociatesMaterial"):
-            usage = r.RelatingMaterial
-    if usage is None:
-        return {"ok": False, "dicke": 0.0, "grund": "kein Material"}
-    ls = usage.ForLayerSet if usage.is_a("IfcMaterialLayerSetUsage") else usage if usage.is_a("IfcMaterialLayerSet") else None
-    if ls is None or not ls.MaterialLayers:
-        return {"ok": False, "dicke": 0.0, "grund": "keine Schichten"}
-    sch = list(ls.MaterialLayers)
-    if usage.is_a("IfcMaterialLayerSetUsage") and usage.DirectionSense == "POSITIVE":
-        sch = sch[::-1]
-    m = [x.lower() for x in muster]
-
-    def passt(s):
-        t = ((getattr(s, "Name", None) or "") + " " + ((s.Material.Name if s.Material else "") or "")).lower()
-        return any(k in t for k in m)
-
-    def ab(folge):
-        d, namen = 0.0, []
-        for s in folge:
-            if not passt(s):
-                break
-            d += float(s.LayerThickness or 0)
-            namen.append(getattr(s, "Name", None) or (s.Material.Name if s.Material else ""))
-        return d, namen
-
-    d, namen = ab(sch)
-    hinweis = None
-    if not namen:
-        d2, n2 = ab(sch[::-1])
-        if n2:
-            d, namen, hinweis = d2, n2, "Schichtrichtung widerspricht dem Aufbau: anderes Ende genommen"
-    return {"ok": True, "dicke": d, "schichten": namen, "hinweis": hinweis}
-
-
 def _oberseite_hoehe(T, nz, ab, e, n):
     z, idx = _baryz(T, e, n)
     keep = nz[idx] >= STEIL_NZ
@@ -167,7 +127,7 @@ def _oberseite_hoehe(T, nz, ab, e, n):
 
 
 def op_hoechste_linie_oberseite(netze: list[Netz], abzug: dict[str, float], abstand: float = 0.5,
-                                kante_toleranz: float = 0.02, flach_grad: float = 5.0) -> dict:
+                                kante_toleranz: float = 0.02, flach_grad: float = 5.0, rand: bool = False) -> dict:
     """Globales Z-Maximum der Oberseite einer Netzgruppe und seine Lage im Grundriss.
     Lage: Linie der höchsten Kanten (First, Hochkante) oder, wenn alle Oberseiten flacher als `flach_grad` sind, die ganze
     Oberseite. Die Oberseite wird je Netz um `abzug` (senkrecht zur Fläche) gesenkt. Gibt z, WKT der Lage und Probepunkte."""
@@ -183,6 +143,11 @@ def op_hoechste_linie_oberseite(netze: list[Netz], abzug: dict[str, float], abst
         x0, y0, x1, y1 = fl.bounds
         gx, gy = np.meshgrid(np.arange(x0, x1 + abstand, abstand), np.arange(y0, y1 + abstand, abstand))
         pts = [(e, n) for e, n in zip(gx.ravel(), gy.ravel()) if fl.contains(Point(e, n))]
+        if rand:  # U.3: auch Punkte auf dem Rand der Fläche im Abstand (wie Messdienst hoechster_teil, Flachdach)
+            fl = fl.buffer(0)
+            r = fl.exterior if fl.geom_type == "Polygon" else shapely.union_all([g.exterior for g in fl.geoms],
+                                                                                 grid_size=RASTER_VEREINIGUNG_M)
+            pts += [(q.x, q.y) for q in (r.interpolate(d) for d in np.arange(0, r.length, abstand))]
         lage, art = fl, "Fläche"
     else:
         zmax = To[:, :, 2].max()
@@ -229,18 +194,6 @@ class Terrain:
             if np.isfinite(h):
                 return h
         return float(self._nah(e, n))
-
-
-def op_terrain_minimum(terrain: Terrain, punkte: list[tuple[float, float]], lage_wkt: str | None = None) -> dict:
-    """Tiefster Terrainpunkt unter den gegebenen Grundrisspunkten (lotrecht darunter). Meldet, ob die Terrainpunkte die Lage
-    abdecken."""
-    if not punkte:
-        return {"ok": False, "grund": "keine Punkte"}
-    h, e, n = min((terrain.hoehe(e, n), e, n) for e, n in punkte)
-    deckt = True
-    if lage_wkt:
-        deckt = terrain.huelle.buffer(1e-6).contains(shapely.from_wkt(lage_wkt).buffer(0.01))
-    return {"ok": True, "z": h, "punkt": (e, n, h), "deckt": deckt}
 
 
 def op_flaeche_mit_mindesthoehe(raum: Netz, darueber: list[Netz], mindesthoehe: float, raster: float = 0.25) -> dict:
@@ -296,6 +249,34 @@ def op_fassadenflucht(netze: list[Netz], schliessen: float, vereinfachen: float,
             "innen": [r for i, r in enumerate(ringe) if i in innen_i]}
 
 
+def op_dachprojektion(netze: list[Netz], traeger: list[Netz], ausser: list[Polygon], abstand: float, toleranz: float,
+                      mindestflaeche: float) -> dict:
+    """Umrisse aus der Projektion von Netzen (U.3; Verfahren wie Messdienst dach_baukoerper, 5d10120): ein Netz zählt, wenn der
+    Schwerpunkt seiner Projektion in keinem der Polygone `ausser` (+0.01 m) liegt und ein Netz aus `traeger` mit Mittelpunkt
+    in der Projektion + `abstand` oben höchstens `toleranz` von seiner Unterseite endet. Sich schneidende Projektionen
+    werden vereinigt; Teile unter `mindestflaeche` und Mehrfachpolygone fallen weg. Ergebnis: Liste (Umriss, GUIDs)."""
+    kand = []
+    for d in netze:
+        pr = shapely.union_all([p for p in (Polygon(t[:, :2]) for t in d.T) if p.area > 1e-9],
+                               grid_size=RASTER_VEREINIGUNG_M).buffer(0)
+        if pr.is_empty or any(u.buffer(0.01).contains(pr.centroid) for u in ausser):
+            continue
+        unten = float(d.V[:, 2].min())
+        if any(pr.buffer(abstand).contains(Point(t.V[:, :2].mean(0))) and abs(float(t.V[:, 2].max()) - unten) <= toleranz
+               for t in traeger):
+            kand.append((pr, [d.gid]))
+    out: list[tuple] = []
+    for pr, ds in kand:
+        for i, (q, dq) in enumerate(out):
+            if q.intersects(pr):
+                out[i] = (shapely.union_all([q, pr], grid_size=RASTER_VEREINIGUNG_M).buffer(0), dq + ds)
+                break
+        else:
+            out.append((pr, ds))
+    return {"ok": True, "koerper": [(ring_ab_festem_punkt(Polygon(p.exterior)), sorted(ds)) for p, ds in out
+                                     if p.geom_type == "Polygon" and p.area >= mindestflaeche]}
+
+
 def ring_ab_festem_punkt(p: Polygon) -> Polygon:
     """Dasselbe Polygon, der äussere Ring beginnt beim Eckpunkt mit dem kleinsten e, bei Gleichstand dem kleinsten n;
     die Orientierung bleibt (008.R, wie Messdienst geometrie.ring_ab_festem_punkt, f39fed7)."""
@@ -311,14 +292,3 @@ def seiten(umriss: Polygon) -> list[LineString]:
     """Seiten des äusseren Rings, in seiner Reihenfolge (wie Messdienst seiten)."""
     k = list(umriss.exterior.coords)
     return [LineString([k[i], k[i + 1]]) for i in range(len(k) - 1) if LineString([k[i], k[i + 1]]).length > 1e-6]
-
-
-#: Verzeichnis für den Dispatcher: Name der Operation in der Ontologie (bk:…) → Funktion.
-OPERATIONEN = {
-    "Grundrissprojektion": op_grundrissprojektion,
-    "SchichtdickeOben": op_schichtdicke_oben,
-    "HoechsteLinieOberseite": op_hoechste_linie_oberseite,
-    "TerrainMinimum": op_terrain_minimum,
-    "FlaecheMitMindesthoehe": op_flaeche_mit_mindesthoehe,
-    "Fassadenflucht": op_fassadenflucht,
-}

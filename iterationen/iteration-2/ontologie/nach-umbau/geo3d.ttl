@@ -61,6 +61,40 @@ geo3d:aufTerrain a geo3d:Funktion ; geo3d:eingang "Seite LINESTRING, Terrain TIN
 geo3d:maxUeberLinie a geo3d:Funktion ; geo3d:eingang "Punkte MULTIPOINT Z, Linie LINESTRING Z" ;
   geo3d:ergebnis "grösste Höhe der Punkte über der Linie lotrecht darunter (Höhe der Linie linear zwischen ihren Eckpunkten)" ;
   rdfs:comment "Fassadenhöhe über der Fassadenlinie (Vorlage 008.2), statt über dem Terrain wie geo3d:maxUeber."@de .
+# U.3 Teil 2: Bausteine der Baukörper-Regeln (ivhb.ttl 9.M3), ohne Recht; die Zahlen gibt die Regel.
+geo3d:aussenRinge a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), schliessen, vereinfachen, Mindestfläche" ;
+  geo3d:ergebnis "äussere Ringe der Vereinigung im Grundriss (GEOMETRYCOLLECTION, bk:Fassadenflucht)" .
+geo3d:innenRinge a geo3d:Funktion ; geo3d:eingang "wie geo3d:aussenRinge" ; geo3d:ergebnis "Ringe, die in einem anderen liegen" .
+geo3d:anzahlTeile a geo3d:Funktion ; geo3d:eingang "Geometrie" ; geo3d:ergebnis "Zahl der Teile (leer: 0)" .
+geo3d:teil a geo3d:Funktion ; geo3d:eingang "Sammlung, Nummer ab 1" ; geo3d:ergebnis "das Teil mit dieser Nummer" .
+geo3d:puffer a geo3d:Funktion ; geo3d:eingang "Geometrie, Abstand (m)" ; geo3d:ergebnis "Puffer im Grundriss (runde Ecken)" .
+geo3d:teileIn a geo3d:Funktion ; geo3d:eingang "Sammlung, Polygon" ; geo3d:ergebnis "die Teile, die ganz im Polygon liegen" .
+geo3d:huellenPuffer a geo3d:Funktion ; geo3d:eingang "Sammlung, Abstand (m)" ;
+  geo3d:ergebnis "Vereinigung der konvexen Hüllen der Teile, je gepuffert (leer: POLYGON EMPTY)" .
+geo3d:seiten a geo3d:Funktion ; geo3d:eingang "Polygon" ; geo3d:ergebnis "Seiten des äusseren Rings in seiner Reihenfolge (MULTILINESTRING)" .
+geo3d:laenge a geo3d:Funktion ; geo3d:eingang "Geometrie" ; geo3d:ergebnis "Länge (m)" .
+geo3d:streifen a geo3d:Funktion ; geo3d:eingang "Linie, Fläche, Tiefe (m)" ;
+  geo3d:ergebnis "Rechteck auf der Aussenseite der Linie (aus der Fläche hinaus), so breit wie die Linie, so tief wie angegeben" .
+# Standard-Funktionen unter ihrer GeoSPARQL-IRI (Oxigraph 0.5 rechnet sie nicht; eigene Umsetzung, 2D, nur EPSG:2056 und
+# uom:metre): geof:distance (Probe 23.11.2026: 3.0 und 5.0 m von Hand nachgerechnet), geof:boundary.
+geo3d:schnitt a geo3d:Funktion ; geo3d:eingang "Geometrie, Geometrie" ;
+  geo3d:ergebnis "Schnittmenge beider, projiziert in den Grundriss" .
+geo3d:vereinige a geo3d:Funktion ; geo3d:eingang "Sammlung" ;
+  geo3d:ergebnis "Vereinigung aller Teile, projiziert in den Grundriss (POLYGON oder MULTIPOLYGON)" .
+geo3d:minRechteck a geo3d:Funktion ; geo3d:eingang "Geometrie" ;
+  geo3d:ergebnis "flächenkleinstes Rechteck um die Projektion in den Grundriss (POLYGON; eine Seite liegt auf einer Kante der konvexen Hülle)" .
+geo3d:schwerpunkt2D a geo3d:Funktion ; geo3d:eingang "TIN Z" ; geo3d:ergebnis "Schwerpunkt der Projektion in den Grundriss (POINT)" .
+geo3d:getragen a geo3d:Funktion ; geo3d:eingang "TIN Z, Träger (GEOMETRYCOLLECTION von TIN Z), Abstand (m), Toleranz (m)" ;
+  geo3d:ergebnis "wahr, wenn ein Träger mit Mittelpunkt in der Projektion + Abstand oben höchstens Toleranz von der Unterseite des TIN endet" .
+geo3d:vereinigeSchneidende a geo3d:Funktion ; geo3d:eingang "TINs, Mindestfläche" ;
+  geo3d:ergebnis "Projektionen, die sich (auch über andere) schneiden, vereinigt, unabhängig von der Reihenfolge; einfache Polygone ab Mindestfläche" .
+geo3d:azimut a geo3d:Funktion ; geo3d:eingang "Linie (Seite), Fläche (Umriss)" ;
+  geo3d:ergebnis "Richtung der Normale der Linie, die aus der Fläche hinaus zeigt: Grad im Uhrzeigersinn ab Norden (0 bis 360)" .
+geo3d:fassadenHoeheRoh a owl:DatatypeProperty ; rdfs:range xsd:double ;
+  rdfs:label "Fassadenhöhe der Seite, ungerundet (U.4; der Wert je Gebäude rundet das Maximum einmal, R.3)"@de .
+geo3d:nachFlaeche a geo3d:Funktion ; geo3d:eingang "Sammlung" ;
+  geo3d:ergebnis "dieselben Teile nach Fläche absteigend, bei gleicher Fläche nach kleinstem e, dann n (B.U3: stabile Nummern)" .
+geo3d:teilNr a geo3d:Funktion ; geo3d:eingang "Sammlung, TIN Z" ; geo3d:ergebnis "Nummer des ersten Teils, das die Projektion schneidet (sonst 0)" .
 
 # ---- Baukörper (einmal je Modell geschrieben) ---------------------------------
 geo3d:Baukoerper a owl:Class ; rdfs:label "Baukörper"@de ;
@@ -75,17 +109,37 @@ geo3d:zurueck a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range
 geo3d:seite a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Seite der Fassadenflucht"@de ;
   rdfs:comment "Lage der Seite in geo:asWKT (LINESTRING)."@de .
 geo3d:laenge a owl:DatatypeProperty ; rdfs:range xsd:double ; rdfs:label "Länge der Seite (m)"@de .
+geo3d:umrissQuelle a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Herkunft des Umrisses («Dachprojektion»; ohne = Fassadenflucht)"@de .
+geo3d:dachElement a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "eigenes Dachelement eines Baukörpers aus der Dachprojektion"@de .
+geo3d:wandzone a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range geo:wktLiteral ; rdfs:label "Umriss + ivhba:MP_Nebenbau_Wandzone (Krone)"@de .
+geo3d:dach a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Dachelement, das zum Baukörper zählt"@de ;
+  rdfs:comment "Geschrieben von ivhba:dach_G3 (ivhb.ttl 9.M3, U.3)."@de .
+geo3d:kroneWand a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Aussenwand, deren Krone beim Baukörper zählt"@de ;
+  rdfs:comment "Geschrieben von ivhba:kroneWand_G3 (ivhb.ttl 9.M3, U.3)."@de .
+geo3d:oberkante a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "Oberkante der Dachkonstruktion entlang der Seite (MULTIPOINT Z)"@de ;
+  rdfs:comment "Geschrieben von der Regel ivhba:giebelseite_G3 (ivhb.ttl 9.M3), nur für Seiten, die zählen."@de .
+geo3d:bodenTreffer a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "Bodentreffer je Rasterpunkt eines Raums (MULTIPOINT Z)"@de ;
+  rdfs:comment "Geschrieben von ivhba:lichteTreffer_G3 (ivhb.ttl 9.M9)."@de .
+geo3d:deckeTreffer a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "Deckentreffer über den Bodentreffern (MULTIPOINT ZM, M = Abstand)"@de ;
+  rdfs:comment "Geschrieben von ivhba:lichteTreffer_G3 (ivhb.ttl 9.M9)."@de .
+geo3d:nebenbauWand a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+  rdfs:label "Aussenwand, die ein Dach ausserhalb des vorläufigen Wandumrisses trägt (Wand eines Anbaus, nicht in der Fassadenflucht)"@de ;
+  rdfs:comment "Geschrieben von ivhba:nebenbauWand_G3 (ivhb.ttl, Anbau 23.11.)."@de .
+geo3d:nebenbauKandidat a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "Dachelement ausserhalb der Fassadenflucht, von einem Träger getragen"@de ;
+  rdfs:comment "Geschrieben von ivhba:nebenbauKandidat_G3 (ivhb.ttl 9.M3, U.3 Teil 2)."@de .
+geo3d:aussen a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "äussere Ringe der Fassadenflucht (GEOMETRYCOLLECTION)"@de .
+geo3d:innen a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "innere Ringe der Fassadenflucht (GEOMETRYCOLLECTION)"@de .
+geo3d:dachLbFalsch a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range xsd:integer ;
+  rdfs:label "Zahl der gezählten Dachelemente mit LoadBearing = falsch (Hinweis, DECISIONS 47)"@de .
 
 # ---- Fassadenflucht als Baukasten-Operation (Vorlage 008.1, Projektteam 23.11.2026 «B»; 002.R) -----------------
 # Rezept wie im Entwurf docs/entwuerfe/ableitung-muster-2026-11-21.ttl; die Zahlen (010.3: Messparameter in ivhb.ttl, Abschnitt 9.M) sind die des Messdienstes
-# (UMRISS_SCHLIESSEN_M, UMRISS_VEREINFACHUNG_M, MIN_BAUKOERPER_M2). Gelesen vom Dispatcher (geo3d.py fassadenflucht_rezept).
+# (UMRISS_SCHLIESSEN_M, UMRISS_VEREINFACHUNG_M, MIN_BAUKOERPER_M2). Seit U.3 Teil 2 gelesen von der Regel ivhba:fassadenflucht_G3.
 bk:Fassadenflucht a bk:Operation ; rdfs:label "Fassadenflucht aus den Aussenwänden"@de ;
   rdfs:comment "Umriss der Aussenwände im Grundriss: Spalten bis «schliessen» schliessen, mit «vereinfachen» vereinfachen (Douglas-Peucker), Teile unter «mindestflaeche» weglassen."@de .
-ivhb:Fassadenflucht ivhba:bestimmtDurch ivhba:Fassadenflucht_Rezept .
-ivhba:Fassadenflucht_Rezept ivhba:operation bk:Fassadenflucht ; ivhba:auf ivhba:Aussenwaende ;
-  ivhba:schliessen ivhba:MP_Fassadenflucht_Schliessen ; ivhba:vereinfachen ivhba:MP_Fassadenflucht_Vereinfachen ;
-  ivhba:mindestflaeche ivhba:MP_Baukoerper_Mindestflaeche ;
-  rdfs:label "Rezept der Fassadenflucht"@de .
+bk:Dachprojektion a bk:Operation ; rdfs:label "Umrisse aus der Projektion getragener Netze"@de ;
+  rdfs:comment "U.3: Netze, deren Projektion ausserhalb gegebener Umrisse liegt und die ein Träger trägt (Mittelpunkt in Projektion + «abstand», oben höchstens «toleranz» von der Unterseite); sich schneidende Projektionen vereinigt; Teile unter «mindestflaeche» weg. Rezept ivhba:Dachprojektion_Rezept (ivhb.ttl 9.M8)."@de .
+# U.3 Teil 2: das Rezept (ivhba:Fassadenflucht_Rezept) steht jetzt in ivhb.ttl 9.M8, gelesen von der Regel ivhba:fassadenflucht_G3.
 ivhba:schliessen a owl:AnnotationProperty ; rdfs:label "Spalten schliessen bis (m)"@de .
 ivhba:vereinfachen a owl:AnnotationProperty ; rdfs:label "Toleranz der Vereinfachung (m)"@de .
 ivhba:mindestflaeche a owl:AnnotationProperty ; rdfs:label "kleinste Fläche eines Baukörpers (m²)"@de .

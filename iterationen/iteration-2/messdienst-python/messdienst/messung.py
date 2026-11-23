@@ -107,6 +107,8 @@ class Baukoerper:
     umriss_quelle: str = "Aussenwände"
     kleinbaute_kandidat: bool | None = None
     kleinbaute_art: str | None = None
+    kniestock_platte: str | None = None      # GUID of the Dachgeschoss floor slab the Kniestock is measured from
+    dach_gids: list[str] = field(default_factory=list)  # roofs of a body from the roof projection (M.3), sorted
     steildach: bool | None = None
     attika: list[dict] = field(default_factory=list)
     eindeckung: list[dict] = field(default_factory=list)
@@ -138,6 +140,7 @@ def miss(modell: Modell, terrain: Terrain, parzelle: Polygon | None = None, abst
         else:
             daecher = eigene_daecher
             bk.umriss_quelle = "Dachprojektion"
+            bk.dach_gids = sorted(d.gid for d in eigene_daecher)
             bk.hinweise.append("Annahme: kein geschlossener Wandumriss (offene Garage, Carport); Umriss und Grundfläche aus der"
                                " Projektion des Dachs (§ 258 Abs. 3 PBG offen, Projektteam)")
         abzug = {}
@@ -241,10 +244,11 @@ def miss(modell: Modell, terrain: Terrain, parzelle: Polygon | None = None, abst
                     continue
                 top = float(nz.V[:, 2].max())
                 if top <= oben - KNIESTOCK_MIN_ABSTAND_M:
-                    boeden.append(top)
+                    boeden.append((top, nz.gid))
             if boeden:
-                bk.kniestock_boden, bk.kniestock_oben = _r(max(boeden)), _r(oben)
-                bk.kniestock = _r(oben - max(boeden))
+                top, bk.kniestock_platte = max(boeden)
+                bk.kniestock_boden, bk.kniestock_oben = _r(top), _r(oben)
+                bk.kniestock = _r(oben - top)
             else:
                 bk.hinweise.append("Kniestock: keine Geschossplatte unter der Traufe gefunden")
         for ring in innen:

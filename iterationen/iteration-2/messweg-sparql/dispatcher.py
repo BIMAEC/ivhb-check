@@ -136,23 +136,31 @@ class Dispatcher:
         self.I = Graph()  # Ist-Graph (abgeleitete Werte + Herleitung)
         for p, n in [("ivhb", IVHB), ("ivhba", IVHBA), ("bot", BOT), ("geo", GEO), ("prov", PROV), ("bk", BKN), ("rd", RD)]:
             self.I.bind(p, n); self.F.bind(p, n)
-        self.terrain = None
         if lauf:
-            punkte, flaeche, hmin = gis_aus_lauf(lauf)
-            if punkte:
-                self.terrain, self.terrain_art = bk.Terrain(punkte), f"Proben ({len(punkte)})"
-            elif hmin is not None:
-                self.terrain, self.terrain_art = bk.Terrain(konstant=hmin), f"konstant {hmin} (hoeheMin des Laufs)"
+            # Aus dem Viewerlauf nur noch die Fläche der Parzelle (Rohfakt); was sie bedeutet, sagt die Regel
+            # ivhba:Grundstueck_aus_AV_R. Das Terrain ist das massgebende, vereinfacht durch swissALTI3D 0.5 m (B.U3).
+            _, flaeche, _ = gis_aus_lauf(lauf)
             if flaeche:
-                gs = RD.Grundstueck_aus_AV
-                self.F.add((gs, RDF.type, IVHB.Grundstueck))
-                self.F.add((gs, IVHB.anrechenbareGrundstuecksflaeche, ist_wert(flaeche, 0.001)))
-                self.F.add((gs, RDFS.comment, Literal("Parzellenfläche aus der AV (Viewerlauf). [O] Erschliessung nicht abgezogen.")))
-                for b in self.F.subjects(RDF.type, BOT.Building):
-                    self.F.add((b, IVHB.stehtAuf, gs))
+                self.F.add((RD.Grundstueck_aus_AV, RDF.type, IVHBA.AVParzelle))
+                self.F.add((RD.Grundstueck_aus_AV, IVHBA.flaeche, ist_wert(flaeche, 0.001)))
+            self.faktregeln()
         self.netze: dict[str, bk.Netz] = {}
         self.protokoll: list[dict] = []
         self.pfx = prefixe(self.O)
+
+    def faktregeln(self):
+        """CONSTRUCT-Regeln der Ontologie auf den Fakten: jede ivhba:regel mit sh:construct, die weder eine Ableitung eines
+        Masses ist (die wendet lauf je Fokus an) noch eine geo3d-Regel (ivhba:verfahren ivhba:Geo3dAbfrage braucht die
+        geo3d-Funktionen in Oxigraph). Heute nur ivhba:Grundstueck_aus_AV_R. Ergebnis in die Fakten."""
+        SH = Namespace("http://www.w3.org/ns/shacl#")
+        pf = prefixe(self.O)
+        for r in sorted(set(self.O.subjects(IVHBA.regel, None))):
+            if (r, IVHBA.verfahren, IVHBA.Geo3dAbfrage) in self.O or (r, RDF.type, IVHBA.Ableitung) in self.O                     or (None, IVHBA.ableitung, r) in self.O:
+                continue
+            for rg in self.O.objects(r, IVHBA.regel):
+                for c in self.O.objects(rg, SH.construct):
+                    for t in list(self.F.query(pf + str(c))):
+                        self.F.add(t)
 
     # -- Hilfen
     def G(self):
@@ -256,10 +264,44 @@ class Dispatcher:
         return not gruende, gruende
 
     # -- Stufe A
+    def ox(self):
+        """U.4 Schritt 3: Oxigraph-Spiegel von Fakten und Ist-Graph (self.G()); neue Tripel werden vor jeder Abfrage
+        nachgetragen (beide Graphen wachsen nur)."""
+        import pyoxigraph as ox
+        if not hasattr(self, "_ox"):
+            self._ox, self._ox_drin = ox.Store(), set()
+
+        def term(t):
+            if isinstance(t, URIRef):
+                return ox.NamedNode(str(t))
+            if isinstance(t, BNode):
+                return ox.BlankNode(str(t))
+            if t.datatype is not None:
+                return ox.Literal(str(t), datatype=ox.NamedNode(str(t.datatype)))
+            return ox.Literal(str(t), language=t.language) if t.language else ox.Literal(str(t))
+        neu = [t for g in (self.F, self.I) for t in g if t not in self._ox_drin]
+        if neu:
+            self._ox.extend([ox.Quad(term(x), term(y), term(z)) for x, y, z in neu])
+            self._ox_drin.update(neu)
+        return self._ox
+
+    @staticmethod
+    def rdf_term(t):
+        import pyoxigraph as ox
+        if isinstance(t, ox.NamedNode):
+            return URIRef(t.value)
+        if isinstance(t, ox.BlankNode):
+            return BNode(t.value)
+        if t.language:
+            return Literal(t.value, lang=t.language)
+        return Literal(t.value, datatype=URIRef(t.datatype.value))
+
     def abfrage(self, mass, ab, fokus) -> dict | None:
+        """Stufe A (Merkmal) und Berechnung: die CONSTRUCT-Regel der Ableitung, an den Fokus gebunden, in Oxigraph (U.4
+        Schritt 3, vorher rdflib)."""
         regel = self.O.value(ab, IVHBA.regel)
         q = self.pfx + binde(str(self.O.value(regel, SH.construct)), fokus)
-        neu = list(self.G().query(q))
+        neu = [tuple(self.rdf_term(x) for x in (t.subject, t.predicate, t.object)) for t in self.ox().query(q)]
         if not neu:
             return None
         aufl = self.O.value(mass, IVHBA.aufloesung)
@@ -282,51 +324,65 @@ class Dispatcher:
                     out.add(f"{e}: {txt}")
         return sorted(out)
 
-    # -- Messpunkt-Rezepte (Stufe B)
-    def elemente(self, gruppe: URIRef, fokus: URIRef) -> list[str]:
-        return [self.gid(r[0]) for r in self.sel(str(self.O.value(gruppe, IVHBA.elemente)), fokus)]
+    # -- Stufe B
+    def geo3d(self, mass, ab, fokus) -> dict | None:
+        """U.4 Schritt 2: das Mass aus seiner Regel in der Ontologie (ivhb:<mass> ivhba:geo3d, sh:select), in Oxigraph mit den
+        geo3d-Bausteinen, wie die Messwerte-Datei (messwerte_sparql.py). Einmal je Modell materialisieren, einmal je Mass
+        abfragen. Fokus bot:Building: der Baukörper mit der kleinsten Nummer, dessen Dachelemente (geo3d:dach) in diesem
+        IfcBuilding stehen (Zuordnung nur über die IFC-Hierarchie, kein Messen)."""
+        import geo3d as g3
+        name = str(mass).split("#")[-1]
+        if not hasattr(self, "_g3"):
+            F, _ = g3.materialisiere(self.ifc_pfad)
+            F.parse(g3.ABLEITUNG)
+            nt = self.aus / "geo3d.nt"
+            F.serialize(nt, format="nt", encoding="utf-8")
+            self._g3 = {"nt": nt}
+        if name not in self._g3:
+            tq = []
+            koerper = g3._praefixe(self.O) + "SELECT ?k ?nr ?e WHERE { ?k a geo3d:Baukoerper ; geo3d:nr ?nr ; geo3d:dach ?e }"
+            try:
+                r = g3.oxigraph_lauf(self._g3["nt"], {"mass": g3.onto_abfrage(name, self.O), "koerper": koerper},
+                                     masse=[name], nach_regeln=g3.terrain_alti05(tq))
+            except ValueError as e:  # «kein Terrain: …»
+                self._g3[name] = {"fehler": str(e)}
+            else:
+                self.terrain_art = tq[0] if tq else self.terrain_art
+                import ifcopenshell.util.element as ue
 
-    def messpunkt(self, punkt: URIRef, fokus: URIRef, lage: dict | None = None) -> dict:
-        rez = self.O.value(punkt, IVHBA.bestimmtDurch)
-        op = str(self.O.value(rez, IVHBA.operation)).split("#")[-1]
-        if op == "HoechsteLinieOberseite":
-            gruppe = self.O.value(rez, IVHBA.auf)
-            gids = self.elemente(gruppe, fokus)
-            netze = self.lade(set(gids))
-            abzug, schichten = {}, {}
-            az = self.O.value(gruppe, IVHBA.abzug)
-            if az is not None:
-                muster = [str(x) for x in self.O.objects(self.O.value(az, IVHBA.muster), IVHB.parameter)]
-                for n in netze:
-                    r = bk.op_schichtdicke_oben(self.ifc, n.gid, muster)
-                    abzug[n.gid] = r["dicke"]; schichten[n.gid] = r.get("schichten")
-            r = bk.op_hoechste_linie_oberseite(netze, abzug, zahl(self.O, self.O.value(rez, IVHBA.abstand), 0.5))
-            r.update(elemente=[n.gid for n in netze], abzug=abzug, schichten=schichten, operationen=[op, "SchichtdickeOben"])
-            # Hinweise der Gruppe (z. B. DECISIONS 47): nur für Elemente, die tatsächlich gezählt werden
-            r["hinweise"] = self.hinweise(gruppe, fokus, set(r["elemente"]))
-            return r
-        if op == "TerrainMinimum":
-            if self.terrain is None:
-                return {"ok": False, "grund": "keine Terrainquelle"}
-            r = bk.op_terrain_minimum(self.terrain, lage["probepunkte"], lage.get("wkt"))
-            r.update(elemente=[], operationen=[op])
-            return r
-        return {"ok": False, "grund": f"unbekannte Operation {op}"}
-
-    def lotrecht(self, mass, ab, fokus) -> dict | None:
-        von, bis = self.O.value(mass, IVHB.gemessenVon), self.O.value(mass, IVHB.gemessenBis)
-        oben = self.messpunkt(von, fokus)
-        if not oben.get("ok"):
-            return {"fehler": oben.get("grund")}
-        unten = self.messpunkt(bis, fokus, lage=oben)
-        if not unten.get("ok"):
-            return {"fehler": unten.get("grund")}
-        w = ist_wert(oben["z"] - unten["z"], float(self.O.value(mass, IVHBA.aufloesung) or 0.001))
+                def gebaeude_von(gid):
+                    x = self.ifc.by_guid(gid)
+                    while x is not None and not x.is_a("IfcBuilding"):
+                        x = ue.get_container(x) or ue.get_aggregate(x)
+                    return x.GlobalId if x is not None else None
+                nr, geb = {}, {}
+                for x in r["koerper"]["zeilen"]:
+                    nr[x["k"]] = int(x["nr"])
+                    b = gebaeude_von(self.gid(x["e"]))
+                    if b is not None:
+                        geb[b] = min(geb.get(b, 10**6), int(x["nr"]))
+                self._g3[name] = {"zeilen": {nr.get(x.get("k")): x for x in r["mass"]["zeilen"]}, "gebaeude": geb,
+                                  # U.4 Schritt 5: Regel mit Spalte ?b misst je Gebäude (bot:Building), ohne Baukörper-Zuordnung
+                                  "je_gebaeude": {self.gid(x["b"]): x for x in r["mass"]["zeilen"] if x.get("b")}}
+        e = self._g3[name]
+        if "fehler" in e:
+            return {"fehler": e["fehler"]}
+        if e["je_gebaeude"]:
+            x = e["je_gebaeude"].get(self.gid(fokus))
+            if x is None or x.get("h") is None:
+                return {"fehler": "Regel ergab keinen Wert für dieses Gebäude"}
+            w = ist_wert(x["h"], float(self.O.value(mass, IVHBA.aufloesung) or 0.001))
+            self.I.add((fokus, mass, w))
+            return {"wert": w, "operationen": ["Geo3dAbfrage"], "regel": f"ivhba:{name}_G3", "hinweise": []}
+        k = e["gebaeude"].get(self.gid(fokus))
+        if k is None:
+            return {"fehler": "kein Baukörper mit Dach in diesem Gebäude"}
+        x = e["zeilen"].get(k)
+        if x is None or x.get("h") is None:
+            return {"fehler": "Regel ergab keinen Wert"}
+        w = ist_wert(x["h"], float(self.O.value(mass, IVHBA.aufloesung) or 0.001))
         self.I.add((fokus, mass, w))
-        return {"wert": w, "z_oben": oben["z"], "z_unten": unten["z"], "lage_wkt": oben["wkt"], "lage_art": oben["art"],
-                "punkt_oben": oben["punkt"], "punkt_unten": unten["punkt"], "terrain_deckt": unten["deckt"],
-                "elemente": oben["elemente"], "abzug": oben["abzug"], "schichten": oben["schichten"],
-                "hinweise": oben.get("hinweise", []), "operationen": oben["operationen"] + unten["operationen"]}
+        return {"wert": w, "operationen": ["Geo3dAbfrage"], "regel": f"ivhba:{name}_G3", "baukoerper": k, "hinweise": []}
 
     def grundriss(self, mass, ab, fokus) -> dict | None:
         raum = self.lade({self.gid(fokus)})
@@ -438,7 +494,7 @@ class Dispatcher:
                     verf = str(self.O.value(ab, IVHBA.verfahren)).split("#")[-1]
                     # Mit ivhba:regel (Merkmal, Berechnung): die Regel ausführen; sonst ein Verfahren des Baukastens
                     f = self.abfrage if self.O.value(ab, IVHBA.regel) is not None else \
-                        {"LotrechterAbstand": self.lotrecht, "Grundrissflaeche": self.grundriss}.get(verf)
+                        {"Grundrissflaeche": self.grundriss, "Geo3dAbfrage": self.geo3d}.get(verf)
                     if f is None:
                         gruende.append(f"{ab.split('#')[-1] if '#' in ab else 'Ableitung'}: Verfahren {verf} im Dispatcher nicht umgesetzt")
                         continue
