@@ -83,3 +83,14 @@ describe('Urteil', () => {
     assert.equal(schlechtestes([]), 'offen');
   });
 });
+
+describe('Messlinien der Höhen', () => {
+  it('gibt Fassadenhöhe und lichter Höhe eine Messlinie mit dem gemessenen Wert', () => {
+    const fuenf = baueIvhbGliederung(ergebnis).find((c) => c.nr === '5')?.punkte ?? [];
+    const fh = fuenf.find((p) => p.nr === '5.2');
+    assert.equal(fh?.masslinie, 'fassadenhoehe');
+    assert.equal(fh?.masslinieWert, 8.01);
+    const lh = fuenf.find((p) => p.nr === '5.4');
+    assert.deepEqual([lh?.masslinie, lh?.masslinieWert, lh?.masslinieRaum], ['lichteHoehe', 2.2, 'R1']);
+  });
+});

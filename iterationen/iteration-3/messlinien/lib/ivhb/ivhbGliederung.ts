@@ -33,6 +33,8 @@ export type Kontrolle =
   | { art: 'ziffer'; name: string; ist: number; soll?: number; einheit: string; erklaerung: string }
   | { art: 'abstand'; ist: number; soll: number; nachbar: string };
 
+export type MasslinieArt = 'laenge' | 'breite' | 'gesamthoehe' | 'fassadenhoehe' | 'giebelhoehe' | 'lichteHoehe';
+
 export interface IvhbPunkt {
   /** IVHB number, e.g. «5.2». */
   nr: string;
@@ -47,8 +49,15 @@ export interface IvhbPunkt {
   kontrolle?: Kontrolle;
   /** Elements to show in 3D for this point. */
   ziele?: Bauteilziel[];
-  /** Draw a dimension line in the 3D view: the long side (Länge) or the short side (Breite) of the footprint rectangle. */
-  masslinie?: 'laenge' | 'breite';
+  /**
+   * Draw a dimension line in the 3D view: the long side (Länge) or the short side (Breite) of the footprint rectangle, or a
+   * height (Gesamthöhe, Fassadenhöhe trauf- or giebelseitig, lichte Höhe of one room).
+   */
+  masslinie?: MasslinieArt;
+  /** The measured value of a height in metres (the vertical line is drawn this long, as the check measured it). */
+  masslinieWert?: number;
+  /** GlobalId of the room whose lichte Höhe is drawn (5.4). */
+  masslinieRaum?: string;
 }
 
 export interface IvhbKapitel {
@@ -189,6 +198,8 @@ export function baueIvhbGliederung(r: BaurechtCheckResult, nurThemen = true): Iv
         : `Höchster Punkt minus massgebendes Terrain.${r.dachaufbautenAusgenommen ? ` ${r.dachaufbautenAusgenommen} technisch notwendige Dachaufbauten ausgenommen.` : ''}`,
       kontrolle: r.hoehenschema ? { art: 'hoehenschema', daten: r.hoehenschema } : undefined,
       ziele: gebaeudeZiele,
+      masslinie: 'gesamthoehe',
+      masslinieWert: gh.ist,
     });
   }
   const fh = r.fassadenhoehe;
@@ -208,6 +219,8 @@ export function baueIvhbGliederung(r: BaurechtCheckResult, nurThemen = true): Iv
         .join(' '),
       kontrolle: r.hoehenschema ? { art: 'hoehenschema', daten: r.hoehenschema } : undefined,
       ziele: gebaeudeZiele,
+      masslinie: 'fassadenhoehe',
+      masslinieWert: fh.ist,
     });
   }
   const gf = r.giebelfassade;
@@ -218,6 +231,8 @@ export function baueIvhbGliederung(r: BaurechtCheckResult, nurThemen = true): Iv
       urteil: urteilVon(gf.conforming),
       ist: mass(gf.ist, 'm'),
       soll: mass(gf.soll, 'm'),
+      masslinie: 'giebelhoehe',
+      masslinieWert: gf.ist,
       text: gf.quelle === 'PBG' ? `Ersatzregel: Fassadenhöhe plus Zuschlag ${mass(gf.zuschlag, 'm')} (45°, Wandbreite ${mass(gf.breiteM, 'm', 1)}).` : 'Höchstmass der BZO für die Giebelseite.',
       kontrolle: r.hoehenschema ? { art: 'hoehenschema', daten: r.hoehenschema } : undefined,
     });
@@ -245,6 +260,11 @@ export function baueIvhbGliederung(r: BaurechtCheckResult, nurThemen = true): Iv
       text: `${rh.nonConformingCount} Räume zu niedrig${rh.unresolvedCount ? `, ${rh.unresolvedCount} ohne messbare Höhe` : ''}.`,
       kontrolle: { art: 'raumhoehen', mindest: rh.thresholdMeters, raeume: el.raeume.map((x) => ({ name: x.name, hoeheM: x.hoeheM, ok: x.ok })) },
       ziele: el.raeume.map((x) => ({ guid: x.guid, typ: 'IfcSpace' as const, label: x.name, urteil: x.ok ? ('ok' as const) : ('verletzt' as const) })),
+      // The line goes into the lowest room (a too low one first): that is the one that decides.
+      ...(() => {
+        const r0 = [...el.raeume].filter((x) => Number.isFinite(x.hoeheM)).sort((a, b) => Number(a.ok) - Number(b.ok) || a.hoeheM - b.hoeheM)[0];
+        return r0 ? { masslinie: 'lichteHoehe' as const, masslinieWert: r0.hoeheM, masslinieRaum: r0.guid } : {};
+      })(),
     });
   }
 
