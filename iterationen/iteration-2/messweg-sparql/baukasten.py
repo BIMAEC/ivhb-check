@@ -228,17 +228,48 @@ def op_flaeche_mit_mindesthoehe(raum: Netz, darueber: list[Netz], mindesthoehe: 
             "grundflaeche": gr["flaeche"], "wkt": gr["wkt"]}
 
 
-def op_fassadenflucht(netze: list[Netz], schliessen: float, vereinfachen: float, mindestflaeche: float) -> dict:
+def _beruehrende_schliessen(polys: list, b: float) -> list:
+    """Teile ohne eigenes Loch (offene Wandzüge), die höchstens `b` auseinander liegen, zu einem Teil verbinden, wenn sie zusammen
+    einen Ring bilden (z. B. zwei L-förmige Wandzüge, die sich nur an den Ecken berühren, M3 Dürnten UG). Verbunden wird über
+    Puffer +b, äusserer Ring, Puffer -b (Gehrung). Teile mit eigenem Loch (geschlossene Ringe, z. B. ein anliegender Anbau)
+    bleiben, wie sie sind."""
+    if b <= 0 or len(polys) < 2:
+        return polys
+    offen = [p for p in polys if not p.interiors]
+    rest = [p for p in polys if p.interiors]
+    if len(offen) < 2:
+        return polys
+    gruppen = shapely.union_all([p.buffer(b / 2, join_style=2) for p in offen])
+    out = list(rest)
+    for gr in getattr(gruppen, "geoms", [gruppen]):
+        glieder = [p for p in offen if gr.intersects(p)]
+        if len(glieder) < 2:
+            out.extend(glieder)
+            continue
+        dick = shapely.union_all([p.buffer(b, join_style=2) for p in glieder])
+        if dick.geom_type != "Polygon" or not dick.interiors:
+            out.extend(glieder)  # zusammen kein Ring: nichts verbinden
+            continue
+        ring = Polygon(dick.exterior).buffer(-b, join_style=2)
+        loecher = [i for i in dick.interiors]
+        out.append(Polygon(ring.exterior, loecher) if ring.geom_type == "Polygon" else ring)
+    return out
+
+
+def op_fassadenflucht(netze: list[Netz], schliessen: float, vereinfachen: float, mindestflaeche: float,
+                      beruehrung: float = 0.0) -> dict:
     """Ringe der Vereinigung aller Dreiecke im Grundriss (Verfahren wie Messdienst baukoerper_umrisse, innere_ringe, 03cb595):
     jedes Teil der Vereinigung -> äusserer Ring, morphologisch geschlossen (Puffer +s/-s, Gehrung), vereinfacht; Ringe unter
     `mindestflaeche` fallen weg. "aussen" = in keinem anderen Ring enthalten, "innen" = in einem anderen enthalten.
-    Welche Netze (z. B. Aussenwände) und welche Zahlen, sagt das Rezept in der Ontologie."""
+    Welche Netze (z. B. Aussenwände) und welche Zahlen, sagt das Rezept in der Ontologie. `beruehrung` > 0: offene Teile, die
+    sich höchstens so nah kommen und zusammen einen Ring bilden, werden vorher verbunden (_beruehrende_schliessen)."""
     teile = [Polygon(t[:, :2]) for n in netze for t in n.T]
     teile = [p for p in teile if p.area > 1e-8]
     if not teile:
         return {"ok": False, "grund": "keine Dreiecke", "aussen": [], "innen": []}
     u = shapely.union_all(teile, grid_size=RASTER_VEREINIGUNG_M)
     polys = [u] if u.geom_type == "Polygon" else [g for g in getattr(u, "geoms", []) if g.geom_type == "Polygon"]
+    polys = _beruehrende_schliessen(polys, beruehrung)
     geschlossen = [Polygon(p.exterior).buffer(schliessen, join_style=2).buffer(-schliessen, join_style=2) for p in polys]
     # 008.R: vor dem Vereinfachen beginnt der Ring an einem festen Punkt, sonst hängt das Ergebnis von der
     # Reihenfolge der Dreiecke ab (Bericht 9.9, M2 Richterswil 16.8 mm); gleiche Regel wie Messdienst ring_ab_festem_punkt.
@@ -292,3 +323,127 @@ def seiten(umriss: Polygon) -> list[LineString]:
     """Seiten des äusseren Rings, in seiner Reihenfolge (wie Messdienst seiten)."""
     k = list(umriss.exterior.coords)
     return [LineString([k[i], k[i + 1]]) for i in range(len(k) - 1) if LineString([k[i], k[i + 1]]).length > 1e-6]
+
+
+# ---------------------------------------------------------------------------- Höhenraster (2.5D), Bauvolumen über Boden
+# Verfahren wie Viewer lib/geo/bauvolumen.ts (rasterizeTop, markiereZellen, findeOffeneTeile; Stand ifc-zu-graph-nachtrag),
+# damit die Werte vergleichbar sind: Zellweite = min(zelle_max, max(zelle_min, grösste Ausdehnung / zellen_max)); Boden je
+# Zellmitte. Abweichung vom Viewer (U.4l, Projektteam 24.11.2026: Fehler im Baustein): die Höhe einer Zelle ist die höchste
+# Stelle an ihrer Mitte (Mittelpunktregel), ohne die abgetasteten Kanten; die Kanten hoben Zellen, deren Mitte ausserhalb des
+# Körpers liegt, und zählten am Rand eine Zelle mehr (Quader 10 x 8 x 6 m: 490.86 statt 480 m³). Die Maske der Abschlüsse
+# tastet die Kanten weiter ab (dünne Teile).
+
+@dataclass
+class Hoehenraster:
+    oben: np.ndarray    # (ny, nx) höchste Stelle je Zelle; Boden, wo nichts ist
+    boden: np.ndarray   # (ny, nx) Boden an der Zellmitte
+    e0: float
+    n0: float
+    zelle: float
+
+    @property
+    def form(self):
+        return self.oben.shape
+
+    def zellnr(self, e, n):
+        ny, nx = self.form
+        i = np.clip(np.floor((np.asarray(e) - self.e0) / self.zelle).astype(int), 0, nx - 1)
+        j = np.clip(np.floor((np.asarray(n) - self.n0) / self.zelle).astype(int), 0, ny - 1)
+        return j, i
+
+
+def _rastere(T: np.ndarray, r: Hoehenraster, boden_fn, ziel: np.ndarray, hoehe: bool) -> None:
+    """Dreiecke T (m,3,3) ins Raster: hoehe=True hebt `ziel` auf die höchste Stelle an den Zellmitten, sonst setzt es 1 an den
+    Zellmitten und entlang der Kanten. Dreiecke ganz unter dem Boden (am Schwerpunkt) fallen weg."""
+    if len(T) == 0:
+        return
+    s = T.mean(1)
+    T = T[T[:, :, 2].max(1) > boden_fn(s[:, 0], s[:, 1])]
+    ny, nx = r.form
+    flach = ziel.reshape(-1)
+    for t in T:
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = t
+        if not hoehe:
+            for (x0, y0), (x1, y1) in (((ax, ay), (bx, by)), ((bx, by), (cx, cy)), ((cx, cy), (ax, ay))):
+                st = max(1, int(np.ceil(np.hypot(x1 - x0, y1 - y0) / (r.zelle * 0.5))))
+                f = np.arange(st + 1) / st
+                j, i = r.zellnr(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)
+                flach[j * nx + i] = 1
+        det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(det) < 1e-9:
+            continue
+        (j0, j1), (i0, i1) = (r.zellnr(0, min(ay, by, cy))[0], r.zellnr(0, max(ay, by, cy))[0]), \
+                             (r.zellnr(min(ax, bx, cx), 0)[1], r.zellnr(max(ax, bx, cx), 0)[1])
+        pe = r.e0 + (np.arange(i0, i1 + 1) + 0.5) * r.zelle
+        pn = r.n0 + (np.arange(j0, j1 + 1) + 0.5) * r.zelle
+        PE, PN = np.meshgrid(pe, pn)
+        l1 = ((by - cy) * (PE - cx) + (cx - bx) * (PN - cy)) / det
+        l2 = ((cy - ay) * (PE - cx) + (ax - cx) * (PN - cy)) / det
+        l3 = 1 - l1 - l2
+        ok = (l1 >= -1e-6) & (l2 >= -1e-6) & (l3 >= -1e-6)
+        if not ok.any():
+            continue
+        JJ, II = np.meshgrid(np.arange(j0, j1 + 1), np.arange(i0, i1 + 1), indexing="ij")
+        k = (JJ * nx + II)[ok]
+        if hoehe:
+            np.maximum.at(flach, k, (l1 * az + l2 * bz + l3 * cz)[ok])
+        else:
+            flach[k] = 1
+
+
+def op_hoehenraster(T: np.ndarray, boden_fn, zelle_min: float, zelle_max: float, zellen_max: float) -> Hoehenraster | None:
+    """Höhenraster der Dreiecke T (m,3,3) über dem Boden boden_fn(e, n) (Arrays). None, wenn nichts über den Boden reicht."""
+    V = T.reshape(-1, 3)
+    W = V[V[:, 2] > boden_fn(V[:, 0], V[:, 1])]
+    if len(W) == 0:
+        return None
+    e0, e1, n0, n1 = W[:, 0].min(), W[:, 0].max(), W[:, 1].min(), W[:, 1].max()
+    zelle = min(zelle_max, max(zelle_min, max(max(e1 - e0, 1e-6), max(n1 - n0, 1e-6)) / zellen_max))
+    nx = max(1, int(np.ceil((e1 - e0) / zelle)) + 1)
+    ny = max(1, int(np.ceil((n1 - n0) / zelle)) + 1)
+    PE, PN = np.meshgrid(e0 + (np.arange(nx) + 0.5) * zelle, n0 + (np.arange(ny) + 0.5) * zelle)
+    b = boden_fn(PE.ravel(), PN.ravel()).reshape(ny, nx)
+    r = Hoehenraster(b.copy(), b, float(e0), float(n0), float(zelle))
+    _rastere(T, r, boden_fn, r.oben, True)
+    return r
+
+
+def op_rastermaske(T: np.ndarray, r: Hoehenraster, boden_fn) -> np.ndarray | None:
+    """Zellen, die ein Dreieck aus T über dem Boden berührt (Kanten und Inneres); None ohne solche Dreiecke."""
+    m = np.zeros(r.form, dtype=np.uint8)
+    _rastere(T, r, boden_fn, m, False)
+    return m if m.any() else None
+
+
+def op_ueberdeckte_teile(r: Hoehenraster, maske: np.ndarray) -> tuple[np.ndarray, int, np.ndarray, np.ndarray]:
+    """Zusammenhängende Zellen über dem Boden ohne Maske (4 Nachbarn), je Teil die Zahl der Randkanten und davon an der Maske.
+    Rand = Gitterrand, Maske oder Boden daneben. Ergebnis: Nummern (0 = kein Teil), Anzahl, kanten[1..], an_maske[1..]."""
+    from scipy import ndimage
+    ueber = (r.oben - r.boden) > 0
+    frei = ueber & (maske == 0)
+    nr, n = ndimage.label(frei, structure=[[0, 1, 0], [1, 1, 1], [0, 1, 0]])
+    kanten = np.zeros(n + 1, dtype=np.int64)
+    an = np.zeros(n + 1, dtype=np.int64)
+    ny, nx = r.form
+    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        # Nachbar jeder Zelle; ausserhalb des Gitters = Rand ohne Maske
+        nb_m = np.zeros((ny, nx), dtype=bool)
+        nb_u = np.zeros((ny, nx), dtype=bool)
+        aus = np.ones((ny, nx), dtype=bool)
+        js, je = max(0, -dj), ny - max(0, dj)
+        is_, ie = max(0, -di), nx - max(0, di)
+        nb_m[js:je, is_:ie] = maske[js + dj:je + dj, is_ + di:ie + di] != 0
+        nb_u[js:je, is_:ie] = ueber[js + dj:je + dj, is_ + di:ie + di]
+        aus[js:je, is_:ie] = False
+        rand = frei & (aus | nb_m | ~nb_u)
+        kanten += np.bincount(nr[rand], minlength=n + 1)
+        an += np.bincount(nr[frei & nb_m & ~aus], minlength=n + 1)
+    return nr, n, kanten, an
+
+
+def zellen_polygon(r: Hoehenraster, sel: np.ndarray):
+    """Vereinigung der Zellen sel (bool, Form wie das Raster) als Polygon(e)."""
+    j, i = np.nonzero(sel)
+    e = r.e0 + i * r.zelle
+    n = r.n0 + j * r.zelle
+    return shapely.union_all(shapely.box(e, n, e + r.zelle, n + r.zelle), grid_size=RASTER_VEREINIGUNG_M)

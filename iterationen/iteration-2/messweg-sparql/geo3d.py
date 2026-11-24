@@ -415,6 +415,113 @@ def f_trefferDarueber(gc: str, pkt: str, spalt: float, zbis: float) -> str:
     return CRS + "MULTIPOINT ZM (" + ", ".join(f"({x!r} {y!r} {z!r} {m!r})" for x, y, z, m in out) + ")"
 
 
+def f_probenUmriss(g: str, abstand: float) -> str:
+    """Punkte entlang der äusseren Ringe aller Polygone von g, je Kante gleichmässig, höchstens `abstand` auseinander, die Ecken
+    eingeschlossen (wie punkteEntlang im Viewer, gebaeudeMessung.ts)."""
+    import math
+    import shapely
+    geo = shapely.force_2d(_g(g))
+    polys = [p for p in getattr(geo, "geoms", [geo]) if p.geom_type == "Polygon"]
+    out = []
+    for p in polys:
+        r = list(p.exterior.coords)[:-1]
+        for i, a in enumerate(r):
+            b = r[(i + 1) % len(r)]
+            n = max(1, math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) / abstand))
+            out += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
+    return _mp_wkt(out)
+
+
+def f_ueberEbene(pts: str, z: float, terrain: str) -> str:
+    """Je Punkt das Terrain lotrecht darunter (z) und wie weit die Ebene auf Höhe `z` darüber liegt (M, nie unter 0: wo das
+    Terrain höher liegt, zeigt die Fassade nichts)."""
+    t = _TerrainTIN.von(terrain)
+    out = []
+    for e, n, *_ in _mp(pts):
+        h = t.hoehe(e, n)
+        out.append(f"({float(e)!r} {float(n)!r} {h!r} {max(0.0, float(z) - h)!r})")
+    return CRS + "MULTIPOINT ZM (" + ", ".join(out) + ")"
+
+
+def f_mittelM(g: str) -> float:
+    """Mittel der M-Werte (gleich weit auseinander liegende Proben: Fläche über der Linie geteilt durch ihre Länge, § 29 ABV)."""
+    m = [p[3] for p in _zahlen(g)]
+    if not m:
+        raise ValueError("geo3d:mittelM: keine Punkte")
+    return float(sum(m) / len(m))
+
+
+def f_traufRuecksprung(oben: str, unten: str, eindeutig: float) -> float:
+    """Rücksprung der Traufseiten (§ 275 Abs. 4 PBG) wie traufseitenRuecksprung im Viewer (dachform.ts): Traufseiten sind die
+    langen Seiten des flächenkleinsten Rechtecks um `oben`; je Richtung quer dazu, wie weit `unten` weiter hinaus reicht, das
+    Kleinere der beiden Seiten. Ist das Rechteck fast quadratisch (Länge < eindeutig × Breite), zählt auch die andere Achse, die
+    günstigere gilt. Nie unter 0."""
+    import math
+    import shapely
+    o, u = shapely.force_2d(_g(oben)), shapely.force_2d(_g(unten))
+    if o.is_empty or u.is_empty:
+        raise ValueError("geo3d:traufRuecksprung: leere Geometrie")
+    r = list(o.minimum_rotated_rectangle.exterior.coords)[:4]
+    d = [math.dist(r[0], r[1]), math.dist(r[1], r[2])]
+    lang = 0 if d[0] >= d[1] else 1
+    def achse(i):  # Einheitsvektor der Kante i des Rechtecks
+        a, b = r[i], r[i + 1]
+        L = math.dist(a, b) or 1.0
+        return ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+    achsen = [achse(1 - lang)]  # Normalen der Traufseiten = kurze Achse
+    if max(d) < min(d) * eindeutig:
+        achsen.append(achse(lang))
+    po = [c for g in getattr(o, "geoms", [o]) for c in shapely.convex_hull(g).exterior.coords] if o.geom_type != "Polygon" else list(shapely.convex_hull(o).exterior.coords)
+    pu = [c for g in getattr(u, "geoms", [u]) for c in shapely.convex_hull(g).exterior.coords] if u.geom_type != "Polygon" else list(shapely.convex_hull(u).exterior.coords)
+    reich = lambda P, n: max(p[0] * n[0] + p[1] * n[1] for p in P)
+    best = -math.inf
+    for n in achsen:
+        m = (-n[0], -n[1])
+        best = max(best, min(reich(pu, n) - reich(po, n), reich(pu, m) - reich(po, m)))
+    return float(max(0.0, best))
+
+
+def f_geneigtAnteil(gc: str, min_grad: float, max_grad: float) -> float:
+    """Anteil der geneigten Fläche (Neigung ab min_grad) an der Fläche aller Dreiecke der TINs in gc; Dreiecke steiler als
+    max_grad (Stirnflächen, Brüstungen) zählen nicht. Wie dachNeigung im Viewer (dachform.ts). Ohne Fläche: Fehler (kein Wert)."""
+    geneigt = flach = 0.0
+    for T, _ in lies_tins(gc):
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        L = np.linalg.norm(n, axis=1)
+        ok = L > 1e-9
+        w = np.degrees(np.arccos(np.clip(np.abs(n[ok, 2]) / L[ok], 0.0, 1.0)))
+        a = L[ok] / 2
+        geneigt += float(a[(w >= min_grad) & (w <= max_grad)].sum())
+        flach += float(a[w < min_grad].sum())
+    if geneigt + flach <= 0:
+        raise ValueError("geo3d:geneigtAnteil: keine Dachfläche")
+    return geneigt / (geneigt + flach)
+
+
+def f_grundriss(gc: str) -> str:
+    """Vereinigte Grundrissprojektion aller TINs der Sammlung, mit Löchern (U.4 #7: Wände, Räume)."""
+    pr = [_projektion(T) for T, _ in lies_tins(gc)]
+    return CRS + (shapely.union_all(pr).wkt if pr else "GEOMETRYCOLLECTION EMPTY")
+
+
+def f_differenz(a: str, b: str) -> str:
+    """a ohne b im Grundriss."""
+    return CRS + shapely.force_2d(_g(a)).difference(shapely.force_2d(_g(b))).wkt
+
+
+def f_tinsUeber(gc: str, poly: str) -> str:
+    """Die TINs der Sammlung, deren Grundriss das Polygon mit Fläche schneidet (Teil 2a: Elemente über dem freien Teil eines
+    Geschosses)."""
+    p = shapely.force_2d(_g(poly))
+    teile = []
+    for T, _ in lies_tins(gc):
+        dr = [Polygon(t[:, :2]) for t in T]
+        u = shapely.union_all([d for d in dr if d.area > 1e-9])
+        if not p.is_empty and u.intersection(p).area > 1e-6:
+            teile.append(_ohne_crs(tin_wkt(T)))
+    return CRS + ("GEOMETRYCOLLECTION Z (" + ", ".join(teile) + ")" if teile else "GEOMETRYCOLLECTION EMPTY")
+
+
 def f_minM(g: str) -> float:
     return float(min(p[3] for p in _zahlen(g)))
 
@@ -527,18 +634,19 @@ def _sammlung(teile) -> str:
 
 
 @lru_cache(maxsize=32)
-def _flucht(gc: str, s: float, v: float, m: float) -> dict:
-    return bk.op_fassadenflucht(_netze(gc), s, v, m)
+def _flucht(gc: str, s: float, v: float, m: float, b: float = 0.0) -> dict:
+    return bk.op_fassadenflucht(_netze(gc), s, v, m, b)
 
 
-def f_aussenRinge(gc: str, s: float, v: float, m: float) -> str:
-    """Äussere Ringe der Vereinigung im Grundriss (bk.op_fassadenflucht: schliessen s, vereinfachen v, Mindestfläche m)."""
-    return _sammlung(_flucht(gc, s, v, m)["aussen"])
+def f_aussenRinge(gc: str, s: float, v: float, m: float, b: float = 0.0) -> str:
+    """Äussere Ringe der Vereinigung im Grundriss (bk.op_fassadenflucht: schliessen s, vereinfachen v, Mindestfläche m,
+    sich berührende offene Wandzüge bis b verbinden)."""
+    return _sammlung(_flucht(gc, s, v, m, b)["aussen"])
 
 
-def f_innenRinge(gc: str, s: float, v: float, m: float) -> str:
+def f_innenRinge(gc: str, s: float, v: float, m: float, b: float = 0.0) -> str:
     """Ringe, die in einem anderen liegen (wie f_aussenRinge)."""
-    return _sammlung(_flucht(gc, s, v, m)["innen"])
+    return _sammlung(_flucht(gc, s, v, m, b)["innen"])
 
 
 def f_anzahlTeile(g: str) -> float:
@@ -721,10 +829,100 @@ def f_teilNr(g: str, w: str) -> float:
     return 0.0
 
 
+# ---- U.4 #11 BMZ: Höhenraster wie Viewer bauvolumen.ts (bk.op_hoehenraster), Boden = Terrain-TIN (Delaunay, linear)
+
+@lru_cache(maxsize=8)
+def _boden(terrain: str):
+    """Terrainhöhe als Funktion von Arrays (e, n): linear im TIN (dieselbe Delaunay-Triangulierung wie terrain_tin), ausserhalb
+    der nächste Punkt (wie _TerrainTIN.hoehe)."""
+    from scipy.interpolate import LinearNDInterpolator
+    t = _TerrainTIN.von(terrain)
+    P = t.P
+    lin = LinearNDInterpolator(P[:, :2], P[:, 2])
+
+    def fn(e, n):
+        e, n = np.asarray(e, dtype=float), np.asarray(n, dtype=float)
+        z = lin(e, n)
+        leer = np.isnan(z)
+        if leer.any():
+            z[leer] = P[t.baum.query(np.column_stack([e[leer], n[leer]]))[1], 2]
+        return z
+    return fn
+
+
+def _alle_dreiecke(gc: str) -> np.ndarray:
+    T = [t for t, _ in lies_tins(gc) if len(t)]
+    return np.concatenate(T) if T else np.zeros((0, 3, 3))
+
+
+@lru_cache(maxsize=8)
+def _raster(gc: str, terrain: str, zmin: float, zmax: float, nmax: float):
+    return bk.op_hoehenraster(_alle_dreiecke(gc), _boden(terrain), zmin, zmax, nmax)
+
+
+@lru_cache(maxsize=8)
+def _teile(gc: str, gw: str, terrain: str, zmin: float, zmax: float, nmax: float):
+    r = _raster(gc, terrain, zmin, zmax, nmax)
+    if r is None:
+        return None
+    m = bk.op_rastermaske(_alle_dreiecke(gw), r, _boden(terrain)) if gw and "EMPTY" not in gw else None
+    if m is None:
+        return None
+    nr, n, kanten, an = bk.op_ueberdeckte_teile(r, m)
+    return r, nr, n, kanten, an
+
+
+def _teil_nr(teil: str, t) -> int:
+    r, nr = t[0], t[1]
+    p = _g(teil).representative_point()
+    j, i = r.zellnr(p.x, p.y)
+    return int(nr[j, i])
+
+
+def f_volumenUeber(gc: str, terrain: str, zmin: float, zmax: float, nmax: float) -> float:
+    """Volumen (m³) über dem Terrain im Höhenraster: Σ (höchste Stelle − Terrain) × Zellfläche, wo positiv (Viewer
+    computeEnvelopeVolume ohne offene Teile)."""
+    r = _raster(gc, terrain, zmin, zmax, nmax)
+    if r is None:
+        return 0.0
+    h = r.oben - r.boden
+    return float(h[h > 0].sum() * r.zelle ** 2)
+
+
+def f_ueberdeckteTeile(gc: str, gw: str, terrain: str, zmin: float, zmax: float, nmax: float) -> str:
+    """Teile über dem Terrain ohne Abschluss (Zellen, die kein Element aus gw berührt), zusammenhängend über 4 Nachbarn, als
+    Sammlung von Polygonen in Rasterfolge. Leer ohne Abschlüsse (dann gilt die Regel nicht, wie im Viewer)."""
+    t = _teile(gc, gw, terrain, zmin, zmax, nmax)
+    if t is None:
+        return _sammlung([])
+    r, nr, n = t[0], t[1], t[2]
+    return _sammlung([bk.zellen_polygon(r, nr == k) for k in range(1, n + 1)])
+
+
+def f_umgrenzungsanteil(teil: str, gc: str, gw: str, terrain: str, zmin: float, zmax: float, nmax: float) -> float:
+    """Anteil der Randkanten des Teils, die an einem Abschluss liegen (Viewer findeOffeneTeile: umschlossen / kanten)."""
+    t = _teile(gc, gw, terrain, zmin, zmax, nmax)
+    k = _teil_nr(teil, t)
+    if k == 0 or t[3][k] == 0:
+        raise ValueError("Teil nicht im Raster")
+    return float(t[4][k] / t[3][k])
+
+
+def f_volumenTeil(teil: str, gc: str, gw: str, terrain: str, zmin: float, zmax: float, nmax: float) -> float:
+    """Volumen (m³) des Teils über dem Terrain im selben Raster."""
+    t = _teile(gc, gw, terrain, zmin, zmax, nmax)
+    r, k = t[0], _teil_nr(teil, t)
+    if k == 0:
+        raise ValueError("Teil nicht im Raster")
+    h = (r.oben - r.boden)[t[1] == k]
+    return float(h.sum() * r.zelle ** 2)
+
+
 FUNKTIONEN = {"aussenRinge": f_aussenRinge, "innenRinge": f_innenRinge, "anzahlTeile": f_anzahlTeile, "teil": f_teil,
               "puffer": f_puffer, "teileIn": f_teileIn, "huellenPuffer": f_huellenPuffer, "seiten": f_seiten, "laenge": f_laenge, "azimut": f_azimut, "minRechteck": f_minRechteck,
               "schwerpunkt2D": f_schwerpunkt2D, "getragen": f_getragen, "vereinigeSchneidende": f_vereinigeSchneidende,
               "teilNr": f_teilNr, "nachFlaeche": f_nachFlaeche, "vereinige": f_vereinige, "schnitt": f_schnitt, GEOF_DISTANCE: f_distance, GEOF_BOUNDARY: f_boundary, "streifen": f_streifen,
+              "probenUmriss": f_probenUmriss, "ueberEbene": f_ueberEbene, "mittelM": f_mittelM, "traufRuecksprung": f_traufRuecksprung, "geneigtAnteil": f_geneigtAnteil, "differenz": f_differenz, "grundriss": f_grundriss, "tinsUeber": f_tinsUeber,
               "versetzeOberseite": f_versetzeOberseite, "hoechsteLinie": f_hoechsteLinie, "lotrechtAuf": f_lotrechtAuf,
               "aufTerrain": f_aufTerrain, "maxUeberLinie": f_maxUeberLinie, "maxZ": f_maxZ, "mitAbzug": f_mitAbzug, "hoechsteOberseite": f_hoechsteOberseite, "minZUnter": f_minZUnter,
               "minZ": f_minZ, "anzahl": f_anzahl, "mitte2D": f_mitte2D, "probenEntlang": f_probenEntlang, "nachInnen": f_nachInnen,
@@ -732,7 +930,9 @@ FUNKTIONEN = {"aussenRinge": f_aussenRinge, "innenRinge": f_innenRinge, "anzahlT
               "ohneLeer": f_ohneLeer, "rasterIn": f_rasterIn, "trefferOben": f_trefferOben, "trefferDarueber": f_trefferDarueber,
               "minM": f_minM, "maxM": f_maxM, "punktzahl": f_punktzahl, "flaeche2D": f_flaeche2D, "anteilAb": f_anteilAb,
               "quantilM": f_quantilM,
-              "maxUeber": f_maxUeber, "enthaelt2D": f_enthaelt2D}
+              "maxUeber": f_maxUeber, "enthaelt2D": f_enthaelt2D,
+              "volumenUeber": f_volumenUeber, "ueberdeckteTeile": f_ueberdeckteTeile, "umgrenzungsanteil": f_umgrenzungsanteil,
+              "volumenTeil": f_volumenTeil}
 
 
 def terrain_tin(punkte=None, konstant=None) -> str:

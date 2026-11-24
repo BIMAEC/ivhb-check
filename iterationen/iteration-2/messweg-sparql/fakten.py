@@ -10,6 +10,8 @@ from urllib.parse import quote
 
 import ifcopenshell
 import ifcopenshell.util.element as ue
+import ifcopenshell.util.placement as up
+import ifcopenshell.util.unit
 from rdflib import BNode, Graph, Literal, Namespace, RDF, URIRef
 from rdflib.namespace import RDFS, XSD
 
@@ -57,8 +59,19 @@ def _lit(v):
     return Literal(str(v))
 
 
+def _welthoehe(f, el) -> float:
+    """Höhe der Platzierung von el in Weltkoordinaten, nach IfcMapConversion wie die Geometrie (baukasten.lade_netze)."""
+    from ifcopenshell.util import geolocation as geoloc
+    import baukasten as bk
+    M = up.get_local_placement(el.ObjectPlacement)
+    mc = bk._kartenumrechnung(f)
+    x, y, z = float(M[0][3]), float(M[1][3]), float(M[2][3])
+    return float(geoloc.xyz2enh(x, y, z, **mc)[2]) if mc else z
+
+
 def fakten(pfad: str) -> tuple[Graph, ifcopenshell.file]:
     f = ifcopenshell.open(pfad)
+    skala = ifcopenshell.util.unit.calculate_unit_scale(f)
     g = Graph()
     g.bind("bot", BOT); g.bind("beo", BEO); g.bind("ifc", IFC); g.bind("ifcp", IFCP); g.bind("bsddp", BSDDP)
 
@@ -89,6 +102,8 @@ def fakten(pfad: str) -> tuple[Graph, ifcopenshell.file]:
         s = knoten(st.GlobalId); g.add((s, RDF.type, BOT.Storey)); grund(st, s)
         if st.Elevation is not None:
             g.add((s, IFC.elevation, _lit(float(st.Elevation))))
+        if st.ObjectPlacement is not None:  # U.4 Geschossarten: Höhe des Geschosses in Weltkoordinaten (LN02 wie das Terrain)
+            g.add((s, IFC.hoehe, _lit(_welthoehe(f, st))))
     for sp in f.by_type("IfcSpace"):
         s = knoten(sp.GlobalId); g.add((s, RDF.type, BOT.Space)); grund(sp, s)
         if sp.LongName:
@@ -106,4 +121,11 @@ def fakten(pfad: str) -> tuple[Graph, ifcopenshell.file]:
         agg = ue.get_aggregate(el)
         if agg is not None and agg.is_a("IfcElement"):
             g.add((knoten(agg.GlobalId), BOT.hasSubElement, s))
+        for r in getattr(el, "FillsVoids", None) or ():  # U.4 Fenster: die Wand trägt das Element (IfcRelFillsElement, IfcRelVoidsElement)
+            for v in r.RelatingOpeningElement.VoidsElements or ():
+                g.add((knoten(v.RelatingBuildingElement.GlobalId), BOT.hostsElement, s))
+        if el.is_a("IfcWindow") or el.is_a("IfcDoor"):  # U.4 Fenster: Attribute Breite und Höhe, in m
+            for a in ("OverallWidth", "OverallHeight"):
+                if getattr(el, a, None):
+                    g.add((s, IFCP[a], _lit(float(getattr(el, a)) * skala)))
     return g, f

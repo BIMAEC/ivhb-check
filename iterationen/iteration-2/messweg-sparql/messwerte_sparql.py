@@ -26,8 +26,9 @@ from pathlib import Path
 import ifcopenshell
 import ifcopenshell.util.element as ue
 from rdflib import BNode, Graph, Literal, URIRef
-from rdflib.namespace import PROV, RDF, XSD
+from rdflib.namespace import PROV, RDF, RDFS, XSD, Namespace
 from geo3d import GEO, IVHBA
+from fakten import BEO
 
 import geo3d as g3
 from dispatcher import HIER
@@ -39,10 +40,14 @@ from messdienst.ausgabe import IVHB, MS, UNIT, _dec  # noqa: E402  (gleiche Rund
 REPO = HIER.parents[1]
 AUS = REPO / "experiments" / "runs" / "messwerte"
 MASSE = ["lichteHoehe", "lichteHoeheHalbeFlaeche", "gesamtHoehe", "fassadenHoehe", "kniestockHoehe", "gebaeudeLaenge", "gebaeudeBreite",
-         "anrechenbareGebaeudeflaeche", "anliegend",
-         "grenzAbstand", "gebaeudeAbstand"]
+         "anrechenbareGebaeudeflaeche", "anliegend", "Anbaute",
+         "grenzAbstand", "gebaeudeAbstand", "ugAusragungMittel",
+         "ruecksprungTraufseiten", "azGeschossflaeche", "bauvolumenUeberTerrain", "gruenflaechenziffer", "Hauptwohnseite"]
 #: Zählung in der Zusammenfassung (die Regeln wählt MASSE; die Seiten hängen an ivhb:fassadenHoehe)
-ZAEHLE = MASSE + ["fassadenHoeheSeite"]
+ZAEHLE = [m for m in MASSE if m not in ("bauvolumenUeberTerrain", "gruenflaechenziffer", "Hauptwohnseite")] + [
+                                                                  "fensterflaeche", "anSeite", "raumFenster", "anrechenbareGruenflaeche",
+                                                                  "unbebauteParzellenflaeche", "avBodenflaechen", "fassadenHoeheSeite", "ugAusragungMaximum", "geschossHoeheBisDach",
+                                                                  "flachdachDarunter", "huellvolumen", "ueberdeckteTeile"]
 COMMIT = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=HIER).stdout.strip()
 SAUBER = subprocess.run(["git", "status", "--porcelain", "--", ".", "../../ontologie", "../../experiments/runs/messwerte"],
                         capture_output=True, text=True, cwd=HIER).stdout.strip() == ""
@@ -53,8 +58,8 @@ LICHTE = PF + """SELECT ?r ?h ?hh ?hmax WHERE {
   ivhb:lichteHoehe ivhba:aufloesung ?a . BIND(1.0e0 / xsd:double(?a) AS ?je)
   BIND(ROUND(geo3d:maxM(?pd) * ?je) / ?je AS ?hmax) }"""
 KOERPER = PF + """PREFIX g3: <""" + g3.GEO3D_IRI + """>
-SELECT ?k ?nr ?quelle ?d ?zb WHERE { ?k a g3:Baukoerper ; g3:nr ?nr ; g3:zoneBoden ?zb .
-  OPTIONAL { ?k g3:umrissQuelle ?quelle } OPTIONAL { ?k g3:dachElement ?d } }"""
+SELECT ?k ?nr ?quelle ?d ?zb ?ab WHERE { ?k a g3:Baukoerper ; g3:nr ?nr ; g3:zoneBoden ?zb .
+  OPTIONAL { ?k g3:umrissQuelle ?quelle } OPTIONAL { ?k g3:dachElement ?d } BIND(EXISTS { ?k a ivhb:Anbaute } AS ?ab) }"""
 #: U.4 Schritt 1: die Gebäudeseiten, die die Regel ivhba:fassadenHoeheSeite_G3 geschrieben hat (nur lesen).
 SEITEN = PF + """PREFIX g3: <""" + g3.GEO3D_IRI + """>
 SELECT ?k ?s ?nr ?h ?len ?az ?gs ?sw ?an ?ga WHERE { ?k a g3:Baukoerper ; g3:seite ?s . ?s a ivhb:Gebaeudeseite ; g3:nr ?nr ;
@@ -62,6 +67,23 @@ SELECT ?k ?s ?nr ?h ?len ?az ?gs ?sw ?an ?ga WHERE { ?k a g3:Baukoerper ; g3:sei
   OPTIONAL { ?s ivhb:anliegend ?an } OPTIONAL { ?s ivhb:grenzAbstand ?ga } } ORDER BY ?k ?nr"""
 #: Schlüssel des Kniestocks: die Geschossplatte, deren Oberseite der Regelwert «boden» ist (bei Gleichstand die grösste GUID,
 #: wie Messdienst max((top, gid))); nur Zuordnung, kein Messen.
+#: U.4 #7: AZ-Geschossfläche je Geschoss (Regel ivhba:azGeschossflaeche_Regel) mit ihren Teilen für die Messung
+AZ = PF + """SELECT ?st ?s ?fr ?fw ?de WHERE { ?st ivhb:azGeschossflaeche ?s .
+  OPTIONAL { SELECT ?st (SUM(?f) AS ?fr) WHERE { ?st bot:hasSpace ?r . ?r ivhba:azAnrechenbar true ; ivhba:raumflaeche ?f } GROUP BY ?st }
+  OPTIONAL { SELECT ?st (SUM(?f2) AS ?fw) WHERE { { SELECT DISTINCT ?st ?w ?f2 WHERE { ?st bot:containsElement ?w . ?w a beo:Wall ;
+      ivhb:istAussenwand false ; ivhb:wandGrundflaeche ?f2 . { ?w ivhba:wandBegrenztRaum ?r2 . ?r2 ivhba:azAnrechenbar true }
+      UNION { FILTER NOT EXISTS { ?st bot:containsElement ?x . ?x ivhba:wandBegrenztRaum ?y } } } } } GROUP BY ?st }
+  OPTIONAL { ?st ivhba:flaecheInnerhalbAussenwaende ?de } } ORDER BY ?st"""
+#: U.4 #11 BMZ.1: Hüllvolumen je Gebäude und die überdeckten Teile ohne Abschluss (Regeln ivhba:huellvolumen_G3, UeberdeckterTeil_G3)
+HUELLE = PF + """SELECT ?b ?v WHERE { ?b ivhba:huellvolumen ?v } ORDER BY ?b"""
+GRUEN = PF + """SELECT ?pz ?g ?u WHERE { ?pz a ivhba:AVParzelle . OPTIONAL { ?pz ivhb:anrechenbareGruenflaeche ?g }
+  OPTIONAL { ?pz ivhba:unbebauteParzellenflaeche ?u } }"""
+TEILE = PF + """SELECT ?t ?b ?a ?vt ?ft ?p WHERE { ?t a ivhba:UeberdeckterTeil ; ivhba:teilVon ?b ; ivhba:umgrenzungsanteil ?a ;
+  ivhba:teilVolumen ?vt ; ivhba:teilFlaeche ?ft ; geo:asWKT ?p } ORDER BY ?t"""
+#: U.4 Fenster: je Fenster Fläche, Seite und Raum (Regeln ivhb:fensterflaeche_G3, ivhba:anSeite_G3, ivhba:fensterBegrenztRaum_G3),
+#: dazu Name und Langname des Raums (Rohfakten für die Einstufung Hauptwohnraum, R0d)
+FENSTER = PF + """SELECT ?f ?a ?s ?r ?rl ?rn WHERE { ?f a beo:Window . OPTIONAL { ?f ivhb:fensterflaeche ?a } OPTIONAL { ?f ivhb:anSeite ?s }
+  OPTIONAL { ?f ivhba:fensterBegrenztRaum ?r . OPTIONAL { ?r rdfs:label ?rl } OPTIONAL { ?r <https://example.org/ifc#longName> ?rn } } } ORDER BY ?f ?s ?r"""
 PLATTEN = PF + """SELECT ?p ?pw WHERE { ?gb ivhba:gruppe ivhba:Geschossboeden . ?p ivhba:inGruppe ?gb ; geo:hasGeometry/geo:asWKT ?pw }"""
 
 
@@ -77,6 +99,26 @@ def parzelle_aus_lauf(modell: str) -> str | None:
         if r and len(r) >= 3:
             return g3.CRS + "POLYGON ((" + ", ".join(f"{e} {n}" for e, n in r) + "))"
     return None
+
+
+def av_bodenflaechen_aus_lauf(modell: str) -> list[tuple[str, str]]:
+    """U.4 #12: Bodenflächen mit Art, heute nur aus dem Viewer-Lauf (resultate.daten.bodenbedeckung[]: art, artzh, polygone =
+    Polygone als Ringe, LV95), je Fläche (Art «art artzh», WKT). Die Läufe bis 24.11.2026 speichern sie nicht: dann leer, und es
+    gibt keine Grünfläche. Die Quelle ist offen (U.4m: vom Idealbild her die Umgebung im IFC); diese Funktion lädt nur."""
+    try:
+        d = json.load(open(lauf_zu(modell), encoding="utf-8"))
+    except (OSError, TypeError, ValueError):
+        return []
+    out = []
+    for v in d.get("laeufe", {}).values():
+        for x in (((v.get("resultate") or {}).get("daten") or {}).get("bodenbedeckung") or []):
+            text = " ".join(t for t in (x.get("art"), x.get("artzh"), x.get("bezeichnung")) if isinstance(t, str) and t).strip()
+            polys = ["((" + "), (".join(", ".join(f"{e} {n}" for e, n in (list(r) + list(r[:1]))) for r in p) + "))"
+                     for p in (x.get("polygone") or []) if p and len(p[0]) >= 3]
+            if text and polys:
+                out.append((text, g3.CRS + "MULTIPOLYGON (" + ", ".join(polys) + ")"))
+        break
+    return out
 
 
 def av_gebaeude_aus_lauf(modell: str) -> list[str]:
@@ -113,6 +155,12 @@ def schreibe_modell(pfad: Path) -> tuple[Graph, dict]:
         n, gn = URIRef(f"urn:avgebaeude:{i}"), URIRef(f"urn:avgebaeude:{i}:geometrie")
         F.add((n, RDF.type, IVHBA.AVGebaeude)); F.add((n, GEO.hasGeometry, gn))
         F.add((gn, GEO.asWKT, Literal(w, datatype=GEO.wktLiteral)))
+    boden = av_bodenflaechen_aus_lauf(pfad.stem)
+    for i, (t, w) in enumerate(boden):  # U.4 #12: Rohfakt aus dem Lauf
+        n, gn = URIRef(f"urn:bodenflaeche:{i}"), URIRef(f"urn:bodenflaeche:{i}:geometrie")
+        F.add((n, RDF.type, IVHBA.Bodenflaeche)); F.add((n, IVHBA.bodenArt, Literal(t))); F.add((n, GEO.hasGeometry, gn))
+        F.add((n, IVHBA.quelle, Literal("AV-Bodenbedeckung aus dem Viewer-Lauf (Bestand)")))
+        F.add((gn, GEO.asWKT, Literal(w, datatype=GEO.wktLiteral)))
     nt = HIER / "aus" / "geo3d" / f"{pfad.stem}-messwerte.nt"
     nt.parent.mkdir(parents=True, exist_ok=True)
     F.serialize(nt, format="nt", encoding="utf-8")
@@ -122,12 +170,14 @@ def schreibe_modell(pfad: Path) -> tuple[Graph, dict]:
                               "kniestock": g3.onto_abfrage("kniestockHoehe"), "seiten": SEITEN, "laenge": g3.onto_abfrage("gebaeudeLaenge"),
                               "breite": g3.onto_abfrage("gebaeudeBreite"),
                               "agbf": g3.onto_abfrage("anrechenbareGebaeudeflaeche"),
-                              "gebaeudeabstand": g3.onto_abfrage("gebaeudeAbstand")}, masse=MASSE, nach_regeln=g3.terrain_alti05(tq))
+                              "gebaeudeabstand": g3.onto_abfrage("gebaeudeAbstand"), "az": AZ, "huelle": HUELLE, "teile": TEILE, "gruen": GRUEN, "fenster": FENSTER,
+                              "ugausragung": g3.onto_abfrage("ugAusragungMittel"),
+                              "ruecksprung": g3.onto_abfrage("ruecksprungTraufseiten")}, masse=MASSE, nach_regeln=g3.terrain_alti05(tq))
     tq = tq[0]
     f = ifcopenshell.open(str(pfad))
 
     g = Graph()
-    for p, ns in (("ivhb", IVHB), ("ms", MS), ("unit", UNIT), ("prov", PROV)):
+    for p, ns in (("ivhb", IVHB), ("ivhba", IVHBA), ("geo", GEO), ("ms", MS), ("unit", UNIT), ("prov", PROV)):
         g.bind(p, ns)
     lauf = MS[f"lauf_sparql_{pfad.stem}"]
     g.add((lauf, RDF.type, PROV.Activity))
@@ -160,7 +210,7 @@ def schreibe_modell(pfad: Path) -> tuple[Graph, dict]:
         z["lichteHoeheHalbeFlaeche"] += wert(s, IVHB.lichteHoeheHalbeFlaeche, x["hh"])
     koerper = {}
     for x in r["koerper"]["zeilen"]:
-        k = koerper.setdefault(x["k"], {"nr": int(x["nr"]), "quelle": x["quelle"], "daecher": [], "zb": x["zb"]})
+        k = koerper.setdefault(x["k"], {"nr": int(x["nr"]), "quelle": x["quelle"], "daecher": [], "zb": x["zb"], "ab": x.get("ab")})
         if x["d"]:
             k["daecher"].append(x["d"].rsplit(":", 1)[1])
     z["baukoerper"] = len(koerper)
@@ -173,6 +223,14 @@ def schreibe_modell(pfad: Path) -> tuple[Graph, dict]:
     for x in r["seiten"]["zeilen"]:
         seiten.setdefault(x["k"], []).append(x)
     gebaeude = f.by_type("IfcBuilding")
+    bot = Namespace("https://w3id.org/bot#")
+    for st in f.by_type("IfcBuildingStorey"):  # U.4 Geschossarten Teil 2: Geschoss, Gebäude und Name (Rohfakten für R0d, R0z)
+        b = ue.get_aggregate(st)
+        g.add((ifc(st.GlobalId), RDF.type, bot.Storey))
+        if st.Name:
+            g.add((ifc(st.GlobalId), RDFS.label, Literal(st.Name)))
+        if b is not None and b.is_a("IfcBuilding"):
+            g.add((ifc(b.GlobalId), bot.hasStorey, ifc(st.GlobalId)))
     for kiri, k in sorted(koerper.items(), key=lambda t: t[1]["nr"]):
         if k["quelle"] == "Dachprojektion":
             d = sorted(set(k["daecher"]))
@@ -183,6 +241,10 @@ def schreibe_modell(pfad: Path) -> tuple[Graph, dict]:
             z["ohne_schluessel"].append(k["nr"])
             continue
         extra["baukoerper"] = str(k["nr"])
+        if k["ab"] is not None:  # U.4h
+            if k["ab"] == "true":
+                g.add((s, RDF.type, IVHB.Anbaute))
+            z["Anbaute"] += k["ab"] == "true"
         z["fassadenHoehe"] += wert(s, IVHB.fassadenHoehe, fassade.get(kiri), **extra)
         z["gesamtHoehe"] += wert(s, IVHB.gesamtHoehe, gesamt.get(kiri), **extra)
         z["gebaeudeLaenge"] += wert(s, IVHB.gebaeudeLaenge, laenge.get(kiri), **extra)
@@ -209,6 +271,46 @@ def schreibe_modell(pfad: Path) -> tuple[Graph, dict]:
             z["kniestockHoehe"] += wert(ifc(gs.GlobalId), IVHB.kniestockHoehe, knie[kiri]["h1mm"], platte=ifc(p), baukoerper=str(k["nr"]))
     for x in r["agbf"]["zeilen"]:  # U.4 Schritt 5: je Gebäude (IfcBuilding), Baukörper vereinigt
         z["anrechenbareGebaeudeflaeche"] += wert(URIRef(x["b"]), IVHB.anrechenbareGebaeudeflaeche, x["h"], einheit=UNIT.M2)
+    for x in r["ugausragung"]["zeilen"]:  # U.4 Geschossarten Teil 1: je Geschoss (IfcBuildingStorey)
+        z["ugAusragungMittel"] += wert(URIRef(x["st"]), IVHB.ugAusragungMittel, x["h"])
+        z["ugAusragungMaximum"] += wert(URIRef(x["st"]), IVHB.ugAusragungMaximum, x["hmax"])
+    for x in r["ruecksprung"]["zeilen"]:  # U.4 Geschossarten Teil 1b: je Geschoss
+        z["ruecksprungTraufseiten"] += wert(URIRef(x["st"]), IVHB.ruecksprungTraufseiten, x["h"])
+        z["geschossHoeheBisDach"] += wert(URIRef(x["st"]), IVHB.geschossHoeheBisDach, x.get("hg"))
+        if x.get("fl") is not None:  # U.4 Geschossarten Teil 2: Merkmal ohne Messung (wie ivhb:anliegend)
+            g.add((URIRef(x["st"]), IVHB.flachdachDarunter, Literal(x["fl"] == "true", datatype=XSD.boolean)))
+            z["flachdachDarunter"] += 1
+    for x in r["az"]["zeilen"]:  # U.4 #7: je Geschoss, AZ Stufe B (Räume, Innenwände, Deckel)
+        z["azGeschossflaeche"] += wert(URIRef(x["st"]), IVHB.azGeschossflaeche, x["s"], einheit=UNIT.M2, raeume=x.get("fr"),
+                                       innenwaende=x.get("fw"), deckel=x.get("de"))
+    for x in r["huelle"]["zeilen"]:  # U.4 #11 BMZ.1: je Gebäude, mit offenen Teilen (die Regel R1n3 zieht sie ab)
+        z["huellvolumen"] += wert(URIRef(x["b"]), IVHBA.huellvolumen, x["v"], einheit=UNIT.M3)
+    for x in r["teile"]["zeilen"]:  # je überdeckter Teil ohne Abschluss: Merkmale ohne Messung (wie die Gebäudeseiten)
+        t = URIRef(x["t"])
+        g.add((t, RDF.type, IVHBA.UeberdeckterTeil)); g.add((t, IVHBA.teilVon, URIRef(x["b"])))
+        for p, k in ((IVHBA.umgrenzungsanteil, "a"), (IVHBA.teilVolumen, "vt"), (IVHBA.teilFlaeche, "ft")):
+            g.add((t, p, Literal(x[k], datatype=XSD.decimal)))
+        g.add((t, GEO.asWKT, Literal(x["p"], datatype=GEO.wktLiteral)))
+        z["ueberdeckteTeile"] += 1
+    for x in r["gruen"]["zeilen"]:  # U.4 #12: an der eigenen Parzelle (urn:parzelle:eigene)
+        z["anrechenbareGruenflaeche"] += wert(URIRef(x["pz"]), IVHB.anrechenbareGruenflaeche, x.get("g"), einheit=UNIT.M2)
+        z["unbebauteParzellenflaeche"] += wert(URIRef(x["pz"]), IVHBA.unbebauteParzellenflaeche, x.get("u"), einheit=UNIT.M2)
+    z["avBodenflaechen"] = len(boden)
+    seitenda = {x["s"] for v in seiten.values() for x in v}
+    for x in r["fenster"]["zeilen"]:  # U.4 Fenster: je Fenster (beo:Window), Seite nur, wenn sie in dieser Datei steht
+        fi = URIRef(x["f"])
+        if (fi, RDF.type, BEO.Window) not in g:
+            g.add((fi, RDF.type, BEO.Window))
+            z["fensterflaeche"] += wert(fi, IVHB.fensterflaeche, x.get("a"), einheit=UNIT.M2)
+        if x.get("s") and x["s"] in seitenda and (fi, IVHB.anSeite, URIRef(x["s"])) not in g:
+            g.add((fi, IVHB.anSeite, URIRef(x["s"]))); z["anSeite"] += 1
+        if x.get("r") and (URIRef(x["r"]), bot.adjacentElement, fi) not in g:  # aus ivhba:fensterBegrenztRaum (IFC, sonst Geometrie)
+            ri = URIRef(x["r"])
+            g.add((ri, RDF.type, bot.Space)); g.add((ri, bot.adjacentElement, fi)); z["raumFenster"] += 1
+            if x.get("rl"):
+                g.add((ri, RDFS.label, Literal(x["rl"])))
+            if x.get("rn"):
+                g.add((ri, IVHB.raumName, Literal(x["rn"])))
     for x in r["gebaeudeabstand"]["zeilen"]:  # U.4 Gebäudeabstand: je Gebäude, zum nächsten AV-Gebäude
         z["gebaeudeAbstand"] += wert(URIRef(x["b"]), IVHB.gebaeudeAbstand, x["h"])
     return g, z

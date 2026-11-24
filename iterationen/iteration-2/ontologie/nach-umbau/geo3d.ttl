@@ -62,9 +62,17 @@ geo3d:maxUeberLinie a geo3d:Funktion ; geo3d:eingang "Punkte MULTIPOINT Z, Linie
   geo3d:ergebnis "grösste Höhe der Punkte über der Linie lotrecht darunter (Höhe der Linie linear zwischen ihren Eckpunkten)" ;
   rdfs:comment "Fassadenhöhe über der Fassadenlinie (Vorlage 008.2), statt über dem Terrain wie geo3d:maxUeber."@de .
 # U.3 Teil 2: Bausteine der Baukörper-Regeln (ivhb.ttl 9.M3), ohne Recht; die Zahlen gibt die Regel.
-geo3d:aussenRinge a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), schliessen, vereinfachen, Mindestfläche" ;
+geo3d:aussenRinge a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), schliessen, vereinfachen, Mindestfläche, Berührung (offene Wandzüge bis dahin zum Ring verbinden; 0 = nicht)" ;
   geo3d:ergebnis "äussere Ringe der Vereinigung im Grundriss (GEOMETRYCOLLECTION, bk:Fassadenflucht)" .
 geo3d:innenRinge a geo3d:Funktion ; geo3d:eingang "wie geo3d:aussenRinge" ; geo3d:ergebnis "Ringe, die in einem anderen liegen" .
+# U.4 #11 BMZ: Höhenraster (2.5D) wie Viewer bauvolumen.ts; Zellweite = min(zmax, max(zmin, grösste Ausdehnung / nmax)).
+geo3d:volumenUeber a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Terrain TIN Z, zmin, zmax (m), nmax" ;
+  geo3d:ergebnis "Volumen über dem Terrain (m³): je Zelle höchste Stelle an der Zellmitte − Terrain dort, wo positiv, mal Zellfläche (Mittelpunktregel, ohne die Randkanten des Viewers, U.4l)" .
+geo3d:ueberdeckteTeile a geo3d:Funktion ; geo3d:eingang "TINs, Abschlüsse (TINs), Terrain, zmin, zmax, nmax" ;
+  geo3d:ergebnis "Teile über dem Terrain, die kein Abschluss berührt, je zusammenhängend über 4 Nachbarn (Sammlung von Polygonen; leer ohne Abschlüsse)" .
+geo3d:umgrenzungsanteil a geo3d:Funktion ; geo3d:eingang "Teil (Polygon aus geo3d:ueberdeckteTeile), dann wie geo3d:ueberdeckteTeile" ;
+  geo3d:ergebnis "Anteil der Randkanten des Teils an einem Abschluss (Rand = Abschluss, Terrain daneben oder Rasterrand)" .
+geo3d:volumenTeil a geo3d:Funktion ; geo3d:eingang "wie geo3d:umgrenzungsanteil" ; geo3d:ergebnis "Volumen des Teils über dem Terrain (m³)" .
 geo3d:anzahlTeile a geo3d:Funktion ; geo3d:eingang "Geometrie" ; geo3d:ergebnis "Zahl der Teile (leer: 0)" .
 geo3d:teil a geo3d:Funktion ; geo3d:eingang "Sammlung, Nummer ab 1" ; geo3d:ergebnis "das Teil mit dieser Nummer" .
 geo3d:puffer a geo3d:Funktion ; geo3d:eingang "Geometrie, Abstand (m)" ; geo3d:ergebnis "Puffer im Grundriss (runde Ecken)" .
@@ -73,6 +81,19 @@ geo3d:huellenPuffer a geo3d:Funktion ; geo3d:eingang "Sammlung, Abstand (m)" ;
   geo3d:ergebnis "Vereinigung der konvexen Hüllen der Teile, je gepuffert (leer: POLYGON EMPTY)" .
 geo3d:seiten a geo3d:Funktion ; geo3d:eingang "Polygon" ; geo3d:ergebnis "Seiten des äusseren Rings in seiner Reihenfolge (MULTILINESTRING)" .
 geo3d:laenge a geo3d:Funktion ; geo3d:eingang "Geometrie" ; geo3d:ergebnis "Länge (m)" .
+geo3d:probenUmriss a geo3d:Funktion ; geo3d:eingang "Polygone, Abstand (m)" ;
+  geo3d:ergebnis "MULTIPOINT: Punkte entlang der äusseren Ringe, je Kante gleichmässig, höchstens im Abstand, Ecken eingeschlossen" .
+geo3d:ueberEbene a geo3d:Funktion ; geo3d:eingang "Punkte, Höhe der Ebene (m), Terrain TIN Z" ;
+  geo3d:ergebnis "MULTIPOINT ZM: je Punkt das Terrain darunter (Z) und wie weit die Ebene darüber liegt (M, nie unter 0)" .
+geo3d:traufRuecksprung a geo3d:Funktion ; geo3d:eingang "Umriss oben, Umriss unten, Schwelle eindeutige Längsachse" ;
+  geo3d:ergebnis "Rücksprung der Traufseiten (lange Seiten des kleinsten Rechtecks um oben) gegenüber unten, das Kleinere der beiden Seiten, nie unter 0 (wie traufseitenRuecksprung im Viewer)" .
+geo3d:geneigtAnteil a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Neigung ab (Grad), Neigung bis (Grad)" ;
+  geo3d:ergebnis "Anteil der geneigten an der ganzen Fläche der Dreiecke; steilere als «bis» zählen nicht (wie dachNeigung im Viewer)" .
+geo3d:grundriss a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION)" ; geo3d:ergebnis "vereinigte Grundrissprojektion mit Löchern" .
+geo3d:differenz a geo3d:Funktion ; geo3d:eingang "Geometrie a, Geometrie b" ; geo3d:ergebnis "a ohne b im Grundriss" .
+geo3d:tinsUeber a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Polygon" ;
+  geo3d:ergebnis "die TINs, deren Grundriss das Polygon mit Fläche schneidet" .
+geo3d:mittelM a geo3d:Funktion ; geo3d:eingang "MULTIPOINT ZM" ; geo3d:ergebnis "Mittel der M-Werte" .
 geo3d:streifen a geo3d:Funktion ; geo3d:eingang "Linie, Fläche, Tiefe (m)" ;
   geo3d:ergebnis "Rechteck auf der Aussenseite der Linie (aus der Fläche hinaus), so breit wie die Linie, so tief wie angegeben" .
 # Standard-Funktionen unter ihrer GeoSPARQL-IRI (Oxigraph 0.5 rechnet sie nicht; eigene Umsetzung, 2D, nur EPSG:2056 und
@@ -136,13 +157,14 @@ geo3d:dachLbFalsch a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:
 # Rezept wie im Entwurf docs/entwuerfe/ableitung-muster-2026-11-21.ttl; die Zahlen (010.3: Messparameter in ivhb.ttl, Abschnitt 9.M) sind die des Messdienstes
 # (UMRISS_SCHLIESSEN_M, UMRISS_VEREINFACHUNG_M, MIN_BAUKOERPER_M2). Seit U.3 Teil 2 gelesen von der Regel ivhba:fassadenflucht_G3.
 bk:Fassadenflucht a bk:Operation ; rdfs:label "Fassadenflucht aus den Aussenwänden"@de ;
-  rdfs:comment "Umriss der Aussenwände im Grundriss: Spalten bis «schliessen» schliessen, mit «vereinfachen» vereinfachen (Douglas-Peucker), Teile unter «mindestflaeche» weglassen."@de .
+  rdfs:comment "Umriss der Aussenwände im Grundriss: offene Wandzüge, die sich bis «beruehrung» nahe kommen und zusammen einen Ring bilden, verbinden; Spalten bis «schliessen» schliessen, mit «vereinfachen» vereinfachen (Douglas-Peucker), Teile unter «mindestflaeche» weglassen."@de .
 bk:Dachprojektion a bk:Operation ; rdfs:label "Umrisse aus der Projektion getragener Netze"@de ;
   rdfs:comment "U.3: Netze, deren Projektion ausserhalb gegebener Umrisse liegt und die ein Träger trägt (Mittelpunkt in Projektion + «abstand», oben höchstens «toleranz» von der Unterseite); sich schneidende Projektionen vereinigt; Teile unter «mindestflaeche» weg. Rezept ivhba:Dachprojektion_Rezept (ivhb.ttl 9.M8)."@de .
 # U.3 Teil 2: das Rezept (ivhba:Fassadenflucht_Rezept) steht jetzt in ivhb.ttl 9.M8, gelesen von der Regel ivhba:fassadenflucht_G3.
 ivhba:schliessen a owl:AnnotationProperty ; rdfs:label "Spalten schliessen bis (m)"@de .
 ivhba:vereinfachen a owl:AnnotationProperty ; rdfs:label "Toleranz der Vereinfachung (m)"@de .
 ivhba:mindestflaeche a owl:AnnotationProperty ; rdfs:label "kleinste Fläche eines Baukörpers (m²)"@de .
+ivhba:beruehrung a owl:AnnotationProperty ; rdfs:label "sich berührende offene Wandzüge verbinden bis (m)"@de .
 
 # ---- Materialschichten: Rohfakten aus dem IFC (IfcMaterialLayerSet) -------------
 <https://w3id.org/ivhb/ifcm#> a owl:Ontology ;

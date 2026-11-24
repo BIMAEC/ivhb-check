@@ -49,6 +49,35 @@ ivhb:ZH_Einstufung_Kleinbaute_Schraegdach a ivhb:Einstufungsregel ;
                  [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:schraegdach ] ;
   ivhb:fundstelle "§ 2a Abs. 1 und 2 ABV; Leitfaden S. 8"@de .
 
+# ---- Einstufung der Geschosse (IVHB 6.2–6.4, § 275 PBG; U.4i, Projektteam 24.11.2026 vorläufig) --------------
+# Über die Geometrie, nicht über den Namen; der Name gibt nur einen Hinweis (R0d3). Was keine dieser Arten ist, ist Vollgeschoss
+# (R0d2, IVHB 6.1). Die Zahlen schreibt R0z (ivhb:zaehlt), nur wo die Daten keine nennen.
+ivhb:ZH_Einstufung_Untergeschoss a ivhb:Einstufungsregel ;
+  rdfs:label "Untergeschoss (Ausragung im Mittel und höchstens nach § 275 Abs. 3 PBG)"@de ;
+  ivhb:setztKlasse ivhb:Untergeschoss ; ivhb:anKlasse bot:Storey ; ivhb:ebene ivhb:Ebene_Kanton ;
+  ivhb:bedingung [ ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ivhb:ugAusragungMittel ; ivhb:wertAus ivhb:ZH_Untergeschoss_Mittel ] ,
+                 [ ivhb:art ivhb:MassHoechstensSchwelle ; ivhb:mass ivhb:ugAusragungMaximum ; ivhb:wertAus ivhb:ZH_Untergeschoss_Maximum ] ;
+  ivhb:namenshinweis "^ug|unter|keller" ;
+  rdfs:comment "Ohne Geschoss darüber gibt es keine Ausragung und damit kein Untergeschoss (U.4i d, z. B. die Garage im EG)."@de ;
+  ivhb:fundstelle "§ 275 Abs. 3 PBG, § 29 ABV; Leitfaden S. 30"@de .
+ivhb:ZH_Einstufung_Dachgeschoss a ivhb:Einstufungsregel ;
+  rdfs:label "Dachgeschoss (Dach bildet den oberen Abschluss, Kniestockhöhe höchstens zulässig)"@de ;
+  ivhb:setztKlasse ivhb:Dachgeschoss ; ivhb:anKlasse bot:Storey ; ivhb:ebene ivhb:Ebene_Kanton ;
+  ivhb:bedingung [ ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ivhb:geschossHoeheBisDach ; ivhb:schwelle 0 ] ,
+                 [ ivhb:art ivhb:MassHoechstensGrenzwert ; ivhb:mass ivhb:kniestockHoehe ; ivhb:wertAus ivhb:ZH_Kniestockhoehe_Dachgeschoss ] ;
+  ivhb:namenshinweis "^dg|dach|estrich" ;
+  rdfs:comment "Dach über dem Geschoss ohne Geschoss dazwischen: ivhb:geschossHoeheBisDach ist gemessen. [O] Die Kniestockhöhe steht am Geschoss, das die Geschossplatte enthält."@de ;
+  ivhb:fundstelle "IVHB 6.3; § 275 Abs. 2 und 5 PBG; Leitfaden S. 32"@de .
+ivhb:ZH_Einstufung_Attikageschoss a ivhb:Einstufungsregel ;
+  rdfs:label "Attikageschoss (auf einem Flachdach, Traufseiten mindestens um den Anteil der Höhe zurückversetzt)"@de ;
+  ivhb:setztKlasse ivhb:Attikageschoss ; ivhb:anKlasse bot:Storey ; ivhb:ebene ivhb:Ebene_Kanton ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:flachdachDarunter ] ,
+                 [ ivhb:art ivhb:MassMindestensAnteilVon ; ivhb:mass ivhb:ruecksprungTraufseiten ;
+                   ivhb:wertAus ivhb:ZH_Attikageschoss_Rueckversetzung ; ivhb:bezugMass ivhb:geschossHoeheBisDach ] ;
+  ivhb:namenshinweis "attika" ;
+  rdfs:comment "[O] Welche Höhe zählt, entscheidet Projektteam (U.4j); vorläufig Boden bis Oberkante Dach (ivhb:geschossHoeheBisDach). Das Bezugsmass ist austauschbar."@de ;
+  ivhb:fundstelle "IVHB 6.4; § 275 Abs. 4 PBG; Leitfaden S. 34"@de .
+
 # ---- Einstufung Hauptwohnraum (Hauptwohnseite nach Fenstern) ---------------
 # Kein kantonaler Begriff: Entscheid Projektteam 19.11.2026 für die BZO, die die Hauptwohnseite nach den Fenstern der Hauptwohnräume
 # bestimmen (Elgg Art. 63 Abs. 4). Rang Kanton, damit eine Zone mit eigener Regel (Ebene Zone, ivhb:inZone) sie ersetzt.

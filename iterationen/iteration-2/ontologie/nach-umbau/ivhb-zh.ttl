@@ -277,11 +277,12 @@ ivhb:gebaeudeLaenge ivhb:nichtAngerechnet ivhb:Kleinbaute .
 # Ohne Wirkung auf das Prüfergebnis: der Ist-Wert der AZ kommt weiterhin aus der Messweise im Viewer.
 # Raumflächen: die Flächenart folgt der Nutzung (SIA d0165): ein Kellerraum, der als Wohnraum dient, ist HNF.
 # Offen für Paket 4 (Bedingungen): VF nur, soweit sie zu anrechenbaren Räumen gehört (Abs. 2 «dazugehörige»);
-# Dach-, Attika- und Untergeschosse nur über der Normalgeschossfläche (Abs. 3); Nebenräume nach Verordnung (Abs. 4, ABV).
+# Abs. 3 (Dach-, Attika- und Untergeschosse nur über der Normalgeschossfläche) gilt in R1n1 (ivhb:azGeschossflaecheAngerechnet, unten);
+# Nebenräume nach Verordnung (Abs. 4, ABV).
 ivhb:azGeschossflaeche a owl:DatatypeProperty ;
   rdfs:label "AZ-anrechenbare Geschossfläche"@de ;
   rdfs:domain bot:Storey ; rdfs:range xsd:decimal ; qudt:unit unit:M2 ;
-  rdfs:comment "Teil der Geschossfläche eines Geschosses, der an die Ausnützung angerechnet wird: Räume, die dem Wohnen, Arbeiten oder sonst dem dauernden Aufenthalt dienen oder dafür verwendbar sind, mit den dazugehörigen Erschliessungsflächen und Sanitärräumen samt inneren Trennwänden. In Vollgeschossen voll; in Dach-, Attika- und Untergeschossen nur der Teil über der Fläche, die bei gleichmässiger Verteilung der zulässigen Ausnützung auf die zulässige Vollgeschosszahl entfiele."@de ;
+  rdfs:comment "Teil der Geschossfläche eines Geschosses, der an die Ausnützung angerechnet wird: Räume, die dem Wohnen, Arbeiten oder sonst dem dauernden Aufenthalt dienen oder dafür verwendbar sind, mit den dazugehörigen Erschliessungsflächen und Sanitärräumen samt inneren Trennwänden, in jedem Geschoss ganz, vor § 255 Abs. 3. Was davon nach Abs. 3 angerechnet wird, steht in ivhb:azGeschossflaecheAngerechnet."@de ;
   dct:source "PBG ZH § 255 Abs. 2 bis 4"@de .
 
 # Wände nach BEO (Stufe 0), wie beo:Window in ivhb.ttl. Woher die Werte kommen (z. B. IFC), legt IFC zu Graph fest, nicht die Ontologie.
@@ -304,6 +305,75 @@ ivhb:azGeschossflaeche ivhb:herleitungsart "Summe (nur anrechenbare Flächen)"@d
   ivhb:angerechnet sia416:Hauptnutzflaeche , sia416:Sanitaerraum , sia416:Verkehrsflaeche , ivhb:Innenwand ;
   ivhb:nichtAngerechnet sia416:Nebennutzflaeche , sia416:Funktionsflaeche , ivhb:Aussenwand .
 # NNF zählt nicht (Abstell-, Keller-, Technikräume, Garagen, Schutzräume), ausser den Sanitärräumen (NNF 7.1): das engere gilt.
+
+# U.4 #7 § 255 Abs. 3 PBG: in Dach-, Attika- und Untergeschossen nur der Teil über der
+# Normalgeschossfläche = zulässige AZ × anrechenbare Grundstücksfläche / zulässige Vollgeschosszahl (geltende Grenzwerte, R1b).
+# Die Geschossart kommt aus der Einstufung (R0d, R0d2). ivhb:azGeschossflaeche ist die Fläche vor Abs. 3, der angerechnete Teil heisst
+# ivhb:azGeschossflaecheAngerechnet. R1n1 steht hier (kantonal) und braucht Grenzwerte, obwohl sie einen
+# Istwert schreibt: § 255 Abs. 3 definiert die Normalgeschossfläche selbst über die zulässigen Werte (zulässige Ausnützung verteilt
+# auf die zulässige Vollgeschosszahl); sie ist kein Mass am Gebäude.
+ivhb:azGeschossflaecheAngerechnet a owl:DatatypeProperty ; rdfs:domain bot:Storey ; rdfs:range xsd:decimal ; qudt:unit unit:M2 ;
+  rdfs:label "an die AZ angerechnete Geschossfläche (nach § 255 Abs. 3)"@de ;
+  rdfs:comment "Schreibt R1n1: in Vollgeschossen die ganze ivhb:azGeschossflaeche, in Dach-, Attika- und Untergeschossen nur den Teil über der Normalgeschossfläche. Ohne zulässige AZ oder Vollgeschosszahl die ganze Fläche."@de ;
+  dct:source "PBG ZH § 255 Abs. 3"@de .
+ivhb:Regeln
+  # R1n1 Normalgeschossfläche (§ 255 Abs. 3 PBG), nach R1b (geltende Grenzwerte), vor R1c (Prüfknoten mit Istwert). Nur wo die Daten keine
+  # AZ am Grundstück nennen.
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.5 ; rdfs:label "R1n1 AZ: Normalgeschossfläche"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?st ivhb:azGeschossflaecheAngerechnet ?a } WHERE {
+  ?st ivhb:azGeschossflaeche ?agf ; ivhb:geschossVon ?g . ?g ivhb:stehtAuf ?p .
+  FILTER NOT EXISTS { ?p ivhb:Ausnuetzungsziffer ?x }
+  BIND(EXISTS { ?st a ?ka . FILTER(?ka = ivhb:Dachgeschoss || ?ka = ivhb:Attikageschoss || ?ka = ivhb:Untergeschoss) } AS ?ueberNormal)
+  OPTIONAL { ?p ivhb:gilt ?waz . ?waz a ivhb:Grenzwert ; ivhb:fuerMass ivhb:Ausnuetzungsziffer ; ivhb:wert ?azz .
+             ?g ivhb:gilt ?wvg . ?wvg a ivhb:Grenzwert ; ivhb:fuerMass ivhb:vollgeschossZahl ; ivhb:wert ?vgz .
+             ?p ivhb:anrechenbareGrundstuecksflaeche ?gsf . FILTER(?vgz > 0) }
+  BIND(?azz * ?gsf / ?vgz AS ?ngf)
+  BIND(IF(?ueberNormal && BOUND(?ngf), IF(?agf > ?ngf, ?agf - ?ngf, 0.0), ?agf) AS ?a)
+}""" ] ;
+  # R1n2 Ausnützungsziffer = Summe der angerechneten Geschossflächen der Gebäude auf dem Grundstück / anrechenbare Grundstücksfläche
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.6 ; rdfs:label "R1n2 AZ: Summe"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?p ivhb:Ausnuetzungsziffer ?az } WHERE {
+  { SELECT ?p (SUM(?a) AS ?s) WHERE { ?st ivhb:azGeschossflaecheAngerechnet ?a ; ivhb:geschossVon/ivhb:stehtAuf ?p } GROUP BY ?p }
+  FILTER NOT EXISTS { ?p ivhb:Ausnuetzungsziffer ?x }
+  ?p ivhb:anrechenbareGrundstuecksflaeche ?gsf . FILTER(?gsf > 0) BIND(?s / ?gsf AS ?az)
+}""" ] .
+
+# U.4 #11 BMZ.1 § 258 Abs. 3 PBG: offene Gebäudeteile, die weniger als zur Hälfte durch
+# Abschlüsse umgrenzt sind, zählen nicht. Die Messung (Hüllvolumen, überdeckte Teile mit Umgrenzungsanteil) schreibt geo3d
+# (ivhb.ttl, ivhba:huellvolumen_G3, ivhba:UeberdeckterTeil_G3); die Schwelle ist ivhb:ZH_OffenerGebaeudeteil_Umgrenzung
+# (recht-zh.ttl). Sind die offenen Teile zusammen mehr als ivhba:MP_OffeneTeile_Hoechstanteil des Volumens, fehlen eher Wände:
+# dann zählt das ganze Volumen (wie der Viewer, MAX_OFFENER_ANTEIL). Nur wo die Daten kein Bauvolumen nennen.
+# BMZ.2 Wintergarten (§ 13 Abs. 2 ABV, ZH_Wintergarten_Baumasse): ein Zuschlag zur zulässigen Ziffer für energiesparende
+# Gebäudeteile (Soll-Seite), nicht zum Volumen; [O] noch keine Regel, kein Testmodell hat einen Wintergarten.
+ivhb:Regeln
+  # R1n3 Bauvolumen über dem Terrain = Hüllvolumen − offene Teile (§ 258 Abs. 3 PBG)
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.7 ; rdfs:label "R1n3 BMZ: offene Gebäudeteile"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?b ivhb:bauvolumenUeberTerrain ?v } WHERE {
+  ?b <http://example.org/ivhb-ableitung#huellvolumen> ?h . FILTER NOT EXISTS { ?b ivhb:bauvolumenUeberTerrain ?x }
+  ivhb:ZH_OffenerGebaeudeteil_Umgrenzung ivhb:massWert ?s .
+  <http://example.org/ivhb-ableitung#MP_OffeneTeile_Hoechstanteil> ivhb:wert ?mx .
+  OPTIONAL { SELECT ?b (SUM(?vt) AS ?o) WHERE { ?t <http://example.org/ivhb-ableitung#teilVon> ?b ;
+      <http://example.org/ivhb-ableitung#umgrenzungsanteil> ?a ; <http://example.org/ivhb-ableitung#teilVolumen> ?vt .
+      ivhb:ZH_OffenerGebaeudeteil_Umgrenzung ivhb:massWert ?s2 . FILTER(?a < ?s2) } GROUP BY ?b }
+  BIND(COALESCE(?o, 0) AS ?off)
+  BIND(IF(?off > ?h * ?mx, ?h, ?h - ?off) AS ?v)
+}""" ] ;
+  # R1n4 Baumassenziffer = Summe der Bauvolumen der Gebäude auf dem Grundstück / anrechenbare Grundstücksfläche (IVHB 8.3)
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.8 ; rdfs:label "R1n4 BMZ: Summe"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?p ivhb:baumassenziffer ?bmz } WHERE {
+  { SELECT ?p (SUM(?v) AS ?s) WHERE { ?b ivhb:bauvolumenUeberTerrain ?v ; ivhb:stehtAuf ?p } GROUP BY ?p }
+  FILTER NOT EXISTS { ?p ivhb:baumassenziffer ?x }
+  ?p ivhb:anrechenbareGrundstuecksflaeche ?gsf . FILTER(?gsf > 0) BIND(?s / ?gsf AS ?bmz)
+}""" ] .
+
+# U.4 #12 Grünflächenziffer = anrechenbare Grünfläche / anrechenbare Grundstücksfläche (IVHB 8.5). Die Grünfläche misst geo3d
+# an der Parzelle (ivhb.ttl, ivhba:anrechenbareGruenflaeche_G3); R1n5 rechnet nur, wo die Daten keine Ziffer nennen.
+ivhb:Regeln
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.9 ; rdfs:label "R1n5 GZ: Verhältnis"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?p ivhb:gruenflaechenziffer ?gz } WHERE {
+  ?p ivhb:anrechenbareGruenflaeche ?g ; ivhb:anrechenbareGrundstuecksflaeche ?gsf . FILTER(?gsf > 0)
+  FILTER NOT EXISTS { ?p ivhb:gruenflaechenziffer ?x } BIND(?g / ?gsf AS ?gz)
+}""" ] .
 
 ivhb:Ausnuetzungsziffer ivhb:herleitungsart "Verhältnis (Zähler: Summe der AZ-anrechenbaren Geschossflächen aller Geschosse)"@de ;
   ivhb:gemessenAn ivhb:Grundstueck ;
