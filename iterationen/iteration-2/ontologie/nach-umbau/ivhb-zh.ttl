@@ -136,16 +136,86 @@ ivhb:dachgeschossZahl ivhb:operator ivhb:Hoechstens .
 ivhb:attikageschossZahl ivhb:operator ivhb:Hoechstens .
 ivhb:dachUndAttikageschossZahl ivhb:operator ivhb:Hoechstens .
 ivhb:untergeschossZahl ivhb:operator ivhb:Hoechstens .
+
+# U.4p: Kleinbauten und Anbauten (ivhb:istKleinbaute, R0d) prüft das Zielbild nicht auf
+# Geschosszahlen; Grundfläche, Höhe, Grenzabstand, Gebäudeabstand und Gebäudelänge bleiben. Die Bedingung am Mass gilt für
+# jeden Grenzwert dieses Masses (Regel R0a3). Anlass: Anbau M4 Elgg zeigte «nicht prüfbar» für Geschosszahlen.
+ivhb:vollgeschossZahl ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ,
+  [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:zuHochFuerKleinbaute ] .  # KB.H
+ivhb:untergeschossZahl ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ,
+  [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:zuHochFuerKleinbaute ] .  # KB.H
+ivhb:dachgeschossZahl ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ,
+  [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:zuHochFuerKleinbaute ] .  # KB.H
+ivhb:attikageschossZahl ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ,
+  [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:zuHochFuerKleinbaute ] .  # KB.H
+ivhb:dachUndAttikageschossZahl ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] ,
+  [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:zuHochFuerKleinbaute ] .  # KB.H
+# A6: Grenz- und Gebäudeabstände nicht an Bauten ohne Abstandsvorschriften (R0w)
+ivhb:grenzAbstand ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:abstandsfrei ] .
+ivhb:grenzAbstand ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:geschlossenUeberbaut ] .   # AB.5, vorläufig Projektteam 25.11.
+ivhb:gebaeudeAbstand ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:abstandsfrei ] .
+ivhb:gebaeudeAbstand ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:geschlossenUeberbaut ] .   # AB.5, vorläufig Projektteam 25.11.
+ivhb:gebaeudeAbstandGebaeude ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:abstandsfrei ] .
+ivhb:gebaeudeAbstandGebaeude ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:geschlossenUeberbaut ] .   # AB.5, vorläufig Projektteam 25.11.
+ivhb:gebaeudeAbstandKleinbaute ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:abstandsfrei ] .
+ivhb:gebaeudeAbstandKleinbaute ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:geschlossenUeberbaut ] .   # AB.5, vorläufig Projektteam 25.11.
+
+# U.4q (c). Fundstellen wörtlich:
+#   PBG ZH § 276 Abs. 2: «In allen Bauzonen können Vollgeschosse durch Dach-, Attika- oder Untergeschosse ersetzt werden;
+#   zusammengerechnet dürfen sie jedoch die erlaubte Zahl der Vollgeschosse nicht überschreiten.»
+#   ABV ZH § 9: «Dach-, Attika- und Untergeschosse, die im Sinne von § 276 Abs. 2 PBG ein Vollgeschoss ersetzen, gelten für die
+#   Berechnung der Ausnützungsziffer als Vollgeschosse.»
+# Nennt die Zone kein anrechenbares Untergeschoss (kein Grenzwert der Zone für
+# ivhb:untergeschossZahl, auch keinen mit ivhb:entfaellt), ersetzt jedes Untergeschoss mit anrechenbaren Räumen ein Vollgeschoss
+# (§ 276 Abs. 2 PBG): Vollgeschosse + anrechenbare UG ≤ zulässige Vollgeschosse. R0u schreibt dafür je solche Zone einen Abzug an der
+# Vollgeschosszahl (Zuschlag −1 je anrechenbares UG, ivhb:AnteilUeberSchwelle über ivhb:untergeschossZahl, Schwelle 0); er läuft
+# danach wie jeder Zuschlag (R0a3 Bedingung vom Mass, R0b eigene Gruppe, R1a/R1b, R1c). Kein neuer Begriff: der Knoten heisst nach der
+# Zone. Für die AZ gilt ein solches UG als Vollgeschoss (ABV § 9): R1n1 rechnet jedes UG mit anrechenbaren Räumen ganz (U.4q b).
+# Nennt die Zone ein UG (Neftenbach WG2/45: 1), zählt es zusätzlich (U.4q a): kein Abzug. [O] Zone mit UG-Wert 0: kein Abzug, der
+# Grenzwert UG ≤ 0 meldet das UG (offen, ob es dort ersetzen darf; keine Testzone hat 0).
+ivhb:Regeln
+  sh:rule [ a sh:SPARQLRule ; sh:order 0.4 ; rdfs:label "R0u Untergeschoss ersetzt Vollgeschoss"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?u a ivhb:Zuschlag ; ivhb:fuerMass ivhb:vollgeschossZahl ; ivhb:ebene ?e ; ivhb:inZone ?z ;
+              ivhb:betragsart ivhb:AnteilUeberSchwelle ; ivhb:mass ivhb:untergeschossZahl ; ivhb:anteil -1.0 ; ivhb:schwelle 0.0 ;
+              ivhb:fundstelle "PBG ZH § 276 Abs. 2" } WHERE {
+  ?wv a ivhb:Grenzwert ; ivhb:fuerMass ivhb:vollgeschossZahl ; ivhb:inZone ?z ; ivhb:ebene ?e .
+  FILTER NOT EXISTS { ?wv ivhb:entfaellt true }
+  FILTER NOT EXISTS { ?wu a ivhb:Grenzwert ; ivhb:fuerMass ivhb:untergeschossZahl ; ivhb:inZone ?z }
+  BIND(IRI(CONCAT(STR(?z), "__ugErsetztVollgeschoss")) AS ?u)
+}""" ] .
+
 ivhb:gesamtHoehe ivhb:operator ivhb:Hoechstens .
+# KB.H: R0q meldet an einem Gebäude, das nur wegen der Höhe keine Kleinbaute ist, Höhe und Grenze.
+ivhb:Regeln
+  sh:rule [ a sh:SPARQLRule ; sh:order 2.32 ; rdfs:label "R0q zu hoch für eine Kleinbaute"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?b <http://example.org/ivhb-ableitung#hinweis> ?h } WHERE {
+  ?b a bot:Building ; ivhb:zuHochFuerKleinbaute true ; ivhb:gesamtHoehe ?gh .
+  ?e a ivhb:Einstufungsregel ; ivhb:setzt ivhb:zuHochFuerKleinbaute ; ivhb:bedingung ?bh .
+  ?bh ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ivhb:gesamtHoehe ; ivhb:schwelle ?s .
+  FILTER(?gh > ?s)
+  FILTER NOT EXISTS { ?e ivhb:bedingung ?b1 . ?b1 ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:schraegdach . FILTER NOT EXISTS { ?b ivhb:schraegdach true } }
+  FILTER NOT EXISTS { ?e ivhb:bedingung ?b2 . ?b2 ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:schraegdach . ?b ivhb:schraegdach true }
+  BIND(CONCAT("Zu hoch für eine Kleinbaute: Gesamthöhe ", STR(ROUND(?gh * 1000) / 1000), " m über ", STR(?s),
+              " m (§ 2a ABV); nicht als Hauptgebäude geprüft (keine Geschosszahlen)") AS ?h)
+}""" ] .
 ivhb:fassadenHoehe ivhb:operator ivhb:Hoechstens .
 ivhb:kniestockHoehe ivhb:operator ivhb:Hoechstens .
 ivhb:lichteHoehe ivhb:operator ivhb:Mindestens .
 ivhb:lichteHoeheHalbeFlaeche ivhb:operator ivhb:Mindestens .
+# LH.1 (§ 304 Abs. 2 und 3 PBG; recht-zh.ttl): normale lichte Höhe ausserhalb, halbe Fläche im Dachgeschoss (Dachraum).
+ivhb:lichteHoehe ivhb:bedingung [ ivhb:art ivhb:KontextNichtInKlasse ; ivhb:klasse ivhb:Dachgeschoss ] .
+ivhb:lichteHoeheHalbeFlaeche ivhb:bedingung [ ivhb:art ivhb:KontextInKlasse ; ivhb:klasse ivhb:Dachgeschoss ] .
 ivhb:gebaeudeLaenge ivhb:operator ivhb:Hoechstens .
 ivhb:gebaeudeBreite ivhb:operator ivhb:Hoechstens .
 ivhb:grenzAbstand ivhb:operator ivhb:Mindestens .
-ivhb:gebaeudeAbstand ivhb:operator ivhb:Mindestens .
+ivhb:gebaeudeAbstandGebaeude ivhb:operator ivhb:Mindestens .
+ivhb:gebaeudeAbstandKleinbaute ivhb:operator ivhb:Mindestens .
+ivhb:baulinienAbstand ivhb:operator ivhb:Mindestens .   # ZA.6, vorläufig Projektteam 24.11., ZA.6
+ivhb:strassenAbstand ivhb:operator ivhb:Mindestens .   # ZA.6, vorläufig Projektteam 24.11., ZA.6
+ivhb:abgrabungTiefe ivhb:operator ivhb:Hoechstens .   # H4, vorläufig Projektteam 25.11.
+ivhb:dachNeigung ivhb:operator ivhb:Hoechstens .   # ZA.7, vorläufig Projektteam 24.11., ZA.7; der Mindestwert über die Vorlage ZH_Dachneigung_Min
 ivhb:baumassenziffer ivhb:operator ivhb:Hoechstens .
+ivhb:dachaufbautenAnteil ivhb:operator ivhb:Hoechstens .   # DA.1, Projektteam 25.11.
 ivhb:ueberbauungsziffer ivhb:operator ivhb:Hoechstens .
 ivhb:gruenflaechenziffer ivhb:operator ivhb:Mindestens .
 ivhb:Ausnuetzungsziffer ivhb:operator ivhb:Hoechstens .
@@ -162,7 +232,8 @@ ivhb:AndereGebaeudeseite a owl:Class ; rdfs:subClassOf ivhb:Gebaeudeseite ;
 # Regel Projektteam (18.11.2026, im Viewer seit Fork-Commit c9eb9144 «alsKleinbauteOrdentlich»), Reihenfolge:
 #   1. Nennt die BZO einen Grenzabstand für Kleinbauten, gilt er für Kleinbauten (Vorlage ZH_KleinbautenGrenzabstand,
 #      bei gleichem Rang vor dem kleinen und grossen Grundabstand: ivhb:vorrangVor).
-#   2. Sonst gilt auch für Kleinbauten der ordentliche Grundabstand der Zone (klein oder gross nach der Hauptwohnseite).
+#   2. Sonst gilt auch für Kleinbauten der ordentliche kleine Grundabstand der Zone: Kleinbauten und Anbauten haben keine
+#      Hauptwohnseite (R0e4/R0e5; Projektteam 24.11., U.4o, ersetzt Teil ‹klein oder gross nach der Hauptwohnseite› der Regel 18.11.).
 #   3. Nur wenn die BZO gar keinen Grenzabstand nennt, gilt das PBG (ZH_Grundabstand_Kanton, Ebene Kanton).
 # Gross = Hauptwohnseite, klein = nicht Hauptwohnseite.
 ivhb:ZH_KleinerGrundabstand a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; rdfs:label "kleiner Grundabstand"@de ;
@@ -170,7 +241,7 @@ ivhb:ZH_KleinerGrundabstand a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; rdf
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ;
   dct:source "BZO der Gemeinden; § 260 PBG"@de .
 ivhb:ZH_GrosserGrundabstand a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; rdfs:label "grosser Grundabstand"@de ;
-  ivhb:fuerMass ivhb:grenzAbstand ;
+  ivhb:fuerMass ivhb:grenzAbstand ; ivhb:istAus ivhb:grenzAbstandLotrecht ;  # U.4f: senkrecht zur Fassade (IVHB 7.1, Erläuterung)
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:istHauptwohnseite ] ;
   dct:source "BZO der Gemeinden; § 260 PBG"@de .
 ivhb:ZH_KleinbautenGrenzabstand a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; rdfs:label "Grenzabstand für Kleinbauten und Anbauten"@de ;
@@ -212,6 +283,8 @@ ivhb:ZH_GiebelZuschlag a ivhb:Vorlage ; rdfs:label "Giebelzuschlag zur Fassadenh
 ivhb:ZH_AttikaZuschlag a ivhb:Vorlage ; rdfs:label "Attikazuschlag zur Fassadenhöhe"@de ;
   ivhb:fuerMass ivhb:fassadenHoehe ;
   ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:attikaFassadenbuendig ] ;
+  # H3: nur mit Attikageschoss (§ 280 Abs. 2 PBG «bei Attikageschossen»); die Messung sieht nur die Lage
+  ivhb:bedingung [ ivhb:art ivhb:MassUeberSchwelle ; ivhb:mass ivhb:attikageschossZahl ; ivhb:schwelle 0 ] ;
   dct:source "§ 280 Abs. 2 PBG; Leitfaden S. 24"@de .
 ivhb:ZH_BruestungZuschlag a ivhb:Vorlage ; rdfs:label "Brüstungszuschlag zur Fassadenhöhe"@de ;
   ivhb:fuerMass ivhb:fassadenHoehe ;
@@ -263,10 +336,199 @@ CONSTRUCT { ?s ivhb:hwsRichtung true } WHERE {
 }""" ] .
 ivhb:ZH_HWS_Hauptwohnseite ivhb:kennung "hauptwohnseite" ; ivhb:merkmalArt ivhb:MA_NichtAusModell ; rdfs:label "Hauptwohnseite ohne Merkmal"@de .
 
-ivhb:ZH_MP_Gebaeudelaenge_Zusammenrechnen a ivhb:Messparameter ;
+# ---- Zusammenrechnen naher Gebäude (ZA.2, Projektteam 24.11.2026: «ja ergänzen wir diese beiden»; ivhb:gebaeudeAbstandZu vorläufig Projektteam 24.11., ZA.2a) ----
+# Zwei Vorlagen für den Messparameter der Zone; ivhb:wert = Schwelle in m («Gebäudeabstand unterschreitet …»). Ohne Wert der Zone
+# rechnet nichts zusammen (keine kantonale Schwelle). Partner: ein Hauptgebäude, zu dem eine Seite des Gebäudes (oder eine Seite des
+# Partners zum Gebäude) einen Gebäudeabstand unter der Schwelle hat (Abstand je Ziel: rdf:Statement über ivhb:gebaeudeAbstandZu mit rdf:value,
+# seit ZA.3d, Projektteam 24.11.; vorher nur das nächste Ziel, eine nähere Garage verdeckte das Haus). An- und Kleinbauten (R0d: ivhb:istKleinbaute,
+# U.4h: ivhb:Anbaute) zählen weder als Gebäude noch als Partner. [O] Nur direkte Partner, keine Ketten (A–B–C).
+# Belege (Cluster «Geschlossene Bauweise» und «Grenzbau, Zusammenbau, Näherbau», reports/drafts/promptgen-ontologie/zonen/begriffe-cluster.md, d0aec99):
+#   Herrliberg BZO Art. 37 «Geschlossene Bauweise»: Gebäude unter dem Mindestabstand gelten als ein Gebäude.
+#   Oberengstringen BZO Art. 51 «Näherbau»: unter 3.50 m wird die Gebäudelänge zusammengerechnet.
+#   Oberweningen BZO 9.2.4 Abs. 1 «Fassadenlänge bei Näherbau»: unter 7.00 m werden die Fassadenlängen für die Mehrlänge zusammengerechnet.
+# Testgemeinden (Gesetzestext gelesen, PDF in 01_Literatur/01_Baureglemente):
+#   Neftenbach Art. 13: «Hauptgebäude, deren Gebäudeabstand 6 m unterschreitet, werden für die Bestimmung der Gebäudelänge zusammengerechnet.»
+#   Richterswil Art. 5 Abs. 2: Fassadenlängen für die Mehrlänge, Gebäudeabstand unter 8 m.
+#   Dürnten Ziffer 3.5 Abs. 2: Fassadenlängen von Hauptgebäuden für den Mehrlängenzuschlag, Abstand unter 7 m (die Zonendatei nennt Ziffer 3.2).
+#   Embrach Art. 47 Abs. 4: Fassadenlängen von Hauptgebäuden für den Mehrlängenzuschlag, Gebäudeabstand unter 7.00 m.
+#   Bassersdorf Art. 11 und Elgg Art. 64: geschlossene Bauweise nur angebaut, bis zur Gesamtlänge; keine Abstandsschwelle.
+# Zustimmung des Nachbarn oder Dienstbarkeit (Grenz- und Näherbau) ist am Modell nicht prüfbar: R3-Hinweis, kein Urteil.
+ivhb:ZH_Zusammenrechnen_Gebaeudelaenge a ivhb:Vorlage ;
+  rdfs:label "Gebäudelänge: Hauptgebäude unter dem Abstand der Zone zusammenrechnen"@de ;
   ivhb:fuerMessweise ivhb:Gebaeudelaenge_Messweise ;
-  ivhb:parameter "Gebäude mit zu kleinem Abstand gemeinsam messen; den Abstand setzt die Zone" ;
-  rdfs:comment "DECISIONS Nr. 37 (Punkte 18 und 19); Wert je Zone. [O] Fundstelle offen."@de .
+  rdfs:comment "Die Zone setzt die Schwelle (ivhb:wert, m). R1z: die Länge des Partners (ivhb:gebaeudeLaenge) mindert die Grenze der Gebäudelänge (Summe der Längen ≤ Höchstmass). Ist der Partner ein Gebäude der amtlichen Vermessung, ist seine Länge unbekannt: R1z2 meldet es, geprüft wird die eigene Länge allein (verletzt bleibt verletzt). Ersetzt ivhb:ZH_MP_Gebaeudelaenge_Zusammenrechnen (DECISIONS Nr. 37, Punkte 18 und 19)."@de ;
+  dct:source "BZO der Gemeinden (z. B. Herrliberg Art. 37, Oberengstringen Art. 51, Neftenbach Art. 13)"@de .
+ivhb:ZH_Zusammenrechnen_Mehrlaenge a ivhb:Vorlage ;
+  rdfs:label "Mehrlänge: Fassadenlängen von Hauptgebäuden unter dem Abstand der Zone zusammenrechnen"@de ;
+  ivhb:fuerMessweise ivhb:Mehrlaenge_Messweise ;
+  rdfs:comment "Die Zone setzt die Schwelle (ivhb:wert, m). R1z3: an einer Seite mit Mehrlängenzuschlag zählt die Fassadenlänge der gleich gerichteten Seiten des Partners dazu (Azimut höchstens 45° daneben, [O] Winkel vorläufig); der Zuschlag steigt um den Unterschied (Anteil, Schwelle und Höchstwert der Zone). Partner der amtlichen Vermessung: R1z4 meldet es."@de ;
+  dct:source "BZO der Gemeinden (z. B. Oberweningen 9.2.4, Richterswil Art. 5 Abs. 2, Embrach Art. 47 Abs. 4)"@de .
+
+# ---- AB.5 Überbauungsart offen/geschlossen (Projektteam 25.11.2026: «nicht als Schalter benennen, sondern einfach als einen Ontologie-Part»;
+#      vorläufig Projektteam 25.11., AB.5; ersetzt AB.2 Z11: Vorlage ZH_Bauweise_Geschlossen als Messparameter mit Wert 1 und Hinweis R1g) ----
+# § 286 PBG: Abs. 1 «Wo nichts anderes bestimmt ist, sind Gebäude in offener Überbauung zu erstellen.» Abs. 2 «Die geschlossene
+# Überbauung kann samt der dabei zulässigen Bautiefe und Gesamtlänge durch die Bau- und Zonenordnung, durch Sonderbauvorschriften
+# und Gestaltungspläne, durch den Quartierplan oder durch den Baulinienplan vorgeschrieben oder erlaubt werden.»
+# § 31 Abs. 2 ABV: «Als geschlossen gilt eine Überbauung, bei der Gebäude einseitig oder mehrseitig zusammengebaut oder auf eine
+# Grenze gestellt sind oder gestellt werden dürfen bzw. müssen.»
+# Name «Überbauungsart» nach dem Wortlaut des PBG; «Bauweise» heisst im Runner schon Arealüberbauung/Terrassenhaus (DECISIONS Nr. 55).
+# Die Zone trägt ivhb:ueberbauungsart (Ebene Gemeinde, aus der BZO); ohne Angabe gilt die offene Überbauung (Abs. 1).
+# Wirkung (R0o): eine Seite an der Grenze (Grenzabstand) oder an einem anderen Gebäude (Gebäudeabstand) bis ZH_MP_Grenzbau_Toleranz
+# ist geschlossen überbaut; dort gelten Grenz- und Gebäudeabstände nicht (Bedingung an den vier Abstandsmassen oben). Strassenabstand,
+# Baulinien und alle übrigen Masse gelten weiter. Die Abstandsschwelle («Gebäude unter dem Abstand gelten als ein Gebäude») sind die
+# Vorlagen ZH_Zusammenrechnen_* oben, nicht doppelt.
+# [O] «seitliche Grenze»: jede Grenze zählt, auch die hintere; das Modell kennt keine Bautiefe. [O] Gesamtlänge und Bautiefe (§ 287
+# PBG) nicht abgebildet; «vorgeschrieben» (Pflicht, an die Grenze zu bauen) nicht geprüft; Zustimmung des Nachbarn nicht am Modell prüfbar.
+ivhb:Ueberbauungsart a owl:Class ;
+  rdfs:label "Überbauungsart"@de ;
+  rdfs:comment "Offene oder geschlossene Überbauung einer Zone (§ 286 PBG). Die BZO legt sie je Zone fest (ivhb:ueberbauungsart)."@de ;
+  dct:source "§ 286 PBG; § 31 ABV"@de .
+ivhb:OffeneUeberbauung a ivhb:Ueberbauungsart ;
+  rdfs:label "offene Überbauung"@de ;
+  rdfs:comment "Gilt, wo nichts anderes bestimmt ist; alle Grenz- und Gebäudeabstände gelten."@de ;
+  dct:source "§ 286 Abs. 1 PBG"@de .
+ivhb:GeschlosseneUeberbauung a ivhb:Ueberbauungsart ;
+  rdfs:label "geschlossene Überbauung (erlaubt oder vorgeschrieben)"@de ;
+  rdfs:comment "Gebäude dürfen oder müssen zusammengebaut oder auf die Grenze gestellt werden; an solchen Seiten gelten keine Grenz- und Gebäudeabstände (R0o)."@de ;
+  dct:source "§ 286 Abs. 2 PBG; § 31 Abs. 2 ABV"@de .
+ivhb:ueberbauungsart a owl:ObjectProperty ;
+  rdfs:domain ivhb:Bauzone ; rdfs:range ivhb:Ueberbauungsart ;
+  rdfs:label "Überbauungsart"@de ;
+  rdfs:comment "Was die BZO für die Zone festlegt (Ebene Gemeinde). Fehlt die Angabe, gilt ivhb:OffeneUeberbauung (§ 286 Abs. 1 PBG)."@de ;
+  dct:source "§ 286 PBG"@de .
+ivhb:geschlossenUeberbaut a owl:DatatypeProperty ;
+  rdfs:domain ivhb:Gebaeudeseite ; rdfs:range xsd:boolean ;
+  rdfs:label "Seite geschlossen überbaut (auf die Grenze gestellt oder zusammengebaut)"@de ;
+  rdfs:comment "Setzt R0o in Zonen mit geschlossener Überbauung, wenn der Grenz- oder Gebäudeabstand der Seite höchstens ZH_MP_Grenzbau_Toleranz beträgt. Grenz- und Gebäudeabstände dieser Seite tragen die Bedingung «nicht geschlossen überbaut»."@de ;
+  dct:source "§ 31 Abs. 2 ABV"@de .
+ivhb:ZH_MP_Grenzbau_Toleranz a ivhb:Messparameter ;
+  ivhb:fuerMessweise ivhb:Grenzabstand_Messweise ; ivhb:ebene ivhb:Ebene_Kanton ; ivhb:wert 0.10 ;
+  rdfs:label "Grenzbau: Seite gilt als auf die Grenze gestellt bis zu diesem Grenzabstand (m)"@de ;
+  ivhb:fundstelle "Annahme: Messgenauigkeit, kein Rechtswert"@de .
+ivhb:Regeln
+  sh:rule [ a sh:SPARQLRule ; sh:order 2.33 ; rdfs:label "R0o geschlossene Überbauung"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?s ivhb:geschlossenUeberbaut true . ?s <http://example.org/ivhb-ableitung#hinweis> ?h } WHERE {
+  ?s a ivhb:Gebaeudeseite ; ivhb:kontext ?p . ?p ivhb:massgebendeZone ?z . ?z ivhb:ueberbauungsart ivhb:GeschlosseneUeberbauung .
+  ivhb:ZH_MP_Grenzbau_Toleranz ivhb:wert ?tol .
+  { SELECT ?s (MIN(?a0) AS ?a) WHERE { ?s ivhb:grenzAbstand|ivhb:gebaeudeAbstand ?a0 } GROUP BY ?s }
+  FILTER(?a <= ?tol)
+  BIND(CONCAT("Geschlossene Überbauung: Seite an der Grenze oder an einem Gebäude (Abstand ", STR(?a), " m), keine Grenz- und Gebäudeabstände geprüft (§ 286 Abs. 2 PBG); Bautiefe, Gesamtlänge und Zustimmung des Nachbarn (§ 287 PBG) nicht am Modell prüfbar") AS ?h)
+}""" ] .
+
+# ---- ZA.7 Dachneigung ---------------------------------------------------------------------------------------
+# Die BZO der 6 Testgemeinden nennen Neigungen nur in Kernzonen (Dachgestaltung), nicht in den 6 Testzonen (W-Zonen):
+#   Bassersdorf Art. 16 Abs. 1: «Hauptgebäude haben Satteldächer mit ortsüblicher Ausgestaltung und Neigung von 35° - 45° aufzuweisen.»
+#   Elgg Art. 32 Abs. 1: Satteldächer, «deren Dachneigungen zwischen 30° und 45° betragen»; Embrach Art. 12 Abs. 1: «Die Dachneigung
+#   hat minimal 36° und maximal 50° alter Teilung zu betragen.»; Richterswil Art. 22 Abs. 1 und Art. 27 Abs. 1: «zwischen 35 und 45°».
+#   Dürnten: «gleicher ortsüblicher Neigung» (ohne Zahl); Neftenbach: keine. Die Werte gelten für Hauptgebäude (nicht Kleinbauten).
+#   [O] Die Kernzonen stehen nicht in den Zonendateien der Testzonen; geprüft wird im Spielfall.
+#   Nur bei Schrägdach (ivhb:schraegdach): ein Flachdach hat keine Neigung. [O] Die Dachform selbst («Satteldächer») prüft keine Regel.
+ivhb:ZH_Dachneigung_Min a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; ivhb:fuerMass ivhb:dachNeigung ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] , [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:schraegdach ] ;
+  rdfs:label "Dachneigung mindestens"@de ; dct:source "BZO der Gemeinden (Dachgestaltung)"@de .
+# DA.1: Höchstanteil der Dachaufbauten der Gemeinde (Richterswil Art. 9 Abs. 1, Neftenbach Art. 14 Abs. 2: 1/3);
+#    ohne Wert der Zone gilt der Kanton (ZH_Dachaufbauten_Kanton, recht-zh.ttl, 1/2).
+ivhb:ZH_Dachaufbauten_Anteil a ivhb:Vorlage ; ivhb:operator ivhb:Hoechstens ; ivhb:fuerMass ivhb:dachaufbautenAnteil ;
+  rdfs:label "Dachaufbauten höchstens (Anteil der Fassadenlänge)"@de ; dct:source "BZO der Gemeinden (Dachgestaltung)"@de .
+ivhb:ZH_Abgrabung_Max a ivhb:Vorlage ; ivhb:operator ivhb:Hoechstens ; ivhb:fuerMass ivhb:abgrabungTiefe ;
+  rdfs:label "Abgrabung höchstens"@de ; rdfs:comment "H4: Höchstmass der Gemeinde; der Kanton nennt keines."@de ;
+  dct:source "BZO der Gemeinden (Abgrabungen und Aufschüttungen)"@de .
+ivhb:ZH_Dachneigung_Max a ivhb:Vorlage ; ivhb:operator ivhb:Hoechstens ; ivhb:fuerMass ivhb:dachNeigung ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftNichtWahr ; ivhb:eigenschaft ivhb:istKleinbaute ] , [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:schraegdach ] ;
+  rdfs:label "Dachneigung höchstens"@de ; dct:source "BZO der Gemeinden (Dachgestaltung)"@de .
+
+# ---- AB.2 Z13 Mindestausnützung (vorläufig Projektteam 24.11.2026; MD.1, Projektteam 24.11.: «sollte auch eine verletzung sein. gleich wie zu hoch») ----
+# § 49 Abs. 2 lit. a PBG: gestattet sind Regelungen über «Ausnützungs-, Baumassen-, Überbauungs- und Grünflächenziffern sowie
+# Bestimmungen über eine Mindestausnützung». Vorlage = Mass und Operator ≥; den Wert setzt die Zone (Grenzwert mit ivhb:vorlage).
+# R0b: eigene Gruppe neben dem Höchstwert desselben Masses (MD.1), kein Gleichstand.
+ivhb:ZH_Mindestausnuetzung a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; ivhb:fuerMass ivhb:Ausnuetzungsziffer ;
+  rdfs:label "Mindestausnützung (Ausnützungsziffer)"@de ; dct:source "§ 49 Abs. 2 lit. a PBG"@de .
+ivhb:ZH_Mindestbaumasse a ivhb:Vorlage ; ivhb:operator ivhb:Mindestens ; ivhb:fuerMass ivhb:baumassenziffer ;
+  rdfs:label "Mindestausnützung (Baumassenziffer, Mindestdichte)"@de ; dct:source "§ 49 Abs. 2 lit. a PBG"@de .
+
+ivhb:Regeln
+  # R1z0 (ZA.3a, vorläufig Projektteam 24.11.): zwei Hauptgebäude unter der Schwelle der Zone sind zusammengerechnet (beide Richtungen).
+  #   Ketten (A–B–C) folgen der Beziehung transitiv: die BZO sprechen im Plural (Neftenbach Art. 13 «Hauptgebäude, deren
+  #   Gebäudeabstand 6 m unterschreitet, werden für die Bestimmung der Gebäudelänge zusammengerechnet»; Dürnten Ziffer 3.5 Abs. 2,
+  #   Embrach Art. 47 Abs. 4, Richterswil Art. 5 Abs. 2 ebenso), Herrliberg Art. 37 lässt sie «als ein Gebäude» gelten.
+  #   [O] Nennt eine Zone Schwellen für Gebäudelänge und Mehrlänge, gilt die Beziehung für beide (keine der 6 Testzonen hat beide).
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.69 ; rdfs:label "R1z0 zusammengerechnet"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?f ivhb:zusammengerechnetMit ?g2 . ?g2 ivhb:zusammengerechnetMit ?f } WHERE {
+  ?mp ivhb:vorlage ?vl ; ivhb:inZone ?z ; ivhb:wert ?schw . FILTER NOT EXISTS { ?mp ivhb:entfaellt true }
+  FILTER(?vl IN (ivhb:ZH_Zusammenrechnen_Gebaeudelaenge, ivhb:ZH_Zusammenrechnen_Mehrlaenge))
+  ?f a bot:Building ; ivhb:kontext ?t . { ?t ivhb:massgebendeZone ?z } UNION { ?t ivhb:stehtAuf/ivhb:massgebendeZone ?z }
+  ?s ivhb:seiteVon ?f . ?azs <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> ?s ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> ivhb:gebaeudeAbstandZu ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> ?g2 ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> ?d .  # ZA.3d: Abstand je Ziel, nicht nur das nächste
+  FILTER(?d < ?schw && ?g2 != ?f)
+  ?g2 a bot:Building .
+  FILTER NOT EXISTS { ?f ivhb:istKleinbaute true } FILTER NOT EXISTS { ?f a ivhb:Anbaute }
+  FILTER NOT EXISTS { ?g2 ivhb:istKleinbaute true } FILTER NOT EXISTS { ?g2 a ivhb:Anbaute }
+}""" ] ;
+  # R1z Gebäudelänge zusammenrechnen: je Gebäude der Kette (R1z0, Pfad +) ein Zuschlag −Länge an der Gebäudelänge (nach R1b, vor R1c)
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.7 ; rdfs:label "R1z Gebäudelänge zusammenrechnen"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?zx a ivhb:Zuschlag ; ivhb:fuerMass ivhb:gebaeudeLaenge ; ivhb:betragsart ivhb:BetragFest ; ivhb:wert ?w ; ivhb:fundstelle ?fs ;
+              rdfs:label ?lbl . ?f ivhb:gilt ?zx } WHERE {
+  ?mp ivhb:vorlage ivhb:ZH_Zusammenrechnen_Gebaeudelaenge ; ivhb:inZone ?z ; ivhb:wert ?schw . FILTER NOT EXISTS { ?mp ivhb:entfaellt true }
+  ?f a bot:Building ; ivhb:gilt ?gw . ?gw a ivhb:Grenzwert ; ivhb:fuerMass ivhb:gebaeudeLaenge .
+  ?f ivhb:kontext ?t . { ?t ivhb:massgebendeZone ?z } UNION { ?t ivhb:stehtAuf/ivhb:massgebendeZone ?z }
+  { SELECT DISTINCT ?f ?g2 WHERE { ?f ivhb:zusammengerechnetMit+ ?g2 . FILTER(?g2 != ?f) } }
+  ?g2 ivhb:gebaeudeLaenge ?l2 .
+  OPTIONAL { ?mp ivhb:fundstelle ?fs0 } BIND(COALESCE(?fs0, "BZO der Gemeinde") AS ?fs)
+  BIND(-1.0 * ?l2 AS ?w)
+  BIND(CONCAT("Gebäudelänge zusammengerechnet mit ", STR(?g2), " (Abstand unter ", STR(?schw), " m)") AS ?lbl)
+  BIND(IRI(CONCAT(STR(?f), "__zusammen__", MD5(STR(?g2)))) AS ?zx)
+}""" ] ;
+  # R1z2 Partner ist ein Gebäude der amtlichen Vermessung: seine Länge ist unbekannt (R3-Hinweis am Gebäude, kleinster Abstand)
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.71 ; rdfs:label "R1z2 Gebäudelänge: Nachbar ohne Länge"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?f ivhb:nichtPruefbar ?grund } WHERE {
+  { SELECT ?f ?schw (MIN(?d) AS ?dm) WHERE {
+      ?mp ivhb:vorlage ivhb:ZH_Zusammenrechnen_Gebaeudelaenge ; ivhb:inZone ?z ; ivhb:wert ?schw . FILTER NOT EXISTS { ?mp ivhb:entfaellt true }
+      ?f a bot:Building ; ivhb:gilt ?gw . ?gw a ivhb:Grenzwert ; ivhb:fuerMass ivhb:gebaeudeLaenge .
+      ?f ivhb:kontext ?t . { ?t ivhb:massgebendeZone ?z } UNION { ?t ivhb:stehtAuf/ivhb:massgebendeZone ?z }
+      FILTER NOT EXISTS { ?f ivhb:istKleinbaute true } FILTER NOT EXISTS { ?f a ivhb:Anbaute }
+      ?s ivhb:seiteVon ?f . ?azs <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> ?s ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> ivhb:gebaeudeAbstandZu ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> ?n ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> ?d . ?n a <http://example.org/ivhb-ableitung#AVGebaeude> .  # ZA.3d
+      FILTER(?d < ?schw) } GROUP BY ?f ?schw }
+  BIND(CONCAT("Gebäudelänge: Nachbargebäude der amtlichen Vermessung ", STR(?dm), " m entfernt, unter ", STR(?schw),
+              " m: Längen zusammenzurechnen, seine Länge ist unbekannt (geprüft ist die eigene Länge allein); Zustimmung des Nachbarn oder Dienstbarkeit nicht am Modell prüfbar") AS ?grund)
+}""" ] ;
+  # R1z3 Mehrlänge zusammenrechnen: an einer Seite mit Mehrlängenzuschlag zählen die gleich gerichteten Seiten der Gebäude der Kette dazu (jede einmal).
+  # Zusätzlicher fester Zuschlag = min(h, a·(L + Lp − s)) − min(h, max(0, a·(L − s))), h = Höchstwert (ohne: unbegrenzt).
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.72 ; rdfs:label "R1z3 Mehrlänge zusammenrechnen"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?zx a ivhb:Zuschlag ; ivhb:fuerMass ivhb:grenzAbstand ; ivhb:betragsart ivhb:BetragFest ; ivhb:wert ?w ; ivhb:fundstelle ?fs ; rdfs:label ?lbl .
+            ?f ivhb:gilt ?zx } WHERE {
+  { SELECT ?f ?zm ?schw ?fs (SUM(?lp) AS ?lpsum) WHERE { { SELECT DISTINCT ?f ?zm ?schw ?fs ?tp ?lp WHERE {
+      ?mp ivhb:vorlage ivhb:ZH_Zusammenrechnen_Mehrlaenge ; ivhb:inZone ?z ; ivhb:wert ?schw . FILTER NOT EXISTS { ?mp ivhb:entfaellt true }
+      OPTIONAL { ?mp ivhb:fundstelle ?fs0 } BIND(COALESCE(?fs0, "BZO der Gemeinde") AS ?fs)
+      ?f a ivhb:Gebaeudeseite ; ivhb:seiteVon ?g ; ivhb:azimut ?az ; ivhb:gilt ?zm .
+      ?zm a ivhb:Zuschlag ; ivhb:fuerMass ivhb:grenzAbstand ; ivhb:mass ivhb:fassadenLaenge ; ivhb:betragsart ivhb:AnteilUeberSchwelle .
+      FILTER NOT EXISTS { ?zm ivhb:entfaellt true }
+      ?f ivhb:kontext ?t . { ?t ivhb:massgebendeZone ?z } UNION { ?t ivhb:stehtAuf/ivhb:massgebendeZone ?z }
+      FILTER NOT EXISTS { ?g ivhb:istKleinbaute true } FILTER NOT EXISTS { ?g a ivhb:Anbaute }
+      { SELECT DISTINCT ?g ?g2 WHERE { ?g ivhb:zusammengerechnetMit+ ?g2 . FILTER(?g2 != ?g) } }   # ZA.3a: Kette (R1z0)
+      ?tp ivhb:seiteVon ?g2 ; ivhb:azimut ?az2 ; ivhb:fassadenLaenge ?lp .
+      BIND(ABS(?az - ?az2) AS ?dw0) BIND(IF(?dw0 > 180, 360 - ?dw0, ?dw0) AS ?dw)
+      FILTER(?dw <= 45)
+    } } } GROUP BY ?f ?zm ?schw ?fs }
+  ?f ivhb:fassadenLaenge ?l . ?zm ivhb:anteil ?a . OPTIONAL { ?zm ivhb:schwelle ?s0 } OPTIONAL { ?zm ivhb:hoechstwert ?h }
+  BIND(COALESCE(?s0, 0.0) AS ?s)
+  BIND(IF(?a * (?l - ?s) > 0, ?a * (?l - ?s), 0.0) AS ?allein0) BIND(IF(BOUND(?h) && ?allein0 > ?h, ?h, ?allein0) AS ?allein)
+  BIND(IF(?a * (?l + ?lpsum - ?s) > 0, ?a * (?l + ?lpsum - ?s), 0.0) AS ?zus0) BIND(IF(BOUND(?h) && ?zus0 > ?h, ?h, ?zus0) AS ?zus)
+  BIND(?zus - ?allein AS ?w)
+  FILTER(?w > 0)
+  BIND(CONCAT("Mehrlänge mit Fassadenlängen der Hauptgebäude unter ", STR(?schw), " m (", STR(?lpsum), " m dazu)") AS ?lbl)
+  BIND(IRI(CONCAT(STR(?f), "__mehrlaengeZusammen__", MD5(STR(?zm)))) AS ?zx)
+}""" ] ;
+  # R1z4 Mehrlänge: Nachbargebäude der amtlichen Vermessung unter der Schwelle (R3-Hinweis am Gebäude, kleinster Abstand)
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.73 ; rdfs:label "R1z4 Mehrlänge: Nachbar ohne Fassaden"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?g ivhb:nichtPruefbar ?grund } WHERE {
+  { SELECT ?g ?schw (MIN(?d) AS ?dm) WHERE {
+      ?mp ivhb:vorlage ivhb:ZH_Zusammenrechnen_Mehrlaenge ; ivhb:inZone ?z ; ivhb:wert ?schw . FILTER NOT EXISTS { ?mp ivhb:entfaellt true }
+      ?f a ivhb:Gebaeudeseite ; ivhb:seiteVon ?g ; ivhb:gilt ?zm . ?zm a ivhb:Zuschlag ; ivhb:mass ivhb:fassadenLaenge . FILTER NOT EXISTS { ?zm ivhb:entfaellt true }
+      ?f ivhb:kontext ?t . { ?t ivhb:massgebendeZone ?z } UNION { ?t ivhb:stehtAuf/ivhb:massgebendeZone ?z }
+      ?s ivhb:seiteVon ?g . ?azs <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> ?s ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> ivhb:gebaeudeAbstandZu ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> ?n ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> ?d . ?n a <http://example.org/ivhb-ableitung#AVGebaeude> .  # ZA.3d
+      FILTER(?d < ?schw) } GROUP BY ?g ?schw }
+  BIND(CONCAT("Mehrlänge: Nachbargebäude der amtlichen Vermessung ", STR(?dm), " m entfernt, unter ", STR(?schw),
+              " m: Fassadenlängen zusammenzurechnen, seine Fassaden sind unbekannt (geprüft ist die eigene Fassade allein); Zustimmung des Nachbarn oder Dienstbarkeit nicht am Modell prüfbar") AS ?grund)
+}""" ] .
 
 # ---- Herleitung: Kleinbauten zählen nicht zur Gebäudelänge (DECISIONS Nr. 37, Projektteam 21.11.2026) ----
 # Anmerkung zu Abschnitt 9 in ivhb.ttl; Stufe 2, weil die IVHB das nicht sagt. [O] Fundstelle in PBG/ABV offen.
@@ -314,7 +576,7 @@ ivhb:azGeschossflaeche ivhb:herleitungsart "Summe (nur anrechenbare Flächen)"@d
 # auf die zulässige Vollgeschosszahl); sie ist kein Mass am Gebäude.
 ivhb:azGeschossflaecheAngerechnet a owl:DatatypeProperty ; rdfs:domain bot:Storey ; rdfs:range xsd:decimal ; qudt:unit unit:M2 ;
   rdfs:label "an die AZ angerechnete Geschossfläche (nach § 255 Abs. 3)"@de ;
-  rdfs:comment "Schreibt R1n1: in Vollgeschossen die ganze ivhb:azGeschossflaeche, in Dach-, Attika- und Untergeschossen nur den Teil über der Normalgeschossfläche. Ohne zulässige AZ oder Vollgeschosszahl die ganze Fläche."@de ;
+  rdfs:comment "Schreibt R1n1: in Vollgeschossen die ganze ivhb:azGeschossflaeche, in Dach-, Attika- und Untergeschossen nur den Teil über der Normalgeschossfläche; ein Untergeschoss mit anrechenbaren Räumen ganz (U.4q, ABV § 9). Ohne zulässige AZ oder Vollgeschosszahl die ganze Fläche."@de ;
   dct:source "PBG ZH § 255 Abs. 3"@de .
 ivhb:Regeln
   # R1n1 Normalgeschossfläche (§ 255 Abs. 3 PBG), nach R1b (geltende Grenzwerte), vor R1c (Prüfknoten mit Istwert). Nur wo die Daten keine
@@ -323,7 +585,11 @@ ivhb:Regeln
 CONSTRUCT { ?st ivhb:azGeschossflaecheAngerechnet ?a } WHERE {
   ?st ivhb:azGeschossflaeche ?agf ; ivhb:geschossVon ?g . ?g ivhb:stehtAuf ?p .
   FILTER NOT EXISTS { ?p ivhb:Ausnuetzungsziffer ?x }
-  BIND(EXISTS { ?st a ?ka . FILTER(?ka = ivhb:Dachgeschoss || ?ka = ivhb:Attikageschoss || ?ka = ivhb:Untergeschoss) } AS ?ueberNormal)
+  # U.4q (b): ein Untergeschoss mit anrechenbaren Räumen zählt voll, nicht nur über der Normalgeschossfläche.
+  # Nennt die Zone ein anrechenbares UG, zählt es zusätzlich zu den Vollgeschossen, zur Ausnützung aber ganz. ABV § 9 sagt das wörtlich nur
+  # für UG, die nach § 276 Abs. 2 PBG ein Vollgeschoss ersetzen (U.4q c, R0u); für zusätzliche UG gilt es nach Projektteam 24.11., U.4q.
+  BIND(EXISTS { ?st a ?ka . FILTER(?ka = ivhb:Dachgeschoss || ?ka = ivhb:Attikageschoss || ?ka = ivhb:Untergeschoss)
+                FILTER NOT EXISTS { ?st a ivhb:Untergeschoss ; ivhb:hatAnrechenbareRaeume true } } AS ?ueberNormal)
   OPTIONAL { ?p ivhb:gilt ?waz . ?waz a ivhb:Grenzwert ; ivhb:fuerMass ivhb:Ausnuetzungsziffer ; ivhb:wert ?azz .
              ?g ivhb:gilt ?wvg . ?wvg a ivhb:Grenzwert ; ivhb:fuerMass ivhb:vollgeschossZahl ; ivhb:wert ?vgz .
              ?p ivhb:anrechenbareGrundstuecksflaeche ?gsf . FILTER(?vgz > 0) }
@@ -335,7 +601,16 @@ CONSTRUCT { ?st ivhb:azGeschossflaecheAngerechnet ?a } WHERE {
 CONSTRUCT { ?p ivhb:Ausnuetzungsziffer ?az } WHERE {
   { SELECT ?p (SUM(?a) AS ?s) WHERE { ?st ivhb:azGeschossflaecheAngerechnet ?a ; ivhb:geschossVon/ivhb:stehtAuf ?p } GROUP BY ?p }
   FILTER NOT EXISTS { ?p ivhb:Ausnuetzungsziffer ?x }
+  FILTER NOT EXISTS { ?rx <http://example.org/ivhb-ableitung#azAnrechenbar> true ; ^bot:hasSpace/ivhb:geschossVon/ivhb:stehtAuf ?p . FILTER NOT EXISTS { ?rx <http://example.org/ivhb-ableitung#raumflaeche> ?fx } }  # FL.1, R1n2f
   ?p ivhb:anrechenbareGrundstuecksflaeche ?gsf . FILTER(?gsf > 0) BIND(?s / ?gsf AS ?az)
+}""" ] ;
+  # R1n2f: ein anrechenbarer Raum ohne Raumfläche (keine Geometrie) macht die AZ
+  # seines Grundstücks nicht prüfbar, mit Grund; R1n2 rechnet dann keine (nicht mit 0).
+  sh:rule [ a sh:SPARQLRule ; sh:order 5.61 ; rdfs:label "R1n2f AZ: Raum ohne Geometrie"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?p ivhb:nichtPruefbar ?grund } WHERE {
+  ?rx <http://example.org/ivhb-ableitung#azAnrechenbar> true ; ^bot:hasSpace ?st . ?st ivhb:geschossVon/ivhb:stehtAuf ?p .
+  FILTER NOT EXISTS { ?rx <http://example.org/ivhb-ableitung#raumflaeche> ?fx } FILTER NOT EXISTS { ?p ivhb:Ausnuetzungsziffer ?x0 }
+  BIND(CONCAT("Ausnützungsziffer: anrechenbarer Raum ", STR(?rx), " ohne Geometrie, Raumfläche nicht messbar") AS ?grund)
 }""" ] .
 
 # U.4 #11 BMZ.1 § 258 Abs. 3 PBG: offene Gebäudeteile, die weniger als zur Hälfte durch
@@ -369,6 +644,21 @@ CONSTRUCT { ?p ivhb:baumassenziffer ?bmz } WHERE {
 # U.4 #12 Grünflächenziffer = anrechenbare Grünfläche / anrechenbare Grundstücksfläche (IVHB 8.5). Die Grünfläche misst geo3d
 # an der Parzelle (ivhb.ttl, ivhba:anrechenbareGruenflaeche_G3); R1n5 rechnet nur, wo die Daten keine Ziffer nennen.
 ivhb:Regeln
+  # R0k: Gebäudeabstand nach der Art des Ziels, je Seite das Minimum über die Abstände je Ziel
+  #   (rdf:Statement über ivhb:gebaeudeAbstandZu mit rdf:value, Messdienst): zu Kleinbauten und Anbauten (§ 273 PBG) und zu
+  #   anderen Gebäuden (§ 271 PBG). Nach R0d (istKleinbaute). Beide Werte, wenn beide Arten vor der Seite stehen.
+  sh:rule [ a sh:SPARQLRule ; sh:order 2.35 ; rdfs:label "R0k Gebäudeabstand nach Art des Ziels"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?s ?mass ?d } WHERE {
+  { SELECT ?s ?klein (MIN(?w) AS ?d) WHERE {
+      ?a <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> ?s ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> ivhb:gebaeudeAbstandZu ;
+         <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> ?z ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> ?w .
+      ?s a ivhb:Gebaeudeseite .
+      FILTER NOT EXISTS { ?z ivhb:abstandsfrei true }   # A6: § 269 PBG, kein Abstand zu Bauten ohne Abstandsvorschriften
+      BIND(EXISTS { ?z ivhb:istKleinbaute true } AS ?klein)
+  } GROUP BY ?s ?klein }
+  BIND(IF(?klein, ivhb:gebaeudeAbstandKleinbaute, ivhb:gebaeudeAbstandGebaeude) AS ?mass)
+}""" ] .
+ivhb:Regeln
   sh:rule [ a sh:SPARQLRule ; sh:order 5.9 ; rdfs:label "R1n5 GZ: Verhältnis"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
 CONSTRUCT { ?p ivhb:gruenflaechenziffer ?gz } WHERE {
   ?p ivhb:anrechenbareGruenflaeche ?g ; ivhb:anrechenbareGrundstuecksflaeche ?gsf . FILTER(?gsf > 0)
@@ -379,3 +669,53 @@ ivhb:Ausnuetzungsziffer ivhb:herleitungsart "Verhältnis (Zähler: Summe der AZ-
   ivhb:gemessenAn ivhb:Grundstueck ;
   ivhb:zaehler ivhb:azGeschossflaeche ; ivhb:nenner ivhb:anrechenbareGrundstuecksflaeche .
 
+# ---- AB.7 Fassadenhöhe bei Flachdachbauten bis Oberkante Brüstung bzw. Geländer ----
+# § 278 Abs. 2 PBG (Wortlaut und Messparameter 1.0 m: recht-zh.ttl, ivhb:ZH_MP_Bruestung_Rueckversatz).
+# Messweise: Endpunkt oben = das Höhere von Oberkante Dachkonstruktion (§ 278 Abs. 1) und Oberkante einer Brüstung bzw. eines
+# Geländers, die weniger als 1 m hinter der Fassadenflucht steht; eine weiter zurückversetzte zählt nicht. Nur bei Flachdachbauten
+# (kein ivhb:schraegdach). § 280 Abs. 2 PBG: eine fassadenbündige Attika wird mitgemessen (+3.3 m, ZH_AttikaZuschlag); eine
+# zurückgesetzte nicht, dann zählt die Brüstung am Rand des Hauptdachs. Der Rückversatz gilt gegenüber der Fassadenflucht des
+# Baukörpers, auch für eine Brüstung auf dem Attikadach.
+# Aufgabe Prüfarchitektur (danach): (1) Rohfakten je Element ivhb:absturzsicherungAn, ivhb:rueckversatz, ivhb:oberkanteUeberFassadenlinie
+# in geo3d; (2) beo:Wall-PARAPET schreiben (tools/dispatcher/fakten.py BEO_TYP kennt heute nur IfcSlab); (3) ivhba:fassadenHoehe_G3
+# nimmt je Seite das Höhere von heute und ivhba:bruestungOberkante (R0f). Heute zählt dort nur die Krone einer Aussenwand in der Flucht
+# (0.05 m innen), ein Geländer (IfcRailing) nicht.
+# [O] «offen oder verglast» (BZO Bassersdorf Art. 26 Fussnote **) ist am Modell nicht unterschieden; der Brüstungszuschlag der Zone
+# gilt für jede Absturzsicherung in der Flucht.
+ivhb:Absturzsicherung a owl:Class ;
+  rdfs:label "Brüstung bzw. Geländer (Absturzsicherung)"@de ;
+  rdfs:comment "Auch offen, durchbrochen oder verglast (Leitfaden ZH 2017 S. 25). Aus IFC: IfcRailing (beo:Railing) und IfcWall mit PredefinedType PARAPET (beo:Wall-PARAPET); R0f0 stuft ein."@de ;
+  dct:source "§ 278 Abs. 2 PBG; IVHB Anhang 1, Ziffer 2.4 (Begriff im Text)"@de .
+ivhb:absturzsicherungAn a owl:ObjectProperty ; rdfs:domain ivhb:Absturzsicherung ; rdfs:range ivhb:Gebaeudeseite ;
+  rdfs:label "Absturzsicherung an der Seite"@de ;
+  rdfs:comment "Die Gebäudeseite, deren Fassadenflucht der Absturzsicherung am nächsten liegt. Rohfakt aus geo3d (AB.7, ausstehend)."@de ;
+  dct:source "Prüfmodell"@de .
+ivhb:rueckversatz a owl:DatatypeProperty ; rdfs:domain ivhb:Absturzsicherung ; rdfs:range xsd:decimal ; qudt:unit unit:M ;
+  rdfs:label "Rückversatz gegenüber der Fassadenflucht"@de ;
+  rdfs:comment "Waagrechter Abstand der Aussenkante hinter der Fassadenflucht der Seite; 0 = bündig. Rohfakt aus geo3d (AB.7, ausstehend)."@de ;
+  dct:source "§ 278 Abs. 2 PBG"@de .
+ivhb:oberkanteUeberFassadenlinie a owl:DatatypeProperty ; rdfs:domain ivhb:Absturzsicherung ; rdfs:range xsd:decimal ; qudt:unit unit:M ;
+  rdfs:label "Oberkante über der Fassadenlinie"@de ;
+  rdfs:comment "Grösster Höhenunterschied zwischen der Oberkante und der Fassadenlinie der Seite lotrecht darunter. Rohfakt aus geo3d (AB.7, ausstehend)."@de ;
+  dct:source "§ 278 Abs. 2 PBG"@de .
+ivhb:ZH_Fassadenhoehe_Flachdach_Messweise a ivhb:Messweise ;
+  rdfs:label "Fassadenhöhe bei Flachdachbauten: bis zum Höheren von Oberkante Dachkonstruktion und Oberkante Brüstung bzw. Geländer, wenn diese weniger als 1 m hinter der Fassadenflucht steht"@de ;
+  dct:source "§ 278 Abs. 2 PBG; Leitfaden ZH 2017 S. 23 und 25"@de .
+ivhb:Regeln
+  sh:rule [ a sh:SPARQLRule ; sh:order 2.34 ; rdfs:label "R0f0 Absturzsicherung aus IFC"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?e a ivhb:Absturzsicherung } WHERE {
+  { ?e a <https://pi.pauwel.be/voc/buildingelement#Railing> } UNION { ?e a <https://pi.pauwel.be/voc/buildingelement#Wall-PARAPET> }
+}""" ] ;
+  sh:rule [ a sh:SPARQLRule ; sh:order 2.35 ; rdfs:label "R0f Fassadenhöhe bis Brüstung"@de ; sh:prefixes ivhb:Regeln ; sh:construct """
+CONSTRUCT { ?s ivhb:bruestungInFassadenflucht true . ?s <http://example.org/ivhb-ableitung#bruestungOberkante> ?h .
+            ?s <http://example.org/ivhb-ableitung#hinweis> ?txt } WHERE {
+  { SELECT ?s (MIN(?r) AS ?rmin) (MAX(?h0) AS ?h) WHERE {
+      ?e a ivhb:Absturzsicherung ; ivhb:absturzsicherungAn ?s ; ivhb:rueckversatz ?r .
+      ivhb:ZH_MP_Bruestung_Rueckversatz ivhb:wert ?max . FILTER(?r < ?max)
+      OPTIONAL { ?e ivhb:oberkanteUeberFassadenlinie ?h0 } } GROUP BY ?s }
+  ?s ivhb:seiteVon ?b . FILTER NOT EXISTS { ?b ivhb:schraegdach true }
+  OPTIONAL { ?s ivhb:fassadenHoehe ?f }
+  BIND(IF(BOUND(?h) && BOUND(?f) && ?h > ?f,
+    CONCAT("Fassadenhöhe bis Oberkante Brüstung/Geländer (§ 278 Abs. 2 PBG): ", STR(?h), " m über der Fassadenlinie, gemessen ", STR(?f), " m; die Messung bis zur Brüstung fehlt noch (geo3d)"),
+    ?unbound) AS ?txt)
+}""" ] .

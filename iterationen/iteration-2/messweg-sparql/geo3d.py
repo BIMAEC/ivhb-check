@@ -32,7 +32,7 @@ from rdflib import BNode, Graph, Literal, Namespace, RDF, URIRef
 from rdflib.namespace import XSD
 from scipy.spatial import Delaunay, cKDTree
 import shapely
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 
 import baukasten as bk
 from fakten import BSDDP_IRI, IFCP_IRI, fakten, knoten
@@ -278,6 +278,16 @@ def f_maxUeber(pts: str, terrain: str) -> float:
     return float(max(z - t.hoehe(e, n) for e, n, z in lies_punkte(pts)))
 
 
+def f_abstand2D(a: str, b: str) -> float:
+    """BR.1: waagrechter Abstand (m) zwischen der Hülle der Eckpunkte von `a` (z. B. ein TIN) und der Geometrie `b` im Grundriss;
+    0, wenn sie sich schneiden (AB.7: Rückversatz der Absturzsicherung hinter der Fassadenflucht der Seite)."""
+    P = lies_punkte(a)
+    if not len(P):
+        raise ValueError("geo3d:abstand2D: keine Punkte")
+    h = shapely.MultiPoint([tuple(p[:2]) for p in P]).convex_hull
+    return round(float(h.distance(shapely.force_2d(_g(b)))), 6)
+
+
 def f_aufTerrain(seite: str, terrain: str, abstand: float) -> str:
     """Fassadenlinie (Vorlage 008.2): die Linie `seite` auf das Terrain-TIN gelegt, als LINESTRING Z. Eckpunkte sind die Enden,
     jeder Schnitt mit einer Dreieckskante (dort knickt das TIN) und die Probepunkte im Abstand `abstand`: Ausserhalb des TIN gilt
@@ -443,6 +453,25 @@ def f_ueberEbene(pts: str, z: float, terrain: str) -> str:
     return CRS + "MULTIPOINT ZM (" + ", ".join(out) + ")"
 
 
+def f_abgrabung(umriss: str, abstand: float, puffer: float, massgebend: str, gestaltet: str) -> float:
+    """H4: grösste Tiefe des gestalteten unter dem massgebenden Terrain an der Fassade. Proben alle `abstand` entlang des um
+    `puffer` nach aussen versetzten Umrisses (wie geo3d:probenUmriss); gezählt nur Proben über dem gestalteten Terrain (oberste
+    Fläche des TIN dort), das massgebende lotrecht darunter. Nie unter 0 (Aufschüttung zählt nicht). Ohne Probe: kein Wert."""
+    import shapely
+    U = shapely.force_2d(_g(umriss)).buffer(float(puffer), join_style="mitre")
+    T = np.concatenate([t for t, _ in lies_tins(gestaltet)]) if lies_tins(gestaltet) else np.zeros((0, 3, 3))
+    T = T[np.lexsort(T.reshape(len(T), -1).T[::-1])] if len(T) else T
+    m = _TerrainTIN.von(massgebend)
+    tiefen = []
+    for e, n, *_ in _mp(f_probenUmriss(shapely.to_wkt(U), abstand)):
+        z, _ = bk._baryz(T, float(e), float(n))
+        if len(z):
+            tiefen.append(max(0.0, m.hoehe(float(e), float(n)) - float(np.max(z))))
+    if not tiefen:
+        raise ValueError("geo3d:abgrabung: kein gestaltetes Terrain an der Fassade")
+    return max(tiefen)
+
+
 def f_mittelM(g: str) -> float:
     """Mittel der M-Werte (gleich weit auseinander liegende Proben: Fläche über der Linie geteilt durch ihre Länge, § 29 ABV)."""
     m = [p[3] for p in _zahlen(g)]
@@ -498,10 +527,194 @@ def f_geneigtAnteil(gc: str, min_grad: float, max_grad: float) -> float:
     return geneigt / (geneigt + flach)
 
 
+def f_dachNeigung(gc: str, min_grad: float, max_grad: float) -> float:
+    """ZA.7: mittlere Neigung (Grad) der geneigten Dachflächen in gc, nach Fläche gewichtet; geneigt
+    wie geo3d:geneigtAnteil (ab min_grad, bis max_grad). Ohne geneigte Fläche: Fehler (kein Wert)."""
+    s = a_sum = 0.0
+    for T, _ in lies_tins(gc):
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        L = np.linalg.norm(n, axis=1)
+        ok = L > 1e-9
+        w = np.degrees(np.arccos(np.clip(np.abs(n[ok, 2]) / L[ok], 0.0, 1.0)))
+        a = L[ok] / 2
+        m = (w >= min_grad) & (w <= max_grad)
+        s += float((w[m] * a[m]).sum()); a_sum += float(a[m].sum())
+    if a_sum <= 0:
+        raise ValueError("geo3d:dachNeigung: keine geneigte Dachfläche")
+    return s / a_sum
+
+
+def f_hauptdach(gc: str, umriss: str, anteil: float) -> str:
+    """DA.1: die TINs der Sammlung (Dachelemente), deren Grundriss mindestens `anteil` der Umrissfläche deckt (Hauptdach ohne die
+    kleinen Dächer der Dachaufbauten). Ergebnis GEOMETRYCOLLECTION Z."""
+    A = shapely.force_2d(_g(umriss)).area
+    teile = [_ohne_crs(tin_wkt(T)) for T, _ in lies_tins(gc) if _projektion(T).area >= float(anteil) * A]
+    return CRS + ("GEOMETRYCOLLECTION Z (" + ", ".join(teile) + ")" if teile else "GEOMETRYCOLLECTION EMPTY")
+
+
+def f_ueberDach(wand: str, dach: str, ab: float, tol: float) -> bool:
+    """DA.1: wahr, wenn ein Eckpunkt der Wand höher als `ab` liegt und dort lotrecht keine Fläche von `dach` ist oder der Punkt
+    mehr als `tol` über ihr liegt (die Wand durchstösst das Hauptdach: Dachaufbau)."""
+    F = _Oberseite.von(dach if "TIN" in dach else "")
+    for T, _ in lies_tins(wand):
+        for x, y, z in T.reshape(-1, 3):
+            if z <= float(ab):
+                continue
+            h = F.hoehe(x, y)
+            if h != h or z > h + float(tol):
+                return True
+    return False
+
+
 def f_grundriss(gc: str) -> str:
     """Vereinigte Grundrissprojektion aller TINs der Sammlung, mit Löchern (U.4 #7: Wände, Räume)."""
     pr = [_projektion(T) for T, _ in lies_tins(gc)]
     return CRS + (shapely.union_all(pr).wkt if pr else "GEOMETRYCOLLECTION EMPTY")
+
+
+def f_maxAbstand(a: str, b: str) -> float:
+    """ZA.4: grösster Abstand eines Eckpunkts von a zu b im Grundriss (Tiefe eines Vorsprungs über die Fassadenflucht); a leer: Fehler."""
+    pa, pb = shapely.force_2d(_g(a)), shapely.force_2d(_g(b))
+    pts = shapely.get_coordinates(pa)
+    if pa.is_empty or len(pts) == 0:
+        raise ValueError("geo3d:maxAbstand: a leer")
+    return float(max(pb.distance(shapely.Point(x, y)) for x, y in pts))
+
+
+def f_baulinienAbstand(flaeche: str, linie: str, umriss: str | None = None) -> float:
+    """ZA.6 (§ 264, § 100 PBG): Abstand der Fläche (Fassadenflucht) zur Verkehrsbaulinie; die Strasse liegt links der Linienrichtung
+    (der Lader richtet sie so aus). Schneidet die Fläche die Linie: negativ, die Eindringtiefe = grösster Abstand eines Punkts der
+    Fläche links der Linie (wie Viewer baulinien.eindringtiefe); sonst der kürzeste Abstand (positiv).
+    umriss (ZA.6, Seite eines Baukörpers): negativ nur, wenn der Umriss des Baukörpers die Linie schneidet; sonst liegt das Haus jenseits
+    der Strasse, hinter der Baulinie der Gegenseite (Messlauf 03744d8: Elgg, Neftenbach, Richterswil −20 bis −40 m), und es zählt der
+    kürzeste Abstand."""
+    F = shapely.force_2d(_g(flaeche))
+    L = shapely.force_2d(_g(linie))
+    if umriss is not None and not shapely.force_2d(_g(umriss)).intersects(L):
+        return float(F.distance(L))
+    rein = F.intersection(L.buffer(500, single_sided=True))  # der Teil auf der Strassenseite (links, bis 500 m)
+    if rein.is_empty or (rein.area < 1e-9 and rein.length < 1e-9):
+        return float(F.distance(L))
+    pts = shapely.get_coordinates(rein)
+    return -float(max((L.distance(shapely.Point(x, y)) for x, y in pts), default=0.0))
+
+
+def f_projektionsLaenge(teil: str, linie: str) -> float:
+    """ZA.4b: Länge der Vereinigung der Projektionen aller Teile
+    auf die Gerade der Linie (Teile auf mehreren Geschossen übereinander zählen einmal, versetzte nebeneinander); leer: 0."""
+    import math
+    L = _g(linie)
+    if L.geom_type == "MultiLineString":
+        L = L.geoms[0]
+    (x0, y0), (x1, y1) = L.coords[0][:2], L.coords[-1][:2]
+    d = math.hypot(x1 - x0, y1 - y0)
+    if d < 1e-9:
+        return 0.0
+    ux, uy = (x1 - x0) / d, (y1 - y0) / d
+    stuecke = []
+    def flach(g):  # ZA.4c: auch Sammlungen aus Mehrfachflächen (Platten und Erker)
+        for p in getattr(g, "geoms", [g]):
+            yield from (flach(p) if hasattr(p, "geoms") else [p])
+    for p in flach(shapely.force_2d(_g(teil))):
+        if p.is_empty or p.area <= 0:
+            continue
+        s = [(x - x0) * ux + (y - y0) * uy for x, y in shapely.get_coordinates(p)]
+        stuecke.append((min(s), max(s)))
+    summe, ende = 0.0, -math.inf
+    for a, b in sorted(stuecke):
+        if b > ende:
+            summe += b - max(a, ende)
+            ende = b
+    return float(summe)
+
+
+def _ohne_buckel(ring: list, tiefe: float, anteil: float | None = None, innen: bool = False) -> list:
+    """Entfernt rechteckige Buckel (Erker) aus einem Ring: Kanten A, B, C, D, E mit A und E auf einer Geraden, B und D lotrecht
+    dazu, gleich lang und höchstens tiefe, C parallel zu A; nur nach aussen (die Fläche wird kleiner). ZA.4b: mit anteil nur, wenn
+    C höchstens anteil × Länge des Fassadenabschnitts A bis E ist (§ 6c Abs. 1 ABV, Hälfte). Z6: mit innen umgekehrt rechteckige
+    Rücksprünge (Nischen) schliessen: nur nach innen (die Fläche wird grösser; § 6d Abs. 2 ABV)."""
+    import math
+    pts = [tuple(p[:2]) for p in ring[:-1]]
+    def gerade(p):  # kollineare Punkte weg
+        q, i = list(p), 0
+        while len(q) > 3 and i < len(q):
+            a, b, c = q[i - 1], q[i], q[(i + 1) % len(q)]
+            if abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) < 1e-6 * max(1.0, math.dist(a, c)):
+                q.pop(i); i = 0
+            else:
+                i += 1
+        return q
+    pts = gerade(pts)
+    flaeche = Polygon(pts).area
+    weiter = True
+    while weiter and len(pts) >= 8:
+        weiter = False
+        n = len(pts)
+        for i in range(n):
+            a0, a1, c0, c1, e0 = (pts[(i + k) % n] for k in range(5))  # A = a0-a1, B = a1-c0, C = c0-c1, D = c1-e0
+            ux, uy = a1[0] - a0[0], a1[1] - a0[1]
+            la = math.hypot(ux, uy)
+            if la < 1e-6:
+                continue
+            ux, uy = ux / la, uy / la
+            lb, ld = math.dist(a1, c0), math.dist(c1, e0)
+            if lb > tiefe + 1e-6 or abs(lb - ld) > 0.01 or lb < 1e-3:
+                continue
+            if abs((c0[0] - a1[0]) * ux + (c0[1] - a1[1]) * uy) > 0.01 or abs((e0[0] - c1[0]) * ux + (e0[1] - c1[1]) * uy) > 0.01:
+                continue  # B, D nicht lotrecht zu A
+            if abs(-(e0[0] - a0[0]) * uy + (e0[1] - a0[1]) * ux) > 0.01:
+                continue  # E nicht auf der Geraden von A
+            e1 = pts[(i + 5) % n]
+            if anteil is not None and math.dist(c0, c1) > anteil * abs((e1[0] - a0[0]) * ux + (e1[1] - a0[1]) * uy) + 1e-6:
+                continue  # ZA.4b: breiter als die Hälfte des Abschnitts, gehört zum Gebäude
+            neu = [p for k, p in enumerate(pts) if k not in ((i + 1) % n, (i + 2) % n, (i + 3) % n)]
+            if len(neu) >= 3 and Polygon(neu).is_valid and (Polygon(neu).area > flaeche + 1e-6 if innen else Polygon(neu).area < flaeche - 1e-6):
+                pts, flaeche, weiter = gerade(neu), Polygon(gerade(neu)).area, True
+                break
+    return pts + [pts[0]]
+
+
+def f_ohneVorspruenge(u: str, tiefe: float, anteil: float | None = None) -> str:
+    """ZA.4 (§ 6 Abs. 2, § 6c Abs. 1 ABV): Umriss ohne rechteckige Vorsprünge (Erker) bis tiefe; tiefere bleiben (zählen ganz).
+    ZA.4b: mit anteil bleiben auch Erker, die breiter sind als anteil × Fassadenabschnitt."""
+    g = shapely.force_2d(_g(u))
+    teile = []
+    for p in getattr(g, "geoms", [g]):
+        if isinstance(p, Polygon) and not p.is_empty:
+            teile.append(Polygon(_ohne_buckel(list(p.exterior.coords), float(tiefe), None if anteil is None else float(anteil)),
+                                 [list(r.coords) for r in p.interiors]))
+        else:
+            teile.append(p)
+    r = teile[0] if len(teile) == 1 else shapely.MultiPolygon(teile)
+    return CRS + r.wkt
+
+
+def f_ohneRuecksprunge(u: str, tiefe: float, anteil: float) -> str:
+    """Z6: Umriss mit geschlossenen rechteckigen Rücksprüngen bis tiefe und bis
+    anteil × Fassadenabschnitt («unbedeutend rückspringend»); tiefere oder breitere bleiben (die Fassadenflucht folgt ihnen)."""
+    g = shapely.force_2d(_g(u))
+    teile, geschlossen = [], 0
+    for p in getattr(g, "geoms", [g]):
+        if isinstance(p, Polygon) and not p.is_empty:
+            q = Polygon(_ohne_buckel(list(p.exterior.coords), float(tiefe), float(anteil), innen=True), [list(r.coords) for r in p.interiors])
+            zu = q.area > p.area + 1e-6
+            geschlossen += zu
+            teile.append(q if zu else p)
+        else:
+            teile.append(p)
+    if not geschlossen:
+        return u  # nichts geschlossen: Eingang unverändert (Messwerte byte-gleich)
+    r = teile[0] if len(teile) == 1 else shapely.MultiPolygon(teile)
+    return CRS + r.wkt
+
+
+def f_buendigLaenge(seite: str, umriss: str, tol: float) -> float:
+    """H3: Länge der Seite, die höchstens tol vom Rand des Umrisses entfernt ist (Attika fassadenbündig, § 280 Abs. 2 PBG)."""
+    S = shapely.force_2d(_g(seite))
+    rand = [r for p in shapely.get_parts(shapely.force_2d(_g(umriss))) if isinstance(p, Polygon) for r in [p.exterior, *p.interiors]]
+    if not rand:
+        return 0.0
+    return float(S.intersection(shapely.MultiLineString(rand).buffer(float(tol))).length)
 
 
 def f_differenz(a: str, b: str) -> str:
@@ -615,9 +828,10 @@ def f_lotrechtAuf(pts: str, gc: str) -> str:
 
 # ---- U.3 Teil 2: Bausteine für Umrisse (Baukörper als Regel in ivhb.ttl 9.M3); ohne Recht, Zahlen kommen aus der Regel
 def _netze(gc: str) -> list:
-    """Je TIN ein Netz; V = verschiedene Eckpunkte (wie Netz.V des Messdiensts), F über alle Dreiecke."""
+    """Je TIN ein Netz; V = verschiedene Eckpunkte (wie Netz.V des Messdiensts), F über alle Dreiecke. AB.3 (3): die TINs nach ihren
+    Bytes geordnet, damit das Ergebnis nicht von der Reihenfolge abhängt, in der GROUP_CONCAT sie liefert (Laufrauschen der Umrisse)."""
     out = []
-    for i, (T, _) in enumerate(lies_tins(gc)):
+    for i, T in enumerate(sorted((T for T, _ in lies_tins(gc)), key=lambda T: (T.shape, T.tobytes()))):
         P = T.reshape(-1, 3)
         V, inv = np.unique(P, axis=0, return_inverse=True)
         out.append(bk.Netz(f"t{i}", "TIN", V, inv.reshape(-1, 3)))
@@ -694,6 +908,99 @@ def f_azimut(linie: str, flaeche: str) -> float:
     if _g(flaeche).contains(Point(mx + 0.01 * nx / n, my + 0.01 * ny / n)):
         nx, ny = -nx, -ny
     return round(math.degrees(math.atan2(nx, ny)) % 360.0, 6)
+
+
+def _achse(dx: float, dy: float) -> float:
+    """Richtung ohne Sinn (Achse), Grad im Uhrzeigersinn ab Norden, in [0, 180)."""
+    import math
+    r = round(math.degrees(math.atan2(dx, dy)) % 180.0, 6)
+    return 0.0 if r >= 180.0 else r  # -0 bzw. 179.9999999 gilt als 0
+
+
+def f_firstRichtung(gc: str, min_grad: float, max_grad: float, eindeutig: float) -> float:
+    """FR.1: Richtung des Firsts (Achse, Grad ab Norden im Uhrzeigersinn, [0, 180)) aus den geneigten Dachflächen
+    (Neigung wie geo3d:geneigtAnteil): der First liegt quer zur Fallrichtung. Mittel der Fallrichtungen als Achse (doppelter
+    Winkel), nach Fläche gewichtet; bei einem Satteldach zeigen beide Flächen auf dieselbe Achse. Ist die Länge des Mittels
+    (0 bis 1) kleiner als `eindeutig` (z. B. Walmdach mit gleich grossen Flächen in vier Richtungen) oder gibt es keine geneigte
+    Fläche: Fehler (kein Wert; dann gilt die Längsachse)."""
+    import math
+    c = s = a_sum = 0.0
+    for T, _ in lies_tins(gc):
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        L = np.linalg.norm(n, axis=1)
+        ok = L > 1e-9
+        n, L = n[ok], L[ok]
+        w = np.degrees(np.arccos(np.clip(np.abs(n[:, 2]) / L, 0.0, 1.0)))
+        m = (w >= min_grad) & (w <= max_grad)
+        a = L[m] / 2
+        t = np.arctan2(n[m, 0], n[m, 1])  # Richtung der waagrechten Normale, ab Norden
+        c += float((a * np.cos(2 * t)).sum()); s += float((a * np.sin(2 * t)).sum()); a_sum += float(a.sum())
+    if a_sum <= 0:
+        raise ValueError("geo3d:firstRichtung: keine geneigte Dachfläche")
+    if math.hypot(c, s) / a_sum < eindeutig:
+        raise ValueError("geo3d:firstRichtung: Fallrichtungen nicht eindeutig")
+    fall = math.atan2(s, c) / 2
+    return round((math.degrees(fall) + 90.0) % 180.0, 6)
+
+
+def f_laengsRichtung(g: str) -> float:
+    """FR.1: Richtung der Längsachse (lange Seite des flächenkleinsten Rechtecks, wie ivhb:gebaeudeLaenge), Achse in [0, 180)."""
+    r = shapely.minimum_rotated_rectangle(shapely.force_2d(_g(g)))
+    p = list(r.exterior.coords)
+    (x0, y0), (x1, y1), (x2, y2) = p[0][:2], p[1][:2], p[2][:2]
+    a, b = (x1 - x0, y1 - y0), (x2 - x1, y2 - y1)
+    return _achse(*(a if a[0] ** 2 + a[1] ** 2 >= b[0] ** 2 + b[1] ** 2 else b))
+
+
+def f_winkel(a: float, b: float) -> float:
+    """FR.1: Winkel zwischen zwei Achsen (Grad, [0, 90])."""
+    d = abs(float(a) - float(b)) % 180.0
+    return round(min(d, 180.0 - d), 6)
+
+
+def f_hoehenlinie(terrain: str, ort: str, puffer: float, min_gefaelle: float) -> float:
+    """FR.1 (Dürnten Ziffer 3.3 Abs. 4 «parallel zum Hang»): Richtung der Höhenlinie (Achse, Grad ab Norden, [0, 180)) am Gebäude:
+    Ebene durch das Terrain (Raster 1 m) im Umriss `ort` samt `puffer`, Höhenlinie quer zum Gefälle. Gefälle (m/m) unter
+    `min_gefaelle`: kein Hang, Fehler (kein Wert)."""
+    import math
+    t = _TerrainTIN.von(terrain)
+    zone = shapely.force_2d(_g(ort)).buffer(float(puffer))
+    x0, y0, x1, y1 = zone.bounds
+    pts = [(x, y) for x in np.arange(x0, x1 + 1e-9, 1.0) for y in np.arange(y0, y1 + 1e-9, 1.0)
+           if zone.contains(shapely.Point(x, y))]
+    if len(pts) < 3:
+        raise ValueError("geo3d:hoehenlinie: zu wenig Terrainpunkte")
+    A = np.array([[x - x0, y - y0, 1.0] for x, y in pts])
+    z = np.array([t.hoehe(x, y) for x, y in pts])
+    (a, b, _), *_ = np.linalg.lstsq(A, z, rcond=None)
+    if math.hypot(a, b) < float(min_gefaelle):
+        raise ValueError("geo3d:hoehenlinie: kein Hang")
+    return _achse(-b, a)
+
+
+def f_winkelZurNaechsten(richtung: float, ort: str, linien: str) -> float:
+    """FR.1: Winkel (Achse, [0, 90]) zwischen `richtung` und dem Abschnitt von `linien` (Linien; Flächen über ihren Rand), der `ort`
+    am nächsten liegt. Ohne Abschnitt: Fehler."""
+    o = shapely.force_2d(_g(ort))
+    best = None
+    li = _gc_oder_leer(linien)
+    for g in getattr(li, "geoms", [li]):
+        g = shapely.force_2d(g)
+        if g.is_empty:
+            continue
+        r = g.boundary if g.geom_type in ("Polygon", "MultiPolygon") else g
+        for L in getattr(r, "geoms", [r]):
+            c = list(L.coords)
+            for p, q in zip(c, c[1:]):
+                seg = shapely.LineString([p[:2], q[:2]])
+                if seg.length < 1e-6:
+                    continue
+                d = seg.distance(o)
+                if best is None or d < best[0]:
+                    best = (d, q[0] - p[0], q[1] - p[1])
+    if best is None:
+        raise ValueError("geo3d:winkelZurNaechsten: keine Linie")
+    return f_winkel(richtung, _achse(best[1], best[2]))
 
 
 def f_minRechteck(g: str) -> str:
@@ -800,6 +1107,81 @@ def f_streifen(linie: str, flaeche: str, tiefe: float) -> str:
     a = math.radians(f_azimut(linie, flaeche))
     nx, ny = math.sin(a) * tiefe, math.cos(a) * tiefe
     return CRS + Polygon([(x0, y0), (x1, y1), (x1 + nx, y1 + ny), (x0 + nx, y0 + ny)]).wkt
+
+
+def _gc_oder_leer(s: str):
+    s = _ohne_crs(s or "").strip()
+    return _g(s) if s and not s.replace(" ", "").endswith("()") else _g("")
+
+
+def f_anStrasse(seite: str, umriss: str, parzelle: str, tiefe: float, angrenzend: float, spiel: float, strassen: str, linien: str) -> bool:
+    """A8b: grenzt die Seite an die Strasse statt an eine Nachbarparzelle? Fünf Strahlen lotrecht aus der Seite (bei 10, 30, 50,
+    70 und 90 % ihrer Länge, Richtung wie geo3d:streifen) treffen den Parzellenrand; ein Strahl zählt für die Strasse, wenn der
+    erste Treffer höchstens `angrenzend` vom Strassengebiet liegt oder der Strahl vorher (bis `spiel` dahinter) eine
+    Verkehrsbaulinie quert. Ja, wenn mindestens drei Strahlen zählen. Ohne Treffer: kein Wert."""
+    import math
+    from shapely.geometry import LineString, Point
+    L = _g(seite)
+    if L.geom_type == "MultiLineString":
+        L = L.geoms[0]
+    a = math.radians(f_azimut(seite, umriss))
+    nx, ny = math.sin(a), math.cos(a)
+    rand = _g(parzelle).boundary
+    st, li = _gc_oder_leer(strassen), _gc_oder_leer(linien)
+    stp = st.buffer(float(angrenzend)) if not st.is_empty else None
+    ja = n = 0
+    for t in (0.1, 0.3, 0.5, 0.7, 0.9):
+        p = L.interpolate(t, normalized=True)
+        p = Point(p.x + nx * 0.01, p.y + ny * 0.01)
+        ray = LineString([(p.x, p.y), (p.x + nx * float(tiefe), p.y + ny * float(tiefe))])
+        hit = ray.intersection(rand)
+        if hit.is_empty:
+            continue
+        d = p.distance(hit)
+        h = min((g for g in getattr(hit, "geoms", [hit])), key=lambda g: p.distance(g))
+        n += 1
+        q = ray.intersection(li) if not li.is_empty else None
+        if (stp is not None and stp.intersects(h)) or (q is not None and not q.is_empty and p.distance(q) <= d + float(spiel)):
+            ja += 1
+    if n == 0:
+        raise ValueError("geo3d:anStrasse: kein Parzellenrand vor der Seite")
+    return ja >= 3
+
+
+def f_eckband(linie: str, flaeche: str, tiefe: float) -> str:
+    """U.4f: Bereich, in dem die Seite den kleinen Grenzabstand misst (Pufferband mit Ecken): der Streifen lotrecht
+    vor ihr (geo3d:streifen) und an jedem Ende, wo die Ecke nach aussen zeigt, der Kreissektor (Radius `tiefe`) zwischen ihrer
+    Normalen und der Normalen der Nachbarseite im Ring der Fläche. Was im Sektor liegt, ist der Ecke am nächsten; gegenüber
+    Gebäudeecken gilt der kleine Grenzabstand (IVHB 7.1, Erläuterung), darum zählt der Sektor zu beiden Seiten der Ecke.
+    An einer einspringenden Ecke überlappen sich die Streifen, dort gibt es keinen Sektor."""
+    import math
+    L = _g(linie)
+    if L.geom_type == "MultiLineString":
+        L = L.geoms[0]
+    F = _g(flaeche)
+    streifen = _g(f_streifen(linie, flaeche, tiefe))
+    teile = [streifen]
+    a1 = f_azimut(linie, flaeche)
+    polys = list(getattr(F, "geoms", [F]))
+    for c in (L.coords[0][:2], L.coords[-1][:2]):
+        for P in polys:
+            r = list(P.exterior.coords)[:-1]
+            for i, q in enumerate(r):
+                if math.hypot(q[0] - c[0], q[1] - c[1]) > 1e-6:
+                    continue
+                for nb in (r[i - 1], r[(i + 1) % len(r)]):  # die Kante am Eckpunkt, die nicht auf der Seite liegt
+                    if L.distance(Point(nb)) < 1e-6:
+                        continue
+                    a2 = f_azimut(LineString([c, nb[:2]]).wkt, flaeche)
+                    d = (a2 - a1 + 540.0) % 360.0 - 180.0  # kürzerer Winkel von a1 nach a2
+                    am = math.radians(a1 + d / 2)
+                    if abs(d) < 1e-9 or streifen.contains(Point(c[0] + 0.01 * math.sin(am), c[1] + 0.01 * math.cos(am))):
+                        continue  # gleiche Richtung oder einspringende Ecke
+                    n = max(2, int(abs(d) / 5) + 1)
+                    bogen = [(c[0] + tiefe * math.sin(math.radians(a1 + d * j / n)), c[1] + tiefe * math.cos(math.radians(a1 + d * j / n)))
+                             for j in range(n + 1)]
+                    teile.append(Polygon([c, *bogen]))
+    return CRS + shapely.union_all(teile).wkt
 
 
 def f_schnitt(a: str, b: str) -> str:
@@ -919,12 +1301,13 @@ def f_volumenTeil(teil: str, gc: str, gw: str, terrain: str, zmin: float, zmax: 
 
 
 FUNKTIONEN = {"aussenRinge": f_aussenRinge, "innenRinge": f_innenRinge, "anzahlTeile": f_anzahlTeile, "teil": f_teil,
-              "puffer": f_puffer, "teileIn": f_teileIn, "huellenPuffer": f_huellenPuffer, "seiten": f_seiten, "laenge": f_laenge, "azimut": f_azimut, "minRechteck": f_minRechteck,
+              "puffer": f_puffer, "teileIn": f_teileIn, "huellenPuffer": f_huellenPuffer, "seiten": f_seiten, "laenge": f_laenge, "azimut": f_azimut, "minRechteck": f_minRechteck, "firstRichtung": f_firstRichtung, "laengsRichtung": f_laengsRichtung,
+              "winkel": f_winkel, "winkelZurNaechsten": f_winkelZurNaechsten, "hoehenlinie": f_hoehenlinie,
               "schwerpunkt2D": f_schwerpunkt2D, "getragen": f_getragen, "vereinigeSchneidende": f_vereinigeSchneidende,
-              "teilNr": f_teilNr, "nachFlaeche": f_nachFlaeche, "vereinige": f_vereinige, "schnitt": f_schnitt, GEOF_DISTANCE: f_distance, GEOF_BOUNDARY: f_boundary, "streifen": f_streifen,
-              "probenUmriss": f_probenUmriss, "ueberEbene": f_ueberEbene, "mittelM": f_mittelM, "traufRuecksprung": f_traufRuecksprung, "geneigtAnteil": f_geneigtAnteil, "differenz": f_differenz, "grundriss": f_grundriss, "tinsUeber": f_tinsUeber,
+              "teilNr": f_teilNr, "nachFlaeche": f_nachFlaeche, "vereinige": f_vereinige, "schnitt": f_schnitt, GEOF_DISTANCE: f_distance, GEOF_BOUNDARY: f_boundary, "streifen": f_streifen, "eckband": f_eckband,
+              "probenUmriss": f_probenUmriss, "ueberEbene": f_ueberEbene, "abgrabung": f_abgrabung, "anStrasse": f_anStrasse, "mittelM": f_mittelM, "traufRuecksprung": f_traufRuecksprung, "geneigtAnteil": f_geneigtAnteil, "dachNeigung": f_dachNeigung, "differenz": f_differenz, "maxAbstand": f_maxAbstand, "ohneVorspruenge": f_ohneVorspruenge, "ohneRuecksprunge": f_ohneRuecksprunge, "buendigLaenge": f_buendigLaenge, "projektionsLaenge": f_projektionsLaenge, "baulinienAbstand": f_baulinienAbstand, "grundriss": f_grundriss, "hauptdach": f_hauptdach, "ueberDach": f_ueberDach, "tinsUeber": f_tinsUeber,
               "versetzeOberseite": f_versetzeOberseite, "hoechsteLinie": f_hoechsteLinie, "lotrechtAuf": f_lotrechtAuf,
-              "aufTerrain": f_aufTerrain, "maxUeberLinie": f_maxUeberLinie, "maxZ": f_maxZ, "mitAbzug": f_mitAbzug, "hoechsteOberseite": f_hoechsteOberseite, "minZUnter": f_minZUnter,
+              "aufTerrain": f_aufTerrain, "abstand2D": f_abstand2D, "maxUeberLinie": f_maxUeberLinie, "maxZ": f_maxZ, "mitAbzug": f_mitAbzug, "hoechsteOberseite": f_hoechsteOberseite, "minZUnter": f_minZUnter,
               "minZ": f_minZ, "anzahl": f_anzahl, "mitte2D": f_mitte2D, "probenEntlang": f_probenEntlang, "nachInnen": f_nachInnen,
               "lotrechtJePunkt": f_lotrechtJePunkt, "leerIn": f_leerIn, "ersetzeLeer": f_ersetzeLeer, "maxJePunkt": f_maxJePunkt,
               "ohneLeer": f_ohneLeer, "rasterIn": f_rasterIn, "trefferOben": f_trefferOben, "trefferDarueber": f_trefferDarueber,
@@ -997,6 +1380,7 @@ def terrain_alti05(quelle: list):
 #: der Fassadenflucht). Vor 001.R Entwurf docs/entwuerfe/ableitung-muster-2026-11-21.ttl.
 ZIELBILD = HIER.parents[1] / "ontologie" / "zielbild"
 ABLEITUNG = ZIELBILD / "ivhb.ttl"
+RECHT_ZH = ZIELBILD / "recht-zh.ttl"  # Z6: Zürcher Messparameter (ZH_MP_*), vom Rezept der Fassadenflucht gelesen
 
 
 def ableitung_graph() -> Graph:

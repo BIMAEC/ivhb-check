@@ -34,7 +34,8 @@ BEO_KLASSE = {"IfcRoof": "Roof", "IfcSlab": "Slab", "IfcWall": "Wall", "IfcWallS
 
 #: Typ eines Bauteils als BEO-Klasse (DECISIONS 53, merkmale.ttl: «Bauteile tragen den Typ in der BEO-Klasse
 #: (beo:Slab-ROOF)», Unterklasse von beo:Slab wie IFCtoLBD). Nur Typen mit BEO-Klasse; die Oberklasse bleibt geschrieben.
-BEO_TYP = {"IfcSlab": {"FLOOR", "ROOF", "LANDING", "BASESLAB"}}
+#: BR.1 (AB.7): IfcWall PARAPET als beo:Wall-PARAPET (Absturzsicherung, R0f0); IfcRailing ist schon beo:Railing (BEO_KLASSE).
+BEO_TYP = {"IfcSlab": {"FLOOR", "ROOF", "LANDING", "BASESLAB"}, "IfcWall": {"PARAPET"}, "IfcWallStandardCase": {"PARAPET"}}
 
 
 def knoten(gid: str) -> URIRef:

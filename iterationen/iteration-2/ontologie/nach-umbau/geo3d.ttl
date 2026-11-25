@@ -87,10 +87,24 @@ geo3d:ueberEbene a geo3d:Funktion ; geo3d:eingang "Punkte, Höhe der Ebene (m), 
   geo3d:ergebnis "MULTIPOINT ZM: je Punkt das Terrain darunter (Z) und wie weit die Ebene darüber liegt (M, nie unter 0)" .
 geo3d:traufRuecksprung a geo3d:Funktion ; geo3d:eingang "Umriss oben, Umriss unten, Schwelle eindeutige Längsachse" ;
   geo3d:ergebnis "Rücksprung der Traufseiten (lange Seiten des kleinsten Rechtecks um oben) gegenüber unten, das Kleinere der beiden Seiten, nie unter 0 (wie traufseitenRuecksprung im Viewer)" .
+geo3d:dachNeigung a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Neigung ab (Grad), Neigung bis (Grad)" ;
+  geo3d:ergebnis "Mittlere Neigung (Grad) der geneigten Dreiecke, nach Fläche gewichtet (ZA.7, vorläufig Projektteam 24.11., ZA.7)" .
 geo3d:geneigtAnteil a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Neigung ab (Grad), Neigung bis (Grad)" ;
   geo3d:ergebnis "Anteil der geneigten an der ganzen Fläche der Dreiecke; steilere als «bis» zählen nicht (wie dachNeigung im Viewer)" .
 geo3d:grundriss a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION)" ; geo3d:ergebnis "vereinigte Grundrissprojektion mit Löchern" .
 geo3d:differenz a geo3d:Funktion ; geo3d:eingang "Geometrie a, Geometrie b" ; geo3d:ergebnis "a ohne b im Grundriss" .
+geo3d:ohneVorspruenge a geo3d:Funktion ; geo3d:eingang "Umriss (Polygon), Tiefe (m), Anteil (ZA.4b, Hälfte des Abschnitts)" ;
+  geo3d:ergebnis "Umriss ohne rechteckige Vorsprünge (Erker) bis zu dieser Tiefe; tiefere bleiben (ZA.4, § 6 Abs. 2 und § 6c Abs. 1 ABV)" .
+geo3d:buendigLaenge a geo3d:Funktion ; geo3d:eingang "Seite (Linie), Umriss (Polygon), Toleranz (m)" ;
+  geo3d:ergebnis "Länge der Seite höchstens Toleranz vom Rand des Umrisses (H3, Attika fassadenbündig, § 280 Abs. 2 PBG)" .
+geo3d:ohneRuecksprunge a geo3d:Funktion ; geo3d:eingang "Umriss (Polygon), Tiefe (m), Anteil des Fassadenabschnitts" ;
+  geo3d:ergebnis "Umriss mit geschlossenen rechteckigen Rücksprüngen (Nischen) bis zu dieser Tiefe und diesem Anteil; tiefere oder breitere bleiben (Z6, § 6d Abs. 2 ABV)" .
+geo3d:baulinienAbstand a geo3d:Funktion ; geo3d:eingang "Fläche oder Linie (Seite, Teil), Verkehrsbaulinie (Linie, Strasse links), Umriss (optional: negativ nur, wenn er die Linie schneidet)" ;
+  geo3d:ergebnis "Kürzester Abstand zur Linie; liegt ein Teil links der Linie (Strassenseite), negativ der grösste Abstand dieses Teils zur Linie (Eindringtiefe, wie Viewer baulinien.eindringtiefe; ZA.6, vorläufig Projektteam 24.11., ZA.6)" .
+geo3d:projektionsLaenge a geo3d:Funktion ; geo3d:eingang "Teile (Polygone), Linie" ;
+  geo3d:ergebnis "Länge der Vereinigung der Projektionen der Teile auf die Gerade der Linie (ZA.4b, § 6c Abs. 1 und 2 ABV: übereinander einmal, versetzt nebeneinander)" .
+geo3d:maxAbstand a geo3d:Funktion ; geo3d:eingang "Geometrie a, Geometrie b" ;
+  geo3d:ergebnis "grösster Abstand eines Eckpunkts von a zu b im Grundriss (ZA.4: Tiefe eines Vorsprungs über die Fassadenflucht)" .
 geo3d:tinsUeber a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Polygon" ;
   geo3d:ergebnis "die TINs, deren Grundriss das Polygon mit Fläche schneidet" .
 geo3d:mittelM a geo3d:Funktion ; geo3d:eingang "MULTIPOINT ZM" ; geo3d:ergebnis "Mittel der M-Werte" .
@@ -132,6 +146,8 @@ geo3d:seite a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Se
 geo3d:laenge a owl:DatatypeProperty ; rdfs:range xsd:double ; rdfs:label "Länge der Seite (m)"@de .
 geo3d:umrissQuelle a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Herkunft des Umrisses («Dachprojektion»; ohne = Fassadenflucht)"@de .
 geo3d:dachElement a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "eigenes Dachelement eines Baukörpers aus der Dachprojektion"@de .
+geo3d:vorsprungTeil a owl:DatatypeProperty ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range geo:wktLiteral ;
+  rdfs:label "Teile vor der Seite ausserhalb der Fassadenflucht, die zum Gebäude zählen: tiefer als ivhba:MP_Vorsprung_Tiefe alle (Platten, Dach), breiter als ivhba:MP_Vorsprung_Anteil der Seite die Platten (lotrecht vor der Seite; ZA.4/ZA.4b, Regel ivhba:vorsprung_G3)"@de .
 geo3d:wandzone a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range geo:wktLiteral ; rdfs:label "Umriss + ivhba:MP_Nebenbau_Wandzone (Krone)"@de .
 geo3d:dach a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Dachelement, das zum Baukörper zählt"@de ;
   rdfs:comment "Geschrieben von ivhba:dach_G3 (ivhb.ttl 9.M3, U.3)."@de .
@@ -146,7 +162,7 @@ geo3d:deckeTreffer a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:lab
 geo3d:nebenbauWand a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
   rdfs:label "Aussenwand, die ein Dach ausserhalb des vorläufigen Wandumrisses trägt (Wand eines Anbaus, nicht in der Fassadenflucht)"@de ;
   rdfs:comment "Geschrieben von ivhba:nebenbauWand_G3 (ivhb.ttl, Anbau 23.11.)."@de .
-geo3d:nebenbauKandidat a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "Dachelement ausserhalb der Fassadenflucht, von einem Träger getragen"@de ;
+geo3d:nebenbauKandidat a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "Dachelement ausserhalb der Fassadenflucht, Projektion berührt die Flucht nicht (oder Dach einer Anbauwand)"@de ;
   rdfs:comment "Geschrieben von ivhba:nebenbauKandidat_G3 (ivhb.ttl 9.M3, U.3 Teil 2)."@de .
 geo3d:aussen a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "äussere Ringe der Fassadenflucht (GEOMETRYCOLLECTION)"@de .
 geo3d:innen a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "innere Ringe der Fassadenflucht (GEOMETRYCOLLECTION)"@de .
@@ -165,6 +181,9 @@ ivhba:schliessen a owl:AnnotationProperty ; rdfs:label "Spalten schliessen bis (
 ivhba:vereinfachen a owl:AnnotationProperty ; rdfs:label "Toleranz der Vereinfachung (m)"@de .
 ivhba:mindestflaeche a owl:AnnotationProperty ; rdfs:label "kleinste Fläche eines Baukörpers (m²)"@de .
 ivhba:beruehrung a owl:AnnotationProperty ; rdfs:label "sich berührende offene Wandzüge verbinden bis (m)"@de .
+# AB.2 Z6: § 6d Abs. 2 ABV; die Operation bk:Fassadenflucht wendet sie noch nicht an.
+ivhba:ruecksprungTiefe a owl:AnnotationProperty ; rdfs:label "unbedeutende Rücksprünge schliessen bis zur Tiefe (m)"@de .
+ivhba:ruecksprungAnteil a owl:AnnotationProperty ; rdfs:label "unbedeutende Rücksprünge schliessen bis zum Anteil des Fassadenabschnitts"@de .
 
 # ---- Materialschichten: Rohfakten aus dem IFC (IfcMaterialLayerSet) -------------
 <https://w3id.org/ivhb/ifcm#> a owl:Ontology ;

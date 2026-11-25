@@ -98,6 +98,18 @@ def test_gruenflaeche():
     assert w(A + "unbebauteParzellenflaeche") == [520.0]
 
 
+def test_eckband():
+    # U.4f: Haus 10 x 8 m, Südseite y = 0. Die Parzellengrenze läuft vor der Südseite in 6 m und kommt an der Ecke (10, 0) bis auf 3 m
+    # heran (Punkt 13, 0). Lotrecht (Streifen): 6.0; mit Ecken (Pufferband): 3.0. An der einspringenden Ecke eines L entsteht kein Sektor.
+    u, s = g.CRS + "POLYGON ((0 0, 10 0, 10 8, 0 8, 0 0))", g.CRS + "LINESTRING (0 0, 10 0)"
+    p = g.CRS + "POLYGON ((-5 -6, 11 -6, 13 -1, 13 12, -5 12, -5 -6))"
+    ab = lambda f: round(g.f_distance(s, g.f_schnitt(f(s, u, 50.0), g.f_boundary(p)), g.UOM_METRE), 3)
+    assert ab(g.f_streifen) == 6.0 and ab(g.f_eckband) == 3.0, (ab(g.f_streifen), ab(g.f_eckband))
+    L = g.CRS + "POLYGON ((0 0, 10 0, 10 4, 4 4, 4 8, 0 8, 0 0))"  # Seite (10 4, 4 4): Ecke (4 4) springt ein
+    a = g._g(g.f_eckband(g.CRS + "LINESTRING (10 4, 4 4)", L, 50.0)).area
+    assert abs(a - (6 * 50 + 3.14159 * 2500 / 4)) < 10, a  # Streifen und ein Viertelkreis an (10 4), keiner an (4 4)
+
+
 def test_fenster():
     # U.4 Fenster: Haus 10 x 8 m, Südwand (y 0..0.3) mit Fenster 1.2 x 1.5 m bei x 1..2.2, Westwand (x 0..0.3) als zweite Wand an der
     # Ecke; Räume: Wohnen (0.3..5, 0.3..4) und Zimmer (5..9.7, 0.3..4). Seiten: Süd (y = 0) und West (x = 0). Erwartet: Fläche 1.8,
@@ -185,6 +197,7 @@ if __name__ == "__main__":
     test_hoehenraster_bauvolumen()
     test_gruenflaeche()
     test_fenster()
+    test_eckband()
     test_auf_terrain()
     test_auf_terrain_knick()
     print("ok")

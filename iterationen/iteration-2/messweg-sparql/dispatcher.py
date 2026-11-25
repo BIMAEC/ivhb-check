@@ -335,6 +335,7 @@ class Dispatcher:
         if not hasattr(self, "_g3"):
             F, _ = g3.materialisiere(self.ifc_pfad)
             F.parse(g3.ABLEITUNG)
+            F.parse(g3.RECHT_ZH)  # Z6
             nt = self.aus / "geo3d.nt"
             F.serialize(nt, format="nt", encoding="utf-8")
             self._g3 = {"nt": nt}
