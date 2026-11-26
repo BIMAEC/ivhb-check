@@ -107,17 +107,29 @@ export class Ebene {
     return new this.w.Contours2D(Float64Array.from(c), Uint32Array.from(n));
   }
 
-  polygone(k: Konturen, ox: number, oy: number, risse = false): Poly[] {
+  polygone(k: Konturen, ox: number, oy: number, risse = false, raster = 0): Poly[] {
     const co = k.coords(), rl = k.ringLengths(), so = Array.from(k.shapeOffsets());
     const ringe: Ring[] = [];
+    // TS.M: absolut einrasten wie GEOS PrecisionModel::makePrecise (round(x · scale) / scale), vor ohneStacheln; lokal + Ursprung
+    // lag bis 1e-9 neben dem Raster (Randpunkte trafen dann kein Dreieck mehr)
+    const sc = raster ? 1 / raster : 0, ein = (v: number, o: number) => (sc ? Math.round((v + o) * sc) / sc - o : v);
     let j = 0;
     for (const n of rl) {
       const r: Ring = [];
       for (let i = 0; i < n; i++, j += 2) r.push([co[j], co[j + 1]]);
-      ringe.push(schliesse(ohneStacheln(r, risse).map(([x, y]) => [x + ox, y + oy])));
+      // erst ohne Raster (kurze Kanten von Rissen haben sonst eine falsche Richtung), dann eingerastet noch einmal
+      let q = ohneStacheln(r, risse);
+      if (sc) q = ohneStacheln(q.map(([x, y]) => [ein(x, ox), ein(y, oy)]), risse);
+      // Ringe schmaler als das Raster (mittlere Breite 2·A/Umfang) fallen beim Snap-Rounding von GEOS zusammen; sonst bleibt z. B.
+      // ein Splitterloch von 4e-7 m Breite stehen (Hausdorff 0.25 m, Bassersdorf M0)
+      const z = schliesse(q);
+      ringe.push(sc && 2 * Math.abs(ringFlaeche(z)) < raster * linienLaenge(z) ? [] : schliesse(q.map(([x, y]) => [x + ox, y + oy])));
     }
     const out: Poly[] = [];
-    so.forEach((s, i) => out.push(ringe.slice(s, i + 1 < so.length ? so[i + 1] : ringe.length)));
+    so.forEach((s, i) => {
+      const p = ringe.slice(s, i + 1 < so.length ? so[i + 1] : ringe.length);
+      if (p[0]?.length) out.push(p.filter((q) => q.length));
+    });
     return out;
   }
 
@@ -144,7 +156,7 @@ export class Ebene {
       }
       teile = neu;
     }
-    const r = this.polygone(teile[0], ox, oy, raster > 0); // Haarrisse nur beim Einrasten schliessen (wie GEOS grid_size)
+    const r = this.polygone(teile[0], ox, oy, raster > 0, raster); // Haarrisse nur beim Einrasten schliessen (wie GEOS grid_size)
     teile[0].free();
     return r;
   }
@@ -179,6 +191,15 @@ export class Ebene {
     const stuecke: Poly[] = [...fl, ...randStuecke(fl.flat(), d, true), ...randStuecke(li, d, false)];
     for (const p of pu) stuecke.push([kreis(p, d)]);
     return this.vereinige(stuecke);
+  }
+
+  /** Gehrungspuffer von Flächen wie shapely `buffer(d, join_style=2)` (mitre_limit 5). */
+  gehrung(fl: Poly[], d: number): Poly[] {
+    if (!fl.length) return [];
+    if (d > 0) return this.vereinige([...fl, ...gehrungsStuecke(fl, d, -1)]);
+    // Splitter unter 1e-9 m² weg: Innenkanten fast gerader Nachbarkanten decken sich nicht ganz (GEOS hat sie nicht)
+    if (d < 0) return this.differenz(this.vereinige(fl), this.vereinige(gehrungsStuecke(fl, -d, 1))).filter((p) => polyFlaeche(p) > 1e-9);
+    return this.vereinige(fl);
   }
 }
 
@@ -223,17 +244,35 @@ function kreis(p: number[], r: number): Ring {
   return schliesse(out);
 }
 
+/** Eingabe vor dem Puffern: fast gleiche Nachbarpunkte und fast gerade Ecken weg (wie GEOS BufferInputLineSimplifier). */
+function bereinige(z0: number[][], d: number, zu: boolean): number[][] {
+  // fast gleiche Nachbarpunkte (z. B. 2690600.12125701 / 2690600.121257) weglassen: ihre Richtung ist Zufall und gäbe falsche
+  // Keile; GEOS vereinfacht die Eingabe vor dem Puffern ebenso (BufferInputLineSimplifier, Toleranz 1 % von d)
+  const z: number[][] = [];
+  for (const q of z0) if (!z.length || Math.hypot(q[0] - z[z.length - 1][0], q[1] - z[z.length - 1][1]) > 1e-6) z.push(q);
+  if (zu && z.length > 1 && Math.hypot(z[0][0] - z[z.length - 1][0], z[0][1] - z[z.length - 1][1]) <= 1e-6) z[z.length - 1] = z[0];
+  // TS.M: fast gerade Ecken weg (Abstand zur Sehne unter 1 % von d, höchstens 0.1 mm), wie BufferInputLineSimplifier; sonst
+  // bleiben beim negativen Puffer Splitter entlang der Ecke stehen (Richterswil M0: 16 Teile statt einem)
+  const tolS = Math.min(0.01 * d, 1e-4);
+  for (let weg = true; weg && z.length > (zu ? 4 : 2);) {
+    weg = false;
+    for (let i = 1; i + 1 < z.length; i++) {
+      const a = z[i - 1], b = z[i], c = z[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (!L) continue;
+      const t = ((b[0] - a[0]) * (c[0] - a[0]) + (b[1] - a[1]) * (c[1] - a[1])) / (L * L);
+      if (t > 0 && t < 1 && Math.abs(kreuz(a, c, b)) / L < tolS) { z.splice(i, 1); weg = true; break; }
+    }
+  }
+  return z;
+}
+
 /** Puffer um Linienzüge als einzelne Stücke: je Strecke ein Rechteck, je innere Ecke die beiden Keile, an offenen Enden ein
  *  Halbkreis. Geschlossene Ringe (zu = true) haben keine Enden. */
 export function randStuecke(zuege: number[][][], d: number, zu: boolean): Poly[] {
   const out: Poly[] = [];
   const plus = (p: number[], n: number[], s: number) => [p[0] + s * n[0], p[1] + s * n[1]];
   for (const z0 of zuege) {
-    // fast gleiche Nachbarpunkte (z. B. 2690600.12125701 / 2690600.121257) weglassen: ihre Richtung ist Zufall und gäbe falsche
-    // Keile; GEOS vereinfacht die Eingabe vor dem Puffern ebenso (BufferInputLineSimplifier, Toleranz 1 % von d)
-    const z: number[][] = [];
-    for (const q of z0) if (!z.length || Math.hypot(q[0] - z[z.length - 1][0], q[1] - z[z.length - 1][1]) > 1e-6) z.push(q);
-    if (zu && z.length > 1 && Math.hypot(z[0][0] - z[z.length - 1][0], z[0][1] - z[z.length - 1][1]) <= 1e-6) z[z.length - 1] = z[0];
+    const z = bereinige(z0, d, zu);
     if (z.length === 1) { out.push([kreis(z[0], d)]); continue; }
     // Normale je Strecke einmal gerechnet; Rechteck, Keile und Enden nehmen genau dieselben Ecken (sonst Haarrisse von 1e-10 m,
     // die i_overlay als Schlitz stehen lässt)
@@ -244,13 +283,20 @@ export function randStuecke(zuege: number[][][], d: number, zu: boolean): Poly[]
       N.push(n);
       out.push([schliesse([plus(a, n, 1), plus(a, n, -1), plus(b, n, -1), plus(b, n, 1)])]);
     }
-    // Keil von q0 nach q1 um p (Richtung dir). Er ragt über die Punkte i0 und i1 auf den Strecken in die Rechtecke hinein,
-    // statt nur anzustossen: Ein T-Stoss (Ecke p auf der Endkante des Rechtecks) trennt nach dem Runden in i_overlay die
-    // Stücke durch einen Spalt unter 1e-9 m. Alle Ecken liegen höchstens d von der Linie, das Ergebnis bleibt gleich.
-    const keil = (p: number[], q0: number[], q1: number[], dir: number, i0: number[], i1: number[]) => {
+    // Keil von q0 nach q1 um p (Richtung dir), sternförmig um p: Er beginnt beim Gegenpunkt m, d/2 hinter p (gegenüber der
+    // Mitte des Bogens), und ragt so in die Rechtecke hinein, statt nur anzustossen: Ein T-Stoss (Ecke p auf der Endkante des
+    // Rechtecks) trennt nach dem Runden in i_overlay die Stücke durch einen Spalt unter 1e-9 m. Alle Ecken liegen höchstens d
+    // von der Linie, das Ergebnis bleibt gleich. TS.M: vorher Keil über i0, i1 auf den Strecken; bei einer Drehrichtung
+    // überschlug er sich (Schmetterling) und i_overlay füllte ihn falsch (Puffer ohne Bogen an der Ecke, Hausdorff = d).
+    const keil = (p: number[], q0: number[], q1: number[], dir: number, _i0?: number[], _i1?: number[]) => {
       const b = bogen(p, Math.atan2(q0[1] - p[1], q0[0] - p[0]), Math.atan2(q1[1] - p[1], q1[0] - p[0]), dir, d);
       const mitte = b.length > 2 ? b.slice(1, -1) : []; // ohne Bogen verbindet GEOS die Enden gerade
-      out.push([schliesse([i1, i0, q0, ...mitte, q1])]);
+      const z = mitte.length ? mitte[Math.floor(mitte.length / 2)] : [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2];
+      let vx = z[0] - p[0], vy = z[1] - p[1];
+      const L = Math.hypot(vx, vy);
+      if (L > 0) { vx /= L; vy /= L; } else { vx = (q0[1] - p[1]) / d; vy = -(q0[0] - p[0]) / d; }
+      const m = [p[0] - vx * d / 2, p[1] - vy * d / 2];
+      out.push([schliesse([m, q0, ...mitte, q1])]);
     };
     const auf = (p: number[], q: number[]) => { // Punkt von p ein Stück (höchstens d/2, höchstens halbe Strecke) Richtung q
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]), f = Math.min(d / 2, L / 2) / L;
@@ -430,4 +476,266 @@ export function innererPunkt(ps: Poly[]): number[] | null {
     for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > breite) { breite = xs[i + 1] - xs[i]; best = [(xs[i] + xs[i + 1]) / 2, y]; }
   }
   return best;
+}
+
+// ---------------------------------------------------------------------------- TS.M: weitere Bausteine wie GEOS
+
+/** Zwei Flächenmengen schneiden sich (GEOS intersects: auch Berührung am Rand). */
+export function schneidenFlaechen(a: Poly[], b: Poly[]): boolean {
+  for (const p of a) for (const q of p[0] ?? []) if (lageVieler(q, b) >= 0) return true;
+  for (const p of b) for (const q of p[0] ?? []) if (lageVieler(q, a) >= 0) return true;
+  const sa = a.flat(), sb = b.flat();
+  for (const r of sa) for (let i = 0; i + 1 < r.length; i++) for (const s of sb) for (let j = 0; j + 1 < s.length; j++)
+    if (schneidenStrecken(r[i], r[i + 1], s[j], s[j + 1])) return true;
+  return false;
+}
+export const schneidenStrecken = (a: number[], b: number[], c: number[], d: number[]) => streckeStrecke(a, b, c, d) === 0;
+export const punktStreckeAbstand = (p: number[], a: number[], b: number[]) => punktStrecke(p, a, b);
+
+/** Schwerpunkt einer Fläche wie GEOS Centroid (Dreiecksfächer je Ring, Löcher abgezogen). */
+export function schwerpunkt(ps: Poly[]): number[] | null {
+  let A = 0, cx = 0, cy = 0;
+  if (!ps.length) return null;
+  const [x0, y0] = ps[0][0][0];
+  for (const p of ps) p.forEach((r, k) => {
+    const s = (k === 0 ? 1 : -1) * Math.sign(ringFlaeche(r) || 1);
+    for (let i = 0; i + 1 < r.length; i++) {
+      const ax = r[i][0] - x0, ay = r[i][1] - y0, bx = r[i + 1][0] - x0, by = r[i + 1][1] - y0;
+      const c = ax * by - bx * ay;
+      A += s * c; cx += s * c * (ax + bx); cy += s * c * (ay + by);
+    }
+  });
+  if (A === 0) return null;
+  return [cx / (3 * A) + x0, cy / (3 * A) + y0];
+}
+
+/** Hülle als Ring (gegen den Uhrzeigersinn, geschlossen) oder null bei weniger als drei Punkten in allgemeiner Lage. */
+export function huellenRing(P: number[][]): number[][] | null {
+  const h = huelle(P);
+  return h.t === 'Polygon' ? (h.r[0] as number[][]) : null;
+}
+
+/** Flächenkleinstes Rechteck um Punkte wie GEOS MinimumAreaRectangle (Drehschieber über die Kanten der Hülle). */
+export function minRechteck(P: number[][]): number[][] | null {
+  const r0 = huellenRing(P);
+  if (!r0) return null;
+  // GEOS ConvexHull: Ring im Uhrzeigersinn, Start beim Punkt mit kleinstem y (dann x). Der Drehschieber von GEOS 3.14 hängt vom
+  // Start ab (er nimmt nicht immer das kleinste Rechteck, Elgg M0: 90.00103 statt 90.00001 m²), darum derselbe Start.
+  const cw = r0.slice(0, -1).reverse();
+  let s0 = 0;
+  cw.forEach((q, i) => { if (q[1] < cw[s0][1] || (q[1] === cw[s0][1] && q[0] < cw[s0][0])) s0 = i; });
+  const ring = [...cw.slice(s0), ...cw.slice(0, s0)];
+  ring.push(ring[0]);
+  const n = ring.length; // geschlossen
+  const next = (i: number) => (i + 1 >= n - 1 ? 0 : i + 1);
+  const orientiert = (p0: number[], p1: number[], p: number[]) => { // LineSegment.distancePerpendicularOriented
+    const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    return ((p1[0] - p0[0]) * (p[1] - p0[1]) - (p1[1] - p0[1]) * (p[0] - p0[0])) / L;
+  };
+  const weiter = (p0: number[], p1: number[], start: number, o: number) => {
+    const dist = (i: number) => { const d = orientiert(p0, p1, ring[i]); return o === 0 ? Math.abs(d) : d; };
+    const ge = (a: number, b: number) => (o === 0 ? Math.abs(a) >= Math.abs(b) : o === 1 ? a >= b : a <= b);
+    let max = dist(start), nd = max, mi = start, ni = start;
+    while (ge(nd, max)) { max = nd; mi = ni; ni = next(mi); if (ni === start) break; nd = dist(ni); }
+    return mi;
+  };
+  let best = Infinity, bi = -1, bd = -1, bl = -1, br = -1, di = 1, li = 1, ri = -1;
+  for (let i = 0; i < n - 1; i++) {
+    const a = ring[i], b = ring[i + 1];
+    di = weiter(a, b, di, 0);
+    const dp = ring[di], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+    const t = ((dp[0] - a[0]) * dx + (dp[1] - a[1]) * dy) / L2, fuss = [a[0] + t * dx, a[1] + t * dy];
+    li = weiter(fuss, dp, li, 1);
+    if (i === 0) ri = di;
+    ri = weiter(fuss, dp, ri, -1);
+    const breite = Math.abs(orientiert(fuss, dp, ring[li])) + Math.abs(orientiert(fuss, dp, ring[ri]));
+    const flaecheR = Math.hypot(dp[0] - fuss[0], dp[1] - fuss[1]) * breite;
+    if (flaecheR < best) { best = flaecheR; bi = i; bd = di; bl = li; br = ri; }
+  }
+  // GEOS Rectangle::createFromSidePts, mit Geraden in Normalform durch x = 0 und x = 1 wie dort (bei LV95 bis 0.3 mm ungenau)
+  const b0 = ring[bi], b1 = ring[bi + 1], op = ring[bd], lp = ring[bl], rp = ring[br];
+  const dx = b1[0] - b0[0], dy = b1[1] - b0[1];
+  const C = (a: number, b: number, p: number[]) => a * p[1] - b * p[0];
+  const gerade = (a: number, b: number, c: number): number[][] =>
+    Math.abs(b) > Math.abs(a) ? [[0, c / b], [1, c / b - a / b]] : [[c / a, 0], [c / a - b / a, 1]];
+  const basis = gerade(-dy, dx, C(dx, dy, b0)), gegen = gerade(-dy, dx, C(dx, dy, op));
+  const links = gerade(-dx, -dy, C(-dy, dx, lp)), rechts = gerade(-dx, -dy, C(-dy, dx, rp));
+  const gl = (p: number[], q: number[]) => p[0] === q[0] && p[1] === q[1];
+  const p0 = gl(rp, b0) ? b0 : geradenSchnitt(basis, rechts);
+  const p1 = gl(lp, b1) ? b1 : geradenSchnitt(basis, links);
+  const p2 = gl(lp, op) ? op : geradenSchnitt(gegen, links);
+  const p3 = gl(rp, op) ? op : geradenSchnitt(gegen, rechts);
+  return [p0, p1, p2, p3, p0];
+}
+
+/** GEOS algorithm::Intersection::intersection: Schnitt zweier Geraden, gerechnet um die Mitte der Hüllrechteck-Überlappung. */
+export function geradenSchnitt([p1, p2]: number[][], [q1, q2]: number[][]): number[] {
+  // exakt (BigInt, Zahlen × 2^1074), dann gerundet: wie CGAlgorithmsDD::intersection bis auf die letzte Stelle
+  const B = (v: number) => exakt(v);
+  const [P1x, P1y, P2x, P2y, Q1x, Q1y, Q2x, Q2y] = [p1[0], p1[1], p2[0], p2[1], q1[0], q1[1], q2[0], q2[1]].map(B);
+  const px = P1y - P2y, py = P2x - P1x, pw = P1x * P2y - P2x * P1y;
+  const qx = Q1y - Q2y, qy = Q2x - Q1x, qw = Q1x * Q2y - Q2x * Q1y;
+  const X = py * qw - qy * pw, Y = qx * pw - px * qw, W = px * qy - qx * py;
+  return W !== 0n ? [bruch(X, W), bruch(Y, W)] : [NaN, NaN];
+}
+
+/** Punkt bei Länge s entlang eines Linienzugs (GEOS interpolate; ausserhalb geklemmt). */
+export function entlang(l: number[][], s: number): number[] {
+  if (s <= 0) return l[0];
+  let acc = 0;
+  for (let i = 0; i + 1 < l.length; i++) {
+    const L = Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]);
+    if (acc + L >= s && L > 0) { const f = (s - acc) / L; return [l[i][0] + f * (l[i + 1][0] - l[i][0]), l[i][1] + f * (l[i + 1][1] - l[i][1])]; }
+    acc += L;
+  }
+  return l[l.length - 1];
+}
+
+/** Zahl als BigInt × 2^-1074 (exakt). */
+function exakt(v: number): bigint {
+  if (v === 0) return 0n;
+  const buf = new DataView(new ArrayBuffer(8));
+  buf.setFloat64(0, v);
+  const hi = buf.getUint32(0), lo = buf.getUint32(4);
+  const exp = (hi >>> 20) & 0x7ff;
+  let mant = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo);
+  let e = exp - 1075;
+  if (exp === 0) e = -1074; else mant |= 1n << 52n;
+  const m = e + 1074 >= 0 ? mant << BigInt(e + 1074) : mant >> BigInt(-(e + 1074));
+  return v < 0 ? -m : m;
+}
+/** Bruch zweier BigInt (gleiche Skala im Zähler wie im Nenner: Grad 3 zu Grad 2, also × 2^-1074) als Zahl. */
+function bruch(x: bigint, w: bigint): number {
+  const neg = (x < 0n) !== (w < 0n), ax = x < 0n ? -x : x, aw = w < 0n ? -w : w;
+  const q = (ax << 200n) / (aw << 1074n); // v × 2^200
+  const v = Number(q) / 2 ** 200; // Number(q) rundet auf 53 Bit
+  return neg ? -v : v;
+}
+
+// ---------------------------------------------------------------------------- TS.M Gruppe 3: Gehrungspuffer, Vereinfachung, Ringprüfung
+
+/** Stücke für den Gehrungspuffer (shapely buffer(d, join_style=2), mitre_limit 5) um die Ränder von Flächen: je Kante ein
+ *  Rechteck ±d, je Ecke ein Gehrungskeil, nur auf `seite` (+1 innen, −1 aussen) und nur, wo die Versatzlinien dort
+ *  auseinanderlaufen. Über dem Gehrungsmass 5·d schneidet GEOS die Spitze lotrecht zur Winkelhalbierenden ab
+ *  (addLimitedMitreJoin). Der Keil beginnt wie in randStuecke d/2 hinter der Ecke (kein T-Stoss). */
+export function gehrungsStuecke(fl: Poly[], d: number, seite: number): Poly[] {
+  const out: Poly[] = [];
+  const plus = (p: number[], n: number[], s: number) => [p[0] + s * n[0], p[1] + s * n[1]];
+  for (const p of fl) p.forEach((r0, k) => {
+    let z = bereinige(r0, d, true);
+    if (z.length < 4) return;
+    const a = ringFlaeche(z);
+    if ((k === 0 && a < 0) || (k > 0 && a > 0)) z = z.slice().reverse(); // links = innen
+    const N: number[][] = [], U: number[][] = [];
+    for (let i = 0; i + 1 < z.length; i++) {
+      const [p0, p1] = [z[i], z[i + 1]], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      U.push([(p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L]);
+      const n = [-U[i][1] * d, U[i][0] * d];
+      N.push(n);
+      out.push([schliesse([plus(p0, n, 1), plus(p0, n, -1), plus(p1, n, -1), plus(p1, n, 1)])]);
+    }
+    const m = N.length;
+    for (let i = 0; i < m; i++) {
+      const pe = z[i], n1 = N[(i - 1 + m) % m], n2 = N[i], u1 = U[(i - 1 + m) % m], u2 = U[i];
+      const kr = u1[0] * u2[1] - u1[1] * u2[0], c = u1[0] * u2[0] + u1[1] * u2[1];
+      if (kr === 0 && c > 0) continue;
+      const s = seite;
+      if (!(s * kr < 0) && !(kr === 0 && c < 0)) continue; // läuft auf dieser Seite zusammen
+      const q0 = plus(pe, n1, s), q1 = plus(pe, n2, s);
+      let wx = s * (n1[0] + n2[0]), wy = s * (n1[1] + n2[1]);
+      const wl = Math.hypot(wx, wy);
+      if (wl > 0) { wx /= wl; wy /= wl; } else { wx = u1[0]; wy = u1[1]; }
+      const mp = [pe[0] - wx * d / 2, pe[1] - wy * d / 2];
+      if (c > -1 && Math.sqrt(2 / (1 + c)) <= 5) {
+        const M = [pe[0] + s * (n1[0] + n2[0]) / (1 + c), pe[1] + s * (n1[1] + n2[1]) / (1 + c)];
+        out.push([schliesse([mp, q0, M, q1])]);
+      } else {
+        const L = 5 * d, pr = (q: number[]) => (q[0] - pe[0]) * wx + (q[1] - pe[1]) * wy;
+        const f0 = (L - pr(q0)) / (u1[0] * wx + u1[1] * wy), f1 = (L - pr(q1)) / (-(u2[0] * wx + u2[1] * wy));
+        const b0 = [q0[0] + u1[0] * f0, q0[1] + u1[1] * f0], b1 = [q1[0] - u2[0] * f1, q1[1] - u2[1] * f1];
+        out.push([schliesse([mp, q0, b0, b1, q1])]);
+      }
+    }
+  });
+  return out;
+}
+
+/** GEOS Distance::pointToSegment */
+function punktZuStrecke(p: number[], A: number[], B: number[]): number {
+  if (A[0] === B[0] && A[1] === B[1]) return Math.hypot(p[0] - A[0], p[1] - A[1]);
+  const len2 = (B[0] - A[0]) * (B[0] - A[0]) + (B[1] - A[1]) * (B[1] - A[1]);
+  const r = ((p[0] - A[0]) * (B[0] - A[0]) + (p[1] - A[1]) * (B[1] - A[1])) / len2;
+  if (r <= 0) return Math.hypot(p[0] - A[0], p[1] - A[1]);
+  if (r >= 1) return Math.hypot(p[0] - B[0], p[1] - B[1]);
+  const s = ((A[1] - p[1]) * (B[0] - A[0]) - (A[0] - p[0]) * (B[1] - A[1])) / len2;
+  return Math.abs(s) * Math.sqrt(len2);
+}
+/** LineIntersector.isInteriorIntersection: die Strecken treffen sich in einem Punkt, der nicht Endpunkt beider ist. */
+function innenSchnitt(a: number[], b: number[], c: number[], d: number[]): boolean {
+  const o1 = kreuz(a, b, c), o2 = kreuz(a, b, d), o3 = kreuz(c, d, a), o4 = kreuz(c, d, b);
+  const gl = (p: number[], q: number[]) => p[0] === q[0] && p[1] === q[1];
+  const endBeide = (p: number[]) => (gl(p, a) || gl(p, b)) && (gl(p, c) || gl(p, d));
+  if (o1 * o2 < 0 && o3 * o4 < 0) return true; // echter Schnitt im Innern
+  const punkte: number[][] = [];
+  if (o1 === 0 && aufStrecke(c, a, b)) punkte.push(c);
+  if (o2 === 0 && aufStrecke(d, a, b)) punkte.push(d);
+  if (o3 === 0 && aufStrecke(a, c, d)) punkte.push(a);
+  if (o4 === 0 && aufStrecke(b, c, d)) punkte.push(b);
+  return punkte.some((p) => !endBeide(p));
+}
+
+/** shapely simplify(tol) (preserve_topology) für einen geschlossenen Ring: GEOS TaggedLineStringSimplifier (Douglas-Peucker,
+ *  Mindestgrösse 4 Punkte, keine Schnitte mit Eingabe- und Ausgabestrecken), danach simplifyRingEndpoint. */
+export function vereinfacheRing(P: number[][], tol: number): number[][] {
+  const n = P.length;
+  if (n < 4) return P;
+  const MIN = 4, res: number[][][] = [], weg = new Set<number>(); // weg: entfernte Eingabestrecken (Index i = P[i]–P[i+1])
+  const groesse = () => (res.length ? res.length + 1 : 0);
+  const schlecht = (i: number, j: number, A: number[], B: number[]) => {
+    for (const s of res) if (innenSchnitt(s[0], s[1], A, B)) return true;
+    for (let k = 0; k + 1 < n; k++) {
+      if (weg.has(k) || (k >= i && k < j)) continue;
+      if (innenSchnitt(P[k], P[k + 1], A, B)) return true;
+    }
+    return false;
+  };
+  const abschnitt = (i: number, j: number, tiefe: number) => {
+    tiefe += 1;
+    if (i + 1 === j) { res.push([P[i], P[j]]); return; }
+    let ok = true;
+    if (groesse() < MIN && tiefe + 1 < MIN) ok = false;
+    let maxD = -1, maxI = i;
+    for (let k = i + 1; k < j; k++) { const dd = punktZuStrecke(P[k], P[i], P[j]); if (dd > maxD) { maxD = dd; maxI = k; } }
+    if (maxD > tol) ok = false;
+    if (ok && schlecht(i, j, P[i], P[j])) ok = false;
+    if (ok) { for (let k = i; k < j; k++) weg.add(k); res.push([P[i], P[j]]); return; }
+    abschnitt(i, maxI, tiefe);
+    abschnitt(maxI, j, tiefe);
+  };
+  abschnitt(0, n - 1, 0);
+  if (groesse() > MIN) {
+    const f = res[0], l = res[res.length - 1];
+    if (punktZuStrecke(f[0], l[0], f[1]) <= tol) {
+      let ok = true;
+      for (let k = 1; k + 1 < res.length && ok; k++) if (innenSchnitt(res[k][0], res[k][1], l[0], f[1])) ok = false;
+      if (ok) { f[0] = l[0]; res.pop(); }
+    }
+  }
+  return [...res.map((s) => s[0]), res[res.length - 1][1]];
+}
+
+/** Polygon(ring).is_valid für einen einfachen Ring: mindestens 3 verschiedene Punkte, Fläche, keine Selbstberührung. */
+export function einfacherRing(r: number[][]): boolean {
+  const z = r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r : [...r, r[0]];
+  const m = z.length - 1;
+  if (m < 3 || ringFlaeche(z) === 0) return false;
+  for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) {
+    const nachbar = j === i + 1 || (i === 0 && j === m - 1);
+    const [a, b, c, d] = [z[i], z[i + 1], z[j], z[j + 1]];
+    if (!nachbar) { if (streckeStrecke(a, b, c, d) === 0) return false; continue; }
+    // Nachbarn: nur der gemeinsame Punkt, keine Überlappung (Rücklauf)
+    const g = j === i + 1 ? b : a, x = j === i + 1 ? a : b, y = j === i + 1 ? d : c;
+    if (kreuz(g, x, y) === 0 && (x[0] - g[0]) * (y[0] - g[0]) + (x[1] - g[1]) * (y[1] - g[1]) > 0) return false;
+  }
+  return true;
 }

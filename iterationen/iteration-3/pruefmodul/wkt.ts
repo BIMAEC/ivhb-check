@@ -185,7 +185,9 @@ export function istLeer(g: Geom): boolean {
   }
 }
 
-const z = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+/** Zahl wie Python repr: Ganzzahl mit .0, nan, inf. */
+export const zahlText = (v: number) => (v !== v ? 'nan' : !Number.isFinite(v) ? (v > 0 ? 'inf' : '-inf') : Number.isInteger(v) && Math.abs(v) < 1e16 ? v.toFixed(1) : String(v));
+const z = zahlText;
 const p2 = (p: Pos) => p.map(z).join(' ');
 const liste = (l: Pos[]) => '(' + l.map(p2).join(', ') + ')';
 const ringListe = (r: Pos[][]) => '(' + r.map(liste).join(', ') + ')';

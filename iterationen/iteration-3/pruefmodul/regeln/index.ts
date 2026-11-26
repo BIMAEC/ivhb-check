@@ -35,8 +35,16 @@ export interface N3Lib {
 /** Comunica QueryEngine (@comunica/query-sparql-rdfjs-lite oder query-sparql-rdfjs). */
 export interface SparqlMotor {
   queryQuads(query: string, ctx: { sources: unknown[] }): Promise<{ toArray(): Promise<Quad[]> }>;
+  /** Für Motoren mit eigenem Store (oxigraph.ts): was nach einer Regel in den Graphen kam. Comunica braucht es nicht. */
+  hinzu?(graph: Store, quads: Quad[]): void;
+  /** Für Motoren mit eigenem Store: nach der letzten Regel freigeben (WASM-Speicher). */
+  freigeben?(): void;
 }
-export interface Werkzeuge extends ShaclWerkzeuge { n3: N3Lib; motor: SparqlMotor }
+export interface Werkzeuge extends ShaclWerkzeuge {
+  n3: N3Lib; motor: SparqlMotor;
+  /** Name des Regelmotors für den Kopf des Prüfpakets («oxigraph», «comunica») */
+  motorName?: string;
+}
 
 export interface Regel { name: string; order: number; query: string }
 export interface Zeit { ms: number; tripel?: number; meldungen?: number }
@@ -79,9 +87,13 @@ export async function wendeRegelnAn(w: Werkzeuge, graph: Store, regeln: Regel[])
     const t = jetzt();
     const neu = await (await w.motor.queryQuads(r.query, { sources: [graph] })).toArray();
     const sk = (x: Term): Term => (x.termType === 'BlankNode' ? df.namedNode(`urn:skolem:ts:${i}:${x.value}`) : x);
-    for (const q of neu) graph.addQuad(df.quad(sk(q.subject), q.predicate, sk(q.object)));
+    // Zahlen auch im Ergebnis kanonisch: eine Konstante der Abfrage (BIND(0.0 …), SUM über eine Zeile) behält in Comunica sonst «0.0»
+    const dazu = zahlenKanonisch(df, neu.map((q) => df.quad(sk(q.subject), q.predicate, sk(q.object))));
+    for (const q of dazu) graph.addQuad(q);
+    w.motor.hinzu?.(graph, dazu);
     zeiten[r.name] = { ms: jetzt() - t, tripel: neu.length };
   }
+  w.motor.freigeben?.();
   return zeiten;
 }
 

@@ -190,3 +190,100 @@ export function zellenPolygone(r: Raster, nr: Int32Array, teil: number): number[
   }
   return aussen;
 }
+
+// ---------------------------------------------------------------------------- TS.M: lotrechte Strahlen und Terrain-TIN
+
+/** baukasten._nz: |n_z| je Dreieck (0 bei entarteten Dreiecken). */
+export function nzVon(T: Float64Array): Float64Array {
+  const m = T.length / 9, out = new Float64Array(m);
+  for (let t = 0; t < m; t++) {
+    const o = t * 9;
+    const ux = T[o + 3] - T[o], uy = T[o + 4] - T[o + 1], uz = T[o + 5] - T[o + 2];
+    const vx = T[o + 6] - T[o], vy = T[o + 7] - T[o + 1], vz = T[o + 8] - T[o + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const ln = Math.sqrt(nx * nx + ny * ny + nz * nz); // np.linalg.norm
+    out[t] = ln > 0 ? Math.abs(nz) / ln : 0;
+  }
+  return out;
+}
+
+/** Ein Dreieck t aus T gegen (e, n), Formeln wie baukasten._baryz (Toleranz −1e-7); NaN, wenn der Strahl es nicht trifft. */
+export function baryEins(T: Float64Array, t: number, e: number, n: number): number {
+  const o = t * 9, ax = T[o], ay = T[o + 1];
+  const v0x = T[o + 3] - ax, v0y = T[o + 4] - ay, v1x = T[o + 6] - ax, v1y = T[o + 7] - ay, v2x = e - ax, v2y = n - ay;
+  const d00 = v0x * v0x + v0y * v0y, d01 = v0x * v1x + v0y * v1y, d11 = v1x * v1x + v1y * v1y;
+  const d20 = v2x * v0x + v2y * v0y, d21 = v2x * v1x + v2y * v1y;
+  const den = d00 * d11 - d01 * d01;
+  if (!(Math.abs(den) > 1e-12)) return NaN;
+  const v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den, u = 1 - v - w;
+  if (!(u >= -1e-7 && v >= -1e-7 && w >= -1e-7)) return NaN;
+  return u * T[o + 2] + v * T[o + 5] + w * T[o + 8];
+}
+
+/** Dreiecke mit Gitter zum Suchen; `treffer(e, n)` gibt die Indizes der Dreiecke (aufsteigend), die der Strahl treffen kann. */
+export class Suchgitter {
+  readonly T: Float64Array;
+  private e0 = Infinity; private n0 = Infinity; private w = 1; private gx = 1; private gy = 1;
+  private zellen: Int32Array[] = [];
+  constructor(T: Float64Array, rand = 1e-3) {
+    this.T = T;
+    const m = T.length / 9;
+    let e1 = -Infinity, n1 = -Infinity;
+    for (let i = 0; i < T.length; i += 3) { this.e0 = Math.min(this.e0, T[i]); e1 = Math.max(e1, T[i]); this.n0 = Math.min(this.n0, T[i + 1]); n1 = Math.max(n1, T[i + 1]); }
+    if (!m) return;
+    this.e0 -= rand; this.n0 -= rand; e1 += rand; n1 += rand;
+    const k = Math.max(1, Math.ceil(Math.sqrt(m / 2)));
+    this.w = Math.max((e1 - this.e0) / k, (n1 - this.n0) / k, 1e-6);
+    this.gx = Math.floor((e1 - this.e0) / this.w) + 1; this.gy = Math.floor((n1 - this.n0) / this.w) + 1;
+    const L: number[][] = Array.from({ length: this.gx * this.gy }, () => []);
+    for (let t = 0; t < m; t++) {
+      const o = t * 9;
+      const a = Math.min(T[o], T[o + 3], T[o + 6]) - rand, b = Math.max(T[o], T[o + 3], T[o + 6]) + rand;
+      const c = Math.min(T[o + 1], T[o + 4], T[o + 7]) - rand, d = Math.max(T[o + 1], T[o + 4], T[o + 7]) + rand;
+      for (let j = this.zj(c); j <= this.zj(d); j++) for (let i = this.zi(a); i <= this.zi(b); i++) L[j * this.gx + i].push(t);
+    }
+    this.zellen = L.map((x) => Int32Array.from(x));
+  }
+  private zi(e: number) { return Math.min(this.gx - 1, Math.max(0, Math.floor((e - this.e0) / this.w))); }
+  private zj(n: number) { return Math.min(this.gy - 1, Math.max(0, Math.floor((n - this.n0) / this.w))); }
+  treffer(e: number, n: number): Int32Array {
+    if (!this.zellen.length) return new Int32Array(0);
+    const i = Math.floor((e - this.e0) / this.w), j = Math.floor((n - this.n0) / this.w);
+    if (i < 0 || j < 0 || i >= this.gx || j >= this.gy) return new Int32Array(0);
+    return this.zellen[j * this.gx + i];
+  }
+  /** Höhen aller getroffenen Dreiecke (wie _baryz: in Dreiecksfolge). */
+  hoehen(e: number, n: number): number[] {
+    const out: number[] = [];
+    for (const t of this.treffer(e, n)) { const z = baryEins(this.T, t, e, n); if (z === z) out.push(z); }
+    return out;
+  }
+  /** Höhen mit Dreiecksnummer. */
+  hoehenMit(e: number, n: number): [number, number][] {
+    const out: [number, number][] = [];
+    for (const t of this.treffer(e, n)) { const z = baryEins(this.T, t, e, n); if (z === z) out.push([z, t]); }
+    return out;
+  }
+}
+
+/** geo3d._TerrainTIN: Höhe = erstes Dreieck des Literals, das der Strahl trifft (_baryz), sonst der nächste Eckpunkt. */
+export class TerrainTIN {
+  readonly S: Suchgitter;
+  readonly P: Float64Array; // verschiedene Eckpunkte, sortiert wie np.unique
+  constructor(T: Float64Array) {
+    this.S = new Suchgitter(T);
+    const seen = new Map<string, number[]>();
+    for (let i = 0; i < T.length; i += 3) { const k = `${T[i]},${T[i + 1]},${T[i + 2]}`; if (!seen.has(k)) seen.set(k, [T[i], T[i + 1], T[i + 2]]); }
+    const L = [...seen.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    this.P = Float64Array.from(L.flat());
+  }
+  hoehe(e: number, n: number): number {
+    for (const t of this.S.treffer(e, n)) { const z = baryEins(this.S.T, t, e, n); if (z === z) return z; }
+    let best = Infinity, z = 0; // cKDTree.query: nächster Punkt (bei Gleichstand der erste)
+    for (let k = 0; k < this.P.length; k += 3) {
+      const d = (this.P[k] - e) ** 2 + (this.P[k + 1] - n) ** 2;
+      if (d < best) { best = d; z = this.P[k + 2]; }
+    }
+    return z;
+  }
+}
