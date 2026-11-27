@@ -1,5 +1,5 @@
 """ZA.6: Abstand der Gebäudeseiten zur Verkehrsbaulinie, vorzeichen-
-behaftet (negativ = Eindringtiefe zur Strasse hin). Test der Funktion geo3d:baulinienAbstand und der Regel ivhba:baulinienAbstand_G3
+behaftet (negativ = Eindringtiefe zur Strasse hin). Test der Funktion geo3d:baulinienAbstand und der Regel ivhba:baulinienAbstandRezept
 an einem Haus 10 x 10 m; Aufruf: python tools/dispatcher/test_za6.py"""
 import geo3d as g3
 
@@ -27,7 +27,7 @@ def regel(linie: str) -> dict:
     import pyoxigraph as ox
     from rdflib import URIRef
     O = g3.ableitung_graph()
-    r = next(O.objects(g3.IVHBA.baulinienAbstand_G3, g3.IVHBA.regel))
+    r = next(O.objects(g3.IVHBA.baulinienAbstandRezept, g3.IVHBA.regel))
     q = g3._praefixe(O) + str(next(O.objects(r, URIRef("http://www.w3.org/ns/shacl#construct"))))
     s = ox.Store()
     n = ox.NamedNode
@@ -64,7 +64,7 @@ def regel_strasse(strasse: str, linie: bool) -> dict:
     import pyoxigraph as ox
     from rdflib import URIRef
     O = g3.ableitung_graph()
-    r = next(O.objects(g3.IVHBA.strassenAbstand_G3, g3.IVHBA.regel))
+    r = next(O.objects(g3.IVHBA.strassenAbstandRezept, g3.IVHBA.regel))
     q = g3._praefixe(O) + str(next(O.objects(r, URIRef("http://www.w3.org/ns/shacl#construct"))))
     s = ox.Store(); n = ox.NamedNode
     G, W, IA, IV = g3.GEO3D_IRI, "http://www.opengis.net/ont/geosparql#", str(g3.IVHBA), "http://example.org/ivhb#"

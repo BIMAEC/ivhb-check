@@ -2,7 +2,7 @@
 
 Die AZ-Fläche eines Geschosses (ivhba:azGeschossflaeche_Regel) ist höchstens die Fläche innerhalb der Aussenwände
 (ivhba:flaecheInnerhalbAussenwaende): Fassadenflucht der Gruppe ivhba:Aussenwaende ohne die Grundrissprojektion ihrer Elemente.
-Der Test führt die Auswahl (ivhba:elemente) und die Regel ivhba:flaecheInnerhalbAussenwaende_G3 aus der Ontologie aus, auf einem
+Der Test führt die Auswahl (ivhba:elemente) und die Regel ivhba:flaecheInnerhalbAussenwaendeRezept aus der Ontologie aus, auf einem
 Geschoss 10 x 8 m: drei Mauerwände 0.3 m und eine Vorhangfassade 0.15 m (alle IsExternal true). Handrechnung:
 innen (10 - 0.3 - 0.15) x (8 - 0.6) = 9.55 x 7.4 = 70.67 m². Ohne die Vorhangfassade ist der Ring offen: keine Fläche innerhalb.
 Aufruf (im Ordner tools/dispatcher): python -m pytest -q test_cw2_az.py
@@ -50,7 +50,7 @@ def deckel(vf_klasse) -> float | None:
         (F + O).serialize(nt, format="nt", encoding="utf-8")
         s = ox.Store(); s.load(path=str(nt), format=ox.RdfFormat.N_TRIPLES)
     SH = Namespace("http://www.w3.org/ns/shacl#")
-    q = str(O.value(O.value(IVHBA.flaecheInnerhalbAussenwaende_G3, IVHBA.regel), SH.construct))
+    q = str(O.value(O.value(IVHBA.flaecheInnerhalbAussenwaendeRezept, IVHBA.regel), SH.construct))
     werte = [float(t.object.value) for t in s.query(g3._praefixe(O) + q, custom_functions=g3._oxigraph_funktionen())]
     return werte[0] if werte else None
 

@@ -31,10 +31,34 @@ def _kachel(ek: int, nk: int, ordner: Path) -> tuple[np.ndarray, str]:
     if key not in _cache:
         if not p.exists():
             raise FileNotFoundError(f"swissALTI3D-Kachel fehlt: {p}")
-        with zipfile.ZipFile(p) as zf, zf.open(zf.infolist()[0]) as f:
-            A = np.loadtxt(io.TextIOWrapper(f), skiprows=1, dtype=float)
-        _cache[key] = (A, hashlib.sha256(p.read_bytes()).hexdigest())
+        h = hashlib.sha256(p.read_bytes()).hexdigest()
+        _cache[key] = (_lies(p, h), h)
     return _cache[key]
+
+
+def zwischenablage(p: Path, h: str) -> Path:
+    """PF.1 E: Zwischenspeicher der gelesenen Kachel als .npy neben der Kachel (nicht im Repo). Der Name trägt den Hash der
+    ZIP-Datei: ändert sich die Kachel, passt der Name nicht mehr, und sie wird neu gelesen."""
+    return p.with_name(f"{p.name}.{h[:16]}.npy")
+
+
+def _lies(p: Path, h: str) -> np.ndarray:
+    z = zwischenablage(p, h)
+    if z.exists():
+        try:
+            return np.load(z, allow_pickle=False)
+        except (OSError, ValueError):
+            pass  # beschädigt: neu lesen
+    with zipfile.ZipFile(p) as zf, zf.open(zf.infolist()[0]) as f:
+        A = np.loadtxt(io.TextIOWrapper(f), skiprows=1, dtype=float)
+    try:  # schreiben, dann umbenennen (kein halber Zwischenspeicher); ohne Schreibrecht ohne Zwischenspeicher
+        tmp = z.with_name(z.name + f".{os.getpid()}.tmp")
+        with open(tmp, "wb") as fh:
+            np.save(fh, A, allow_pickle=False)
+        os.replace(tmp, z)
+    except OSError:
+        pass
+    return A
 
 
 def terrain_box(e0: float, n0: float, e1: float, n1: float, ordner: Path = KACHELN) -> Terrain:

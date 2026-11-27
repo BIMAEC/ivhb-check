@@ -1,6 +1,6 @@
 """CW.3: eine innere Glastrennwand zählt bei der AZ wie jede andere Innenwand, das Material ist egal.
 
-Führt die Regeln der Ontologie aus (istAussenwand_G3, wandGrundflaeche_G3, wandBegrenztRaum_G3, azGeschossflaeche_Regel), auf
+Führt die Regeln der Ontologie aus (istAussenwandRezept, wandGrundflaecheRezept, wandBegrenztRaumRezept, azGeschossflaeche_Regel), auf
 einem Geschoss mit einem anrechenbaren Raum 20 m² und einer Trennwand 4 x 0.1 m, die den Raum begrenzt (bot:adjacentElement).
 Handrechnung: 20 + 0.4 = 20.4 m². Fälle: Vorhangfassade innen (beo:CurtainWall, IsExternal false) und Wand aus Glas (beo:Wall,
 Material Glas) zählen; Vorhangfassade aussen (IsExternal true) zählt nicht (Aussenwand, CW.2).
@@ -52,7 +52,7 @@ def az(klasse, aussen: bool, material: str | None = None) -> float | None:
     def regel(knoten):
         q = str(O.value(knoten, SH.construct))
         s.extend([ox.Quad(t.subject, t.predicate, t.object) for t in s.query(pf + q, custom_functions=cf)])
-    for m in ("istAussenwand_G3", "wandGrundflaeche_G3", "wandBegrenztRaum_G3"):
+    for m in ("istAussenwandRezept", "wandGrundflaecheRezept", "wandBegrenztRaumRezept"):
         regel(O.value(IVHBA[m], IVHBA.regel))
     regel(IVHBA.azGeschossflaeche_Regel)
     werte = [float(x["s"].value) for x in s.query(pf + "SELECT ?s WHERE { <urn:ifc:EG> ivhb:azGeschossflaeche ?s }")]

@@ -11,6 +11,12 @@ Baurecht vermischt: Dach.hoehe_an, hoechster_teil, _Strahl, _grundriss, Terrain.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
+import hashlib
+import json
+import math
+import os
+import sys
 
 import numpy as np
 import shapely
@@ -54,16 +60,77 @@ def _kartenumrechnung(f):
     return None if ident else d
 
 
-def lade_netze(f: ifcopenshell.file, gids: set[str]) -> dict[str, Netz]:
+def kerne() -> int:
+    """PF.1 D: Kerne für den ifcopenshell-Iterator (MESSEN_KERNE setzt sie fest, 1 = wie vorher)."""
+    if sys.platform == "emscripten":
+        return 1
+    return max(1, int(os.environ.get("MESSEN_KERNE", 0)) or os.cpu_count() or 1)
+
+
+#: PF.2 P1: Zwischenspeicher der Netze (nicht im Repo); MESSEN_NETZE setzt den Ordner, "" schaltet ihn ab
+NETZE_ORDNER = os.environ.get("MESSEN_NETZE", r"<lokal>/werkzeuge\daten\netze")
+#: Triangulierungseinstellungen (gehen in den Schlüssel); NETZE_STAND erhöhen, wenn lade_netze anders rechnet
+EINSTELLUNGEN = {"use-world-coords": True}
+NETZE_STAND = 1
+
+
+def netze_schluessel(ifc_pfad: str, gids: set[str]) -> str:
+    """PF.2 P1: Schlüssel = Hash der IFC-Datei, ifcopenshell-Version, Einstellungen, Stand von lade_netze, angefragte Elemente."""
+    h = hashlib.sha256(Path(ifc_pfad).read_bytes()).hexdigest()
+    k = json.dumps({"ifc": h, "ifcopenshell": ifcopenshell.version, "einstellungen": EINSTELLUNGEN, "stand": NETZE_STAND,
+                    "elemente": sorted(gids)}, sort_keys=True)
+    return h[:16] + "-" + hashlib.sha256(k.encode()).hexdigest()[:16]
+
+
+def _netze_lesen(z: Path) -> dict[str, Netz] | None:
+    try:
+        with np.load(z, allow_pickle=False) as d:
+            kopf = json.loads(str(d["kopf"]))
+            return {g: Netz(g, t, d[f"V{i}"], d[f"F{i}"]) for i, (g, t) in enumerate(kopf)}
+    except (OSError, ValueError, KeyError):
+        return None  # fehlt oder beschädigt: neu triangulieren
+
+
+def _netze_schreiben(z: Path, netze: dict[str, Netz]) -> None:
+    try:  # schreiben, dann umbenennen (kein halber Zwischenspeicher); ohne Schreibrecht ohne Zwischenspeicher
+        z.parent.mkdir(parents=True, exist_ok=True)
+        tmp = z.with_name(z.name + f".{os.getpid()}.tmp")
+        arr = {"kopf": np.array(json.dumps([[g, n.typ] for g, n in netze.items()]))}
+        for i, n in enumerate(netze.values()):
+            arr[f"V{i}"], arr[f"F{i}"] = n.V, n.F
+        with open(tmp, "wb") as fh:
+            np.savez(fh, **arr)
+        os.replace(tmp, z)
+    except OSError:
+        pass
+
+
+def lade_netze(f: ifcopenshell.file, gids: set[str], ifc_pfad: str | None = None) -> dict[str, Netz]:
     """Dreiecksnetze nur der genannten Elemente (Weltkoordinaten, LV95 nach IfcMapConversion).
-    Nur was die Ontologie anfordert, wird trianguliert."""
+    Nur was die Ontologie anfordert, wird trianguliert.
+    PF.2 P1: mit ifc_pfad aus dem Zwischenspeicher (Schlüssel netze_schluessel), sonst trianguliert und dort abgelegt."""
     if not gids:
         return {}
+    z = Path(NETZE_ORDNER) / f"{netze_schluessel(ifc_pfad, gids)}.npz" if ifc_pfad and NETZE_ORDNER else None
+    if z is not None and z.exists():
+        n = _netze_lesen(z)
+        if n is not None:
+            return n
+    n = _trianguliere(f, gids)
+    if z is not None:
+        _netze_schreiben(z, n)
+    return n
+
+
+def _trianguliere(f: ifcopenshell.file, gids: set[str]) -> dict[str, Netz]:
     st = ifcopenshell.geom.settings()
-    st.set("use-world-coords", True)
+    for k, v in EINSTELLUNGEN.items():
+        st.set(k, v)
     mc = _kartenumrechnung(f)
     els = [f.by_guid(g) for g in gids]
-    it = ifcopenshell.geom.iterator(st, f, include=els)
+    # PF.1 D: nativ mit allen Kernen; die Reihenfolge, in der die Kerne liefern, zählt nicht (unten nach der Nummer in der IFC-Datei
+    # sortiert; test_pf1.py Teil D: gleiche Netze, gleiche Reihenfolge wie mit einem Kern). In Pyodide (emscripten) ohne Threads einer.
+    it = ifcopenshell.geom.iterator(st, f, kerne(), include=els)
     out: dict[str, Netz] = {}
     if it.initialize():
         while True:
@@ -351,42 +418,79 @@ class Hoehenraster:
         j = np.clip(np.floor((np.asarray(n) - self.n0) / self.zelle).astype(int), 0, ny - 1)
         return j, i
 
+    def zellnr_zahl(self, e: float, n: float) -> tuple[int, int]:
+        """PF.1 C: wie zellnr für eine einzelne Stelle, ohne numpy (math.floor, dann an den Rand geklemmt); test_pf1.py Teil C."""
+        ny, nx = self.form
+        return (min(max(math.floor((n - self.n0) / self.zelle), 0), ny - 1),
+                min(max(math.floor((e - self.e0) / self.zelle), 0), nx - 1))
+
+
+#: PF.2 P2: Zellen je Stück beim Rastern (Speicher)
+STUECK_ZELLEN = 2_000_000
+
 
 def _rastere(T: np.ndarray, r: Hoehenraster, boden_fn, ziel: np.ndarray, hoehe: bool) -> None:
     """Dreiecke T (m,3,3) ins Raster: hoehe=True hebt `ziel` auf die höchste Stelle an den Zellmitten, sonst setzt es 1 an den
-    Zellmitten und entlang der Kanten. Dreiecke ganz unter dem Boden (am Schwerpunkt) fallen weg."""
+    Zellmitten und entlang der Kanten. Dreiecke ganz unter dem Boden (am Schwerpunkt) fallen weg.
+    PF.1 C: gleiche Rechnung wie vorher, die Kanten aber für alle Dreiecke auf einmal und die Zellnummern der Ecken mit
+    zellnr_zahl statt zellnr (vorher 171 000 Aufrufe mit np.clip bei M0); test_pf1.py vergleicht mit der alten Fassung."""
     if len(T) == 0:
         return
     s = T.mean(1)
     T = T[T[:, :, 2].max(1) > boden_fn(s[:, 0], s[:, 1])]
     ny, nx = r.form
     flach = ziel.reshape(-1)
-    for t in T:
-        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = t
-        if not hoehe:
-            for (x0, y0), (x1, y1) in (((ax, ay), (bx, by)), ((bx, by), (cx, cy)), ((cx, cy), (ax, ay))):
-                st = max(1, int(np.ceil(np.hypot(x1 - x0, y1 - y0) / (r.zelle * 0.5))))
-                f = np.arange(st + 1) / st
-                j, i = r.zellnr(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)
-                flach[j * nx + i] = 1
-        det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
-        if abs(det) < 1e-9:
-            continue
-        (j0, j1), (i0, i1) = (r.zellnr(0, min(ay, by, cy))[0], r.zellnr(0, max(ay, by, cy))[0]), \
-                             (r.zellnr(min(ax, bx, cx), 0)[1], r.zellnr(max(ax, bx, cx), 0)[1])
-        pe = r.e0 + (np.arange(i0, i1 + 1) + 0.5) * r.zelle
-        pn = r.n0 + (np.arange(j0, j1 + 1) + 0.5) * r.zelle
-        PE, PN = np.meshgrid(pe, pn)
-        l1 = ((by - cy) * (PE - cx) + (cx - bx) * (PN - cy)) / det
-        l2 = ((cy - ay) * (PE - cx) + (ax - cx) * (PN - cy)) / det
+    if not hoehe and len(T):  # Kanten a-b, b-c, c-a je Dreieck, in Schritten von höchstens einer halben Zelle
+        A, B = T[:, [0, 1, 2], :2].reshape(-1, 2), T[:, [1, 2, 0], :2].reshape(-1, 2)
+        st = np.maximum(1, np.ceil(np.hypot(B[:, 0] - A[:, 0], B[:, 1] - A[:, 1]) / (r.zelle * 0.5)).astype(int))
+        k = np.arange(int((st + 1).sum())) - np.repeat(np.cumsum(st + 1) - (st + 1), st + 1)
+        f = k / np.repeat(st, st + 1)
+        A, B = np.repeat(A, st + 1, axis=0), np.repeat(B, st + 1, axis=0)
+        j, i = r.zellnr(A[:, 0] + (B[:, 0] - A[:, 0]) * f, A[:, 1] + (B[:, 1] - A[:, 1]) * f)
+        flach[j * nx + i] = 1
+    # PF.2 P2: das Innere aller Dreiecke auf einmal (vorher je Dreieck meshgrid, M0: 27 000-mal); gleiche Formeln Element für Element,
+    # in Stücken von höchstens STUECK_ZELLEN Zellen. np.maximum.at und das Setzen von 1 hängen nicht von der Reihenfolge ab.
+    if not len(T):
+        return
+    ax, ay, az = T[:, 0, 0], T[:, 0, 1], T[:, 0, 2]
+    bx, by, bz = T[:, 1, 0], T[:, 1, 1], T[:, 1, 2]
+    cx, cy, cz = T[:, 2, 0], T[:, 2, 1], T[:, 2, 2]
+    det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+    gut = ~(np.abs(det) < 1e-9)
+
+    def zi(v):  # wie zellnr_zahl, für Arrays
+        return np.minimum(np.maximum(np.floor((v - r.e0) / r.zelle).astype(int), 0), nx - 1)
+
+    def zj(v):
+        return np.minimum(np.maximum(np.floor((v - r.n0) / r.zelle).astype(int), 0), ny - 1)
+    i0, i1 = zi(np.minimum(np.minimum(ax, bx), cx)), zi(np.maximum(np.maximum(ax, bx), cx))
+    j0, j1 = zj(np.minimum(np.minimum(ay, by), cy)), zj(np.maximum(np.maximum(ay, by), cy))
+    ni, nj = i1 - i0 + 1, j1 - j0 + 1
+    idx = np.flatnonzero(gut)
+    zellen = (ni * nj)[idx]
+    summe = np.cumsum(zellen)
+    start = 0
+    while start < len(idx):
+        basis = int(summe[start - 1]) if start else 0
+        ende = max(int(np.searchsorted(summe, basis + STUECK_ZELLEN, side="right")), start + 1)
+        t = idx[start:ende]
+        start = ende
+        c = (ni * nj)[t]
+        w = np.repeat(np.arange(len(t)), c)
+        o = np.arange(int(c.sum())) - np.repeat(np.cumsum(c) - c, c)
+        tw = t[w]
+        II = i0[tw] + o % ni[tw]
+        JJ = j0[tw] + o // ni[tw]
+        PE = r.e0 + (II + 0.5) * r.zelle
+        PN = r.n0 + (JJ + 0.5) * r.zelle
+        Ax, Ay, Bx, By, Cx, Cy, D = ax[tw], ay[tw], bx[tw], by[tw], cx[tw], cy[tw], det[tw]
+        l1 = ((By - Cy) * (PE - Cx) + (Cx - Bx) * (PN - Cy)) / D
+        l2 = ((Cy - Ay) * (PE - Cx) + (Ax - Cx) * (PN - Cy)) / D
         l3 = 1 - l1 - l2
         ok = (l1 >= -1e-6) & (l2 >= -1e-6) & (l3 >= -1e-6)
-        if not ok.any():
-            continue
-        JJ, II = np.meshgrid(np.arange(j0, j1 + 1), np.arange(i0, i1 + 1), indexing="ij")
         k = (JJ * nx + II)[ok]
         if hoehe:
-            np.maximum.at(flach, k, (l1 * az + l2 * bz + l3 * cz)[ok])
+            np.maximum.at(flach, k, (l1 * az[tw] + l2 * bz[tw] + l3 * cz[tw])[ok])
         else:
             flach[k] = 1
 

@@ -30,7 +30,7 @@ from referenz_30 import HAUPT, REPO, VARIANTE, commit, lauf_mit_proben, r  # noq
 from vergleich_terrainvarianten import RASTER, Gitter, hauptbau  # noqa: E402
 
 KACHELN = Path(r"<lokal>/werkzeuge\daten\swissalti3d")
-RAND_M = 6.0  # grid points taken around the run's sample extent (the samples already cover the footprint plus about 2 m)
+from messdienst.alti05 import RAND_M  # noqa: E402  SO.1: grid points taken around the run's sample extent (6 m, the samples already cover the footprint plus about 2 m); one value with alti05
 _cache: dict[str, tuple[np.ndarray, str]] = {}
 
 

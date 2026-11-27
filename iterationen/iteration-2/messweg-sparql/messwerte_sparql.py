@@ -43,7 +43,7 @@ REPO = HIER.parents[1]
 AUS = REPO / "experiments" / "runs" / "messwerte"
 MASSE = ["lichteHoehe", "lichteHoeheHalbeFlaeche", "gesamtHoehe", "fassadenHoehe", "kniestockHoehe", "gebaeudeLaenge", "gebaeudeBreite",
          "anrechenbareGebaeudeflaeche", "anliegend", "Anbaute",
-         "grenzAbstand", "grenzAbstandLotrecht", "gebaeudeAbstand", "baulinienAbstand", "strassenAbstand", "ugAusragungMittel",
+         "grenzAbstand", "grenzAbstandLotrecht", "gebaeudeAbstand", "baulinienAbstand", "waldabstandslinienAbstand", "gewaesserabstandslinienAbstand", "waldAbstand", "strassenAbstand", "ugAusragungMittel",
          "ruecksprungTraufseiten", "dachNeigung", "azGeschossflaeche", "bauvolumenUeberTerrain", "gruenflaechenziffer", "Hauptwohnseite", "hatAnrechenbareRaeume", "grundflaeche",
          "terrainUeberragen", "abgrabungTiefe", "grenzeAnStrasse", "dachaufbautenAnteil"]
 #: Zählung in der Zusammenfassung (die Regeln wählt MASSE; die Seiten hängen an ivhb:fassadenHoehe)
@@ -51,13 +51,13 @@ ZAEHLE = [m for m in MASSE if m not in ("bauvolumenUeberTerrain", "gruenflaechen
                                                                   "abstandZuAV", "abstandZuEigen", "fensterflaeche", "anSeite", "raumFenster", "anrechenbareGruenflaeche",
                                                                   "unbebauteParzellenflaeche", "avBodenflaechen", "fassadenHoeheSeite", "ugAusragungMaximum", "geschossHoeheBisDach",
                                                                   "flachdachDarunter", "huellvolumen", "ueberdeckteTeile", "vorsprung", "vorsprungBreite", "abstandJeZiel",
-                                                                  "raumflaeche", "azAnrechenbar", "raumOhneGeometrie", "verkehrsbaulinien", "strassengebiete", "schraegdach", "attikaFassadenbuendig",
+                                                                  "raumflaeche", "azAnrechenbar", "raumtypSia416", "sia416Klassifikation", "sia416Abweichung", "nutzungsangabe", "raumOhneGeometrie", "verkehrsbaulinien", "waldabstandslinien", "gewaesserabstandslinien", "waldgrenzen", "strassengebiete", "schraegdach", "attikaFassadenbuendig",
                                                                   "absturzsicherung", "dachaufbautenBreite",
-                                                                  "firstRichtung", "firstAusDach", "winkelZurGrenze", "winkelZurStrasse", "winkelZurHimmelsrichtung", "winkelZurHoehenlinie"]
+                                                                  "firstRichtung", "firstAusDach", "winkelZu_Parzellengrenze", "winkelZu_Strasse", "winkelZu_Himmelsrichtung", "winkelZu_Hoehenlinie"]  # ON.1
 COMMIT = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=HIER).stdout.strip()
 SAUBER = subprocess.run(["git", "status", "--porcelain", "--", ".", "../../ontologie", "../../experiments/runs/messwerte"],
                         capture_output=True, text=True, cwd=HIER).stdout.strip() == ""
-PF = g3._praefixe(g3.ableitung_graph())
+PF = g3._praefixe(g3._ableitung_lesen())  # PF.1 A: einmal geparst, mit geo3d geteilt
 LICHTE = PF + """SELECT ?r ?h ?hh ?hmax WHERE {
   ?r geo3d:deckeTreffer ?pd .
   OPTIONAL { ?r ivhb:lichteHoehe ?h } OPTIONAL { ?r ivhb:lichteHoeheHalbeFlaeche ?hh }
@@ -67,13 +67,14 @@ KOERPER = PF + """PREFIX g3: <""" + g3.GEO3D_IRI + """>
 SELECT ?k ?nr ?quelle ?d ?zb ?ab ?sd ?dn WHERE { ?k a g3:Baukoerper ; g3:nr ?nr ; g3:zoneBoden ?zb .
   OPTIONAL { ?k g3:umrissQuelle ?quelle } OPTIONAL { ?k g3:dachElement ?d } BIND(EXISTS { ?k a ivhb:Anbaute } AS ?ab)
   OPTIONAL { ?k ivhb:schraegdach ?sd } OPTIONAL { ?k ivhb:dachNeigung ?dn } }"""  # ZA.7
-#: U.4 Schritt 1: die Gebäudeseiten, die die Regel ivhba:fassadenHoeheSeite_G3 geschrieben hat (nur lesen).
+#: U.4 Schritt 1: die Gebäudeseiten, die die Regel ivhba:fassadenHoeheSeiteRezept geschrieben hat (nur lesen).
 SEITEN = PF + """PREFIX g3: <""" + g3.GEO3D_IRI + """>
-SELECT ?k ?s ?nr ?h ?len ?az ?gs ?sw ?an ?ga ?gl ?vor ?vbr ?bl ?sa ?da ?db WHERE { ?k a g3:Baukoerper ; g3:seite ?s . ?s a ivhb:Gebaeudeseite ; g3:nr ?nr ;
+SELECT ?k ?s ?nr ?h ?len ?az ?gs ?sw ?an ?ga ?gl ?vor ?vbr ?bl ?wal ?gwl ?wab ?sa ?da ?db WHERE { ?k a g3:Baukoerper ; g3:seite ?s . ?s a ivhb:Gebaeudeseite ; g3:nr ?nr ;
   ivhb:fassadenHoehe ?h ; ivhb:fassadenLaenge ?len ; ivhb:azimut ?az ; ivhb:giebelseite ?gs ; geo:asWKT ?sw .
   OPTIONAL { ?s ivhb:anliegend ?an } OPTIONAL { ?s ivhb:grenzAbstand ?ga }
   OPTIONAL { ?s ivhb:grenzAbstandLotrecht ?gl } OPTIONAL { ?s ivhba:vorsprung ?vor } OPTIONAL { ?s ivhba:vorsprungBreite ?vbr }
-  OPTIONAL { ?s ivhb:baulinienAbstand ?bl } OPTIONAL { ?s ivhb:strassenAbstand ?sa }
+  OPTIONAL { ?s ivhb:baulinienAbstand ?bl } OPTIONAL { ?s ivhb:waldabstandslinienAbstand ?wal }
+  OPTIONAL { ?s ivhb:gewaesserabstandslinienAbstand ?gwl } OPTIONAL { ?s ivhb:waldAbstand ?wab } OPTIONAL { ?s ivhb:strassenAbstand ?sa }
   OPTIONAL { ?s ivhb:dachaufbautenAnteil ?da ; ivhba:dachaufbautenBreite ?db } } ORDER BY ?k ?nr"""
 #: Schlüssel des Kniestocks: die Geschossplatte, deren Oberseite der Regelwert «boden» ist (bei Gleichstand die grösste GUID,
 #: wie Messdienst max((top, gid))); nur Zuordnung, kein Messen.
@@ -84,11 +85,11 @@ AZ = PF + """SELECT ?st ?s ?fr ?fw ?de WHERE { ?st ivhb:azGeschossflaeche ?s .
       ?w ivhb:istAussenwand false ; ivhb:wandGrundflaeche ?f2 . { ?w ivhba:wandBegrenztRaum ?r2 . ?r2 ivhba:azAnrechenbar true }
       UNION { FILTER NOT EXISTS { ?st bot:containsElement ?x . ?x ivhba:wandBegrenztRaum ?y } } } } } GROUP BY ?st }
   OPTIONAL { ?st ivhba:flaecheInnerhalbAussenwaende ?de } } ORDER BY ?st"""
-#: FR.1 (Projektteam 25.11., vorläufig im Code: der Ontologie-Teil ist ein Vorschlag an den Ontologie-Chat, docs/vorschlaege/FR1-firstrichtung.md):
+#: FR.1 (Projektteam 25.11.; Begriffe seit ON.1 in ivhb.ttl: ivhb:firstRichtung, ivhb:winkelZu mit ivhb:Richtungsbezug, Rohfakten ohne Prüfung):
 #: je Baukörper die Firstrichtung aus den geneigten Dachflächen, sonst die Längsachse, und die Winkel zur nächsten Parzellengrenze,
 #: zur nächsten Verkehrsbaulinie bzw. zum nächsten Rand des Strassengebiets und zur nächsten Himmelsrichtung (N-S oder O-W).
-FR1_HANG = (3.0, 0.05)  # Höhenlinie: Terrain im Umriss samt 3 m, Hang ab 5 % Gefälle [O] (Dürnten «parallel zum Hang»)
-FR1_EINDEUTIG = 0.5  # Länge des Mittels der Fallrichtungen (0 bis 1), darunter kein First aus dem Dach (z. B. Walmdach quadratisch)
+#: MP.1: die Zahlen (vorher FR1_HANG = (3.0, 0.05), FR1_EINDEUTIG = 0.5, Raster 1 m in geo3d.f_hoehenlinie)
+#: stehen als Messparameter in ivhb.ttl 9.M8 (ivhba:MP_First_Eindeutig, MP_Hoehenlinie_Puffer, _Gefaelle_Min, _Raster).
 FIRST = PF + """PREFIX g3: <""" + g3.GEO3D_IRI + """>
 SELECT ?k ?fd ?la ?wg ?wl ?ws ?w0 ?w90 ?wh WHERE {
   ?k a g3:Baukoerper ; g3:umriss ?u .
@@ -99,8 +100,9 @@ SELECT ?k ?fd ?la ?wg ?wl ?ws ?w0 ?w90 ?wh WHERE {
   { SELECT (CONCAT("GEOMETRYCOLLECTION (", GROUP_CONCAT(REPLACE(STR(?sw), "^<[^>]*> *", ""); separator=", "), ")") AS ?strassen) WHERE {
       ?sg a ivhba:Strassengebiet ; geo:hasGeometry/geo:asWKT ?sw } }
   OPTIONAL { ?p a ivhba:AVParzelle ; geo:hasGeometry/geo:asWKT ?pw }
-  ivhba:MP_Dach_Neigung_Min ivhb:wert ?nmin . ivhba:MP_Dach_Neigung_Max ivhb:wert ?nmax .
-  BIND(g3:firstRichtung(?gd, ?nmin, ?nmax, """ + str(FR1_EINDEUTIG) + """) AS ?fd)
+  ivhba:MP_Dach_Neigung_Min ivhb:wert ?nmin . ivhba:MP_Dach_Neigung_Max ivhb:wert ?nmax . ivhba:MP_First_Eindeutig ivhb:wert ?eind .
+  ivhba:MP_Hoehenlinie_Puffer ivhb:wert ?hpuf . ivhba:MP_Hoehenlinie_Gefaelle_Min ivhb:wert ?hgef . ivhba:MP_Hoehenlinie_Raster ivhb:wert ?hras .
+  BIND(g3:firstRichtung(?gd, ?nmin, ?nmax, ?eind) AS ?fd)
   BIND(g3:laengsRichtung(?u) AS ?la)
   BIND(COALESCE(?fd, ?la) AS ?r)
   BIND(g3:winkelZurNaechsten(?r, ?u, ?pw) AS ?wg)
@@ -108,26 +110,29 @@ SELECT ?k ?fd ?la ?wg ?wl ?ws ?w0 ?w90 ?wh WHERE {
   BIND(g3:winkelZurNaechsten(?r, ?u, ?strassen) AS ?ws)
   BIND(g3:winkel(?r, 0) AS ?w0) BIND(g3:winkel(?r, 90) AS ?w90)
   OPTIONAL { ?ter a ivhba:Terrainquelle ; geo:hasGeometry/geo:asWKT ?tw }
-  BIND(g3:winkel(?r, g3:hoehenlinie(?tw, ?u, """ + str(FR1_HANG[0]) + """, """ + str(FR1_HANG[1]) + """)) AS ?wh)
+  BIND(g3:winkel(?r, g3:hoehenlinie(?tw, ?u, ?hpuf, ?hgef, ?hras)) AS ?wh)
 } ORDER BY ?k"""
-#: BR.1 (AB.7): Rohfakten der Absturzsicherungen, die die Regel ivhba:absturzsicherung_G3 geschrieben hat (nur lesen; R0f liest sie).
+#: BR.1 (AB.7): Rohfakten der Absturzsicherungen, die die Regel ivhba:absturzsicherungRezept geschrieben hat (nur lesen; R0f liest sie).
 ABSTURZ = PF + """SELECT ?e ?s ?r ?h WHERE { ?e ivhb:absturzsicherungAn ?s ; ivhb:rueckversatz ?r ; ivhb:oberkanteUeberFassadenlinie ?h } ORDER BY ?e ?s"""
-#: U.4 #11 BMZ.1: Hüllvolumen je Gebäude und die überdeckten Teile ohne Abschluss (Regeln ivhba:huellvolumen_G3, UeberdeckterTeil_G3)
+#: U.4 #11 BMZ.1: Hüllvolumen je Gebäude und die überdeckten Teile ohne Abschluss (Regeln ivhba:huellvolumenRezept, UeberdeckterTeilRezept)
 HUELLE = PF + """SELECT ?b ?v WHERE { ?b ivhba:huellvolumen ?v } ORDER BY ?b"""
 GRUEN = PF + """SELECT ?pz ?g ?u WHERE { ?pz a ivhba:AVParzelle . OPTIONAL { ?pz ivhb:anrechenbareGruenflaeche ?g }
   OPTIONAL { ?pz ivhba:unbebauteParzellenflaeche ?u } }"""
 TEILE = PF + """SELECT ?t ?b ?a ?vt ?ft ?p WHERE { ?t a ivhba:UeberdeckterTeil ; ivhba:teilVon ?b ; ivhba:umgrenzungsanteil ?a ;
   ivhba:teilVolumen ?vt ; ivhba:teilFlaeche ?ft ; geo:asWKT ?p } ORDER BY ?t"""
-#: U.4 Fenster: je Fenster Fläche, Seite und Raum (Regeln ivhb:fensterflaeche_G3, ivhba:anSeite_G3, ivhba:fensterBegrenztRaum_G3),
+#: U.4 Fenster: je Fenster Fläche, Seite und Raum (Regeln ivhb:fensterflaecheRezept, ivhba:anSeiteRezept, ivhba:fensterBegrenztRaumRezept),
 #: dazu Name und Langname des Raums (Rohfakten für die Einstufung Hauptwohnraum, R0d)
 FENSTER = PF + """SELECT ?f ?a ?s ?r ?rl ?rn WHERE { ?f a beo:Window . OPTIONAL { ?f ivhb:fensterflaeche ?a } OPTIONAL { ?f ivhb:anSeite ?s }
   OPTIONAL { ?f ivhba:fensterBegrenztRaum ?r . OPTIONAL { ?r rdfs:label ?rl } OPTIONAL { ?r <https://example.org/ifc#longName> ?rn } } } ORDER BY ?f ?s ?r"""
-#: U.4k: Geschoss mit anrechenbaren Räumen (Regel ivhba:hatAnrechenbareRaeume_G3), für das Zählen der Untergeschosse (R0z)
+#: U.4k: Geschoss mit anrechenbaren Räumen (Regel ivhba:hatAnrechenbareRaeumeRezept), für das Zählen der Untergeschosse (R0z)
 ANRAUM = PF + """SELECT ?st ?w WHERE { ?st ivhb:hatAnrechenbareRaeume ?w } ORDER BY ?st"""
-#: FL.1: je Raum (ohne GFA) die Raumfläche aus der Geometrie (Regel ivhba:raumflaeche_G3,
+#: FL.1: je Raum (ohne GFA) die Raumfläche aus der Geometrie (Regel ivhba:raumflaecheRezept,
 #: keine Qto) und die Angabe azAnrechenbar, mit dem Geschoss (bot:hasSpace); für die AZ im Viewer (IFC zu Graph) und R1n2f
-RAUM = PF + """SELECT ?st ?r ?f ?an WHERE { ?st a bot:Storey ; bot:hasSpace ?r . FILTER NOT EXISTS { ?r ifcp:PredefinedType "GFA" }
-  OPTIONAL { ?r ivhba:raumflaeche ?f } OPTIONAL { ?r ivhba:azAnrechenbar ?an } } ORDER BY ?st ?r"""
+RAUM = PF + """SELECT ?st ?r ?f ?an ?rt ?rk ?nu WHERE { ?st a bot:Storey ; bot:hasSpace ?r . FILTER NOT EXISTS { ?r ifcp:PredefinedType "GFA" }
+  OPTIONAL { ?r ivhba:raumflaeche ?f } OPTIONAL { ?r ivhba:azAnrechenbar ?an }
+  OPTIONAL { ?r ifcp:CustomPset_SIA416.Raumtyp ?rt } OPTIONAL { ?r ifcp:Klassifikation.SIA%20416 ?rk } OPTIONAL { ?r bsddp:OccupancyType ?nu } } ORDER BY ?st ?r"""
+#: SIA.1: SIA 416 auch aus der Klassifikation (?rk, fakten.klassifikationen); das Pset (?rt) geht vor
+#: GW.2: dazu je Raum der SIA-416-Raumtyp und die Nutzungsangabe (Pset_SpaceOccupancyRequirements.OccupancyType, als Standard-Pset bsddp:, fakten.merkmal) als Rohfakten, für R0wg (Wohn- und Gewerbeanteil)
 PLATTEN = PF + """SELECT ?p ?pw WHERE { ?gb ivhba:gruppe ivhba:Geschossboeden . ?p ivhba:inGruppe ?gb ; geo:hasGeometry/geo:asWKT ?pw }"""
 
 
@@ -136,7 +141,8 @@ def parzelle_aus_lauf(modell: str) -> str | None:
     WKT; None ohne Lauf oder Ring."""
     try:
         d = json.load(open(lauf_zu(modell), encoding="utf-8"))
-    except (OSError, TypeError, ValueError):
+    except (OSError, TypeError, ValueError) as e:  # QR.3 (M4): melden statt still leer
+        print(f"Warnung {modell}: kein Viewer-Lauf lesbar, ohne Parzelle ({type(e).__name__})", file=sys.stderr)
         return None
     for v in d.get("laeufe", {}).values():
         r = (((v.get("resultate") or {}).get("daten") or {}).get("baulinien") or {}).get("plan", {}).get("eigene")
@@ -151,7 +157,8 @@ def verkehrsbaulinien_aus_lauf(modell: str) -> list[str]:
     Wirksamkeit (die Strasse) links liegt: «rechts» wird umgedreht. Leer ohne Lauf oder Linie."""
     try:
         d = json.load(open(lauf_zu(modell), encoding="utf-8"))
-    except (OSError, TypeError, ValueError):
+    except (OSError, TypeError, ValueError) as e:  # QR.3 (M4): melden statt still leer
+        print(f"Warnung {modell}: kein Viewer-Lauf lesbar, ohne Verkehrsbaulinien ({type(e).__name__})", file=sys.stderr)
         return []
     out = []
     for v in d.get("laeufe", {}).values():
@@ -196,6 +203,86 @@ def verkehrsbaulinien_aus_umgebung(modell: str) -> list[str] | None:
     return out
 
 
+#: WA.1: Ebene der Waldabstandslinien in Kraft (GIS-ZH OGDZHWFS, D.8).
+EBENE_WALDABSTANDSLINIEN = "ms:ogd-0152_arv_basis_abstandslinie_wald_l"
+
+
+def waldabstandslinien_aus_umgebung(modell: str) -> list[str] | None:
+    """WA.1: Waldabstandslinien in Kraft aus der Umgebung der Testparzelle (D.8, Schlüssel
+    abstandslinien, LV95), Typ «Waldabstandslinie», als LINESTRING-WKT so gerichtet, dass die wirksame Seite (der Wald) links liegt:
+    «rechts» wird umgedreht (wie verkehrsbaulinien_aus_umgebung; geprüft an den 3 Linien von Dürnten und Neftenbach: die Waldpunkte
+    der Bodenbedeckung nahe der Linie liegen alle links). None ohne Datei oder ohne die Ebene; [] mit der Ebene, aber ohne Linie."""
+    p = REPO / "experiments" / "runs" / "testmodelle-it2" / f"PARZELLE_{modell.split('_')[2]}_umgebung.json"
+    try:
+        eb = json.load(open(p, encoding="utf-8"))["abstandslinien"]["ebenen"][EBENE_WALDABSTANDSLINIEN]
+    except (OSError, KeyError, TypeError, ValueError):
+        return None
+    out = []
+    for l in eb.get("linien") or []:
+        e = l.get("eigenschaften") or {}
+        if e.get("typ_txt") != "Waldabstandslinie" or e.get("rechtsstatus") != "inKraft" or e.get("wirksamkeit") not in ("links", "rechts"):
+            continue
+        for teil in l.get("linien") or []:
+            pts = [tuple(q[:2]) for q in teil]
+            if len(pts) < 2:
+                continue
+            if e["wirksamkeit"] == "rechts":
+                pts = pts[::-1]
+            out.append(g3.CRS + "LINESTRING (" + ", ".join(f"{x} {y}" for x, y in pts) + ")")
+    return out
+
+
+#: AL.1: Ebene der Gewässerabstandslinien in Kraft (GIS-ZH OGDZHWFS, D.8); die projektierten (…_proj_l) zählen nicht.
+EBENE_GEWAESSERABSTANDSLINIEN = "ms:ogd-0153_arv_basis_abstandslinie_gewaesser_l"
+
+
+def gewaesserabstandslinien_aus_umgebung(modell: str) -> list[str] | None:
+    """AL.1: Gewässerabstandslinien in Kraft aus der Umgebung der
+    Testparzelle (D.8), wie waldabstandslinien_aus_umgebung, das Gewässer (Seite der Wirksamkeit) links. [O] In den 6 Gemeinden hat
+    die Ebene keine Linie; typ_txt und rechtsstatus dieser Ebene sind darum nicht gesehen: jede Linie der Ebene zählt, ausser mit
+    einem rechtsstatus, der nicht «inKraft» ist. None ohne Datei oder ohne die Ebene; [] mit der Ebene, aber ohne Linie."""
+    p = REPO / "experiments" / "runs" / "testmodelle-it2" / f"PARZELLE_{modell.split('_')[2]}_umgebung.json"
+    try:
+        eb = json.load(open(p, encoding="utf-8"))["abstandslinien"]["ebenen"][EBENE_GEWAESSERABSTANDSLINIEN]
+    except (OSError, KeyError, TypeError, ValueError):
+        return None
+    out = []
+    for l in eb.get("linien") or []:
+        e = l.get("eigenschaften") or {}
+        if e.get("rechtsstatus", "inKraft") != "inKraft" or e.get("wirksamkeit") not in ("links", "rechts"):
+            continue
+        for teil in l.get("linien") or []:
+            pts = [tuple(q[:2]) for q in teil]
+            if len(pts) < 2:
+                continue
+            if e["wirksamkeit"] == "rechts":
+                pts = pts[::-1]
+            out.append(g3.CRS + "LINESTRING (" + ", ".join(f"{x} {y}" for x, y in pts) + ")")
+    return out
+
+
+#: AL.1: Ebene der forstrechtlichen Waldgrenze in Kraft (GIS-ZH OGDZHWFS, D.8); die projektierte (…_prj_l) zählt nicht.
+EBENE_WALDGRENZE = "ms:ogd-0150_arv_basis_abstandslinie_waldgrenze_l"
+
+
+def waldgrenzen_aus_umgebung(modell: str) -> list[str]:
+    """AL.1 (vorläufig Projektteam 26.11.: die Waldgrenze als Bezug für ivhb:waldAbstand, wo keine Waldabstandslinie gilt): Waldgrenzen
+    in Kraft aus der Umgebung der Testparzelle (D.8) als LINESTRING-WKT. Die Ebene hat keine Wirksamkeit, die Richtung bleibt wie
+    geliefert; gemessen wird ohne Vorzeichen. [] ohne Datei, Ebene oder Linie."""
+    p = REPO / "experiments" / "runs" / "testmodelle-it2" / f"PARZELLE_{modell.split('_')[2]}_umgebung.json"
+    try:
+        eb = json.load(open(p, encoding="utf-8"))["abstandslinien"]["ebenen"][EBENE_WALDGRENZE]
+    except (OSError, KeyError, TypeError, ValueError):
+        return []
+    out = []
+    for l in eb.get("linien") or []:
+        for teil in l.get("linien") or []:
+            pts = [tuple(q[:2]) for q in teil]
+            if len(pts) >= 2:
+                out.append(g3.CRS + "LINESTRING (" + ", ".join(f"{x} {y}" for x, y in pts) + ")")
+    return out
+
+
 def strassengebiet_aus_umgebung(modell: str) -> tuple[str | None, list[tuple[str, str]]]:
     """ZA.6 Teil 2: Liegenschaften mit Kennzeichen strassengebiet (nicht die eigene) aus der
     Umgebung der Testparzelle (D.6, testmodelle-it2/PARZELLE_<gemeinde>_umgebung.json, LV95), je (Strassennamen, MULTIPOLYGON-WKT);
@@ -222,7 +309,8 @@ def av_bodenflaechen_aus_lauf(modell: str) -> list[tuple[str, str]]:
     gibt keine Grünfläche. Die Quelle ist offen (U.4m: vom Idealbild her die Umgebung im IFC); diese Funktion lädt nur."""
     try:
         d = json.load(open(lauf_zu(modell), encoding="utf-8"))
-    except (OSError, TypeError, ValueError):
+    except (OSError, TypeError, ValueError) as e:  # QR.3 (M4): melden statt still leer
+        print(f"Warnung {modell}: kein Viewer-Lauf lesbar, ohne Bodenflaechen ({type(e).__name__})", file=sys.stderr)
         return []
     out = []
     for v in d.get("laeufe", {}).values():
@@ -283,9 +371,10 @@ def ifc(gid: str) -> URIRef:
 def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
     """basis: Stamm des Ausgangsmodells für Parzelle, Nachbarn und Bodenflächen (TM.1); sonst das Modell selbst."""
     lauf_stamm = basis or pfad.stem
-    F, info = g3.materialisiere(str(pfad))
-    F.parse(g3.ABLEITUNG)
-    F.parse(g3.RECHT_ZH)  # Z6: ZH_MP_UnbedeutendRueckspringend_* für ivhba:fassadenflucht_G3
+    f = ifcopenshell.open(str(pfad))  # PF.2 P4: einmal öffnen, für materialisiere und unten (nur gelesen)
+    F, info = g3.materialisiere(str(pfad), datei=f)
+    # Ontologie und Z6 (ZH_MP_UnbedeutendRueckspringend_* für ivhba:fassadenfluchtRezept): PF.2 P4 nicht mehr je Modell in F geparst,
+    # sondern einmal als N-Triples (g3.ontologie_nt) an die Fakten gehängt; gleiche Tripel in der nt-Datei und im Store
     parzelle = parzelle_aus_lauf(lauf_stamm)  # U.4 Grenzabstand: Rohfakt aus dem Lauf (Laden, nicht Messen)
     if parzelle:
         p, gp = URIRef("urn:parzelle:eigene"), URIRef("urn:parzelle:eigene:geometrie")
@@ -307,6 +396,22 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
     for i, w in enumerate(linien):
         n, gn = URIRef(f"urn:verkehrsbaulinie:{i}"), URIRef(f"urn:verkehrsbaulinie:{i}:geometrie")
         bl += [(n, RDF.type, IVHBA.Verkehrsbaulinie), (n, GEO.hasGeometry, gn), (gn, GEO.asWKT, Literal(w, datatype=GEO.wktLiteral))]
+    wald = waldabstandslinien_aus_umgebung(lauf_stamm)  # WA.1: Rohfakt aus GIS-ZH (D.8), Wald links
+    for i, w in enumerate(wald or []):
+        n, gn = URIRef(f"urn:waldabstandslinie:{i}"), URIRef(f"urn:waldabstandslinie:{i}:geometrie")
+        bl += [(n, RDF.type, IVHBA.Waldabstandslinie), (n, GEO.hasGeometry, gn), (gn, GEO.asWKT, Literal(w, datatype=GEO.wktLiteral))]
+    if wald == [] and parzelle:  # WA.1: Ebene da, keine Linie in Kraft (R1w: nicht anwendbar)
+        bl.append((URIRef("urn:parzelle:eigene"), IVHBA.ohneWaldabstandslinie, Literal(True, datatype=XSD.boolean)))
+    waldgrenzen = waldgrenzen_aus_umgebung(lauf_stamm)  # AL.1: Rohfakt aus GIS-ZH (D.8), Bezug für ivhb:waldAbstand
+    for i, w in enumerate(waldgrenzen):
+        n, gn = URIRef(f"urn:waldgrenze:{i}"), URIRef(f"urn:waldgrenze:{i}:geometrie")
+        bl += [(n, RDF.type, IVHBA.Waldgrenze), (n, GEO.hasGeometry, gn), (gn, GEO.asWKT, Literal(w, datatype=GEO.wktLiteral))]
+    gewaesser = gewaesserabstandslinien_aus_umgebung(lauf_stamm)  # AL.1: Rohfakt aus GIS-ZH (D.8), Gewässer links
+    for i, w in enumerate(gewaesser or []):
+        n, gn = URIRef(f"urn:gewaesserabstandslinie:{i}"), URIRef(f"urn:gewaesserabstandslinie:{i}:geometrie")
+        bl += [(n, RDF.type, IVHBA.Gewaesserabstandslinie), (n, GEO.hasGeometry, gn), (gn, GEO.asWKT, Literal(w, datatype=GEO.wktLiteral))]
+    if gewaesser == [] and parzelle:  # AL.1: Ebene da, keine Linie in Kraft (R1g: nicht anwendbar)
+        bl.append((URIRef("urn:parzelle:eigene"), IVHBA.ohneGewaesserabstandslinie, Literal(True, datatype=XSD.boolean)))
     umgebungsdatei, strassen = strassengebiet_aus_umgebung(lauf_stamm)  # ZA.6 Teil 2: Rohfakt aus der Umgebung (D.6)
     for i, (namen, w) in enumerate(strassen):
         n, gn = URIRef(f"urn:strassengebiet:{i}"), URIRef(f"urn:strassengebiet:{i}:geometrie")
@@ -326,7 +431,7 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
         F.add((gn, GEO.asWKT, Literal(w, datatype=GEO.wktLiteral)))
     nt = HIER / "aus" / "geo3d" / f"{pfad.stem}-messwerte.nt"
     nt.parent.mkdir(parents=True, exist_ok=True)
-    F.serialize(nt, format="nt", encoding="utf-8")
+    nt.write_bytes(F.serialize(format="nt", encoding="utf-8") + g3.ontologie_nt(g3.ABLEITUNG, g3.RECHT_ZH))  # PF.2 P4
     tq = []  # B.U3: massgebendes Terrain, vereinfacht swissALTI3D 0.5 m (geo3d.terrain_alti05)
     r = g3.oxigraph_lauf(nt, {"lichte": LICHTE, "koerper": KOERPER, "platten": PLATTEN,
                               "gesamt": g3.onto_abfrage("gesamtHoehe"), "fassade": g3.onto_abfrage("fassadenHoehe"),
@@ -340,7 +445,6 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
                               "abgrabung": g3.onto_abfrage("abgrabungTiefe"),
                               "anstrasse": g3.onto_abfrage("grenzeAnStrasse"), "absturz": ABSTURZ, "first": FIRST}, masse=MASSE, nach_regeln=g3.terrain_alti05(tq))
     tq = tq[0]
-    f = ifcopenshell.open(str(pfad))
 
     g = Graph()
     for p, ns in (("ivhb", IVHB), ("ivhba", IVHBA), ("geo", GEO), ("ms", MS), ("unit", UNIT), ("prov", PROV)):
@@ -372,7 +476,27 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
                     g.add((m, MS[k], x if isinstance(x, URIRef) else (_dec(x) if isinstance(x, float) else Literal(x))))
         return 1
 
-    z = {"modell": pfad.stem, "commit": COMMIT, "sauber": SAUBER, **{m: 0 for m in ZAEHLE}, "avGebaeude": z_avgebaeude, "verkehrsbaulinien": len(linien), "strassengebiete": len(strassen), "ohne_schluessel": [],
+    def winkel(s: URIRef, ziel: URIRef, w, **extra) -> int:
+        """ON.1: Winkel der Firstrichtung zu einem Bezug (ivhb:winkelZu, Grad). Wie ZA.3d: s ivhb:winkelZu Bezug, der Winkel als
+        rdf:Statement (rdf:value); die Messung nennt ms:groesse ivhb:winkelZu und ms:zu den Bezug. Ersetzt ivhba:winkelZur*."""
+        if w is None:
+            return 0
+        g.add((s, IVHB.winkelZu, ziel))
+        a = BNode()
+        for p, o in ((RDF.type, RDF.Statement), (RDF.subject, s), (RDF.predicate, IVHB.winkelZu), (RDF.object, ziel), (RDF.value, _dec(w))):
+            g.add((a, p, o))
+        m = BNode()
+        g.add((s, MS.messung, m))
+        for p, o in ((RDF.type, MS.Messung), (MS.groesse, IVHB.winkelZu), (MS.zu, ziel), (MS.wert, _dec(w)), (MS.einheit, UNIT.DEG),
+                     (PROV.wasGeneratedBy, lauf)):
+            g.add((m, p, o))
+        for k, v in extra.items():
+            for x in (v if isinstance(v, list) else [v]):
+                if x is not None:
+                    g.add((m, MS[k], x if isinstance(x, URIRef) else (_dec(x) if isinstance(x, float) else Literal(x))))
+        return 1
+
+    z = {"modell": pfad.stem, "commit": COMMIT, "sauber": SAUBER, **{m: 0 for m in ZAEHLE}, "avGebaeude": z_avgebaeude, "verkehrsbaulinien": len(linien), "waldabstandslinien": len(wald or []), "gewaesserabstandslinien": len(gewaesser or []), "waldgrenzen": len(waldgrenzen), "strassengebiete": len(strassen), "ohne_schluessel": [],
          "raeume": len(r["lichte"]["zeilen"]), "baukoerper": 0, "sek_regeln_und_laden": r["sek_laden"]}
     for x in r["lichte"]["zeilen"]:
         s = URIRef(x["r"])
@@ -407,6 +531,9 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
         seiten.setdefault(x["k"], []).append(x)
     gebaeude = f.by_type("IfcBuilding")
     bot = Namespace("https://w3id.org/bot#")
+    for b in gebaeude:  # KN.1 (a), Projektteam 26.11.: Name des Gebäudes (Rohfakt für R0n2, «Garage» = Nebennutzfläche)
+        if b.Name:
+            g.add((ifc(b.GlobalId), RDFS.label, Literal(b.Name)))
     for st in f.by_type("IfcBuildingStorey"):  # U.4 Geschossarten Teil 2: Geschoss, Gebäude und Name (Rohfakten für R0d, R0z)
         b = ue.get_aggregate(st)
         g.add((ifc(st.GlobalId), RDF.type, bot.Storey))
@@ -414,7 +541,7 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
             g.add((ifc(st.GlobalId), RDFS.label, Literal(st.Name)))
         if b is not None and b.is_a("IfcBuilding"):
             g.add((ifc(b.GlobalId), bot.hasStorey, ifc(st.GlobalId)))
-    # H3: Geschosse mit Flachdach darunter und ihrem Umriss je Gebäude (Kandidaten Attika; ivhba:ruecksprung_G3)
+    # H3: Geschosse mit Flachdach darunter und ihrem Umriss je Gebäude (Kandidaten Attika; ivhba:ruecksprungRezept)
     st_geb = {ifc(st.GlobalId): ifc(ue.get_aggregate(st).GlobalId) for st in f.by_type("IfcBuildingStorey")
               if ue.get_aggregate(st) is not None and ue.get_aggregate(st).is_a("IfcBuilding")}
     oberstes = {}  # nur das oberste Geschoss des Gebäudes (aufgesetzt; M4: das OG über dem flachen Teil des EG ist keine Attika)
@@ -425,7 +552,7 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
     for x in r["ruecksprung"]["zeilen"]:
         if x.get("fl") == "true" and x.get("oben") and URIRef(x["st"]) in st_geb and oberstes[st_geb[URIRef(x["st"])]][1] == URIRef(x["st"]):
             attika.setdefault(st_geb[URIRef(x["st"])], []).append(x["oben"])
-    tol_ab = float(next(iter(F.objects(IVHBA.MP_Attika_Buendig, IVHB.wert))))
+    tol_ab = float(next(iter(g3._ableitung_lesen().objects(IVHBA.MP_Attika_Buendig, IVHB.wert))))  # PF.2 P4: ivhb.ttl
     for kiri, k in sorted(koerper.items(), key=lambda t: t[1]["nr"]):
         if k["quelle"] == "Dachprojektion":
             d = sorted(set(k["daecher"]))
@@ -457,12 +584,14 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
             r1 = fr.get("fd") if fr.get("fd") is not None else fr.get("la")
             z["firstRichtung"] += wert(s, IVHB.firstRichtung, r1, einheit=UNIT.DEG, quelle="Dach" if fr.get("fd") is not None else "Längsachse", **extra)
             z["firstAusDach"] += fr.get("fd") is not None
-            z["winkelZurGrenze"] += wert(s, IVHBA.winkelZurGrenze, fr.get("wg"), einheit=UNIT.DEG, **extra)
-            z["winkelZurStrasse"] += wert(s, IVHBA.winkelZurStrasse, fr.get("wl") if fr.get("wl") is not None else fr.get("ws"), einheit=UNIT.DEG,
-                                         bezug="Verkehrsbaulinie" if fr.get("wl") is not None else "Strassengebiet", **extra)
             hw = [w for w in (fr.get("w0"), fr.get("w90")) if w is not None]
-            z["winkelZurHimmelsrichtung"] += wert(s, IVHBA.winkelZurHimmelsrichtung, min(hw) if hw else None, einheit=UNIT.DEG, **extra)
-            z["winkelZurHoehenlinie"] += wert(s, IVHBA.winkelZurHoehenlinie, fr.get("wh"), einheit=UNIT.DEG, **extra)  # FR.1 Hang
+            # ON.1: vorher ivhba:winkelZurGrenze, -Strasse, -Himmelsrichtung, -Hoehenlinie; jetzt ivhb:winkelZu mit Bezug, Werte gleich
+            for bez, w, ex in (("Parzellengrenze", fr.get("wg"), {}),
+                               ("Strasse", fr.get("wl") if fr.get("wl") is not None else fr.get("ws"),
+                                {"bezug": "Verkehrsbaulinie" if fr.get("wl") is not None else "Strassengebiet"}),
+                               ("Himmelsrichtung", min(hw) if hw else None, {}),
+                               ("Hoehenlinie", fr.get("wh"), {})):  # FR.1 Hang
+                z["winkelZu_" + bez] += winkel(s, IVHB["Bezug_" + bez], w, **ex, **extra)
         if k.get("sd") is not None:  # ZA.7: Dachform und Dachneigung je Baukörper
             g.add((s, IVHB.schraegdach, Literal(k["sd"] == "true", datatype=XSD.boolean)))
             z["schraegdach"] += k["sd"] == "true"
@@ -501,6 +630,9 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
             z["vorsprungBreite"] += wert(si, IVHBA.vorsprungBreite, x.get("vbr"), baukoerper=str(k["nr"]), seite=str(int(x["nr"])))  # ZA.4c
             z["baulinienAbstand"] += wert(si, IVHB.baulinienAbstand, x.get("bl"), baukoerper=str(k["nr"]), seite=str(int(x["nr"])))  # ZA.6
             z["strassenAbstand"] += wert(si, IVHB.strassenAbstand, x.get("sa"), baukoerper=str(k["nr"]), seite=str(int(x["nr"])))  # ZA.6 Teil 2
+            z["waldabstandslinienAbstand"] += wert(si, IVHB.waldabstandslinienAbstand, x.get("wal"), baukoerper=str(k["nr"]), seite=str(int(x["nr"])))  # WA.1
+            z["gewaesserabstandslinienAbstand"] += wert(si, IVHB.gewaesserabstandslinienAbstand, x.get("gwl"), baukoerper=str(k["nr"]), seite=str(int(x["nr"])))  # AL.1
+            z["waldAbstand"] += wert(si, IVHB.waldAbstand, x.get("wab"), baukoerper=str(k["nr"]), seite=str(int(x["nr"])))  # AL.1 (Waldgrenze)
             if x["s"] in gzu:  # ZA.2a: zu welchem Gebäude; ZA.3: auch eigene Baukörper (nach der Schleife auf ihren Schlüssel)
                 ziele.append((si, gzu[x["s"]]))
         schluessel[kiri] = s
@@ -550,6 +682,17 @@ def schreibe_modell(pfad: Path, basis: str | None = None) -> tuple[Graph, dict]:
         if x.get("an") is not None:
             g.add((s, IVHBA.azAnrechenbar, Literal(x["an"] == "true", datatype=XSD.boolean)))
             z["azAnrechenbar"] += 1
+        rt, rk = x.get("rt"), x.get("rk")  # SIA.1: Pset vor Klassifikation; weichen beide ab, Hinweis am Raum
+        if rt is not None and rk is not None and str(rt).strip().upper() != str(rk).strip().upper():
+            g.add((s, IVHBA.hinweis, Literal(f"SIA 416: Pset «{rt}» und Klassifikation «{rk}» weichen ab; es gilt das Pset (CustomPset_SIA416.Raumtyp)")))
+            z["sia416Abweichung"] += 1
+        if rt is None and rk is not None:
+            x["rt"] = rk
+            z["sia416Klassifikation"] += 1
+        for k, p in (("rt", IVHBA.raumtypSia416), ("nu", IVHBA.nutzungsangabe)):  # GW.2: Rohfakten, wie im Modell geschrieben
+            if x.get(k) is not None:
+                g.add((s, p, Literal(str(x[k]))))
+                z[p.split("#")[-1]] += 1
     for x in r["az"]["zeilen"]:  # U.4 #7: je Geschoss, AZ Stufe B (Räume, Innenwände, Deckel)
         z["azGeschossflaeche"] += wert(URIRef(x["st"]), IVHB.azGeschossflaeche, x["s"], einheit=UNIT.M2, raeume=x.get("fr"),
                                        innenwaende=x.get("fw"), deckel=x.get("de"))

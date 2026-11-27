@@ -7,9 +7,9 @@
  * Namen und Argumente wie tools/dispatcher/geo3d.py (Python bleibt die Referenz). Argumente und Ergebnisse sind WKT-Literale
  * (mit CRS) oder Zahlen; ein Fehler heisst «ungebunden» wie in Python.
  */
-import { CRS, type Geom, istLeer, lies, literal, ohneCrs, punkte, tins, zahlText as r } from './wkt.ts';
+import { CRS, type Geom, gleicheGeom, istLeer, lies, literal, ohneCrs, punkte, rundGleich, tins, zahlText as r } from './wkt.ts';
 import { abstand, alsGeom, Ebene, entlang, flaeche, flaechenVon, gemeinsamerRand, huelle, innererPunkt, lage, lageVieler, linieInFlaechen,
-  einfacherRing, linienAlsGeom, linienLaenge, linienVon, minRechteck, type Poly, polyFlaeche, ringFlaeche, schneidenFlaechen, schwerpunkt, vereinfacheRing,
+  einfacherRing, linienAlsGeom, linienLaenge, linienVon, minRechteck, type Poly, polyFlaeche, ringFlaeche, ohneZwischenpunkte, schneidenFlaechen, schwerpunkt, vereinfacheRing,
   type Wasm2D } from './ebene.ts';
 import { baryEins, boden, hoehenraster, nzVon, rastermaske, Suchgitter, TerrainTIN, ueberdeckteTeile, zellenPolygone, zi, zj, type Raster } from './raster.ts';
 
@@ -21,13 +21,85 @@ export type Wert = string | number | boolean;
 export type Funktion = (...a: any[]) => Wert;
 
 /** Die Funktionen mit der übergebenen ifc-lite-WASM (nur die 2D-Booleans werden gebraucht). */
+/** Leert alle Zwischenspeicher einer geo3d-Instanz (einmal je Prüfung aufrufen, damit nichts wächst; TS.M3). */
+export function leereZwischenspeicher(F: Record<string, Funktion>): void { INSTANZ.get(F)?.leerer.forEach((f) => f()); }
+/**
+ * Legt zu einem Literal die schon bekannte Geometrie in den Literal-Speicher von F (TS.M4), damit geo3d den Text nicht
+ * einliest: etwa materialisiere mit den Netzen, aus denen es den TIN-Text schreibt. `text` ist genau das Literal, das
+ * die Regeln an geo3d geben (mit CRS-Vorsatz); `geom` muss gleich lies(text) sein (Object.is je Zahl), sonst rechnet
+ * geo3d mit anderen Zahlen als Python. pruefen = true liest den Text dennoch und wirft bei einem Unterschied (für Tests).
+ * Gilt bis leereZwischenspeicher(F).
+ */
+export function vorbelege(F: Record<string, Funktion>, text: string, geom: Geom, pruefen = false): void {
+  if (pruefen && !gleicheGeom(lies(text), geom)) throw new Error('vorbelege: geom ist nicht gleich lies(text)');
+  INSTANZ.get(F)?.ablegen(text, geom);
+}
+const INSTANZ = new WeakMap<object, { leerer: (() => void)[]; ablegen: (s: string, x: Geom) => void }>();
+/** Ablage der laufenden Instanz: geo3d-Ausgaben, die mit aus() aus einer Geometrie entstehen, kommen mit ihr in den
+ * Speicher (TS.M4); spätere Regeln, die den Text wieder geben, lesen ihn nicht neu. Gesetzt während eines Aufrufs. */
+let ablage: ((s: string, x: Geom) => void) | null = null;
+/** Nur für Tests: sieht jede Ausgabe (Text, Geometrie), die abgelegt wird. */
+export function beobachteAblage(f: ((s: string, x: Geom) => void) | null): void { beobachter = f; }
+let beobachter: ((s: string, x: Geom) => void) | null = null;
+/** aus(x) und die Geometrie zum Text ablegen. Nicht abgelegt wird, was beim Lesen anders herauskäme (-0 schreibt
+ * sich als 0.0). */
+const aus = (x: Geom): string => {
+  const s = literal(x);
+  if (ablage && rundGleich(x)) { beobachter?.(s, x); ablage(s, x); }
+  return s;
+};
+/** Grenze des Literal-Speichers: Einträge und Zeichen (Sicherung, falls niemand je Prüfung leert). */
+const MERK_EINTRAEGE = 4096, MERK_ZEICHEN = 2e8;
+
+/** Höhe der Ebene von Dreieck t an (e, n), wenn (e, n) im Grundriss höchstens tol m vom Dreieck entfernt liegt, sonst NaN (D7). */
+function ebeneNah(T: Float64Array, t: number, e: number, n: number, tol: number): number {
+  const o = t * 9, ax = T[o], ay = T[o + 1];
+  const v0x = T[o + 3] - ax, v0y = T[o + 4] - ay, v1x = T[o + 6] - ax, v1y = T[o + 7] - ay, v2x = e - ax, v2y = n - ay;
+  const d00 = v0x * v0x + v0y * v0y, d01 = v0x * v1x + v0y * v1y, d11 = v1x * v1x + v1y * v1y;
+  const den = d00 * d11 - d01 * d01;
+  if (!(Math.abs(den) > 1e-12)) return NaN; // senkrecht, wie baryEins
+  const kd = (px: number, py: number, qx: number, qy: number) => {
+    const dx = qx - px, dy = qy - py, L = dx * dx + dy * dy, s = L > 0 ? Math.max(0, Math.min(1, ((e - px) * dx + (n - py) * dy) / L)) : 0;
+    return Math.hypot(e - px - s * dx, n - py - s * dy);
+  };
+  if (Math.min(kd(ax, ay, T[o + 3], T[o + 4]), kd(T[o + 3], T[o + 4], T[o + 6], T[o + 7]), kd(T[o + 6], T[o + 7], ax, ay)) > tol) return NaN;
+  const d20 = v2x * v0x + v2y * v0y, d21 = v2x * v1x + v2y * v1y;
+  const v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den;
+  return (1 - v - w) * T[o + 2] + v * T[o + 5] + w * T[o + 8];
+}
+
 export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
   const E = new Ebene(wasm);
+  const leerer: (() => void)[] = [];
+  // Literal → eingelesene Geometrie, für alle Funktionen gemeinsam (wie geo3d._TINS_MERK). Schlüssel ist der Text selbst:
+  // gleiches String-Objekt kostet ~0.001 ms, eine inhaltsgleiche Kopie ~0.4 ms bei 4 MB, Einlesen ~50 ms (TS.M3).
+  // Früher: ab 256 Einträgen alles weg, auch die grossen TINs (korpus-alle: 279 grosse Texte 721-mal gelesen).
   const merk = new Map<string, Geom>();
-  const g = (s: string): Geom => { // gelesene Literale gemerkt (TINs sind gross und kommen oft wieder, wie geo3d._TINS_MERK)
+  let merkZeichen = 0;
+  leerer.push(() => { merk.clear(); merkZeichen = 0; });
+  const ablegen = (s: string, x: Geom) => {
+    if (merk.has(s)) return;
+    if (merk.size >= MERK_EINTRAEGE || merkZeichen + s.length > MERK_ZEICHEN) { merk.clear(); merkZeichen = 0; }
+    merk.set(s, x); merkZeichen += s.length;
+  };
+  const g = (s: string): Geom => {
     let x = merk.get(s);
-    if (!x) { x = lies(s); if (merk.size > 256) merk.clear(); merk.set(s, x); }
+    if (!x) { x = ausTeilen(s) ?? lies(s); ablegen(s, x); }
     return x;
+  };
+  /** TS.M8: eine Sammlung, die die Kette aus Literalen zusammensetzt (GEOMETRYCOLLECTION Z (<crs> TIN Z …, <crs> TIN Z …)), aus
+   *  den schon gemerkten Teilen statt neu gelesen (ueberdeckteTeile M0 Bassersdorf: 2 Sammlungen, 13 MB, ~110 ms). Nur wenn jedes
+   *  Teil gemerkt ist; lies(Sammlung) gibt dieselben Teile (vorbelege: Geometrie = lies(Text)). */
+  const ausTeilen = (s: string): Geom | null => {
+    const kopf = 'GEOMETRYCOLLECTION Z (<';
+    if (!s.startsWith(kopf) || !s.endsWith(')') || !merk.size) return null;
+    const teile = s.slice(kopf.length - 1, -1).split(', <'), gs: Geom[] = [];
+    for (let i = 0; i < teile.length; i++) {
+      const y = merk.get(i ? '<' + teile[i] : teile[i]);
+      if (!y) return null;
+      gs.push(y);
+    }
+    return { t: 'GeometryCollection', g: gs } as Geom;
   };
 
   /** geo3d._projektion: Vereinigung der Dreiecke im Grundriss (Fläche > min), Rand nicht eingerastet (GEOS: grid 1e-6). */
@@ -61,7 +133,9 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
     let o = 0; for (const t of L) { out.set(t, o); o += t.length; }
     return out;
   };
-  let teileMerk: { k: string; v: ReturnType<typeof rechneTeile> } | null = null;
+  let teileMerk: { k: unknown[]; v: ReturnType<typeof rechneTeile> } | null = null;
+  const grundrissMerk = new Map<string, string>();
+  leerer.push(() => { terrainMerk.clear(); teileMerk = null; grundrissMerk.clear(); });
   function rechneTeile(gc: string, gw: string, terrain: string, zmin: number, zmax: number, nmax: number) {
     const bf = bodenFn(terrain);
     const r = hoehenraster(alle(gc), bf, zmin, zmax, nmax);
@@ -71,8 +145,8 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
     return { r, ...ueberdeckteTeile(r, m) };
   }
   const teile = (...a: [string, string, string, number, number, number]) => {
-    const k = a.join('\u0000');
-    if (teileMerk?.k !== k) teileMerk = { k, v: rechneTeile(...a) };
+    // Schlüssel: die Argumente selbst, einzeln verglichen (kein Zusammenfügen von 13 MB Text je Aufruf; Tempo, TS.M2)
+    if (!teileMerk || teileMerk.k.some((x, i) => x !== a[i])) teileMerk = { k: a, v: rechneTeile(...a) };
     return teileMerk.v;
   };
   const teilNr = (teil: string, t: { r: Raster; nr: Int32Array }) => {
@@ -80,7 +154,7 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
     if (!p) return 0;
     return t.nr[zj(t.r, p[1]) * t.r.nx + zi(t.r, p[0])];
   };
-  const sammlung = (gs: Geom[]) => literal({ t: 'GeometryCollection', g: gs });
+  const sammlung = (gs: Geom[]) => aus({ t: 'GeometryCollection', g: gs });
   const zwei = (x: Geom) => flaechenVon(x);
 
   const F: Record<string, Funktion> = {
@@ -114,9 +188,14 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
       return flaeche(projektion(tins(x)[0].T, 1e-8)); // bk.op_grundrissprojektion (Fläche > 1e-8)
     },
     grundriss: (s: string) => {
+      // TS.M7: gemerkt je Literal (die Kette fragt dieselbe Wand mehrfach, M0 Bassersdorf 793 Aufrufe), geleert je Prüfung
+      let v = grundrissMerk.get(s);
+      if (v !== undefined) return v;
       const pr = tins(g(s)).flatMap(({ T }) => projektion(T, 1e-9));
-      if (!tins(g(s)).length) return CRS + 'GEOMETRYCOLLECTION EMPTY';
-      return literal(alsGeom(E.vereinige(pr, 1e-6)));
+      v = tins(g(s)).length ? aus(alsGeom(E.vereinige(pr, 1e-6))) : CRS + 'GEOMETRYCOLLECTION EMPTY';
+      if (grundrissMerk.size > 4096) grundrissMerk.clear();
+      grundrissMerk.set(s, v);
+      return v;
     },
     anzahlTeile: (s: string) => {
       const x = g(s);
@@ -125,35 +204,62 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
     },
     teil: (s: string, i: number) => {
       const x = g(s);
-      if (!('g' in x)) { if (i === 1) return literal(x); throw new Error('teil: Index'); }
+      if (!('g' in x)) { if (i === 1) return aus(x); throw new Error('teil: Index'); }
       const y = x.g[Math.trunc(i) - 1];
       if (y === undefined) throw new Error('teil: Index');
-      if (x.t === 'GeometryCollection') return literal(y as Geom);
-      if (x.t === 'MultiLineString') return literal({ t: 'LineString', c: y as any });
-      if (x.t === 'MultiPolygon') return literal({ t: 'Polygon', r: y as any });
-      return literal({ t: 'Point', c: y as any });
+      if (x.t === 'GeometryCollection') return aus(y as Geom);
+      if (x.t === 'MultiLineString') return aus({ t: 'LineString', c: y as any });
+      if (x.t === 'MultiPolygon') return aus({ t: 'Polygon', r: y as any });
+      return aus({ t: 'Point', c: y as any });
     },
     vereinige: (s: string) => {
       const x = g(s);
       if (x.t !== 'GeometryCollection' || !x.g.length) return CRS + 'GEOMETRYCOLLECTION EMPTY';
-      if (x.g.some((y) => y.t !== 'Polygon' && y.t !== 'MultiPolygon')) throw new Error('vereinige: nur Flächen (BT.1)');
-      const u = E.vereinige(zwei(x));
-      return u.length ? literal(alsGeom(u)) : CRS + 'GEOMETRYCOLLECTION EMPTY';
+      const teile = x.g.filter((y) => !istLeer(y));
+      if (teile.every((y) => y.t === 'Polygon' || y.t === 'MultiPolygon')) {
+        const u = E.vereinige(zwei(x));
+        return u.length ? aus(alsGeom(u)) : CRS + 'GEOMETRYCOLLECTION EMPTY';
+      }
+      // TS.M: mit Linien und Punkten wie GEOS union_all: Flächen vereinigt, Linien geknotet und ohne die Stücke in den Flächen,
+      // Punkte ohne die auf Flächen oder Linien; als Sammlung wie GEOS: Punkte, Flächen, Linien je einzeln
+      const fl = E.vereinige(teile.flatMap((y) => flaechenVon(y)));
+      const st: number[][][] = [];
+      for (const y of teile) if (y.t === 'LineString' || y.t === 'MultiLineString') for (const l of linienVon(y)) for (let i = 0; i + 1 < l.length; i++) st.push([p2(l[i]), p2(l[i + 1])]);
+      const rand = fl.flatMap((p) => p.flatMap((r) => r.slice(0, -1).map((q, i) => [q, r[i + 1]])));
+      const aussen = knoteStrecken([...st, ...rand]).filter(([a, b]) => {
+        const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        return lageVieler(m, fl) < 0 && st.some(([c, d]) => Math.abs(kreuzVon(c, d, m)) <= 1e-9 * Math.hypot(d[0] - c[0], d[1] - c[1]) && zwischen(m, c, d));
+      });
+      const pu = teile.filter((y) => y.t === 'Point' || y.t === 'MultiPoint').flatMap((y) => punkte(y).map(p2))
+        .filter((q) => lageVieler(q, fl) < 0 && !aussen.some(([c, d]) => Math.abs(kreuzVon(c, d, q)) <= 1e-12 && zwischen(q, c, d)));
+      const nur = [fl.length, aussen.length, pu.length].filter(Boolean).length;
+      if (!nur) return CRS + 'GEOMETRYCOLLECTION EMPTY';
+      if (nur === 1) return aus(fl.length ? alsGeom(fl) : aussen.length ? linienAlsGeom(aussen) : pu.length === 1 ? { t: 'Point', c: pu[0] } as Geom : { t: 'MultiPoint', g: pu } as Geom);
+      const out: Geom[] = [...pu.map((c) => ({ t: 'Point', c }) as Geom), ...fl.map((r) => ({ t: 'Polygon', r }) as Geom),
+        ...aussen.map((c) => ({ t: 'LineString', c }) as Geom)];
+      return aus({ t: 'GeometryCollection', g: out } as Geom);
     },
-    differenz: (a: string, b: string) => literal(alsGeom(E.differenz(zwei(g(a)), zwei(g(b))))),
+    differenz: (a: string, b: string) => aus(alsGeom(E.differenz(zwei(g(a)), zwei(g(b))))),
     schnitt: (a: string, b: string) => {
       const A = g(a), B = g(b), fa = zwei(A), fb = zwei(B);
       const la = fa.length ? [] : linienVon(A), lb = fb.length ? [] : linienVon(B);
       if (fa.length && fb.length) {
         const r = E.schnitt(fa, fb);
-        if (r.length) return literal(alsGeom(r));
+        if (r.length) return aus(alsGeom(r));
         const rand = gemeinsamerRand(fa, fb);
-        return literal(rand.length ? linienAlsGeom(rand) : { t: 'Polygon', r: [] });
+        if (rand.length) return aus(linienAlsGeom(rand));
+        // TS.M: nur Punkte gemeinsam (Ecke auf dem Rand der anderen Fläche): POINT bzw. MULTIPOINT wie GEOS
+        const ber: number[][] = [];
+        for (const [P, Q] of [[fa, fb], [fb, fa]]) for (const p of P) for (const q of p.flat())
+          if (Q.some((x) => lage(q, x) === 0) && !ber.some((b) => b[0] === q[0] && b[1] === q[1])) ber.push([q[0], q[1]]);
+        if (ber.length === 1) return aus({ t: 'Point', c: ber[0] } as Geom);
+        if (ber.length > 1) return aus({ t: 'MultiPoint', g: ber } as Geom);
+        return aus({ t: 'Polygon', r: [] });
       }
-      if (la.length && fb.length) return literal(linienAlsGeom(linieInFlaechen(la, fb)));
-      if (lb.length && fa.length) return literal(linienAlsGeom(linieInFlaechen(lb, fa)));
-      if (istLeer(A) || istLeer(B)) return literal(fa.length || fb.length ? { t: 'Polygon', r: [] } : { t: 'LineString', c: [] });
-      throw new Error('schnitt: Linie ∩ Linie nicht umgesetzt (BT.1)');
+      if (la.length && fb.length) return aus(linienAlsGeom(linieInFlaechen(la, fb)));
+      if (lb.length && fa.length) return aus(linienAlsGeom(linieInFlaechen(lb, fa)));
+      if (istLeer(A) || istLeer(B)) return aus(fa.length || fb.length ? { t: 'Polygon', r: [] } : { t: 'LineString', c: [] });
+      return aus(linieSchnittLinie(linienVon(A), linienVon(B)));
     },
     [GEOF_DISTANCE]: (a: string, b: string, uom: string) => {
       if (uom !== UOM_METRE) throw new Error(`geof:distance: nur uom:metre, nicht ${uom}`);
@@ -170,13 +276,23 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
     enthaelt2D: (a: string, b: string) => {
       const A = zwei(g(a)), B = g(b);
       if (!A.length || istLeer(B)) return false;
-      if (B.t !== 'Point') throw new Error('enthaelt2D: nur Punkt (BT.1)');
-      return A.some((p) => lage(B.c!, p) === 1);
+      if (B.t === 'Point') return A.some((p) => lage(B.c!, p) === 1);
+      // TS.M: GEOS contains für andere Geometrien: nichts von B ausserhalb von A, etwas von B echt innen
+      const fb = flaechenVon(B), lb = linienVon(B), pb = punkte(B).map(p2);
+      if (pb.some((q) => lageVieler(q, A) < 0)) return false;
+      if (fb.length) return flaeche(E.differenz(fb, A)) <= 1e-12 * Math.max(1, flaeche(fb)) && flaeche(fb) > 0;
+      if (lb.length) {
+        const L = lb.reduce((a, l) => a + linienLaenge(l), 0), innen = linieInFlaechen(lb, A).reduce((a, l) => a + linienLaenge(l), 0);
+        if (Math.abs(L - innen) > 1e-9 * Math.max(1, L)) return false;
+        // echt innen: ein Ecken- oder Mittelpunkt nicht auf dem Rand
+        return lb.some((l) => l.some((q, i) => lageVieler(p2(q), A) === 1 || (i + 1 < l.length && lageVieler([(q[0] + l[i + 1][0]) / 2, (q[1] + l[i + 1][1]) / 2], A) === 1)));
+      }
+      return pb.some((q) => lageVieler(q, A) === 1);
     },
     puffer: (s: string, d: number) => {
       const x = g(s);
       if (istLeer(x)) return CRS + 'POLYGON EMPTY';
-      return literal(alsGeom(E.puffer(x, d)));
+      return aus(alsGeom(E.puffer(x, d)));
     },
     ueberdeckteTeile: (gc: string, gw: string, terrain: string, zmin: number, zmax: number, nmax: number) => {
       const t = teile(gc, gw, terrain, zmin, zmax, nmax);
@@ -202,9 +318,15 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
       return h * t.r.zelle * t.r.zelle;
     },
   };
-  Object.assign(F, punktFunktionen(g, alle));
-  Object.assign(F, flaechenFunktionen({ g, E, alle, projektion, bodenFn, F }));
-  Object.assign(F, gruppe3({ g, E, alle, projektion, bodenFn, F }));
+  Object.assign(F, punktFunktionen(g, alle, leerer));
+  Object.assign(F, flaechenFunktionen({ g, E, alle, projektion, bodenFn, F, leerer }));
+  Object.assign(F, gruppe3({ g, E, alle, projektion, bodenFn, F, leerer }));
+  // Während eines Aufrufs legt aus() die Ausgaben in diese Instanz ab (Aufrufe sind synchron; verschachtelt bleibt es dieselbe)
+  for (const k of Object.keys(F)) {
+    const f = F[k];
+    F[k] = (...a: any[]) => { const vor = ablage; ablage = ablegen; try { return f(...a); } finally { ablage = vor; } };
+  }
+  INSTANZ.set(F, { leerer, ablegen });
   return F;
 }
 
@@ -214,6 +336,7 @@ interface Umgebung {
   g: (s: string) => Geom; E: Ebene; alle: (s: string) => Float64Array;
   projektion: (T: Float64Array, min: number) => Poly[]; bodenFn: (t: string) => (e: number, n: number) => number;
   F: Record<string, Funktion>;
+  leerer: (() => void)[]; // Zwischenspeicher, die leereZwischenspeicher leert
 }
 const p2 = (p: number[]) => [p[0], p[1]];
 /** _g(linie), bei MultiLineString die erste Linie: erster und letzter Punkt */
@@ -236,6 +359,15 @@ const enthaeltPunkt = (fl: Poly[], p: number[]) => fl.some((q) => lage(p, q) ===
 
 function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
   const { g, E, alle, projektion } = U;
+  // Puffer des Strassennetzes je (Literal, Abstand) gemerkt: anStrasse fragt je Seite neu, das Netz bleibt gleich (Tempo, TS.M2)
+  const pufferMerk = new Map<string, ReturnType<Ebene['puffer']>>();
+  U.leerer.push(() => pufferMerk.clear());
+  const strassenPuffer = (s: string, d: number, st: Geom) => {
+    const k = d + '\u0000' + s;
+    let v = pufferMerk.get(k);
+    if (!v) { v = E.puffer(st, d); if (pufferMerk.size > 32) pufferMerk.clear(); pufferMerk.set(k, v); }
+    return v;
+  };
   const azimut = (linie: string, flaeche: string) => {
     const [[x0, y0], [x1, y1]] = linieEnden(g(linie));
     let nx = y1 - y0, ny = -(x1 - x0);
@@ -375,7 +507,7 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       if (x.t !== 'GeometryCollection' || !x.g.length) return CRS + 'GEOMETRYCOLLECTION EMPTY';
       const k = (y: Geom) => { const P = punkte(y); return [-rund(flaecheAus(y), 6), rund(Math.min(...P.map((p) => p[0])), 6), rund(Math.min(...P.map((p) => p[1])), 6)]; };
       const L = x.g.map((y) => ({ y, k: k(y) })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2]);
-      return literal({ t: 'GeometryCollection', g: L.map((v) => v.y) });
+      return aus({ t: 'GeometryCollection', g: L.map((v) => v.y) });
     },
     teileIn: (s: string, poly: string) => {
       const P = flaechenVon(g(poly)), x = g(s);
@@ -384,7 +516,7 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
         const f = flaechenVon(t);
         return f.length > 0 && P.length > 0 && flaeche(E.differenz(f, P)) < 1e-9 && flaeche(f) > 0;
       });
-      return drin.length ? literal({ t: 'GeometryCollection', g: drin }) : CRS + 'GEOMETRYCOLLECTION EMPTY';
+      return drin.length ? aus({ t: 'GeometryCollection', g: drin }) : CRS + 'GEOMETRYCOLLECTION EMPTY';
     },
     tinsUeber: (gc: string, poly: string) => {
       const p = flaechenVon(g(poly)), teile: string[] = [];
@@ -466,7 +598,7 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       const teile = x.t === 'GeometryCollection' || x.t.startsWith('Multi') ? teileVon(x) : [];
       if (!teile.length) return CRS + 'POLYGON EMPTY';
       const zr = teile.flatMap((t) => E.puffer(huelle(punkte(t).map(p2)), d));
-      return literal(alsGeom(E.vereinige(zr)));
+      return aus(alsGeom(E.vereinige(zr)));
     },
     eckband: (linie: string, flaeche: string, tiefe: number) => {
       const L = g(linie), [c0, c1] = linieEnden(L), Fl = g(flaeche);
@@ -488,7 +620,7 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
           }
         });
       }
-      return literal(alsGeom(E.vereinige(teile)));
+      return aus(alsGeom(E.vereinige(teile)));
     },
     baulinienAbstand: (fl: string, linie: string, umriss?: string) => {
       const F = g(fl), L = g(linie);
@@ -505,7 +637,7 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       const a = azimut(seite, umriss) * Math.PI / 180, nx = Math.sin(a), ny = Math.cos(a);
       const rand = flaechenVon(g(parzelle)).flat();
       const st = gcOderLeer(strassen), li = gcOderLeer(linien);
-      const stp = istLeer(st) ? null : E.puffer(st, angrenzend);
+      const stp = istLeer(st) ? null : strassenPuffer(strassen, angrenzend, st);
       const liF = flaechenVon(li), liL = liF.length ? [] : linienVon(li);
       const laenge = linienLaenge(zug);
       let ja = 0, n = 0;
@@ -565,31 +697,115 @@ function strahlTreffer(p: number[], e: number[], zuege: number[][][]): { s: numb
   }
   return out;
 }
-/** Einseitiger Puffer links einer Linie wie GEOS buffer(d, single_sided=True): geschlossene Kurve aus der Linie (vorwärts) und
- *  der um d nach links versetzten Linie (rückwärts; Bögen an Rechtsknicken, Schnittpunkt an Linksknicken). Innen ist, was die
- *  Kurve umläuft (Umlaufzahl ≠ 0); die Linie selbst trennt, auch wenn ein späterer Abschnitt links davon liegt (Neftenbach). */
+/** Einseitiger Puffer links einer Linie wie GEOS buffer(d, single_sided=True), Kurve Punkt für Punkt wie
+ *  OffsetCurveBuilder.computeSingleSidedBufferCurve (GEOS 3.14, TS.M5): die Linie rückwärts, dann die um d nach links versetzte,
+ *  vorher vereinfachte Linie vorwärts (BufferInputLineSimplifier, Toleranz 1 % von d), mit OffsetSegmentGenerator (Bögen π/32
+ *  an Aussenknicken, an Innenknicken der Schnittpunkt oder ein Schliessstück mit Faktor 80). Innen ist, was GEOS als Tiefe ≥ 1
+ *  zählt: hier Umlaufzahl > 0 (der Ring ist umgedreht). Vorher ohne Vereinfachung und mit der Ecke selbst an Innenknicken: in
+ *  Neftenbach lag eine Seite 2.3 m rechts der Baulinie im Puffer (−3.404 statt 1.243). */
 function linksPuffer(z0: number[][], d: number): number[][] {
   const z: number[][] = [];
-  for (const q of z0) if (!z.length || q[0] !== z[z.length - 1][0] || q[1] !== z[z.length - 1][1]) z.push(q);
-  const N: number[][] = [];
-  for (let i = 0; i + 1 < z.length; i++) {
-    const [a, b] = [z[i], z[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    N.push([-(b[1] - a[1]) / L * d, (b[0] - a[0]) / L * d]);
+  for (const q of z0) if (!z.length || q[0] !== z[z.length - 1][0] || q[1] !== z[z.length - 1][1]) z.push([q[0], q[1]]);
+  const s = vereinfachePufferLinie(z, d * 0.01);
+  const out: number[][] = [], minAbst = d * 1e-6;
+  const add = (p: number[]) => { const l = out[out.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) >= minAbst) out.push(p); };
+  for (let i = z.length - 1; i >= 0; i--) add(z[i]); // addSegments(inputPts, false)
+  const versatz = (a: number[], b: number[]) => { // computeOffsetSegment, Seite links
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy), ux = d * dx / len, uy = d * dy / len;
+    return [[a[0] - uy, a[1] + ux], [b[0] - uy, b[1] + ux]];
+  };
+  const quant = Math.PI / 2 / 16;
+  const fillet = (p: number[], p0: number[], p1: number[], richtung: number) => { // addCornerFillet
+    let a0 = Math.atan2(p0[1] - p[1], p0[0] - p[0]); const a1 = Math.atan2(p1[1] - p[1], p1[0] - p[0]);
+    if (richtung === -1) { if (a0 <= a1) a0 += 2 * Math.PI; } else if (a0 >= a1) a0 -= 2 * Math.PI;
+    add(p0);
+    const total = Math.abs(a0 - a1), n = Math.trunc(total / quant + 0.5);
+    if (n >= 1) { const inc = total / n; for (let i = 0; i < n; i++) { const w = a0 + richtung * i * inc; add([p[0] + d * Math.cos(w), p[1] + d * Math.sin(w)]); } }
+    add(p1);
+  };
+  if (s.length >= 2) {
+    let s1 = s[0], s2 = s[1], o1 = versatz(s1, s2);
+    add(o1[0]); // addFirstSegment
+    for (let i = 2; i < s.length; i++) { // addNextSegment(p, true)
+      const s0 = s1; s1 = s2; s2 = s[i];
+      const o0 = versatz(s0, s1); o1 = versatz(s1, s2);
+      if (s1[0] === s2[0] && s1[1] === s2[1]) continue;
+      const or = orientierung(s0, s1, s2);
+      if (or === 0) { // addCollinear: nur bei Umkehr ein Bogen
+        if (kollinearUmkehr(s0, s1, s2)) { add(o0[1]); fillet(s1, o0[1], o1[0], -1); }
+      } else if (or === -1) { // Rechtsknick: links aussen (addOutsideTurn, rund)
+        if (Math.hypot(o0[1][0] - o1[0][0], o0[1][1] - o1[0][1]) < d * 1e-3) { add(o0[1]); continue; }
+        add(o0[1]); fillet(s1, o0[1], o1[0], -1); add(o1[0]);
+      } else { // Linksknick: innen (addInsideTurn)
+        const x = streckenSchnitt(o0[0], o0[1], o1[0], o1[1]);
+        if (x) { add(x); continue; }
+        if (Math.hypot(o0[1][0] - o1[0][0], o0[1][1] - o1[0][1]) < d * 1e-3) { add(o0[1]); continue; }
+        const f = 80;
+        add(o0[1]);
+        add([(f * o0[1][0] + s1[0]) / (f + 1), (f * o0[1][1] + s1[1]) / (f + 1)]);
+        add([(f * o1[0][0] + s1[0]) / (f + 1), (f * o1[0][1] + s1[1]) / (f + 1)]);
+        add(o1[0]);
+      }
+    }
+    add(o1[1]); // addLastSegment
   }
-  const off: number[][] = [[z[0][0] + N[0][0], z[0][1] + N[0][1]]];
-  for (let i = 1; i < z.length; i++) {
-    const p = z[i], n1 = N[i - 1];
-    off.push([p[0] + n1[0], p[1] + n1[1]]);
-    if (i + 1 >= z.length) break;
-    const n2 = N[i], k = n1[0] * n2[1] - n1[1] * n2[0];
-    if (k < 0) { // Rechtsknick: links aussen, Bogen im Uhrzeigersinn
-      const a0 = Math.atan2(n1[1], n1[0]), a1 = Math.atan2(n2[1], n2[0]);
-      const w = -modPy(a0 - a1, 2 * Math.PI), m = Math.trunc(Math.abs(w) / (Math.PI / 32) + 0.5);
-      for (let j = 1; j < m; j++) { const t = a0 + w * j / m; off.push([p[0] + d * Math.cos(t), p[1] + d * Math.sin(t)]); }
-    } else if (k > 0) off.push(p); // Linksknick: über die Ecke selbst (GEOS addInsideTurn ohne Schnittpunkt)
-    off.push([p[0] + n2[0], p[1] + n2[1]]);
+  const a = out[0], b = out[out.length - 1];
+  if (a[0] !== b[0] || a[1] !== b[1]) out.push(a); // closeRing
+  return out.reverse(); // Umlaufzahl > 0 innen, wie bisher
+}
+/** Orientation.index: 1 links (gegen den Uhrzeiger), −1 rechts, 0 gerade */
+function orientierung(a: number[], b: number[], c: number[]): number {
+  const k = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  return k > 0 ? 1 : k < 0 ? -1 : 0;
+}
+/** addCollinear: LineIntersector findet zwei Schnittpunkte, wenn s0–s1 und s1–s2 auf derselben Geraden zurücklaufen */
+function kollinearUmkehr(s0: number[], s1: number[], s2: number[]): boolean {
+  return (s1[0] - s0[0]) * (s2[0] - s1[0]) + (s1[1] - s0[1]) * (s2[1] - s1[1]) < 0;
+}
+/** Schnittpunkt zweier Strecken (auch an den Enden), sonst null; bei Überlappung der erste gemeinsame Punkt */
+function streckenSchnitt(p: number[], q: number[], r: number[], t: number[]): number[] | null {
+  const dx = q[0] - p[0], dy = q[1] - p[1], ex = t[0] - r[0], ey = t[1] - r[1], den = dx * ey - dy * ex;
+  if (den === 0) return null;
+  const u = ((r[0] - p[0]) * ey - (r[1] - p[1]) * ex) / den, v = ((r[0] - p[0]) * dy - (r[1] - p[1]) * dx) / den;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+  return [p[0] + u * dx, p[1] + u * dy];
+}
+/** BufferInputLineSimplifier.simplify(line, tol) mit tol > 0 (Seite links): flache Linksknicke weg, so lange sich etwas ändert.
+ *  Wie GEOS/JTS beginnt die Suche bei Index 1 und prüft isShallowSampled(p0, p1, …). */
+function vereinfachePufferLinie(P: number[][], tol: number): number[][] {
+  const n = P.length, weg = new Uint8Array(n);
+  const naechster = (i: number) => { let j = i + 1; while (j < n && weg[j]) j++; return j; };
+  const flach = (a: number[], b: number[], c: number[]) => punktStrecke(b, a, c) < tol; // isShallow(p0, p1, p2)
+  const loeschbar = (i0: number, i1: number, i2: number) => {
+    const p0 = P[i0], p1 = P[i1], p2 = P[i2];
+    if (orientierung(p0, p1, p2) !== 1) return false; // isConcave: Linksknick
+    if (!flach(p0, p1, p2)) return false;
+    let inc = Math.trunc((i2 - i0) / 10); if (inc <= 0) inc = 1;
+    for (let i = i0; i < i2; i += inc) if (!flach(p0, p1, P[i])) return false;
+    return true;
+  };
+  let geaendert = true;
+  while (geaendert) {
+    geaendert = false;
+    let i = 1, m = naechster(i), l = naechster(m);
+    while (l < n) {
+      let mitteWeg = false;
+      if (loeschbar(i, m, l)) { weg[m] = 1; mitteWeg = true; geaendert = true; }
+      i = mitteWeg ? l : m;
+      m = naechster(i); l = naechster(m);
+    }
   }
-  return [...z, ...off.reverse(), z[0]];
+  return P.filter((_, i) => !weg[i]);
+}
+/** Distance.pointToSegment */
+function punktStrecke(p: number[], a: number[], b: number[]): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  if (dx === 0 && dy === 0) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+  const r = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy);
+  if (r <= 0) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+  if (r >= 1) return Math.hypot(p[0] - b[0], p[1] - b[1]);
+  const s = ((a[1] - p[1]) * dx - (a[0] - p[0]) * dy) / (dx * dx + dy * dy);
+  return Math.abs(s) * Math.sqrt(dx * dx + dy * dy);
 }
 /** Umlaufzahl eines geschlossenen Rings um p */
 function umlauf(p: number[], r: number[][]): number {
@@ -720,20 +936,26 @@ class Strahl {
   }
 }
 
-function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Array): Record<string, Funktion> {
+function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Array, leerer: (() => void)[]): Record<string, Funktion> {
   const merk = <T>(n: number, f: (s: string) => T) => {
     const m = new Map<string, T>();
+    leerer.push(() => m.clear());
     return (s: string) => { let x = m.get(s); if (x === undefined) { if (m.size >= n) m.clear(); x = f(s); m.set(s, x); } return x; };
   };
   const terrain = merk(4, (s: string) => new TerrainTIN(tins(g(s))[0].T));
   const oberseite = merk(8, (s: string) => new Suchgitter(s ? alle(s) : new Float64Array(0))); // geo3d._Oberseite
   const hoechste = (S: Suchgitter, e: number, n: number) => { let m = -Infinity; for (const z of S.hoehen(e, n)) if (z > m) m = z; return m === -Infinity ? NaN : m; };
+  const hoechsteNah = (S: Suchgitter, e: number, n: number, tol: number) => {
+    let m = -Infinity;
+    for (const t of S.treffer(e, n)) { let z = baryEins(S.T, t, e, n); if (z !== z) z = ebeneNah(S.T, t, e, n, tol); if (z > m) m = z; }
+    return m === -Infinity ? NaN : m;
+  };
   const strahl = merk(64, (s: string) => new Strahl(alle(s)));
   const erstesLetztes = (s: string) => { const P = liesPunkte(s); return [P[0], P[P.length - 1]]; };
   const hoehenM = (pd: string, pb: string): [number[], number] =>
     [pd.includes('EMPTY') ? [] : zahlen(pd).map((p) => p[3]).sort((a, b) => b - a), pb.includes('EMPTY') ? 0 : zahlen(pb).length];
   const nichtLeer = (x: number[], was: string) => { if (!x.length) throw new Error(was); return x; };
-  const tinTxt = (T: Float64Array, M?: number) => literal({ t: 'Tin', T, M: M === undefined ? null : new Float64Array(T.length / 9).fill(M) });
+  const tinTxt = (T: Float64Array, M?: number) => aus({ t: 'Tin', T, M: M === undefined ? null : new Float64Array(T.length / 9).fill(M) });
 
   return {
     maxM: (s: string) => Math.max(...nichtLeer(zahlen(s).map((p) => p[3]), 'maxM: leer')),
@@ -795,7 +1017,8 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       return rund(modPy(Math.atan2(s, c) / 2 * (180 / Math.PI) + 90, 180), 6);
     },
     probenEntlang: (linie: string, abstand: number) => { const [a, b] = erstesLetztes(linie); return mpWkt(proben(a[0], a[1], b[0], b[1], abstand)); },
-    lotrechtJePunkt: (pts: string, gc: string) => { const S = oberseite(gc); return mpWkt(mp(pts).map(([e, n]) => [e, n, hoechste(S, e, n)])); },
+    // D7 (Projektteam 27.11., Lesart (a) Projektteam): eine Probe bis kante m neben einem Dreieck zählt als Treffer (Höhe der Ebene des Dreiecks); es gilt der höchste Treffer
+    lotrechtJePunkt: (pts: string, gc: string, kante = 1e-6) => { const S = oberseite(gc); return mpWkt(mp(pts).map(([e, n]) => [e, n, kante > 0 ? hoechsteNah(S, e, n, kante) : hoechste(S, e, n)])); },
     ersetzeLeer: (a: string, b: string) => { const A = mp(a), B = mp(b); return mpWkt(A.map(([e, n, z], i) => [e, n, z === z ? z : B[i][2]])); },
     maxJePunkt: (a: string, b: string) => {
       const A = mp(a), B = mp(b);
@@ -970,6 +1193,7 @@ function knoteStrecken(K: number[][][]): number[][][] {
 function gruppe3(U: Umgebung): Record<string, Funktion> {
   const { g, E, alle, projektion } = U;
   const fluchtMerk = new Map<string, { aussen: number[][][]; innen: number[][][] }>();
+  U.leerer.push(() => fluchtMerk.clear());
 
   /** bk._beruehrende_schliessen */
   const beruehrende = (polys: Poly[], b: number): Poly[] => {
@@ -1024,6 +1248,36 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
   };
 
   return {
+    /** H3: Länge der Seite höchstens tol vom Rand des Umrisses (S ∩ MultiLineString(Ränder).buffer(tol), rund) */
+    buendigLaenge: (seite: string, umriss: string, tol: number) => {
+      const rand = teileVon(g(umriss)).filter((p) => p.t === 'Polygon' && !istLeer(p)).flatMap((p) => (p as { r: number[][][] }).r.map((q) => q.map(p2)));
+      if (!rand.length) return 0;
+      const band = E.puffer({ t: 'MultiLineString', g: rand } as Geom, tol);
+      return linieInFlaechen(linienVon(g(seite)).map((l) => l.map(p2)), band).reduce((a, l) => a + linienLaenge(l), 0);
+    },
+    /** H4: grösste Tiefe des gestalteten unter dem massgebenden Terrain an der Fassade; Proben wie probenUmriss auf dem um
+     *  puffer (Gehrung) versetzten Umriss, nur Proben über dem gestalteten Terrain; nie unter 0. Die Proben teilen jede Kante
+     *  gleichmässig, Start und Richtung des Rings ändern sie nicht. */
+    abgrabung: (umriss: string, abstand: number, puffer: number, massgebend: string, gestaltet: string) => {
+      // gerade Zwischenpunkte weg, sonst teilt die Probe die Kanten anders als im GEOS-Puffer
+      const U = E.gehrung(flaechenVon(g(umriss)), puffer).map((p) => p.map(ohneZwischenpunkte));
+      const T = alle(gestaltet), m = T.length / 9, M = new TerrainTIN(tins(g(massgebend))[0].T);
+      let tief = -Infinity;
+      for (const p of U) {
+        const k = p[0].slice(0, -1);
+        k.forEach((a, i) => {
+          const b = k[(i + 1) % k.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / abstand));
+          for (let j = 0; j < n; j++) {
+            const e = a[0] + (b[0] - a[0]) * j / n, nn = a[1] + (b[1] - a[1]) * j / n;
+            let z = -Infinity;
+            for (let t = 0; t < m; t++) { const h = baryEins(T, t, e, nn); if (!Number.isNaN(h) && h > z) z = h; }
+            if (z > -Infinity) tief = Math.max(tief, Math.max(0, M.hoehe(e, nn) - z));
+          }
+        });
+      }
+      if (tief === -Infinity) throw new Error('geo3d:abgrabung: kein gestaltetes Terrain an der Fassade');
+      return tief;
+    },
     aussenRinge: (gc: string, s: number, v: number, m: number, b = 0) => sammlung(flucht(gc, s, v, m, b).aussen),
     innenRinge: (gc: string, s: number, v: number, m: number, b = 0) => sammlung(flucht(gc, s, v, m, b).innen),
 
@@ -1111,4 +1365,36 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
       return CRS + 'MULTIPOINT (' + out.map(([e, n]) => `(${r(e)} ${r(n)})`).join(', ') + ')';
     },
   };
+}
+
+const kreuzVon = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+const zwischen = (p: number[], a: number[], b: number[]) =>
+  p[0] >= Math.min(a[0], b[0]) - 1e-9 && p[0] <= Math.max(a[0], b[0]) + 1e-9 && p[1] >= Math.min(a[1], b[1]) - 1e-9 && p[1] <= Math.max(a[1], b[1]) + 1e-9;
+
+/** TS.M: Linie ∩ Linie wie GEOS intersection: gemeinsame Stücke (Linien) und Kreuzungspunkte; Punkte auf gemeinsamen Stücken
+ *  fallen weg. Nur Punkte: POINT / MULTIPOINT, nur Linien: LINESTRING / MULTILINESTRING, beides: Sammlung (Linien zuerst, wie OverlayNG). */
+function linieSchnittLinie(LA: number[][][], LB: number[][][]): Geom {
+  const st = (L: number[][][]) => L.flatMap((l) => l.slice(0, -1).map((q, i) => [p2(q), p2(l[i + 1])]));
+  const SA = st(LA), SB = st(LB), linien: number[][][] = [], pu: number[][] = [];
+  for (const [a, b] of SA) for (const [c, d] of SB) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], ex = d[0] - c[0], ey = d[1] - c[1], den = dx * ey - dy * ex, L2 = dx * dx + dy * dy;
+    if (!L2 || !(ex * ex + ey * ey)) continue;
+    if (den === 0 || Math.abs(den) <= 1e-15 * L2) {
+      if (Math.abs(kreuzVon(a, b, c)) > 1e-12 * Math.sqrt(L2)) continue; // parallel, nicht auf einer Geraden
+      const tc = ((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / L2, td = ((d[0] - a[0]) * dx + (d[1] - a[1]) * dy) / L2;
+      const t0 = Math.max(0, Math.min(tc, td)), t1 = Math.min(1, Math.max(tc, td));
+      const at = (t: number) => (t === 0 ? a : t === 1 ? b : t === tc ? c : t === td ? d : [a[0] + t * dx, a[1] + t * dy]);
+      if (t1 > t0) linien.push([at(t0), at(t1)]); else if (t1 === t0) pu.push(at(t0));
+      continue;
+    }
+    const t = ((c[0] - a[0]) * ey - (c[1] - a[1]) * ex) / den, u = ((c[0] - a[0]) * dy - (c[1] - a[1]) * dx) / den;
+    if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+    pu.push(t === 0 ? a : t === 1 ? b : u === 0 ? c : u === 1 ? d : [a[0] + t * dx, a[1] + t * dy]);
+  }
+  const P: number[][] = [];
+  for (const q of pu) if (!P.some((r) => r[0] === q[0] && r[1] === q[1]) && !linien.some(([c, d]) => Math.abs(kreuzVon(c, d, q)) <= 1e-12 && zwischen(q, c, d))) P.push(q);
+  const pg: Geom | null = P.length ? (P.length === 1 ? { t: 'Point', c: P[0] } as Geom : { t: 'MultiPoint', g: P } as Geom) : null;
+  if (!linien.length) return pg ?? { t: 'LineString', c: [] } as Geom;
+  if (!pg) return linienAlsGeom(linien);
+  return { t: 'GeometryCollection', g: [...linien.map((c) => ({ t: 'LineString', c }) as Geom), ...P.map((c) => ({ t: 'Point', c }) as Geom)] } as Geom;
 }

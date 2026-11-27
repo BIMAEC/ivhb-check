@@ -27,11 +27,34 @@ export function ohneCrs(s: string): string {
   return s.startsWith('<') ? s.slice(s.indexOf('>') + 1).trim() : s;
 }
 
+const ZEHN = Array.from({ length: 23 }, (_, k) => Number('1e' + k)); // 10^0 … 10^22, alle exakt
+
+/** Dezimalzahl [-+]?ziffern[.ziffern] ohne Exponent, bitgleich wie Number(): Mantisse < 2^53 und Teiler ≤ 10^22 sind exakt,
+ * die eine Division rundet korrekt (Clinger). Sonst undefined, dann rechnet Number(). */
+function schnelleZahl(s: string, a: number, b: number): number | undefined {
+  let i = a, neg = false;
+  const c0 = s.charCodeAt(i);
+  if (c0 === 45) { neg = true; i++; } else if (c0 === 43) i++;
+  let m = 0, ziffern = 0, nachkomma = -1;
+  for (; i < b; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 48 && c <= 57) { m = m * 10 + (c - 48); ziffern++; if (nachkomma >= 0) nachkomma++; }
+    else if (c === 46 && nachkomma < 0) nachkomma = 0;
+    else return undefined;
+  }
+  if (ziffern === 0 || ziffern > 15 || nachkomma > 22) return undefined; // 15 Ziffern: m < 10^15 < 2^53 sicher exakt
+  const v = nachkomma > 0 ? m / ZEHN[nachkomma] : m;
+  return neg ? -v : v;
+}
+
 class Leser {
   i = 0;
   readonly s: string;
   constructor(s: string) { this.s = s; }
-  leer() { while (this.i < this.s.length && /\s/.test(this.s[this.i])) this.i++; }
+  leer() { // wie /\s/, ohne RegExp je Zeichen (Tempo)
+    const s = this.s, n = s.length;
+    while (this.i < n) { const c = s.charCodeAt(this.i); if (c === 32 || (c >= 9 && c <= 13) || (c >= 160 && /\s/.test(s[this.i]))) this.i++; else break; }
+  }
   wort(): string {
     this.leer();
     const a = this.i;
@@ -47,8 +70,9 @@ class Leser {
   zahl(): number {
     this.leer();
     const a = this.i;
-    while (this.i < this.s.length && /[-+0-9.eE]/.test(this.s[this.i])) this.i++;
-    const v = Number(this.s.slice(a, this.i));
+    const s = this.s, n = s.length;
+    while (this.i < n) { const c = s.charCodeAt(this.i); if ((c >= 48 && c <= 57) || c === 46 || c === 45 || c === 43 || c === 101 || c === 69) this.i++; else break; } // [-+0-9.eE]
+    const v = schnelleZahl(s, a, this.i) ?? Number(s.slice(a, this.i));
     if (a === this.i || Number.isNaN(v)) throw new Error(`WKT: Zahl erwartet bei ${a}`);
     return v;
   }
@@ -60,7 +84,11 @@ class Leser {
   }
   pos(): Pos {
     const p = [this.zahl()];
-    while (/[-+0-9.]/.test(this.sieh()) || this.s.slice(this.i, this.i + 3).toLowerCase() === 'nan') {
+    for (;;) {
+      this.leer();
+      const c = this.s.charCodeAt(this.i);
+      const ziffer = (c >= 48 && c <= 57) || c === 46 || c === 45 || c === 43; // [-+0-9.]
+      if (!ziffer && !((c === 110 || c === 78) && this.s.slice(this.i, this.i + 3).toLowerCase() === 'nan')) break;
       if (this.s.slice(this.i, this.i + 3).toLowerCase() === 'nan') { this.i += 3; p.push(NaN); } else p.push(this.zahl());
     }
     return p;
@@ -128,6 +156,41 @@ function geom(L: Leser): Geom {
   throw new Error(`WKT: Typ ${typ} unbekannt`);
 }
 
+/** Ein Dreieck «((x y z[ m], …)[, (…)])» ohne Zwischenlisten lesen (Tempo, TS.M2). Gleiches Ergebnis wie ringe() im tin-Zweig;
+ * false (nichts geschrieben) bei allem Ungewöhnlichen, dann liest der allgemeine Weg neu. */
+function dreieckDirekt(L: Leser, T: number[], M: number[], zm: boolean): boolean {
+  const s = L.s, q: number[] = [];
+  let ecken = 0, m0 = NaN;
+  try {
+    L.leer(); if (s.charCodeAt(L.i) !== 40) return false; L.i++;
+    L.leer(); if (s.charCodeAt(L.i) !== 40) return false; L.i++;
+    for (;;) { // Ecken des ersten Rings
+      let d = 0;
+      for (;;) {
+        L.leer();
+        const c = s.charCodeAt(L.i);
+        if (!((c >= 48 && c <= 57) || c === 46 || c === 45 || c === 43)) { if (d === 0 || c === 110 || c === 78) return false; break; }
+        const v = L.zahl();
+        if (ecken < 3 && d < 3) q.push(v);
+        if (ecken === 0 && d === 3) m0 = v;
+        d++;
+      }
+      if (d < 3 || (zm && ecken === 0 && d < 4)) return false;
+      ecken++;
+      L.leer();
+      if (s.charCodeAt(L.i) === 44) { L.i++; continue; }
+      if (s.charCodeAt(L.i) !== 41) return false;
+      L.i++; break;
+    }
+    if (ecken < 3) return false;
+    while (L.sieh() === ',') { L.i++; L.posListe(); } // weitere Ringe: gelesen, nicht gebraucht
+    L.zeichen(')');
+  } catch { return false; }
+  for (let k = 0; k < 9; k++) T.push(q[k]);
+  if (zm) M.push(m0);
+  return true;
+}
+
 /** TIN: schneller Weg ohne Zwischenlisten (wie geo3d._lies_tins: Dreieck = Ring mit 4 Punkten, die ersten 3 zählen). */
 function tin(L: Leser, zm: boolean, leer: boolean): Geom {
   if (leer) return { t: 'Tin', T: new Float64Array(0), M: zm ? new Float64Array(0) : null };
@@ -135,9 +198,13 @@ function tin(L: Leser, zm: boolean, leer: boolean): Geom {
   L.zeichen('(');
   do {
     if (T.length || M.length) L.i++;
-    for (const ring of L.ringe().slice(0, 1)) {
-      for (let k = 0; k < 3; k++) T.push(ring[k][0], ring[k][1], ring[k][2]);
-      if (zm) M.push(ring[0][3]);
+    const a = L.i;
+    if (!dreieckDirekt(L, T, M, zm)) {
+      L.i = a; // ungewöhnliches Dreieck (nan, < 3 Ecken, < 3 Werte): der allgemeine Weg wie bisher
+      for (const ring of L.ringe().slice(0, 1)) {
+        for (let k = 0; k < 3; k++) T.push(ring[k][0], ring[k][1], ring[k][2]);
+        if (zm) M.push(ring[0][3]);
+      }
     }
   } while (L.sieh() === ',');
   L.zeichen(')');
@@ -215,3 +282,38 @@ export function schreibe(g: Geom): string {
 }
 
 export const literal = (g: Geom) => CRS + schreibe(g);
+
+/** Gleiche Geometrie, Zahl für Zahl mit Object.is (NaN = NaN, -0 ≠ 0); auch Float64Array (TS.M4). */
+export function gleicheGeom(a: unknown, b: unknown): boolean {
+  if (typeof a === 'number') return typeof b === 'number' && Object.is(a, b);
+  if (a === null || typeof a !== 'object') return a === b;
+  if (b === null || typeof b !== 'object') return false;
+  if (ArrayBuffer.isView(a)) {
+    if (!ArrayBuffer.isView(b) || a.constructor !== b.constructor) return false;
+    const A = a as Float64Array, B = b as Float64Array;
+    if (A.length !== B.length) return false;
+    for (let i = 0; i < A.length; i++) if (!Object.is(A[i], B[i])) return false;
+    return true;
+  }
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => gleicheGeom((a as any)[k], (b as any)[k]));
+}
+
+/** Kommt beim Lesen von schreibe(x) wieder x heraus, soweit es die Zahlen angeht? Nein bei -0 (schreibt sich 0.0) und
+ * bei ±Infinity (inf liest der Leser nicht). Prüft nur Zahlen; den Aufbau prüft die Probe über den Korpus (TS.M4). */
+export function rundGleich(x: Geom): boolean {
+  const ok = (v: number) => !(v === 0 && 1 / v < 0) && (v === v ? Number.isFinite(v) : true);
+  const pos = (p: Pos | null) => !p || p.every(ok);
+  switch (x.t) {
+    case 'Point': return pos(x.c);
+    case 'LineString': return x.c.every(pos);
+    case 'Polygon': return x.r.every((r) => r.every(pos));
+    case 'MultiPoint': return x.g.every(pos);
+    case 'MultiLineString': return x.g.every((r) => r.every(pos));
+    case 'MultiPolygon': return x.g.every((q) => q.every((r) => r.every(pos)));
+    case 'GeometryCollection': return x.g.every(rundGleich);
+    case 'Tin': { for (const v of x.T) if (!ok(v)) return false; if (x.M) for (const v of x.M) if (!ok(v)) return false; return true; }
+  }
+}

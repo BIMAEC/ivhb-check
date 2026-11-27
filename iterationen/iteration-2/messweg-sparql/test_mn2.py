@@ -1,4 +1,4 @@
-"""M.N2 Carport: Regel ivhba:nebenbauKandidat_G3 (ivhb.ttl) in Oxigraph mit den geo3d-Funktionen.
+"""M.N2 Carport: Regel ivhba:nebenbauKandidatRezept (ivhb.ttl) in Oxigraph mit den geo3d-Funktionen.
 Haus 10 x 8 m (Fassadenflucht). Kandidat ist ein Dachelement ausserhalb der Flucht, dessen Projektion die Flucht plus
 ivhba:MP_Nebenbau_Haus_Abstand (0.1 m) nicht berührt, oder das eine Anbauwand (geo3d:nebenbauWand) trägt.
 Aufruf: pytest tools/dispatcher/test_mn2.py"""

@@ -1,0 +1,113 @@
+{
+ "urteile_py": 1361,
+ "urteile_v2": 1356,
+ "aufloesung": 0.001,
+ "groesste_abweichung_je_mass": {
+  "Ausnuetzungsziffer": 0.0,
+  "baulinienAbstand": 0.0,
+  "baumassenziffer": 0.0002123340169452037,
+  "dachUndAttikageschossZahl": 0.0,
+  "dachaufbautenAnteil": 0.0,
+  "fassadenHoehe": 0.15700000000000003,
+  "gebaeudeAbstandGebaeude": 0.0,
+  "gebaeudeAbstandKleinbaute": 0.0,
+  "gebaeudeLaenge": 0.0,
+  "grenzAbstand": 0.0,
+  "lichteHoehe": 0.0,
+  "lichteHoeheHalbeFlaeche": 0.0,
+  "strassenAbstand": 0.0,
+  "untergeschossZahl": 0.0,
+  "vollgeschossZahl": 0.0,
+  "waldabstandslinienAbstand": 0.0
+ },
+ "wo": {
+  "baumassenziffer": "EFH_M4_embrach urn:za:EFH_M4_embrach:parzelle: py 0.879066973256271621, v2 0.878854639239326331",
+  "fassadenHoehe": "EFH_M1_bassersdorf 1:seite:1: py 5.579, v2 5.422"
+ },
+ "schranke_je_mass": {
+  "Ausnuetzungsziffer": 0.0,
+  "baulinienAbstand": 0.0,
+  "baumassenziffer": 0.000424668,
+  "dachUndAttikageschossZahl": 0.0,
+  "dachaufbautenAnteil": 0.0,
+  "fassadenHoehe": 0.314,
+  "gebaeudeAbstandGebaeude": 0.0,
+  "gebaeudeAbstandKleinbaute": 0.0,
+  "gebaeudeLaenge": 0.0,
+  "grenzAbstand": 0.0,
+  "lichteHoehe": 0.0,
+  "lichteHoeheHalbeFlaeche": 0.0,
+  "strassenAbstand": 0.0,
+  "untergeschossZahl": 0.0,
+  "vollgeschossZahl": 0.0,
+  "waldabstandslinienAbstand": 0.0
+ },
+ "schranke_je_art": {
+  "anzahl": 0.0,
+  "m": 0.314,
+  "m2": 0.0,
+  "ziffer": 0.000424668
+ },
+ "schranke_zats": {
+  "m": 0.1,
+  "m2": 0.1,
+  "m3": 1.0,
+  "ziffer": 0.001
+ },
+ "ausgelassen_v1_weicht_ab": {
+  "waldabstandslinienAbstand": 4,
+  "fassadenHoehe": 1
+ },
+ "hinweise": {
+  "je_art": {
+   "ist_v2": {
+    "anzahl": 476,
+    "je_mass": {
+     "fassadenHoehe": 6,
+     "grenzAbstand": 13,
+     "lichteHoehe": 450,
+     "gebaeudeAbstandGebaeude": 7
+    }
+   },
+   "ist_py": {
+    "anzahl": 476,
+    "je_mass": {
+     "fassadenHoehe": 6,
+     "grenzAbstand": 13,
+     "lichteHoehe": 450,
+     "gebaeudeAbstandGebaeude": 7
+    }
+   }
+  },
+  "je_mass": {
+   "ist_v2": {
+    "anzahl": 6,
+    "je_mass": {
+     "fassadenHoehe": 6
+    }
+   },
+   "ist_py": {
+    "anzahl": 6,
+    "je_mass": {
+     "fassadenHoehe": 6
+    }
+   }
+  },
+  "zats": {
+   "ist_v2": {
+    "anzahl": 5,
+    "je_mass": {
+     "fassadenHoehe": 3,
+     "gebaeudeAbstandGebaeude": 2
+    }
+   },
+   "ist_py": {
+    "anzahl": 5,
+    "je_mass": {
+     "fassadenHoehe": 3,
+     "gebaeudeAbstandGebaeude": 2
+    }
+   }
+  }
+ }
+}

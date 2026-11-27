@@ -164,11 +164,24 @@ export class Ebene {
   private zwei(a: Poly[], b: Poly[], op: 'difference2d' | 'intersection2d'): Poly[] {
     if (!a.length) return [];
     if (!b.length) return op === 'difference2d' ? this.vereinige(a) : [];
+    if (op === 'intersection2d') {
+      // Beide auf die gemeinsame Box (+ 1 m) zuschneiden: A ∩ B bleibt gleich, die neuen Kanten liegen ausserhalb der anderen
+      // Fläche. i_overlay rastert auf die Ausdehnung der Eingaben; ein Eckband von 500 m liess so einen Splitter von 0.7 µm
+      // Breite verschwinden, den GEOS behält (TS.MG: Gleichstand 14.000 m an einer Ecke, M4 elgg).
+      const ba = box(a), bb = box(b);
+      const R = [Math.max(ba[0], bb[0]) - 1, Math.max(ba[1], bb[1]) - 1, Math.min(ba[2], bb[2]) + 1, Math.min(ba[3], bb[3]) + 1];
+      if (R[0] > R[2] || R[1] > R[3]) return [];
+      a = zuschneiden(a, R); b = zuschneiden(b, R);
+      if (!a.length || !b.length) return [];
+    }
     const [ox, oy] = this.ursprung(a, b);
     const ka = this.konturen(a, ox, oy), kb = this.konturen(b, ox, oy);
     const ra = this.w.resolve2d(ka), rb = this.w.resolve2d(kb);
     const r = this.w[op](ra, rb);
-    const out = this.polygone(r, ox, oy);
+    let out = this.polygone(r, ox, oy);
+    // nach dem Zuschneiden rechnet i_overlay feiner als GEOS: Splitter unter 1e-7 m mittlerer Breite (2·A/Umfang) lässt GEOS
+    // zusammenfallen (Korpus: 3.7e-9 m weg), breitere behält es (TS.MG: 6.8e-7 m)
+    if (op === 'intersection2d') out = out.filter((p) => 2 * Math.abs(ringFlaeche(p[0])) >= 1e-7 * linienLaenge(p[0]));
     for (const k of [ka, kb, ra, rb, r]) k.free();
     return out;
   }
@@ -196,7 +209,12 @@ export class Ebene {
   /** Gehrungspuffer von Flächen wie shapely `buffer(d, join_style=2)` (mitre_limit 5). */
   gehrung(fl: Poly[], d: number): Poly[] {
     if (!fl.length) return [];
-    if (d > 0) return this.vereinige([...fl, ...gehrungsStuecke(fl, d, -1)]);
+    // TS.M6: Splitterlöcher (mittlere Breite unter 1e-6 m) weg, die die Stücke an fast geraden Ecken offen lassen; GEOS hat sie
+    // nicht, und ein folgender Puffer −d weitete sie zu einer Kerbe von 2d auf (Bassersdorf M0, aussenRinge 89.977 statt 90 m²)
+    // TS.I18: auch Polygone unter 1e-9 m² weg (wie bei −d). Sonst zerlegt eine folgende Vereinigung (i_overlay) überlappende
+    // Flächen in getrennte Teile: M2 neftenbach V1, aussenRinge der Wände von OG in 8 von 24 Reihenfolgen 6.67 statt 90 m²
+    if (d > 0) return this.vereinige([...fl, ...gehrungsStuecke(fl, d, -1)]).filter((p) => polyFlaeche(p) > 1e-9)
+      .map((p) => [p[0], ...p.slice(1).filter((h) => 2 * Math.abs(ringFlaeche(h)) >= 1e-6 * linienLaenge(h))]);
     // Splitter unter 1e-9 m² weg: Innenkanten fast gerader Nachbarkanten decken sich nicht ganz (GEOS hat sie nicht)
     if (d < 0) return this.differenz(this.vereinige(fl), this.vereinige(gehrungsStuecke(fl, -d, 1))).filter((p) => polyFlaeche(p) > 1e-9);
     return this.vereinige(fl);
@@ -439,12 +457,18 @@ export function gemeinsamerRand(a: Poly[], b: Poly[]): number[][][] {
   for (const r of ra) for (let i = 0; i + 1 < r.length; i++) {
     const [p, q] = [r[i], r[i + 1]], dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy;
     if (!L2) continue;
+    const iv: number[][] = [];
     for (const [c, d] of rb) {
       if (Math.abs(kreuz(p, q, c)) > 1e-9 * Math.sqrt(L2) || Math.abs(kreuz(p, q, d)) > 1e-9 * Math.sqrt(L2)) continue;
       const tc = ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / L2, td = ((d[0] - p[0]) * dx + (d[1] - p[1]) * dy) / L2;
       const t0 = Math.max(0, Math.min(tc, td)), t1 = Math.min(1, Math.max(tc, td));
-      if (t1 - t0 > 1e-12) out.push([[p[0] + t0 * dx, p[1] + t0 * dy], [p[0] + t1 * dx, p[1] + t1 * dy]]);
+      if (t1 - t0 > 1e-12) iv.push([t0, t1]);
     }
+    // TS.M: sich überlappende Stücke von b nur einmal (sonst die gleiche Kante doppelt, Länge 2×)
+    iv.sort((x, y) => x[0] - y[0]);
+    const zus: number[][] = [];
+    for (const v of iv) { const l = zus[zus.length - 1]; if (l && v[0] <= l[1] + 1e-12) l[1] = Math.max(l[1], v[1]); else zus.push([...v]); }
+    for (const [t0, t1] of zus) out.push([t0 === 0 ? p : [p[0] + t0 * dx, p[1] + t0 * dy], t1 === 1 ? q : [p[0] + t1 * dx, p[1] + t1 * dy]]);
   }
   return verkette(out);
 }
@@ -738,4 +762,60 @@ export function einfacherRing(r: number[][]): boolean {
     if (kreuz(g, x, y) === 0 && (x[0] - g[0]) * (y[0] - g[0]) + (x[1] - g[1]) * (y[1] - g[1]) > 0) return false;
   }
   return true;
+}
+
+/** Punkte eines geschlossenen Rings weg (gerade Zwischenpunkte an den Stössen der Pufferstücke; GEOS hat sie nicht), die höchstens 1e-8 m neben der Geraden ihrer Nachbarn und zwischen ihnen liegen. */
+export function ohneZwischenpunkte(r: number[][]): number[][] {
+  let q = r.slice(0, -1);
+  for (let weiter = true; weiter && q.length > 3;) {
+    weiter = false;
+    for (let i = 0; i < q.length && q.length > 3; i++) {
+      const a = q[(i - 1 + q.length) % q.length], b = q[i], c = q[(i + 1) % q.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (!L) continue;
+      const t = ((b[0] - a[0]) * (c[0] - a[0]) + (b[1] - a[1]) * (c[1] - a[1])) / (L * L);
+      if (t > 0 && t < 1 && Math.abs(kreuz(a, c, b)) / L < 1e-8) { q.splice(i, 1); weiter = true; i--; }
+    }
+  }
+  return [...q, q[0]];
+}
+
+/** Bounding Box [xmin, ymin, xmax, ymax] der Polygone (äussere Ringe genügen). */
+function box(ps: Poly[]): number[] {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of ps) for (const [x, y] of p[0] ?? []) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return [x0, y0, x1, y1];
+}
+/** Polygone auf das Rechteck R zuschneiden (Sutherland–Hodgman je Ring). Ringe ganz in R bleiben unverändert, Ringe ganz
+ * ausserhalb fallen weg (ohne äusseren Ring das Polygon). Zusammenfallende Kanten auf dem Rand von R löst resolve2d auf. */
+function zuschneiden(ps: Poly[], R: number[]): Poly[] {
+  const out: Poly[] = [];
+  for (const p of ps) {
+    const aussen = p[0] ? ringZuschneiden(p[0], R) : [];
+    if (aussen.length < 4) continue;
+    const q: Ring[] = [aussen];
+    for (let k = 1; k < p.length; k++) { const r = ringZuschneiden(p[k], R); if (r.length >= 4) q.push(r); }
+    out.push(q);
+  }
+  return out;
+}
+function ringZuschneiden(r: Ring, R: number[]): Ring {
+  const b = box([[r]]);
+  if (b[0] >= R[0] && b[1] >= R[1] && b[2] <= R[2] && b[3] <= R[3]) return r; // ganz drin: unverändert
+  if (b[2] < R[0] || b[0] > R[2] || b[3] < R[1] || b[1] > R[3]) return [];
+  let pts = r.slice(0, r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? -1 : r.length);
+  const seiten: [number, number, number][] = [[0, 1, R[0]], [0, -1, R[2]], [1, 1, R[1]], [1, -1, R[3]]]; // Achse, Richtung, Wert: drin = s·(v − w) ≥ 0
+  for (const [ax, s, w] of seiten) {
+    if (!pts.length) break;
+    const drin = (p: number[]) => s * (p[ax] - w) >= 0, neu: number[][] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const P = pts[i], Q = pts[(i + 1) % pts.length], dp = drin(P), dq = drin(Q);
+      if (dp) neu.push(P);
+      if (dp !== dq) {
+        const t = (w - P[ax]) / (Q[ax] - P[ax]), X = [P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])];
+        X[ax] = w; neu.push(X);
+      }
+    }
+    pts = neu;
+  }
+  return pts.length >= 3 ? [...pts, pts[0]] : [];
 }

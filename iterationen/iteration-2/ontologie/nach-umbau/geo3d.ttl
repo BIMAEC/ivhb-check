@@ -38,98 +38,212 @@ geo3d:setztUm a owl:AnnotationProperty ; rdfs:label "setzt die Basisoperation um
 # ---- Funktionen --------------------------------------------------------------
 geo3d:maxZ a geo3d:Funktion ; geo3d:eingang "TIN Z oder MULTIPOINT Z" ; geo3d:ergebnis "höchste z (xsd:double)" ;
   rdfs:comment "GeoSPARQL 1.1 kennt geof:maxZ; Jena 6 und Oxigraph 0.5 rechnen es nicht."@de .
-geo3d:minZ a geo3d:Funktion ; geo3d:eingang "TIN Z oder MULTIPOINT Z" ; geo3d:ergebnis "tiefste z (xsd:double)" .
-geo3d:anzahl a geo3d:Funktion ; geo3d:eingang "MULTIPOINT Z" ; geo3d:ergebnis "Zahl der Punkte" .
+geo3d:minZ a geo3d:Funktion ; geo3d:eingang "TIN Z oder MULTIPOINT Z" ; geo3d:ergebnis "tiefste z (xsd:double)" ;
+  rdfs:comment "Misst: tiefste Höhe einer Geometrie. Eingang: TIN Z oder MULTIPOINT Z. Einheit: m ü. M. (LN02). Code: tools/dispatcher/geo3d.py, f_minZ (Z. 154 in 5ea0286). QR.5."@de .
+geo3d:anzahl a geo3d:Funktion ; geo3d:eingang "MULTIPOINT Z" ; geo3d:ergebnis "Zahl der Punkte" ;
+  rdfs:comment "Misst: Zahl der Punkte einer Punktmenge. Eingang: g (MULTIPOINT Z; leer oder EMPTY gibt 0). Einheit: Anzahl, ohne Einheit. Code: tools/dispatcher/geo3d.py, f_anzahl (Z. 161 in 5ea0286). QR.5."@de .
 geo3d:mitAbzug a geo3d:Funktion ; geo3d:eingang "TIN Z, Abzug d (m)" ; geo3d:ergebnis "TIN ZM, M = d" ;
-  rdfs:comment "M gilt nur innerhalb der Abfrage und wird nie gespeichert (Vorlage 002, Teilfrage 1)."@de .
+  rdfs:comment "M gilt nur innerhalb der Abfrage und wird nie gespeichert (Vorlage 002, Teilfrage 1). Vorgesehen für Bauvolumen (Vorlage 002); heute ruft keine Regel sie auf (ON.2b, Projektteam 26.11.)."@de .
 geo3d:hoechsteOberseite a geo3d:Funktion ; geo3d:eingang "GEOMETRYCOLLECTION von TIN ZM, Abstand (m)" ;
   geo3d:ergebnis "MULTIPOINT Z auf der Linie der höchsten Oberseite, um M gesenkt" ;
-  geo3d:setztUm bk:HoechsteLinieOberseite .
+  geo3d:setztUm bk:HoechsteLinieOberseite ;
+  rdfs:comment "Vorgesehen für Bauvolumen (Vorlage 002); heute ruft keine Regel sie auf (ON.2b, Projektteam 26.11.)."@de .
 geo3d:minZUnter a geo3d:Funktion ; geo3d:eingang "Terrain TIN Z, Punkte MULTIPOINT Z" ;
-  geo3d:ergebnis "tiefste Terrainhöhe lotrecht unter den Punkten" ; geo3d:setztUm bk:TerrainMinimum .
-geo3d:mitte2D a geo3d:Funktion ; geo3d:eingang "TIN Z" ; geo3d:ergebnis "POINT, Mittel der Eckpunkte im Grundriss" .
+  geo3d:ergebnis "tiefste Terrainhöhe lotrecht unter den Punkten" ; geo3d:setztUm bk:TerrainMinimum ;
+  rdfs:comment "Misst: tiefste Terrainhöhe lotrecht unter den Punkten. Eingang: Terrain (TIN Z), Punkte (MULTIPOINT Z). Einheit: m ü. M. (LN02). Code: tools/dispatcher/geo3d.py, f_minZUnter (Z. 149 in 5ea0286). QR.5."@de .
+geo3d:mitte2D a geo3d:Funktion ; geo3d:eingang "TIN Z" ; geo3d:ergebnis "POINT, Mittel der Eckpunkte im Grundriss" ;
+  rdfs:comment "Misst: Mittel der verschiedenen Eckpunkte im Grundriss. Eingang: TIN Z. Einheit: Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_mitte2D (Z. 165 in 5ea0286). QR.5."@de .
 geo3d:enthaelt2D a geo3d:Funktion ; geo3d:eingang "POLYGON, POINT" ; geo3d:ergebnis "Wahrheitswert" ;
   rdfs:comment "Ersatz für geof:sfContains, das Oxigraph mit EPSG:2056 nicht rechnet."@de .
-geo3d:oberkanteEntlang a geo3d:Funktion ;
-  geo3d:eingang "Dach, Krone, Seite, Umriss, zurückversetzte Ringe (WKT), Abstand, Tiefe nach hinten (m)" ;
-  geo3d:ergebnis "MULTIPOINT Z: Oberkante der Dachkonstruktion entlang der Fassadenflucht, mit der Krone, wo diese höher liegt" .
-geo3d:maxUeber a geo3d:Funktion ; geo3d:eingang "Punkte MULTIPOINT Z, Terrain TIN Z" ;
-  geo3d:ergebnis "grösste Höhe über dem Terrain lotrecht darunter" .
+# ON.2b: entfernt geo3d:oberkanteEntlang (in U.1 zerlegt) und geo3d:maxUeber (ersetzt durch geo3d:maxUeberLinie, Vorlage 008; SO.1: als veraltet wieder eingetragen, unten).
 # 002.R: Namen aus dem Code von «Prüfarchitektur» (geo3d.py, Vorlage 008.2) übernommen.
 geo3d:aufTerrain a geo3d:Funktion ; geo3d:eingang "Seite LINESTRING, Terrain TIN Z, Probeabstand (m)" ;
-  geo3d:ergebnis "LINESTRING Z: die Seite auf das Terrain gelegt (Fassadenlinie, IVHB 3.3); Eckpunkte an den Enden, an den Kanten des TIN und im Probeabstand" .
+  geo3d:ergebnis "LINESTRING Z: die Seite auf das Terrain gelegt (Fassadenlinie, IVHB 3.3); Eckpunkte an den Enden, an den Kanten des TIN und im Probeabstand" ;
+  rdfs:comment "Misst: Fassadenlinie: die Seite auf das Terrain gelegt. Eingang: Seite (LINESTRING), Terrain (TIN Z), Probeabstand. Einheit: Koordinaten in m (EPSG:2056, Höhe LN02); Probeabstand in m. Code: tools/dispatcher/geo3d.py, f_aufTerrain (Z. 292 in 5ea0286). QR.5."@de .
 geo3d:maxUeberLinie a geo3d:Funktion ; geo3d:eingang "Punkte MULTIPOINT Z, Linie LINESTRING Z" ;
   geo3d:ergebnis "grösste Höhe der Punkte über der Linie lotrecht darunter (Höhe der Linie linear zwischen ihren Eckpunkten)" ;
-  rdfs:comment "Fassadenhöhe über der Fassadenlinie (Vorlage 008.2), statt über dem Terrain wie geo3d:maxUeber."@de .
+  rdfs:comment "Fassadenhöhe über der Fassadenlinie (Vorlage 008.2), statt über dem Terrain wie die frühere Funktion maxUeber (entfernt ON.2b)."@de .
 # U.3 Teil 2: Bausteine der Baukörper-Regeln (ivhb.ttl 9.M3), ohne Recht; die Zahlen gibt die Regel.
 geo3d:aussenRinge a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), schliessen, vereinfachen, Mindestfläche, Berührung (offene Wandzüge bis dahin zum Ring verbinden; 0 = nicht)" ;
-  geo3d:ergebnis "äussere Ringe der Vereinigung im Grundriss (GEOMETRYCOLLECTION, bk:Fassadenflucht)" .
-geo3d:innenRinge a geo3d:Funktion ; geo3d:eingang "wie geo3d:aussenRinge" ; geo3d:ergebnis "Ringe, die in einem anderen liegen" .
+  geo3d:ergebnis "äussere Ringe der Vereinigung im Grundriss (GEOMETRYCOLLECTION, bk:Fassadenflucht)" ;
+  rdfs:comment "Misst: Fassadenflucht: äussere Ringe der vereinigten Grundrisse. Eingang: TINs, schliessen s, vereinfachen v, Mindestfläche m, Berührung b. Einheit: s, v und b in m, m in m²; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_aussenRinge (Z. 856 in 5ea0286). QR.5."@de .
+geo3d:innenRinge a geo3d:Funktion ; geo3d:eingang "wie geo3d:aussenRinge" ; geo3d:ergebnis "Ringe, die in einem anderen liegen" ;
+  rdfs:comment "Misst: Ringe der Fassadenflucht, die in einem anderen liegen (Innenhöfe). Eingang: wie geo3d:aussenRinge. Einheit: wie geo3d:aussenRinge. Code: tools/dispatcher/geo3d.py, f_innenRinge (Z. 862 in 5ea0286). QR.5."@de .
 # U.4 #11 BMZ: Höhenraster (2.5D) wie Viewer bauvolumen.ts; Zellweite = min(zmax, max(zmin, grösste Ausdehnung / nmax)).
 geo3d:volumenUeber a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Terrain TIN Z, zmin, zmax (m), nmax" ;
-  geo3d:ergebnis "Volumen über dem Terrain (m³): je Zelle höchste Stelle an der Zellmitte − Terrain dort, wo positiv, mal Zellfläche (Mittelpunktregel, ohne die Randkanten des Viewers, U.4l)" .
+  geo3d:ergebnis "Volumen über dem Terrain (m³): je Zelle höchste Stelle an der Zellmitte − Terrain dort, wo positiv, mal Zellfläche (Mittelpunktregel, ohne die Randkanten des Viewers, U.4l)" ;
+  rdfs:comment "Misst: Volumen über dem Terrain im Höhenraster (BMZ). Eingang: TINs, Terrain (TIN Z), zmin, zmax, nmax. Einheit: m³; zmin und zmax in m (Zellweite), nmax Zahl. Code: tools/dispatcher/geo3d.py, f_volumenUeber (Z. 1265 in 5ea0286). QR.5."@de .
 geo3d:ueberdeckteTeile a geo3d:Funktion ; geo3d:eingang "TINs, Abschlüsse (TINs), Terrain, zmin, zmax, nmax" ;
-  geo3d:ergebnis "Teile über dem Terrain, die kein Abschluss berührt, je zusammenhängend über 4 Nachbarn (Sammlung von Polygonen; leer ohne Abschlüsse)" .
+  geo3d:ergebnis "Teile über dem Terrain, die kein Abschluss berührt, je zusammenhängend über 4 Nachbarn (Sammlung von Polygonen; leer ohne Abschlüsse)" ;
+  rdfs:comment "Misst: Teile über dem Terrain, die kein Abschluss berührt (offene Gebäudeteile, BMZ). Eingang: TINs, Abschlüsse (TINs), Terrain, zmin, zmax, nmax. Einheit: zmin und zmax in m (Zellweite), nmax Zahl; Ergebnis Polygone in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_ueberdeckteTeile (Z. 1275 in 5ea0286). QR.5."@de .
 geo3d:umgrenzungsanteil a geo3d:Funktion ; geo3d:eingang "Teil (Polygon aus geo3d:ueberdeckteTeile), dann wie geo3d:ueberdeckteTeile" ;
-  geo3d:ergebnis "Anteil der Randkanten des Teils an einem Abschluss (Rand = Abschluss, Terrain daneben oder Rasterrand)" .
-geo3d:volumenTeil a geo3d:Funktion ; geo3d:eingang "wie geo3d:umgrenzungsanteil" ; geo3d:ergebnis "Volumen des Teils über dem Terrain (m³)" .
-geo3d:anzahlTeile a geo3d:Funktion ; geo3d:eingang "Geometrie" ; geo3d:ergebnis "Zahl der Teile (leer: 0)" .
-geo3d:teil a geo3d:Funktion ; geo3d:eingang "Sammlung, Nummer ab 1" ; geo3d:ergebnis "das Teil mit dieser Nummer" .
-geo3d:puffer a geo3d:Funktion ; geo3d:eingang "Geometrie, Abstand (m)" ; geo3d:ergebnis "Puffer im Grundriss (runde Ecken)" .
-geo3d:teileIn a geo3d:Funktion ; geo3d:eingang "Sammlung, Polygon" ; geo3d:ergebnis "die Teile, die ganz im Polygon liegen" .
+  geo3d:ergebnis "Anteil der Randkanten des Teils an einem Abschluss (Rand = Abschluss, Terrain daneben oder Rasterrand)" ;
+  rdfs:comment "Misst: Anteil der Randkanten eines Teils an einem Abschluss. Eingang: Teil, dann wie geo3d:ueberdeckteTeile. Einheit: Anteil 0 bis 1. Code: tools/dispatcher/geo3d.py, f_umgrenzungsanteil (Z. 1285 in 5ea0286). QR.5."@de .
+geo3d:volumenTeil a geo3d:Funktion ; geo3d:eingang "wie geo3d:umgrenzungsanteil" ; geo3d:ergebnis "Volumen des Teils über dem Terrain (m³)" ;
+  rdfs:comment "Misst: Volumen eines Teils über dem Terrain im Höhenraster. Eingang: wie geo3d:umgrenzungsanteil. Einheit: m³. Code: tools/dispatcher/geo3d.py, f_volumenTeil (Z. 1294 in 5ea0286). QR.5."@de .
+geo3d:anzahlTeile a geo3d:Funktion ; geo3d:eingang "Geometrie" ; geo3d:ergebnis "Zahl der Teile (leer: 0)" ;
+  rdfs:comment "Misst: Zahl der Teile einer Geometrie. Eingang: g (beliebige Geometrie oder Sammlung). Einheit: Anzahl, ohne Einheit. Code: tools/dispatcher/geo3d.py, f_anzahlTeile (Z. 867 in 5ea0286). QR.5."@de .
+geo3d:teil a geo3d:Funktion ; geo3d:eingang "Sammlung, Nummer ab 1" ; geo3d:ergebnis "das Teil mit dieser Nummer" ;
+  rdfs:comment "Misst: ein Teil einer Sammlung nach Nummer. Eingang: Sammlung, Nummer ab 1. Einheit: ohne Einheit. Code: tools/dispatcher/geo3d.py, f_teil (Z. 872 in 5ea0286). QR.5."@de .
+geo3d:puffer a geo3d:Funktion ; geo3d:eingang "Geometrie, Abstand (m)" ; geo3d:ergebnis "Puffer im Grundriss (runde Ecken)" ;
+  rdfs:comment "Misst: Puffer im Grundriss mit runden Ecken. Eingang: Geometrie, Abstand d. Einheit: d in m; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_puffer (Z. 877 in 5ea0286). QR.5."@de .
+geo3d:teileIn a geo3d:Funktion ; geo3d:eingang "Sammlung, Polygon" ; geo3d:ergebnis "die Teile, die ganz im Polygon liegen" ;
+  rdfs:comment "Misst: Teile einer Sammlung, die ganz im Polygon liegen. Eingang: Sammlung, Polygon. Einheit: ohne Einheit (Auswahl). Code: tools/dispatcher/geo3d.py, f_teileIn (Z. 881 in 5ea0286). QR.5."@de .
 geo3d:huellenPuffer a geo3d:Funktion ; geo3d:eingang "Sammlung, Abstand (m)" ;
-  geo3d:ergebnis "Vereinigung der konvexen Hüllen der Teile, je gepuffert (leer: POLYGON EMPTY)" .
-geo3d:seiten a geo3d:Funktion ; geo3d:eingang "Polygon" ; geo3d:ergebnis "Seiten des äusseren Rings in seiner Reihenfolge (MULTILINESTRING)" .
-geo3d:laenge a geo3d:Funktion ; geo3d:eingang "Geometrie" ; geo3d:ergebnis "Länge (m)" .
+  geo3d:ergebnis "Vereinigung der konvexen Hüllen der Teile, je gepuffert (leer: POLYGON EMPTY)" ;
+  rdfs:comment "Misst: Vereinigung der gepufferten konvexen Hüllen der Teile. Eingang: Sammlung, Abstand d. Einheit: d in m; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_huellenPuffer (Z. 887 in 5ea0286). QR.5."@de .
+geo3d:seiten a geo3d:Funktion ; geo3d:eingang "Polygon" ; geo3d:ergebnis "Seiten des äusseren Rings in seiner Reihenfolge (MULTILINESTRING)" ;
+  rdfs:comment "Misst: Seiten des äusseren Rings in ihrer Reihenfolge. Eingang: Polygon. Einheit: Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_seiten (Z. 893 in 5ea0286). QR.5."@de .
+geo3d:laenge2D a geo3d:Funktion ; geo3d:eingang "Geometrie" ; geo3d:ergebnis "Länge (m)" ;
+  rdfs:comment "Misst: Länge einer Geometrie im Grundriss. Eingang: Geometrie. Einheit: m. Code: tools/dispatcher/geo3d.py, f_laenge (Z. 1013 in 5ea0286). QR.5. Name bis ON.2 geo3d:laenge; umbenannt, weil dieselbe IRI die Eigenschaft geo3d:laenge (Länge der Seite) ist."@de .
 geo3d:probenUmriss a geo3d:Funktion ; geo3d:eingang "Polygone, Abstand (m)" ;
-  geo3d:ergebnis "MULTIPOINT: Punkte entlang der äusseren Ringe, je Kante gleichmässig, höchstens im Abstand, Ecken eingeschlossen" .
+  geo3d:ergebnis "MULTIPOINT: Punkte entlang der äusseren Ringe, je Kante gleichmässig, höchstens im Abstand, Ecken eingeschlossen" ;
+  rdfs:comment "Misst: Probepunkte entlang der äusseren Ringe. Eingang: Polygone, Abstand. Einheit: Abstand in m; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_probenUmriss (Z. 429 in 5ea0286). QR.5."@de .
 geo3d:ueberEbene a geo3d:Funktion ; geo3d:eingang "Punkte, Höhe der Ebene (m), Terrain TIN Z" ;
-  geo3d:ergebnis "MULTIPOINT ZM: je Punkt das Terrain darunter (Z) und wie weit die Ebene darüber liegt (M, nie unter 0)" .
+  geo3d:ergebnis "MULTIPOINT ZM: je Punkt das Terrain darunter (Z) und wie weit die Ebene darüber liegt (M, nie unter 0)" ;
+  rdfs:comment "Misst: je Punkt Terrainhöhe und Höhe einer Ebene darüber. Eingang: Punkte, Höhe der Ebene, Terrain (TIN Z). Einheit: Z in m ü. M. (LN02), M in m (nie unter 0). Code: tools/dispatcher/geo3d.py, f_ueberEbene (Z. 446 in 5ea0286). QR.5."@de .
 geo3d:traufRuecksprung a geo3d:Funktion ; geo3d:eingang "Umriss oben, Umriss unten, Schwelle eindeutige Längsachse" ;
-  geo3d:ergebnis "Rücksprung der Traufseiten (lange Seiten des kleinsten Rechtecks um oben) gegenüber unten, das Kleinere der beiden Seiten, nie unter 0 (wie traufseitenRuecksprung im Viewer)" .
+  geo3d:ergebnis "Rücksprung der Traufseiten (lange Seiten des kleinsten Rechtecks um oben) gegenüber unten, das Kleinere der beiden Seiten, nie unter 0 (wie traufseitenRuecksprung im Viewer)" ;
+  rdfs:comment "Misst: Rücksprung der Traufseiten oben gegenüber unten (§ 275 Abs. 4 PBG). Eingang: Umriss oben, Umriss unten, Schwelle eindeutige Längsachse. Einheit: m, nie unter 0. Code: tools/dispatcher/geo3d.py, f_traufRuecksprung (Z. 484 in 5ea0286). QR.5."@de .
 geo3d:dachNeigung a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Neigung ab (Grad), Neigung bis (Grad)" ;
-  geo3d:ergebnis "Mittlere Neigung (Grad) der geneigten Dreiecke, nach Fläche gewichtet (ZA.7, vorläufig Projektteam 24.11., ZA.7)" .
+  geo3d:ergebnis "Mittlere Neigung (Grad) der geneigten Dreiecke, nach Fläche gewichtet (ZA.7, vorläufig Projektteam 24.11., ZA.7)" ;
+  rdfs:comment "Misst: mittlere Neigung der geneigten Dachflächen, nach Fläche gewichtet. Eingang: TINs, Neigung ab, Neigung bis. Einheit: Grad (Eingang und Ergebnis); ohne geneigte Fläche kein Wert. Code: tools/dispatcher/geo3d.py, f_dachNeigung (Z. 531 in 5ea0286). QR.5."@de .
 geo3d:geneigtAnteil a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Neigung ab (Grad), Neigung bis (Grad)" ;
-  geo3d:ergebnis "Anteil der geneigten an der ganzen Fläche der Dreiecke; steilere als «bis» zählen nicht (wie dachNeigung im Viewer)" .
-geo3d:grundriss a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION)" ; geo3d:ergebnis "vereinigte Grundrissprojektion mit Löchern" .
-geo3d:differenz a geo3d:Funktion ; geo3d:eingang "Geometrie a, Geometrie b" ; geo3d:ergebnis "a ohne b im Grundriss" .
+  geo3d:ergebnis "Anteil der geneigten an der ganzen Fläche der Dreiecke; steilere als «bis» zählen nicht (wie dachNeigung im Viewer)" ;
+  rdfs:comment "Misst: Anteil der geneigten an der ganzen Dachfläche. Eingang: TINs, Neigung ab, Neigung bis. Einheit: Anteil 0 bis 1; Eingang in Grad. Code: tools/dispatcher/geo3d.py, f_geneigtAnteil (Z. 514 in 5ea0286). QR.5."@de .
+geo3d:grundriss a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION)" ; geo3d:ergebnis "vereinigte Grundrissprojektion mit Löchern" ;
+  rdfs:comment "Misst: vereinigte Grundrissprojektion mit Löchern. Eingang: TINs (GEOMETRYCOLLECTION). Einheit: Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_grundriss (Z. 570 in 5ea0286). QR.5."@de .
+geo3d:differenz a geo3d:Funktion ; geo3d:eingang "Geometrie a, Geometrie b" ; geo3d:ergebnis "a ohne b im Grundriss" ;
+  rdfs:comment "Misst: Rest von a ohne b im Grundriss. Eingang: Geometrie a, Geometrie b. Einheit: Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_differenz (Z. 721 in 5ea0286). QR.5."@de .
 geo3d:ohneVorspruenge a geo3d:Funktion ; geo3d:eingang "Umriss (Polygon), Tiefe (m), Anteil (ZA.4b, Hälfte des Abschnitts)" ;
-  geo3d:ergebnis "Umriss ohne rechteckige Vorsprünge (Erker) bis zu dieser Tiefe; tiefere bleiben (ZA.4, § 6 Abs. 2 und § 6c Abs. 1 ABV)" .
+  geo3d:ergebnis "Umriss ohne rechteckige Vorsprünge (Erker) bis zu dieser Tiefe; tiefere bleiben (ZA.4, § 6 Abs. 2 und § 6c Abs. 1 ABV)" ;
+  rdfs:comment "Misst: Umriss ohne rechteckige Vorsprünge (Erker) bis zur Tiefe (§ 6 Abs. 2, § 6c Abs. 1 ABV). Eingang: Umriss (Polygon), Tiefe, Anteil. Einheit: Tiefe in m, Anteil 0 bis 1; Ergebnis Koordinaten in m. Code: tools/dispatcher/geo3d.py, f_ohneVorspruenge (Z. 678 in 5ea0286). QR.5."@de .
 geo3d:buendigLaenge a geo3d:Funktion ; geo3d:eingang "Seite (Linie), Umriss (Polygon), Toleranz (m)" ;
-  geo3d:ergebnis "Länge der Seite höchstens Toleranz vom Rand des Umrisses (H3, Attika fassadenbündig, § 280 Abs. 2 PBG)" .
+  geo3d:ergebnis "Länge der Seite höchstens Toleranz vom Rand des Umrisses (H3, Attika fassadenbündig, § 280 Abs. 2 PBG)" ;
+  rdfs:comment "Aufgerufen vom Messskript tools/dispatcher/messwerte_sparql.py (H3), nicht von einer Regel (ON.2b, Projektteam 26.11.)."@de .
 geo3d:ohneRuecksprunge a geo3d:Funktion ; geo3d:eingang "Umriss (Polygon), Tiefe (m), Anteil des Fassadenabschnitts" ;
-  geo3d:ergebnis "Umriss mit geschlossenen rechteckigen Rücksprüngen (Nischen) bis zu dieser Tiefe und diesem Anteil; tiefere oder breitere bleiben (Z6, § 6d Abs. 2 ABV)" .
+  geo3d:ergebnis "Umriss mit geschlossenen rechteckigen Rücksprüngen (Nischen) bis zu dieser Tiefe und diesem Anteil; tiefere oder breitere bleiben (Z6, § 6d Abs. 2 ABV)" ;
+  rdfs:comment "Misst: Umriss mit geschlossenen unbedeutenden Rücksprüngen (§ 6d Abs. 2 ABV). Eingang: Umriss (Polygon), Tiefe, Anteil des Fassadenabschnitts. Einheit: Tiefe in m, Anteil 0 bis 1; Ergebnis Koordinaten in m. Code: tools/dispatcher/geo3d.py, f_ohneRuecksprunge (Z. 693 in 5ea0286). QR.5."@de .
 geo3d:baulinienAbstand a geo3d:Funktion ; geo3d:eingang "Fläche oder Linie (Seite, Teil), Verkehrsbaulinie (Linie, Strasse links), Umriss (optional: negativ nur, wenn er die Linie schneidet)" ;
-  geo3d:ergebnis "Kürzester Abstand zur Linie; liegt ein Teil links der Linie (Strassenseite), negativ der grösste Abstand dieses Teils zur Linie (Eindringtiefe, wie Viewer baulinien.eindringtiefe; ZA.6, vorläufig Projektteam 24.11., ZA.6)" .
+  geo3d:ergebnis "Kürzester Abstand zur Linie; liegt ein Teil links der Linie (Strassenseite), negativ der grösste Abstand dieses Teils zur Linie (Eindringtiefe, wie Viewer baulinien.eindringtiefe; ZA.6, vorläufig Projektteam 24.11., ZA.6)" ;
+  rdfs:comment "Misst: Abstand zur Verkehrsbaulinie, negativ als Eindringtiefe. Eingang: Fläche oder Linie, Verkehrsbaulinie (Strasse links), Umriss (optional). Einheit: m im Grundriss. Code: tools/dispatcher/geo3d.py, f_baulinienAbstand (Z. 585 in 5ea0286). QR.5."@de .
 geo3d:projektionsLaenge a geo3d:Funktion ; geo3d:eingang "Teile (Polygone), Linie" ;
-  geo3d:ergebnis "Länge der Vereinigung der Projektionen der Teile auf die Gerade der Linie (ZA.4b, § 6c Abs. 1 und 2 ABV: übereinander einmal, versetzt nebeneinander)" .
+  geo3d:ergebnis "Länge der Vereinigung der Projektionen der Teile auf die Gerade der Linie (ZA.4b, § 6c Abs. 1 und 2 ABV: übereinander einmal, versetzt nebeneinander)" ;
+  rdfs:comment "Misst: Länge der vereinigten Projektionen der Teile auf eine Gerade (§ 6c Abs. 1 und 2 ABV). Eingang: Teile (Polygone), Linie. Einheit: m. Code: tools/dispatcher/geo3d.py, f_projektionsLaenge (Z. 603 in 5ea0286). QR.5."@de .
 geo3d:maxAbstand a geo3d:Funktion ; geo3d:eingang "Geometrie a, Geometrie b" ;
-  geo3d:ergebnis "grösster Abstand eines Eckpunkts von a zu b im Grundriss (ZA.4: Tiefe eines Vorsprungs über die Fassadenflucht)" .
+  geo3d:ergebnis "grösster Abstand eines Eckpunkts von a zu b im Grundriss (ZA.4: Tiefe eines Vorsprungs über die Fassadenflucht)" ;
+  rdfs:comment "Misst: grösster Abstand eines Eckpunkts von a zu b (Tiefe eines Vorsprungs). Eingang: Geometrie a, Geometrie b. Einheit: m im Grundriss; a leer: Fehler. Code: tools/dispatcher/geo3d.py, f_maxAbstand (Z. 576 in 5ea0286). QR.5."@de .
 geo3d:tinsUeber a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION), Polygon" ;
-  geo3d:ergebnis "die TINs, deren Grundriss das Polygon mit Fläche schneidet" .
-geo3d:mittelM a geo3d:Funktion ; geo3d:eingang "MULTIPOINT ZM" ; geo3d:ergebnis "Mittel der M-Werte" .
+  geo3d:ergebnis "die TINs, deren Grundriss das Polygon mit Fläche schneidet" ;
+  rdfs:comment "Misst: TINs, deren Grundriss das Polygon mit Fläche schneidet. Eingang: TINs, Polygon. Einheit: ohne Einheit (Auswahl). Code: tools/dispatcher/geo3d.py, f_tinsUeber (Z. 726 in 5ea0286). QR.5."@de .
+geo3d:mittelM a geo3d:Funktion ; geo3d:eingang "MULTIPOINT ZM" ; geo3d:ergebnis "Mittel der M-Werte" ;
+  rdfs:comment "Misst: Mittel der M-Werte gleich weit auseinander liegender Proben (Fläche über der Linie durch ihre Länge, § 29 ABV). Eingang: MULTIPOINT ZM. Einheit: m (Einheit der M-Werte). Code: tools/dispatcher/geo3d.py, f_mittelM (Z. 476 in 5ea0286). QR.5."@de .
 geo3d:streifen a geo3d:Funktion ; geo3d:eingang "Linie, Fläche, Tiefe (m)" ;
-  geo3d:ergebnis "Rechteck auf der Aussenseite der Linie (aus der Fläche hinaus), so breit wie die Linie, so tief wie angegeben" .
+  geo3d:ergebnis "Rechteck auf der Aussenseite der Linie (aus der Fläche hinaus), so breit wie die Linie, so tief wie angegeben" ;
+  rdfs:comment "Misst: Bereich lotrecht vor einer Seite. Eingang: Linie, Fläche, Tiefe. Einheit: Tiefe in m; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_streifen (Z. 1100 in 5ea0286). QR.5."@de .
 # Standard-Funktionen unter ihrer GeoSPARQL-IRI (Oxigraph 0.5 rechnet sie nicht; eigene Umsetzung, 2D, nur EPSG:2056 und
 # uom:metre): geof:distance (Probe 23.11.2026: 3.0 und 5.0 m von Hand nachgerechnet), geof:boundary.
 geo3d:schnitt a geo3d:Funktion ; geo3d:eingang "Geometrie, Geometrie" ;
-  geo3d:ergebnis "Schnittmenge beider, projiziert in den Grundriss" .
+  geo3d:ergebnis "Schnittmenge beider, projiziert in den Grundriss" ;
+  rdfs:comment "Misst: Schnittmenge zweier Geometrien im Grundriss. Eingang: Geometrie a, Geometrie b. Einheit: Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_schnitt (Z. 1188 in 5ea0286). QR.5."@de .
 geo3d:vereinige a geo3d:Funktion ; geo3d:eingang "Sammlung" ;
-  geo3d:ergebnis "Vereinigung aller Teile, projiziert in den Grundriss (POLYGON oder MULTIPOLYGON)" .
+  geo3d:ergebnis "Vereinigung aller Teile, projiziert in den Grundriss (POLYGON oder MULTIPOLYGON)" ;
+  rdfs:comment "Misst: Vereinigung aller Teile im Grundriss (Überlappung einmal gezählt). Eingang: Sammlung. Einheit: Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_vereinige (Z. 1193 in 5ea0286). QR.5."@de .
 geo3d:minRechteck a geo3d:Funktion ; geo3d:eingang "Geometrie" ;
-  geo3d:ergebnis "flächenkleinstes Rechteck um die Projektion in den Grundriss (POLYGON; eine Seite liegt auf einer Kante der konvexen Hülle)" .
-geo3d:schwerpunkt2D a geo3d:Funktion ; geo3d:eingang "TIN Z" ; geo3d:ergebnis "Schwerpunkt der Projektion in den Grundriss (POINT)" .
+  geo3d:ergebnis "flächenkleinstes Rechteck um die Projektion in den Grundriss (POLYGON; eine Seite liegt auf einer Kante der konvexen Hülle)" ;
+  rdfs:comment "Misst: flächenkleinstes umschliessendes Rechteck im Grundriss. Eingang: Geometrie. Einheit: Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_minRechteck (Z. 1007 in 5ea0286). QR.5."@de .
+geo3d:schwerpunkt2D a geo3d:Funktion ; geo3d:eingang "TIN Z" ; geo3d:ergebnis "Schwerpunkt der Projektion in den Grundriss (POINT)" ;
+  rdfs:comment "Misst: Schwerpunkt der Grundrissprojektion eines TIN. Eingang: TIN Z. Einheit: Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_schwerpunkt2D (Z. 1022 in 5ea0286). QR.5."@de .
 geo3d:getragen a geo3d:Funktion ; geo3d:eingang "TIN Z, Träger (GEOMETRYCOLLECTION von TIN Z), Abstand (m), Toleranz (m)" ;
-  geo3d:ergebnis "wahr, wenn ein Träger mit Mittelpunkt in der Projektion + Abstand oben höchstens Toleranz von der Unterseite des TIN endet" .
+  geo3d:ergebnis "wahr, wenn ein Träger mit Mittelpunkt in der Projektion + Abstand oben höchstens Toleranz von der Unterseite des TIN endet" ;
+  rdfs:comment "Misst: ob ein Netz von einem Träger getragen wird. Eingang: TIN Z, Träger (TINs), Abstand, Toleranz. Einheit: Wahrheitswert; Abstand und Toleranz in m. Code: tools/dispatcher/geo3d.py, f_getragen (Z. 1034 in 5ea0286). QR.5."@de .
 geo3d:vereinigeSchneidende a geo3d:Funktion ; geo3d:eingang "TINs, Mindestfläche" ;
-  geo3d:ergebnis "Projektionen, die sich (auch über andere) schneiden, vereinigt, unabhängig von der Reihenfolge; einfache Polygone ab Mindestfläche" .
+  geo3d:ergebnis "Projektionen, die sich (auch über andere) schneiden, vereinigt, unabhängig von der Reihenfolge; einfache Polygone ab Mindestfläche" ;
+  rdfs:comment "Misst: Projektionen, die sich schneiden, vereinigt, unabhängig von der Reihenfolge. Eingang: TINs, Mindestfläche. Einheit: Mindestfläche in m²; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_vereinigeSchneidende (Z. 1066 in 5ea0286). QR.5."@de .
 geo3d:azimut a geo3d:Funktion ; geo3d:eingang "Linie (Seite), Fläche (Umriss)" ;
-  geo3d:ergebnis "Richtung der Normale der Linie, die aus der Fläche hinaus zeigt: Grad im Uhrzeigersinn ab Norden (0 bis 360)" .
+  geo3d:ergebnis "Richtung der Normale der Linie, die aus der Fläche hinaus zeigt: Grad im Uhrzeigersinn ab Norden (0 bis 360)" ;
+  rdfs:comment "Misst: Richtung der nach aussen zeigenden Normale einer Seite. Eingang: Linie (Seite), Fläche (Umriss). Einheit: Grad im Uhrzeigersinn ab Norden, 0 bis 360. Code: tools/dispatcher/geo3d.py, f_azimut (Z. 898 in 5ea0286). QR.5."@de .
 geo3d:fassadenHoeheRoh a owl:DatatypeProperty ; rdfs:range xsd:double ;
   rdfs:label "Fassadenhöhe der Seite, ungerundet (U.4; der Wert je Gebäude rundet das Maximum einmal, R.3)"@de .
 geo3d:nachFlaeche a geo3d:Funktion ; geo3d:eingang "Sammlung" ;
-  geo3d:ergebnis "dieselben Teile nach Fläche absteigend, bei gleicher Fläche nach kleinstem e, dann n (B.U3: stabile Nummern)" .
-geo3d:teilNr a geo3d:Funktion ; geo3d:eingang "Sammlung, TIN Z" ; geo3d:ergebnis "Nummer des ersten Teils, das die Projektion schneidet (sonst 0)" .
+  geo3d:ergebnis "dieselben Teile nach Fläche absteigend, bei gleicher Fläche nach kleinstem e, dann n (B.U3: stabile Nummern)" ;
+  rdfs:comment "Misst: Teile nach Fläche absteigend geordnet, mit stabiler Nummer. Eingang: Sammlung. Einheit: ohne Einheit (Reihenfolge); gleiche Fläche auf 1 mm². Code: tools/dispatcher/geo3d.py, f_nachFlaeche (Z. 1199 in 5ea0286). QR.5."@de .
+geo3d:teilNr a geo3d:Funktion ; geo3d:eingang "Sammlung, TIN Z" ; geo3d:ergebnis "Nummer des ersten Teils, das die Projektion schneidet (sonst 0)" ;
+  rdfs:comment "Misst: Nummer des ersten Teils, das die Projektion des TIN schneidet. Eingang: Sammlung, TIN Z. Einheit: Nummer ab 1, 0 wenn keins. Code: tools/dispatcher/geo3d.py, f_teilNr (Z. 1206 in 5ea0286). QR.5."@de .
+# ON.2: die 24 Funktionen, die Regeln aufrufen und die hier noch fehlten. Beschreibung aus
+# Docstring und Code von tools/dispatcher/geo3d.py (d55cac8). Hilfsfunktionen, die keine Regel aufruft, stehen nicht hier.
+geo3d:abgrabung a geo3d:Funktion ; geo3d:eingang "Umriss (Polygon), Probeabstand, Puffer, massgebendes Terrain (TIN Z), gestaltetes Terrain (TIN Z)" ;
+  geo3d:ergebnis "grösste Abgrabung (xsd:double), nie unter 0; ohne Probe Fehler (kein Wert)" ;
+  rdfs:comment "Misst: grösste Tiefe des gestalteten unter dem massgebenden Terrain an der Fassade (H4). Proben im Probeabstand entlang des um den Puffer nach aussen versetzten Umrisses (wie geo3d:probenUmriss); je Probe massgebend minus oberste Höhe des gestalteten Terrains lotrecht dort; Aufschüttung zählt 0. Eingang: Umriss (Polygon), Probeabstand, Puffer, massgebendes Terrain (TIN Z), gestaltetes Terrain (TIN Z). Einheit: Probeabstand, Puffer und Ergebnis in m. Code: tools/dispatcher/geo3d.py, f_abgrabung (Z. 457 in d55cac8). ON.2."@de .
+geo3d:abstand2D a geo3d:Funktion ; geo3d:eingang "Geometrie a (z. B. TIN Z), Geometrie b" ;
+  geo3d:ergebnis "Abstand (xsd:double), 0 wenn sie sich schneiden" ;
+  rdfs:comment "Misst: waagrechter Abstand zwischen der konvexen Hülle der Eckpunkte von a und der Geometrie b im Grundriss (BR.1, AB.7: Rückversatz der Absturzsicherung hinter der Fassadenflucht). Eingang: Geometrie a (z. B. TIN Z), Geometrie b. Einheit: m im Grundriss, auf 1 µm gerundet. Code: tools/dispatcher/geo3d.py, f_abstand2D (Z. 282 in d55cac8). ON.2."@de .
+geo3d:anStrasse a geo3d:Funktion ; geo3d:eingang "Seite (LINESTRING), Umriss, Parzelle, Tiefe, angrenzend, Spiel, Strassengebiete (Sammlung), Verkehrsbaulinien (Sammlung)" ;
+  geo3d:ergebnis "xsd:boolean; ohne Treffer Fehler (kein Wert)" ;
+  rdfs:comment "Misst: ob die Seite an die Strasse statt an eine Nachbarparzelle grenzt (A8b). Fünf Strahlen lotrecht aus der Seite (bei 10, 30, 50, 70 und 90 % ihrer Länge, Richtung wie geo3d:streifen) bis zum Parzellenrand; ein Strahl zählt, wenn der erste Treffer höchstens «angrenzend» vom Strassengebiet liegt oder der Strahl vorher (bis «Spiel» dahinter) eine Verkehrsbaulinie quert; wahr ab drei Strahlen. Eingang: Seite (LINESTRING), Umriss, Parzelle, Tiefe, angrenzend, Spiel, Strassengebiete (Sammlung), Verkehrsbaulinien (Sammlung). Einheit: Tiefe, angrenzend und Spiel in m. Code: tools/dispatcher/geo3d.py, f_anStrasse (Z. 1118 in d55cac8). ON.2."@de .
+geo3d:eckband a geo3d:Funktion ; geo3d:eingang "Linie (Seite), Fläche (Umriss), Tiefe" ;
+  geo3d:ergebnis "POLYGON oder MULTIPOLYGON" ;
+  rdfs:comment "Misst: Bereich, in dem die Seite den kleinen Grenzabstand misst (U.4f): der Streifen lotrecht vor ihr (geo3d:streifen) und an jeder nach aussen zeigenden Ecke der Kreissektor mit Radius Tiefe zwischen ihrer Normalen und der Normalen der Nachbarseite; an einspringenden Ecken kein Sektor. Eingang: Linie (Seite), Fläche (Umriss), Tiefe. Einheit: Tiefe in m; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_eckband (Z. 1152 in d55cac8). ON.2."@de .
+geo3d:ersetzeLeer a geo3d:Funktion ; geo3d:eingang "Punkte a (MULTIPOINT Z), Punkte b (MULTIPOINT Z, gleiche Reihenfolge)" ;
+  geo3d:ergebnis "MULTIPOINT Z mit der Lage von a" ;
+  rdfs:comment "Misst: punktweise die Höhe von a; wo sie fehlt (leer), die Höhe von b. Eingang: Punkte a (MULTIPOINT Z), Punkte b (MULTIPOINT Z, gleiche Reihenfolge). Einheit: Koordinaten in m (EPSG:2056, LN02). Code: tools/dispatcher/geo3d.py, f_ersetzeLeer (Z. 252 in d55cac8). ON.2."@de .
+geo3d:flaeche2D a geo3d:Funktion ; geo3d:eingang "TIN Z oder Polygon" ;
+  geo3d:ergebnis "Fläche (xsd:double)" ;
+  rdfs:comment "Misst: Fläche der Grundrissprojektion: beim TIN die Vereinigung der Dreiecke im Grundriss, sonst die Fläche des Polygons. Ersatz für geof:area, das Jena 6 und Oxigraph 0.5 nicht rechnen. Eingang: TIN Z oder Polygon. Einheit: m². Code: tools/dispatcher/geo3d.py, f_flaeche2D (Z. 778 in d55cac8). ON.2."@de .
+geo3d:hauptdach a geo3d:Funktion ; geo3d:eingang "Dachelemente (GEOMETRYCOLLECTION Z von TINs), Umriss, Anteil" ;
+  geo3d:ergebnis "GEOMETRYCOLLECTION Z (leer: GEOMETRYCOLLECTION EMPTY)" ;
+  rdfs:comment "Misst: die Dachelemente, deren Grundriss mindestens den Anteil der Umrissfläche deckt: das Hauptdach ohne die kleinen Dächer der Dachaufbauten (DA.1). Eingang: Dachelemente (GEOMETRYCOLLECTION Z von TINs), Umriss, Anteil. Einheit: Anteil 0 bis 1; Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_hauptdach (Z. 548 in d55cac8). ON.2."@de .
+geo3d:hoechsteLinie a geo3d:Funktion ; geo3d:eingang "Sammlung von TIN Z, Abstand, Kantentoleranz (m), Flachdach bis (Grad)" ;
+  geo3d:ergebnis "MULTIPOINT im Grundriss (leer: MULTIPOINT EMPTY)" ;
+  rdfs:comment "Misst: Probepunkte im Abstand auf der Linie der höchsten Kanten der Oberseite; ist alles flach, auf der ganzen Oberseite und ihrem Rand (U.3, wie Messdienst hoechster_teil, ohne Abzug). Eingang: Sammlung von TIN Z, Abstand, Kantentoleranz und Flachdachwinkel (MP.1: ivhba:MP_First_Kantentoleranz, ivhba:MP_Flachdach_Neigung_Max; fehlen sie, 0.02 m und 5° mit Warnung). Einheit: Abstand in m; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_hoechsteLinie (Z. 803 in d55cac8). ON.2."@de .
+geo3d:leerIn a geo3d:Funktion ; geo3d:eingang "Punkte (MULTIPOINT Z), Polygon (darf leer sein)" ;
+  geo3d:ergebnis "MULTIPOINT Z, gleiche Punkte" ;
+  rdfs:comment "Misst: die Höhe jedes Punkts im Polygon auf leer setzen; Punkte ausserhalb bleiben. Eingang: Punkte (MULTIPOINT Z), Polygon (darf leer sein). Einheit: Koordinaten in m (EPSG:2056, LN02). Code: tools/dispatcher/geo3d.py, f_leerIn (Z. 244 in d55cac8). ON.2."@de .
+geo3d:lotrechtAuf a geo3d:Funktion ; geo3d:eingang "Punkte, Fläche (Sammlung von TIN Z)" ;
+  geo3d:ergebnis "MULTIPOINT Z (leer: MULTIPOINT Z EMPTY)" ;
+  rdfs:comment "Misst: je Punkt die höchste Stelle der Fläche lotrecht darüber oder darunter; Punkte ohne Fläche fallen weg. Eingang: Punkte, Fläche (Sammlung von TIN Z). Einheit: Koordinaten in m (EPSG:2056), z in m ü. M. (LN02). Code: tools/dispatcher/geo3d.py, f_lotrechtAuf (Z. 817 in d55cac8). ON.2."@de .
+geo3d:lotrechtJePunkt a geo3d:Funktion ; geo3d:eingang "Punkte, Fläche (Sammlung von TIN Z, Oberseite), Kante in m (ivhba:MP_Lotrecht_Kante, Vorgabe 1e-6; D7)" ;
+  geo3d:ergebnis "MULTIPOINT Z, gleiche Punkte" ;
+  rdfs:comment "Misst: wie geo3d:lotrechtAuf, aber Punkte ohne Fläche bleiben mit leerer Höhe (Stelle bleibt für geo3d:ersetzeLeer, geo3d:maxJePunkt). Eingang: Punkte, Fläche (Sammlung von TIN Z, Oberseite). Einheit: Koordinaten in m (EPSG:2056), z in m ü. M. (LN02). Code: tools/dispatcher/geo3d.py, f_lotrechtJePunkt (Z. 238 in d55cac8). ON.2."@de .
+geo3d:maxJePunkt a geo3d:Funktion ; geo3d:eingang "Punkte a (MULTIPOINT Z), Punkte b (MULTIPOINT Z, gleiche Reihenfolge)" ;
+  geo3d:ergebnis "MULTIPOINT Z mit der Lage von a" ;
+  rdfs:comment "Misst: punktweise die grössere Höhe von a und b; eine fehlende zählt nicht, fehlen beide, bleibt die Höhe leer. Eingang: Punkte a (MULTIPOINT Z), Punkte b (MULTIPOINT Z, gleiche Reihenfolge). Einheit: Koordinaten in m (EPSG:2056, LN02). Code: tools/dispatcher/geo3d.py, f_maxJePunkt (Z. 258 in d55cac8). ON.2."@de .
+geo3d:maxM a geo3d:Funktion ; geo3d:eingang "Punktmenge mit M (MULTIPOINT ZM)" ;
+  geo3d:ergebnis "grösster M-Wert (xsd:double)" ;
+  rdfs:comment "Misst: grösster M-Wert der Punkte. Eingang: Punktmenge mit M (MULTIPOINT ZM). Einheit: Einheit der M-Werte (in den Regeln m). Code: tools/dispatcher/geo3d.py, f_maxM (Z. 743 in d55cac8). ON.2."@de .
+geo3d:minM a geo3d:Funktion ; geo3d:eingang "Punktmenge mit M (MULTIPOINT ZM)" ;
+  geo3d:ergebnis "kleinster M-Wert (xsd:double)" ;
+  rdfs:comment "Misst: kleinster M-Wert der Punkte. Eingang: Punktmenge mit M (MULTIPOINT ZM). Einheit: Einheit der M-Werte (in den Regeln m). Code: tools/dispatcher/geo3d.py, f_minM (Z. 739 in d55cac8). ON.2."@de .
+geo3d:nachInnen a geo3d:Funktion ; geo3d:eingang "Punkte, Linie, Umriss (Polygon), Abstand d" ;
+  geo3d:ergebnis "MULTIPOINT" ;
+  rdfs:comment "Misst: jeden Punkt um d senkrecht zur Linie verschieben, auf die Seite, die im Umriss liegt. Eingang: Punkte, Linie, Umriss (Polygon), Abstand d. Einheit: d in m; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_nachInnen (Z. 211 in d55cac8). ON.2."@de .
+geo3d:ohneLeer a geo3d:Funktion ; geo3d:eingang "Punkte (MULTIPOINT Z)" ;
+  geo3d:ergebnis "MULTIPOINT Z" ;
+  rdfs:comment "Misst: die Punkte ohne Höhe (leer) weglassen. Eingang: Punkte (MULTIPOINT Z). Einheit: Koordinaten in m (EPSG:2056, LN02). Code: tools/dispatcher/geo3d.py, f_ohneLeer (Z. 265 in d55cac8). ON.2."@de .
+geo3d:probenEntlang a geo3d:Funktion ; geo3d:eingang "Linie, Abstand" ;
+  geo3d:ergebnis "MULTIPOINT" ;
+  rdfs:comment "Misst: Punkte auf der Strecke vom ersten zum letzten Punkt der Linie, beide Enden eingeschlossen, im Abstand höchstens dem gegebenen. Eingang: Linie, Abstand. Einheit: Abstand in m; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_probenEntlang (Z. 205 in d55cac8). ON.2."@de .
+geo3d:punktzahl a geo3d:Funktion ; geo3d:eingang "Punktmenge" ;
+  geo3d:ergebnis "Zahl der Punkte (xsd:double; EMPTY: 0)" ;
+  rdfs:comment "Misst: Zahl der Punkte einer Punktmenge (wie geo3d:anzahl, für Punkte mit M). Eingang: Punktmenge. Einheit: Anzahl, ohne Einheit. Code: tools/dispatcher/geo3d.py, f_punktzahl (Z. 747 in d55cac8). ON.2."@de .
+geo3d:quantilM a geo3d:Funktion ; geo3d:eingang "Messpunkte mit lichter Höhe (MULTIPOINT ZM, M = Höhe), Bodenpunkte, Anteil q" ;
+  geo3d:ergebnis "Höhe (xsd:double); ohne Bodenpunkt Fehler" ;
+  rdfs:comment "Misst: grösste lichte Höhe, die auf mindestens dem Anteil q der Bodenfläche erreicht wird: Höhen absteigend, die Stelle ceil(q · Zahl der Bodenpunkte); Boden ohne Decke zählt als nicht erreicht (0). Es gilt quantilM >= g genau dann, wenn geo3d:anteilAb >= q. Eingang: Messpunkte mit lichter Höhe (MULTIPOINT ZM, M = Höhe), Bodenpunkte, Anteil q. Einheit: q 0 bis 1; Ergebnis m. Code: tools/dispatcher/geo3d.py, f_quantilM (Z. 767 in d55cac8). ON.2."@de .
+geo3d:rasterIn a geo3d:Funktion ; geo3d:eingang "TIN Z (Boden), Schritt, Randabstand" ;
+  geo3d:ergebnis "MULTIPOINT im Grundriss" ;
+  rdfs:comment "Misst: Rasterpunkte (Zellmitten im Schritt) in der grössten Fläche der vereinigten Grundrissprojektion, um den Randabstand nach innen versetzt; ist sie danach leer, ohne Versatz; liegt kein Rasterpunkt darin, ein Punkt in der Fläche. Eingang: TIN Z (Boden), Schritt, Randabstand. Einheit: Schritt und Randabstand in m; Ergebnis Koordinaten in m (EPSG:2056). Code: tools/dispatcher/geo3d.py, f_rasterIn (Z. 378 in d55cac8). ON.2."@de .
+geo3d:trefferDarueber a geo3d:Funktion ; geo3d:eingang "Flächen (Sammlung von TIN Z), Punkte (MULTIPOINT Z), Spalt, z bis" ;
+  geo3d:ergebnis "MULTIPOINT ZM (leer: MULTIPOINT ZM EMPTY), Z = Treffer, M = Abstand zum Punkt" ;
+  rdfs:comment "Misst: je Punkt der tiefste Treffer eines lotrechten Strahls mit einer nicht steilen Fläche, der mehr als Spalt über dem Punkt und höchstens auf z bis liegt (Decke über dem Boden, lichte Höhe); Punkte ohne Treffer fallen weg. Eingang: Flächen (Sammlung von TIN Z), Punkte (MULTIPOINT Z), Spalt, z bis. Einheit: Spalt in m, z bis in m ü. M. (LN02); M in m. Code: tools/dispatcher/geo3d.py, f_trefferDarueber (Z. 413 in d55cac8). ON.2."@de .
+geo3d:trefferOben a geo3d:Funktion ; geo3d:eingang "Flächen (Sammlung von TIN Z), Punkte, z von, z bis" ;
+  geo3d:ergebnis "MULTIPOINT Z (leer: MULTIPOINT Z EMPTY)" ;
+  rdfs:comment "Misst: je Punkt der höchste Treffer eines lotrechten Strahls mit einer nicht steilen Fläche zwischen z von und z bis (Boden für die lichte Höhe); Punkte ohne Treffer fallen weg. Eingang: Flächen (Sammlung von TIN Z), Punkte, z von, z bis. Einheit: z von und z bis in m ü. M. (LN02). Code: tools/dispatcher/geo3d.py, f_trefferOben (Z. 400 in d55cac8). ON.2."@de .
+geo3d:ueberDach a geo3d:Funktion ; geo3d:eingang "Wand (TIN Z), Hauptdach (TIN Z oder leer), Höhe ab, Toleranz" ;
+  geo3d:ergebnis "xsd:boolean" ;
+  rdfs:comment "Misst: ob die Wand das Hauptdach durchstösst (Dachaufbau, DA.1): wahr, wenn ein Eckpunkt der Wand höher als «ab» liegt und lotrecht dort keine Dachfläche ist oder er mehr als die Toleranz über ihr liegt. Eingang: Wand (TIN Z), Hauptdach (TIN Z oder leer), Höhe ab, Toleranz. Einheit: ab in m ü. M. (LN02), Toleranz in m. Code: tools/dispatcher/geo3d.py, f_ueberDach (Z. 556 in d55cac8). ON.2."@de .
+geo3d:versetzeOberseite a geo3d:Funktion ; geo3d:eingang "TIN Z, Abstand d" ;
+  geo3d:ergebnis "TIN Z (Stirnflächen fallen weg)" ;
+  rdfs:comment "Misst: die Oberseite (Dreiecke, die nicht steil sind) jedes Dreieck um d senkrecht zu seiner Fläche nach unten versetzt, lotrecht also d / |n_z| (Abzug der Eindeckung). Eingang: TIN Z, Abstand d. Einheit: d in m; Ergebnis Koordinaten in m (EPSG:2056, LN02). Code: tools/dispatcher/geo3d.py, f_versetzeOberseite (Z. 790 in d55cac8). ON.2."@de .
 
 # ---- Baukörper (einmal je Modell geschrieben) ---------------------------------
 geo3d:Baukoerper a owl:Class ; rdfs:label "Baukörper"@de ;
@@ -147,23 +261,23 @@ geo3d:laenge a owl:DatatypeProperty ; rdfs:range xsd:double ; rdfs:label "Länge
 geo3d:umrissQuelle a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Herkunft des Umrisses («Dachprojektion»; ohne = Fassadenflucht)"@de .
 geo3d:dachElement a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "eigenes Dachelement eines Baukörpers aus der Dachprojektion"@de .
 geo3d:vorsprungTeil a owl:DatatypeProperty ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range geo:wktLiteral ;
-  rdfs:label "Teile vor der Seite ausserhalb der Fassadenflucht, die zum Gebäude zählen: tiefer als ivhba:MP_Vorsprung_Tiefe alle (Platten, Dach), breiter als ivhba:MP_Vorsprung_Anteil der Seite die Platten (lotrecht vor der Seite; ZA.4/ZA.4b, Regel ivhba:vorsprung_G3)"@de .
+  rdfs:label "Teile vor der Seite ausserhalb der Fassadenflucht, die zum Gebäude zählen: tiefer als ivhba:MP_Vorsprung_Tiefe alle (Platten, Dach), breiter als ivhba:MP_Vorsprung_Anteil der Seite die Platten (lotrecht vor der Seite; ZA.4/ZA.4b, Regel ivhba:vorsprungRezept)"@de .
 geo3d:wandzone a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range geo:wktLiteral ; rdfs:label "Umriss + ivhba:MP_Nebenbau_Wandzone (Krone)"@de .
 geo3d:dach a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Dachelement, das zum Baukörper zählt"@de ;
-  rdfs:comment "Geschrieben von ivhba:dach_G3 (ivhb.ttl 9.M3, U.3)."@de .
+  rdfs:comment "Geschrieben von ivhba:dachRezept (ivhb.ttl 9.M3, U.3)."@de .
 geo3d:kroneWand a owl:ObjectProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:label "Aussenwand, deren Krone beim Baukörper zählt"@de ;
-  rdfs:comment "Geschrieben von ivhba:kroneWand_G3 (ivhb.ttl 9.M3, U.3)."@de .
+  rdfs:comment "Geschrieben von ivhba:kroneWandRezept (ivhb.ttl 9.M3, U.3)."@de .
 geo3d:oberkante a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "Oberkante der Dachkonstruktion entlang der Seite (MULTIPOINT Z)"@de ;
-  rdfs:comment "Geschrieben von der Regel ivhba:giebelseite_G3 (ivhb.ttl 9.M3), nur für Seiten, die zählen."@de .
+  rdfs:comment "Geschrieben von der Regel ivhba:giebelseiteRezept (ivhb.ttl 9.M3), nur für Seiten, die zählen."@de .
 geo3d:bodenTreffer a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "Bodentreffer je Rasterpunkt eines Raums (MULTIPOINT Z)"@de ;
-  rdfs:comment "Geschrieben von ivhba:lichteTreffer_G3 (ivhb.ttl 9.M9)."@de .
+  rdfs:comment "Geschrieben von ivhba:lichteTrefferRezept (ivhb.ttl 9.M9)."@de .
 geo3d:deckeTreffer a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "Deckentreffer über den Bodentreffern (MULTIPOINT ZM, M = Abstand)"@de ;
-  rdfs:comment "Geschrieben von ivhba:lichteTreffer_G3 (ivhb.ttl 9.M9)."@de .
+  rdfs:comment "Geschrieben von ivhba:lichteTrefferRezept (ivhb.ttl 9.M9)."@de .
 geo3d:nebenbauWand a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
   rdfs:label "Aussenwand, die ein Dach ausserhalb des vorläufigen Wandumrisses trägt (Wand eines Anbaus, nicht in der Fassadenflucht)"@de ;
-  rdfs:comment "Geschrieben von ivhba:nebenbauWand_G3 (ivhb.ttl, Anbau 23.11.)."@de .
+  rdfs:comment "Geschrieben von ivhba:nebenbauWandRezept (ivhb.ttl, Anbau 23.11.)."@de .
 geo3d:nebenbauKandidat a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "Dachelement ausserhalb der Fassadenflucht, Projektion berührt die Flucht nicht (oder Dach einer Anbauwand)"@de ;
-  rdfs:comment "Geschrieben von ivhba:nebenbauKandidat_G3 (ivhb.ttl 9.M3, U.3 Teil 2)."@de .
+  rdfs:comment "Geschrieben von ivhba:nebenbauKandidatRezept (ivhb.ttl 9.M3, U.3 Teil 2)."@de .
 geo3d:aussen a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "äussere Ringe der Fassadenflucht (GEOMETRYCOLLECTION)"@de .
 geo3d:innen a owl:DatatypeProperty ; rdfs:range geo:wktLiteral ; rdfs:label "innere Ringe der Fassadenflucht (GEOMETRYCOLLECTION)"@de .
 geo3d:dachLbFalsch a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:range xsd:integer ;
@@ -171,12 +285,12 @@ geo3d:dachLbFalsch a owl:DatatypeProperty ; rdfs:domain geo3d:Baukoerper ; rdfs:
 
 # ---- Fassadenflucht als Baukasten-Operation (Vorlage 008.1, Projektteam 23.11.2026 «B»; 002.R) -----------------
 # Rezept wie im Entwurf docs/entwuerfe/ableitung-muster-2026-11-21.ttl; die Zahlen (010.3: Messparameter in ivhb.ttl, Abschnitt 9.M) sind die des Messdienstes
-# (UMRISS_SCHLIESSEN_M, UMRISS_VEREINFACHUNG_M, MIN_BAUKOERPER_M2). Seit U.3 Teil 2 gelesen von der Regel ivhba:fassadenflucht_G3.
+# (UMRISS_SCHLIESSEN_M, UMRISS_VEREINFACHUNG_M, MIN_BAUKOERPER_M2). Seit U.3 Teil 2 gelesen von der Regel ivhba:fassadenfluchtRezept.
 bk:Fassadenflucht a bk:Operation ; rdfs:label "Fassadenflucht aus den Aussenwänden"@de ;
   rdfs:comment "Umriss der Aussenwände im Grundriss: offene Wandzüge, die sich bis «beruehrung» nahe kommen und zusammen einen Ring bilden, verbinden; Spalten bis «schliessen» schliessen, mit «vereinfachen» vereinfachen (Douglas-Peucker), Teile unter «mindestflaeche» weglassen."@de .
 bk:Dachprojektion a bk:Operation ; rdfs:label "Umrisse aus der Projektion getragener Netze"@de ;
   rdfs:comment "U.3: Netze, deren Projektion ausserhalb gegebener Umrisse liegt und die ein Träger trägt (Mittelpunkt in Projektion + «abstand», oben höchstens «toleranz» von der Unterseite); sich schneidende Projektionen vereinigt; Teile unter «mindestflaeche» weg. Rezept ivhba:Dachprojektion_Rezept (ivhb.ttl 9.M8)."@de .
-# U.3 Teil 2: das Rezept (ivhba:Fassadenflucht_Rezept) steht jetzt in ivhb.ttl 9.M8, gelesen von der Regel ivhba:fassadenflucht_G3.
+# U.3 Teil 2: das Rezept (ivhba:Fassadenflucht_Rezept) steht jetzt in ivhb.ttl 9.M8, gelesen von der Regel ivhba:fassadenfluchtRezept.
 ivhba:schliessen a owl:AnnotationProperty ; rdfs:label "Spalten schliessen bis (m)"@de .
 ivhba:vereinfachen a owl:AnnotationProperty ; rdfs:label "Toleranz der Vereinfachung (m)"@de .
 ivhba:mindestflaeche a owl:AnnotationProperty ; rdfs:label "kleinste Fläche eines Baukörpers (m²)"@de .
@@ -184,6 +298,30 @@ ivhba:beruehrung a owl:AnnotationProperty ; rdfs:label "sich berührende offene 
 # AB.2 Z6: § 6d Abs. 2 ABV; die Operation bk:Fassadenflucht wendet sie noch nicht an.
 ivhba:ruecksprungTiefe a owl:AnnotationProperty ; rdfs:label "unbedeutende Rücksprünge schliessen bis zur Tiefe (m)"@de .
 ivhba:ruecksprungAnteil a owl:AnnotationProperty ; rdfs:label "unbedeutende Rücksprünge schliessen bis zum Anteil des Fassadenabschnitts"@de .
+
+# SO.1 (Projektteam 26.11., Architektur-Review: «79 Funktionen registriert, 72 in geo3d.ttl»): die fehlenden Einträge,
+#    damit FUNKTIONEN in geo3d.py und diese Datei 1:1 übereinstimmen (test_geo3d_register.py). Nur Namen und Anmerkungen.
+geo3d:anteilAb a geo3d:Funktion ; geo3d:eingang "Messpunkte mit lichter Höhe (MULTIPOINT ZM, M = Höhe), Bodenpunkte, Grenze" ;
+  geo3d:ergebnis "Anteil 0 bis 1 (xsd:double); ohne Bodenpunkt Fehler" ;
+  rdfs:comment "Misst: Anteil der Bodenfläche mit lichter Höhe mindestens der Grenze: Messpunkte mit M >= Grenze geteilt durch die Zahl der Bodenpunkte; Boden ohne Decke zählt im Nenner, nicht im Zähler. Gegenstück zu geo3d:quantilM. Eingang: Messpunkte (MULTIPOINT ZM), Bodenpunkte, Grenze. Einheit: Grenze in m; Ergebnis ohne Einheit. Code: tools/dispatcher/geo3d.py, f_anteilAb (Z. 758 in db88faf). Aufruf: tools/onto-steuerung/geo3d_raster.py. SO.1."@de .
+geo3d:firstRichtung a geo3d:Funktion ; geo3d:eingang "TINs (GEOMETRYCOLLECTION, Dachflächen), Neigung ab (Grad), Neigung bis (Grad), Eindeutigkeit (0 bis 1)" ;
+  geo3d:ergebnis "Richtung des Firsts als Achse, Grad ab Norden im Uhrzeigersinn, 0 bis 180; uneindeutig oder ohne geneigte Fläche Fehler" ;
+  rdfs:comment "Misst: Firstrichtung quer zur flächengewichteten mittleren Fallrichtung der geneigten Dachflächen (Neigung wie geo3d:geneigtAnteil), Mittel als Achse (doppelter Winkel); ist die Länge des Mittels kleiner als die Eindeutigkeit (z. B. Walmdach), kein Wert (dann gilt die Längsachse). Eingang: TINs, Neigung ab und bis, Eindeutigkeit. Einheit: Grad. Code: tools/dispatcher/geo3d.py, f_firstRichtung (Z. 921 in db88faf). Aufruf: messwerte_sparql.py (FR.1, ivhb:firstRichtung). SO.1."@de .
+geo3d:laengsRichtung a geo3d:Funktion ; geo3d:eingang "Fläche (Umriss)" ;
+  geo3d:ergebnis "Richtung der Längsachse, Grad ab Norden, 0 bis 180" ;
+  rdfs:comment "Misst: Richtung der langen Seite des flächenkleinsten umschliessenden Rechtecks (wie ivhb:gebaeudeLaenge), als Achse. Eingang: Fläche. Einheit: Grad. Code: tools/dispatcher/geo3d.py, f_laengsRichtung (Z. 947 in db88faf). Aufruf: messwerte_sparql.py (FR.1, Rückfall ohne Firstrichtung). SO.1."@de .
+geo3d:winkel a geo3d:Funktion ; geo3d:eingang "zwei Achsen (Grad)" ;
+  geo3d:ergebnis "Winkel zwischen den Achsen, Grad, 0 bis 90" ;
+  rdfs:comment "Misst: kleinster Winkel zwischen zwei Achsen (Richtungen ohne Sinn). Eingang: zwei Richtungen in Grad. Einheit: Grad. Code: tools/dispatcher/geo3d.py, f_winkel (Z. 956 in db88faf). Aufruf: messwerte_sparql.py (FR.1, ivhb:winkelZu Himmelsrichtung und Höhenlinie). SO.1."@de .
+geo3d:hoehenlinie a geo3d:Funktion ; geo3d:eingang "Terrain TIN Z, Ort (Umriss), Puffer (m), Mindestgefälle (m/m), Raster (m)" ;
+  geo3d:ergebnis "Richtung der Höhenlinie als Achse, Grad ab Norden, 0 bis 180; flacher als das Mindestgefälle Fehler" ;
+  rdfs:comment "Misst: Höhenlinie quer zum Gefälle einer Ebene durch das Terrain im Umriss samt Puffer (Dürnten Ziffer 3.3 Abs. 4 «parallel zum Hang»). Eingang: Terrain, Ort, Puffer, Mindestgefälle, Raster (MP.1: ivhba:MP_Hoehenlinie_Raster; fehlt es, 1 m mit Warnung). Einheit: Puffer in m, Gefälle in m/m; Ergebnis Grad. Code: tools/dispatcher/geo3d.py, f_hoehenlinie (Z. 962 in db88faf). Aufruf: messwerte_sparql.py (FR.1). SO.1."@de .
+geo3d:winkelZurNaechsten a geo3d:Funktion ; geo3d:eingang "Richtung (Grad), Ort (Umriss), Linien (Sammlung; Flächen über ihren Rand)" ;
+  geo3d:ergebnis "Winkel zwischen der Richtung und dem nächsten Linienabschnitt, Grad, 0 bis 90; ohne Abschnitt Fehler" ;
+  rdfs:comment "Misst: Winkel (wie geo3d:winkel) zwischen einer Richtung und dem Abschnitt der Linien, der dem Ort am nächsten liegt (Parzellengrenze, Baulinie, Strasse). Eingang: Richtung, Ort, Linien. Einheit: Grad. Code: tools/dispatcher/geo3d.py, f_winkelZurNaechsten (Z. 982 in db88faf). Aufruf: messwerte_sparql.py (FR.1, ivhb:winkelZu). SO.1."@de .
+geo3d:maxUeber a geo3d:Funktion ; owl:deprecated true ; geo3d:eingang "Punkte MULTIPOINT Z, Terrain TIN Z" ;
+  geo3d:ergebnis "grösste Höhe der Punkte über dem Terrain lotrecht darunter" ;
+  rdfs:comment "Veraltet: in ON.2b durch geo3d:maxUeberLinie ersetzt (Fassadenhöhe über der Fassadenlinie, Vorlage 008.2); in keiner Abfrage mehr verwendet. In geo3d.py noch registriert, nur test_008.py vergleicht damit. Code: tools/dispatcher/geo3d.py, f_maxUeber (Z. 276 in db88faf). SO.1: Eintrag wieder da, damit das Register 1:1 stimmt."@de .
 
 # ---- Materialschichten: Rohfakten aus dem IFC (IfcMaterialLayerSet) -------------
 <https://w3id.org/ivhb/ifcm#> a owl:Ontology ;

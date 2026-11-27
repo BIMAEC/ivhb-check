@@ -1,4 +1,4 @@
-"""DA.1: Anteil der Dachaufbauten je traufseitiger Seite (ivhba:dachaufbautenAnteil_G3).
+"""DA.1: Anteil der Dachaufbauten je traufseitiger Seite (ivhba:dachaufbautenAnteilRezept).
 Synthetischer Baukörper 12 x 10 m, Satteldach (First in x bei y = 5, Traufe 6 m, First 9 m): Süd eine Gaube 4 m breit (1/3),
 Nord eine Gaube 6 m breit (1/2), dazu ein Kamin auf der Südseite (zählt nicht), Kniestock- und Giebelwände (zählen nicht),
 das kleine Dach der Gaube (kein Hauptdach). Ohne Schrägdach kein Wert. Aufruf: python tools/dispatcher/test_da1.py"""
@@ -88,7 +88,7 @@ def lauf(schraegdach=True, kamin_name="Kamin 1") -> dict:
     st.load(F.serialize(format="nt").encode("utf-8"), format=ox.RdfFormat.N_TRIPLES)
     cf = g3._oxigraph_funktionen()
     pf = g3._praefixe(O)
-    for r in O.objects(g3.IVHBA.dachaufbautenAnteil_G3, g3.IVHBA.regel):
+    for r in O.objects(g3.IVHBA.dachaufbautenAnteilRezept, g3.IVHBA.regel):
         for c in O.objects(r, SH.construct):
             st.extend([ox.Quad(x.subject, x.predicate, x.object) for x in st.query(pf + str(c), custom_functions=cf)])
     aus = {}

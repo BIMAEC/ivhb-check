@@ -19,6 +19,8 @@ Engines: rdflib (register_custom_function) und Oxigraph (pyoxigraph, custom_func
 """
 from __future__ import annotations
 
+import collections
+import os
 import json
 import re
 import sys
@@ -54,14 +56,15 @@ ZAHL = r"[-+0-9.eE]+"
 
 def tin_wkt(T: np.ndarray, M: np.ndarray | None = None) -> str:
     """Dreiecke (m, 3, 3) als 'TIN Z' (oder 'TIN ZM' mit M je Dreieck). Koordinaten mit repr (verlustfrei)."""
-    teile = []
-    for i, t in enumerate(T):
-        p = [tuple(map(float, q)) for q in (t[0], t[1], t[2], t[0])]
-        if M is None:
-            teile.append("((" + ", ".join(f"{x!r} {y!r} {z!r}" for x, y, z in p) + "))")
-        else:
-            m = float(M[i])
-            teile.append("((" + ", ".join(f"{x!r} {y!r} {z!r} {m!r}" for x, y, z in p) + "))")
+    # PF.2 P2: Zahlen einmal als Python-float (tolist), dann dieselben Zeichen wie vorher (float(q)!r je Koordinate)
+    L = np.asarray(T, dtype=float).reshape(-1, 3, 3).tolist()
+    if M is None:
+        teile = [f"(({a[0]!r} {a[1]!r} {a[2]!r}, {b[0]!r} {b[1]!r} {b[2]!r}, {c[0]!r} {c[1]!r} {c[2]!r}, {a[0]!r} {a[1]!r} {a[2]!r}))"
+                 for a, b, c in L]
+    else:
+        Ml = np.asarray(M, dtype=float).reshape(-1).tolist()
+        teile = [f"(({a[0]!r} {a[1]!r} {a[2]!r} {m!r}, {b[0]!r} {b[1]!r} {b[2]!r} {m!r}, {c[0]!r} {c[1]!r} {c[2]!r} {m!r}, "
+                 f"{a[0]!r} {a[1]!r} {a[2]!r} {m!r}))" for (a, b, c), m in zip(L, Ml)]
     return CRS + ("TIN Z (" if M is None else "TIN ZM (") + ", ".join(teile) + ")"
 
 
@@ -70,12 +73,39 @@ def _ohne_crs(s: str) -> str:
     return s[s.index(">") + 1:].strip() if s.startswith("<") else s
 
 
+_NICHT_ZAHL = re.compile(r"[(),]")
+#: PF.2 P2: gelesene TINs, nur während eines oxigraph_lauf (eines Modells); sonst None (nicht gemerkt)
+_TINS_MERK: dict[str, list] | None = None
+
+
 def lies_tins(s: str) -> list[tuple[np.ndarray, np.ndarray | None]]:
-    """Liest TIN Z / TIN ZM (auch in einer GEOMETRYCOLLECTION). Gibt je TIN (Dreiecke (m,3,3), M je Dreieck oder None)."""
+    """Liest TIN Z / TIN ZM (auch in einer GEOMETRYCOLLECTION). Gibt je TIN (Dreiecke (m,3,3), M je Dreieck oder None).
+    PF.2 P2: innerhalb eines oxigraph_lauf gemerkt; die Arrays sind dann schreibgeschützt, die Liste ist je Aufruf neu."""
+    if _TINS_MERK is None:
+        return _lies_tins(s)
+    r = _TINS_MERK.get(s)
+    if r is None:
+        r = _lies_tins(s)
+        for T, M in r:
+            T.setflags(write=False)
+            if M is not None:
+                M.setflags(write=False)
+        _TINS_MERK[s] = r
+    return list(r)
+
+
+def _lies_tins(s: str) -> list[tuple[np.ndarray, np.ndarray | None]]:
     s = _ohne_crs(s)
     out = []
     for m in re.finditer(r"TIN\s+(ZM|Z)\s*\(((?:\s*\(\([^()]*\)\)\s*,?)*)\)", s, re.I):
         zm = m.group(1).upper() == "ZM"
+        # PF.2 P4: der übliche Fall (jedes Dreieck mit 4 Punkten, geschlossen) in einem Zug, Zahlen mit float() wie unten
+        d, n = (4 if zm else 3), m.group(2).count("((")
+        werte = list(map(float, _NICHT_ZAHL.sub(" ", m.group(2)).split()))
+        if len(werte) == n * 4 * d and all(r.count(",") == 3 for r in re.findall(r"\(\(([^()]*)\)\)", m.group(2))):
+            V = np.array(werte, dtype=float).reshape(n, 4, d)
+            out.append((np.ascontiguousarray(V[:, :3, :3]), np.array(V[:, 0, 3]) if zm else None))
+            continue
         tri, mm = [], []
         for ring in re.findall(r"\(\(([^()]*)\)\)", m.group(2)):
             pts = [list(map(float, p.split())) for p in ring.split(",")]
@@ -229,15 +259,50 @@ class _Oberseite:
             cls._cache[k] = cls(gc)
         return cls._cache[k]
 
-    def hoehe(self, e, n):
+    def hoehe(self, e, n, kante: float = 0.0):
         z, _ = bk._baryz(self.T, e, n) if len(self.T) else (np.zeros(0), None)
+        if kante > 0 and len(self.T):
+            z = np.concatenate([z, _ebene_nah(self.T, e, n, kante)])
         return float(z.max()) if len(z) else float("nan")
 
 
-def f_lotrechtJePunkt(pts: str, gc: str) -> str:
-    """Je Punkt die höchste Stelle der Fläche `gc` lotrecht darüber oder darunter (MULTIPOINT Z); ohne Fläche z = nan."""
+def _ebene_nah(T: np.ndarray, e: float, n: float, tol: float) -> np.ndarray:
+    """PY.D7 (Projektteam 27.11., Lesart (a), wie TS ebeneNah in pakete/baurecht/src/geo3d.ts, TS.M10): Höhen der Ebenen aller
+    Dreiecke, deren Grundriss höchstens tol m von (e, n) entfernt liegt (Abstand zur nächsten Kante); senkrechte fallen weg."""
+    a, b, c = T[:, 0], T[:, 1], T[:, 2]
+    v0, v1 = b[:, :2] - a[:, :2], c[:, :2] - a[:, :2]
+    v2 = np.array([e, n]) - a[:, :2]
+    d00 = (v0 * v0).sum(1); d01 = (v0 * v1).sum(1); d11 = (v1 * v1).sum(1)
+    den = d00 * d11 - d01 * d01
+    ok = np.abs(den) > 1e-12
+    q = np.array([e, n])
+
+    def kd(p, r):
+        d = r[:, :2] - p[:, :2]
+        L = (d * d).sum(1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            s = np.where(L > 0, np.clip(((q - p[:, :2]) * d).sum(1) / L, 0, 1), 0)
+        return np.hypot(q[0] - p[:, 0] - s * d[:, 0], q[1] - p[:, 1] - s * d[:, 1])
+    nah = ok & (np.minimum(np.minimum(kd(a, b), kd(b, c)), kd(c, a)) <= tol)
+    if not nah.any():
+        return np.zeros(0)
+    d20 = (v2 * v0).sum(1); d21 = (v2 * v1).sum(1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        v = (d11 * d20 - d01 * d21) / den
+        w = (d00 * d21 - d01 * d20) / den
+    return ((1 - v - w) * a[:, 2] + v * b[:, 2] + w * c[:, 2])[nah]
+
+
+#: PY.D7: Vorgabe wie ivhba:MP_Lotrecht_Kante (ivhb.ttl), falls ein Rezept den dritten Eingang nicht gibt
+LOTRECHT_KANTE = 1e-6
+
+
+def f_lotrechtJePunkt(pts: str, gc: str, kante: float = LOTRECHT_KANTE) -> str:
+    """Je Punkt die höchste Stelle der Fläche `gc` lotrecht darüber oder darunter (MULTIPOINT Z); ohne Fläche z = nan.
+    PY.D7: eine Probe bis `kante` m neben einem Dreieck zählt als Treffer (Höhe der Ebene), es gilt der höchste Treffer."""
     F = _Oberseite.von(gc)
-    return _mp_wkt([(e, n, F.hoehe(e, n)) for e, n, *_ in _mp(pts)])
+    k = float(kante)
+    return _mp_wkt([(e, n, F.hoehe(e, n, k)) for e, n, *_ in _mp(pts)])
 
 
 def f_leerIn(pts: str, poly: str) -> str:
@@ -369,6 +434,42 @@ def _treffer(S, e: float, n: float) -> np.ndarray:
     return u[innen] * a[innen, 2] + v[innen] * b[innen, 2] + w[innen] * c[innen, 2]
 
 
+def _treffer_viele(S, pts: list[list[float]]) -> tuple[np.ndarray, np.ndarray]:
+    """PF.2 P2: _treffer für alle Punkte auf einmal (gleiche Formeln Element für Element). Gibt (Punktnummer, z) je Treffer,
+    nach Punkt und darin nach Dreieck geordnet wie _treffer; in Stücken von höchstens TREFFER_STUECK Paaren."""
+    T, lo, hi = S
+    if not len(pts) or not len(T):
+        return np.zeros(0, dtype=int), np.zeros(0)
+    P = np.array([q[:2] for q in pts], dtype=float)
+    schritt = max(1, TREFFER_STUECK // len(T))
+    pn, zz = [], []
+    for s0 in range(0, len(P), schritt):
+        e, n = P[s0:s0 + schritt, 0:1], P[s0:s0 + schritt, 1:2]
+        sel = (lo[:, 0] <= e + 1e-9) & (hi[:, 0] >= e - 1e-9) & (lo[:, 1] <= n + 1e-9) & (hi[:, 1] >= n - 1e-9)
+        pi, ti = np.nonzero(sel)
+        a, b, c = T[ti, 0], T[ti, 1], T[ti, 2]
+        q = P[s0 + pi]
+        v0, v1 = b[:, :2] - a[:, :2], c[:, :2] - a[:, :2]
+        v2 = q - a[:, :2]
+        d00 = (v0 * v0).sum(1); d01 = (v0 * v1).sum(1); d11 = (v1 * v1).sum(1)
+        d20 = (v2 * v0).sum(1); d21 = (v2 * v1).sum(1)
+        den = d00 * d11 - d01 * d01
+        ok = np.abs(den) > 1e-12
+        with np.errstate(divide="ignore", invalid="ignore"):
+            v = (d11 * d20 - d01 * d21) / den
+            w = (d00 * d21 - d01 * d20) / den
+            u = 1 - v - w
+        tol = -1e-7
+        innen = ok & (u >= tol) & (v >= tol) & (w >= tol)
+        pn.append(s0 + pi[innen])
+        zz.append(u[innen] * a[innen, 2] + v[innen] * b[innen, 2] + w[innen] * c[innen, 2])
+    return np.concatenate(pn), np.concatenate(zz)
+
+
+#: PF.2 P2: Paare Punkt × Dreieck je Stück in _treffer_viele (Speicher)
+TREFFER_STUECK = 4_000_000
+
+
 def _zahlen(s: str) -> list[list[float]]:
     s = _ohne_crs(s)
     return [list(map(float, p.split())) for p in re.findall(r"\(([^()]+)\)", s)]
@@ -399,9 +500,13 @@ def f_rasterIn(tin: str, schritt: float, rand: float) -> str:
 def f_trefferOben(gc: str, pkt: str, zvon: float, zbis: float) -> str:
     S = _strahl(gc)
     out = []
-    for p in _zahlen(pkt):
-        z = _treffer(S, p[0], p[1])
-        z = z[(z >= zvon) & (z <= zbis)]
+    pts = _zahlen(pkt)
+    pi, zz = _treffer_viele(S, pts)  # PF.2 P2: wie vorher _treffer je Punkt
+    m = (zz >= zvon) & (zz <= zbis)
+    pi, zz = pi[m], zz[m]
+    grenzen = np.searchsorted(pi, np.arange(len(pts) + 1))
+    for k, p in enumerate(pts):
+        z = zz[grenzen[k]:grenzen[k + 1]]
         if len(z):
             out.append((p[0], p[1], float(z.max())))
     if not out:
@@ -412,10 +517,11 @@ def f_trefferOben(gc: str, pkt: str, zvon: float, zbis: float) -> str:
 def f_trefferDarueber(gc: str, pkt: str, spalt: float, zbis: float) -> str:
     S = _strahl(gc)
     out = []
-    for p in _zahlen(pkt):
-        if len(p) < 3:
-            continue
-        z = _treffer(S, p[0], p[1])
+    pts = [p for p in _zahlen(pkt) if len(p) >= 3]
+    pi, zz = _treffer_viele(S, pts)  # PF.2 P2: wie vorher _treffer je Punkt
+    grenzen = np.searchsorted(pi, np.arange(len(pts) + 1))
+    for k, p in enumerate(pts):
+        z = zz[grenzen[k]:grenzen[k + 1]]
         z = z[(z > p[2] + spalt) & (z <= zbis)]
         if len(z):
             zd = float(z.min())
@@ -799,15 +905,30 @@ def f_versetzeOberseite(g: str, d: float) -> str:
     return tin_wkt(T)
 
 
-def f_hoechsteLinie(gc: str, abstand: float) -> str:
+_RUECKFALL_GEMELDET: set[str] = set()
+
+
+def _rueckfall(funktion: str, mp: str, wert: float) -> float:
+    """MP.1: Zahl, die die Abfrage nicht mitgibt (älterer Aufruf ohne Messparameter): Rückfall auf den alten Wert im Code,
+    einmal je Funktion und Parameter auf stderr gemeldet. Regulär kommt die Zahl aus der Ontologie (ivhba:<mp> ivhb:wert)."""
+    if (funktion, mp) not in _RUECKFALL_GEMELDET:
+        _RUECKFALL_GEMELDET.add((funktion, mp))
+        print(f"WARNUNG geo3d:{funktion}: ivhba:{mp} nicht übergeben, Rückfall {wert} aus dem Code (MP.1)", file=sys.stderr)
+    return wert
+
+
+def f_hoechsteLinie(gc: str, abstand: float, kante: float | None = None, flach: float | None = None) -> str:
     """Probepunkte (MULTIPOINT, Grundriss) auf der Linie der höchsten Kanten der Oberseite einer Sammlung von TIN Z, im
     Abstand `abstand`; ist alles flach, auf der ganzen Oberseite und ihrem Rand (U.3, wie Messdienst hoechster_teil;
-    bk.op_hoechste_linie_oberseite ohne Abzug)."""
+    bk.op_hoechste_linie_oberseite ohne Abzug). MP.1: `kante` (ivhba:MP_First_Kantentoleranz) und `flach`
+    (ivhba:MP_Flachdach_Neigung_Max) aus der Ontologie; fehlen sie, gelten die alten Werte von bk mit Warnung."""
+    kante = _rueckfall("hoechsteLinie", "MP_First_Kantentoleranz", 0.02) if kante is None else float(kante)
+    flach = _rueckfall("hoechsteLinie", "MP_Flachdach_Neigung_Max", 5.0) if flach is None else float(flach)
     netze = []
     for i, (T, _) in enumerate(lies_tins(gc)):
         V = T.reshape(-1, 3)
         netze.append(bk.Netz(f"t{i}", "TIN", V, np.arange(len(V)).reshape(-1, 3)))
-    r = bk.op_hoechste_linie_oberseite(netze, {}, abstand, rand=True)
+    r = bk.op_hoechste_linie_oberseite(netze, {}, abstand, kante_toleranz=kante, flach_grad=flach, rand=True)
     if not r.get("ok"):
         return CRS + "MULTIPOINT EMPTY"
     return CRS + "MULTIPOINT (" + ", ".join(f"({float(e)!r} {float(n)!r})" for e, n in r["probepunkte"]) + ")"
@@ -958,15 +1079,16 @@ def f_winkel(a: float, b: float) -> float:
     return round(min(d, 180.0 - d), 6)
 
 
-def f_hoehenlinie(terrain: str, ort: str, puffer: float, min_gefaelle: float) -> float:
+def f_hoehenlinie(terrain: str, ort: str, puffer: float, min_gefaelle: float, raster: float | None = None) -> float:
     """FR.1 (Dürnten Ziffer 3.3 Abs. 4 «parallel zum Hang»): Richtung der Höhenlinie (Achse, Grad ab Norden, [0, 180)) am Gebäude:
-    Ebene durch das Terrain (Raster 1 m) im Umriss `ort` samt `puffer`, Höhenlinie quer zum Gefälle. Gefälle (m/m) unter
-    `min_gefaelle`: kein Hang, Fehler (kein Wert)."""
+    Ebene durch das Terrain (Raster `raster`, ivhba:MP_Hoehenlinie_Raster, MP.1; ohne: 1 m mit Warnung) im Umriss `ort` samt
+    `puffer`, Höhenlinie quer zum Gefälle. Gefälle (m/m) unter `min_gefaelle`: kein Hang, Fehler (kein Wert)."""
     import math
+    r = _rueckfall("hoehenlinie", "MP_Hoehenlinie_Raster", 1.0) if raster is None else float(raster)
     t = _TerrainTIN.von(terrain)
     zone = shapely.force_2d(_g(ort)).buffer(float(puffer))
     x0, y0, x1, y1 = zone.bounds
-    pts = [(x, y) for x in np.arange(x0, x1 + 1e-9, 1.0) for y in np.arange(y0, y1 + 1e-9, 1.0)
+    pts = [(x, y) for x in np.arange(x0, x1 + 1e-9, r) for y in np.arange(y0, y1 + 1e-9, r)
            if zone.contains(shapely.Point(x, y))]
     if len(pts) < 3:
         raise ValueError("geo3d:hoehenlinie: zu wenig Terrainpunkte")
@@ -1009,7 +1131,7 @@ def f_minRechteck(g: str) -> str:
     return CRS + shapely.minimum_rotated_rectangle(shapely.force_2d(_g(g))).wkt
 
 
-def f_laenge(g: str) -> float:
+def f_laenge(g: str) -> float:  # ON.2: SPARQL geo3d:laenge2D, vorher geo3d:laenge (gleiche IRI wie die Eigenschaft)
     return float(_g(g).length)
 
 
@@ -1110,8 +1232,14 @@ def f_streifen(linie: str, flaeche: str, tiefe: float) -> str:
 
 
 def _gc_oder_leer(s: str):
+    """BB.1 (Befund B3 aus PB.1): Rein flächige Sammlungen werden vereinigt (gleiche Fläche, also gleicher Puffer), weil GEOS 3.12
+    (Pyodide 0.28.3) eine GeometryCollection nicht puffert."""
     s = _ohne_crs(s or "").strip()
-    return _g(s) if s and not s.replace(" ", "").endswith("()") else _g("")
+    g = _g(s) if s and not s.replace(" ", "").endswith("()") else _g("")
+    if g.geom_type == "GeometryCollection" and not g.is_empty and all(p.geom_type in ("Polygon", "MultiPolygon") for p in g.geoms):
+        import shapely
+        return shapely.unary_union(list(g.geoms))
+    return g
 
 
 def f_anStrasse(seite: str, umriss: str, parzelle: str, tiefe: float, angrenzend: float, spiel: float, strassen: str, linien: str) -> bool:
@@ -1215,20 +1343,59 @@ def f_teilNr(g: str, w: str) -> float:
 
 @lru_cache(maxsize=8)
 def _boden(terrain: str):
-    """Terrainhöhe als Funktion von Arrays (e, n): linear im TIN (dieselbe Delaunay-Triangulierung wie terrain_tin), ausserhalb
-    der nächste Punkt (wie _TerrainTIN.hoehe)."""
-    from scipy.interpolate import LinearNDInterpolator
+    """Terrainhöhe als Funktion von Arrays (e, n): linear in den Dreiecken des TIN-Literals, wie geliefert (PY.D3, Projektteam 27.11.;
+    vorher Qhull neu über die Punkte, dort entschied auf dem 0.5-m-Raster das Rundungsrauschen die Diagonale), ausserhalb der
+    nächste Punkt (wie _TerrainTIN.hoehe). Gleiche Rechnung wie TS boden() (reports/drafts/ts1/ueberdeckt.ts): Gitter 64 × 64
+    zum Suchen, erstes Dreieck in Literal-Reihenfolge, das den Punkt enthält (Toleranz 1e-12), gleiche Formeln."""
     t = _TerrainTIN.von(terrain)
-    P = t.P
-    lin = LinearNDInterpolator(P[:, :2], P[:, 2])
+    P, T = t.P, t.T
+    m = len(T)
+    e0, e1 = T[:, :, 0].min(), T[:, :, 0].max()
+    n0, n1 = T[:, :, 1].min(), T[:, :, 1].max()
+    w = max((e1 - e0) / 64, (n1 - n0) / 64, 1e-6)
+    gx, gy = int(np.floor((e1 - e0) / w)) + 1, int(np.floor((n1 - n0) / w)) + 1
+    zellen: dict[int, list[int]] = {}
+    ia = np.floor((T[:, :, 0].min(1) - e0) / w).astype(int); ib = np.floor((T[:, :, 0].max(1) - e0) / w).astype(int)
+    ja = np.floor((T[:, :, 1].min(1) - n0) / w).astype(int); jb = np.floor((T[:, :, 1].max(1) - n0) / w).astype(int)
+    for k in range(m):
+        for j in range(ja[k], jb[k] + 1):
+            for i in range(ia[k], ib[k] + 1):
+                zellen.setdefault(j * gx + i, []).append(k)
+    zellen_np = {c: np.array(v) for c, v in zellen.items()}
+    ax, ay, az = T[:, 0, 0], T[:, 0, 1], T[:, 0, 2]
+    bx, by, bz = T[:, 1, 0], T[:, 1, 1], T[:, 1, 2]
+    cx, cy, cz = T[:, 2, 0], T[:, 2, 1], T[:, 2, 2]
+    det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
 
     def fn(e, n):
         e, n = np.asarray(e, dtype=float), np.asarray(n, dtype=float)
-        z = lin(e, n)
+        form = e.shape
+        e, n = e.ravel(), n.ravel()
+        z = np.full(e.shape, np.nan)
+        i, j = np.floor((e - e0) / w).astype(int), np.floor((n - n0) / w).astype(int)
+        innen = (i >= 0) & (j >= 0) & (i < gx) & (j < gy)
+        zelle = np.where(innen, j * gx + i, -1)
+        for c in np.unique(zelle[innen]):
+            kand = zellen_np.get(int(c))
+            if kand is None:
+                continue
+            q = np.nonzero(zelle == c)[0]
+            E, N = e[q][:, None], n[q][:, None]
+            k = kand[None, :]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                l1 = ((by[k] - cy[k]) * (E - cx[k]) + (cx[k] - bx[k]) * (N - cy[k])) / det[k]
+                l2 = ((cy[k] - ay[k]) * (E - cx[k]) + (ax[k] - cx[k]) * (N - cy[k])) / det[k]
+                l3 = 1 - l1 - l2
+            drin = (det[k] != 0) & (l1 >= -1e-12) & (l2 >= -1e-12) & (l3 >= -1e-12)
+            hat = drin.any(1)
+            erst = drin.argmax(1)
+            r = np.arange(len(q))
+            zz = l1[r, erst] * az[kand[erst]] + l2[r, erst] * bz[kand[erst]] + l3[r, erst] * cz[kand[erst]]
+            z[q[hat]] = zz[hat]
         leer = np.isnan(z)
         if leer.any():
             z[leer] = P[t.baum.query(np.column_stack([e[leer], n[leer]]))[1], 2]
-        return z
+        return z.reshape(form)
     return fn
 
 
@@ -1301,7 +1468,7 @@ def f_volumenTeil(teil: str, gc: str, gw: str, terrain: str, zmin: float, zmax: 
 
 
 FUNKTIONEN = {"aussenRinge": f_aussenRinge, "innenRinge": f_innenRinge, "anzahlTeile": f_anzahlTeile, "teil": f_teil,
-              "puffer": f_puffer, "teileIn": f_teileIn, "huellenPuffer": f_huellenPuffer, "seiten": f_seiten, "laenge": f_laenge, "azimut": f_azimut, "minRechteck": f_minRechteck, "firstRichtung": f_firstRichtung, "laengsRichtung": f_laengsRichtung,
+              "puffer": f_puffer, "teileIn": f_teileIn, "huellenPuffer": f_huellenPuffer, "seiten": f_seiten, "laenge2D": f_laenge, "azimut": f_azimut, "minRechteck": f_minRechteck, "firstRichtung": f_firstRichtung, "laengsRichtung": f_laengsRichtung,
               "winkel": f_winkel, "winkelZurNaechsten": f_winkelZurNaechsten, "hoehenlinie": f_hoehenlinie,
               "schwerpunkt2D": f_schwerpunkt2D, "getragen": f_getragen, "vereinigeSchneidende": f_vereinigeSchneidende,
               "teilNr": f_teilNr, "nachFlaeche": f_nachFlaeche, "vereinige": f_vereinige, "schnitt": f_schnitt, GEOF_DISTANCE: f_distance, GEOF_BOUNDARY: f_boundary, "streifen": f_streifen, "eckband": f_eckband,
@@ -1355,7 +1522,7 @@ def terrain_alti05(quelle: list):
     Quellentext (Kacheln mit Hash)."""
     def haken(store, cf):
         import pyoxigraph as ox
-        pf = _praefixe(ableitung_graph())
+        pf = _praefixe(_ableitung_lesen())
         umr = [r["u"].value for r in store.query(pf + "SELECT ?u WHERE { ?k a geo3d:Baukoerper ; geo3d:umriss ?u }")]
         if not umr:
             raise ValueError("kein Terrain: kein Baukörper")
@@ -1384,22 +1551,53 @@ RECHT_ZH = ZIELBILD / "recht-zh.ttl"  # Z6: Zürcher Messparameter (ZH_MP_*), vo
 
 
 def ableitung_graph() -> Graph:
+    """Neuer Graph (der Aufrufer darf ihn ändern, z. B. .parse(RECHT_ZH)). Nur lesen: _ableitung_lesen()."""
     return Graph().parse(ABLEITUNG).parse(ZIELBILD / "geo3d.ttl")
+
+
+@lru_cache(maxsize=1)
+def _ableitung_fest(stand: tuple) -> Graph:
+    return ableitung_graph()
+
+
+@lru_cache(maxsize=4)
+def _ontologie_nt_fest(dateien: tuple, stand: tuple) -> bytes:
+    g = Graph()
+    for d in dateien:
+        g.parse(d)
+    return g.serialize(format="nt", encoding="utf-8")
+
+
+def ontologie_nt(*dateien: Path) -> bytes:
+    """PF.2 P4: die Ontologie-Dateien als N-Triples, einmal je Stand der Dateien (Änderungszeit, Grösse) statt je Modell in den
+    Faktengraphen geparst. Gleiche Tripel wie Graph().parse(...) je Datei."""
+    return _ontologie_nt_fest(tuple(str(d) for d in dateien), tuple((Path(d).stat().st_mtime_ns, Path(d).stat().st_size) for d in dateien))
+
+
+def _ableitung_lesen() -> Graph:
+    """PF.1 A: die Ontologie einmal parsen statt 18-mal je Modell (onto_abfrage, onto_regeln, rezept_elemente, Haken). Nur lesen;
+    neu geparst wird, wenn sich eine der beiden Dateien ändert (Stand = Änderungszeit und Grösse)."""
+    return _ableitung_fest(tuple((p.stat().st_mtime_ns, p.stat().st_size) for p in (ABLEITUNG, ZIELBILD / "geo3d.ttl")))
 
 
 def rezept_elemente(F: Graph, onto: Graph | None = None) -> set[str]:
     """GUIDs der Elemente, die ein Rezept anfordert: alle ivhba:elemente der Ontologie (ohne die Abfragen der Hinweise),
     je bot:Building als $this. So folgt die Auswahl aus der Ontologie und nicht aus dem Code (DECISIONS 49, Vorlage 002 Teilfrage 2)."""
     from dispatcher import binde, prefixe
-    O = onto if onto is not None else ableitung_graph()
+    import pyoxigraph as ox
+    O = onto if onto is not None else _ableitung_lesen()
     pf = prefixe(O)
     out = set()
     hinweise = set(O.objects(None, IVHBA.hinweis))
+    # DT.3: die Abfragen laufen in Oxigraph, nicht in rdflib. Die Gruppen-Tripel unten liest keine
+    # dieser Abfragen (geprüft: 0 von 13 ivhba:elemente nennen ivhba:gruppe oder ivhba:inGruppe), darum genügt ein Store von F.
+    st = ox.Store()
+    st.load(F.serialize(format="nt", encoding="utf-8"), format=ox.RdfFormat.N_TRIPLES)
     for s, q in O.subject_objects(IVHBA.elemente):
         if s in hinweise:
             continue
         for b in list(F.subjects(RDF.type, URIRef("https://w3id.org/bot#Building"))):
-            es = [r[0] for r in F.query(pf + binde(str(q), b))]
+            es = [URIRef(r[0].value) for r in st.query(pf + binde(str(q), b)) if isinstance(r[0], ox.NamedNode)]
             out |= {str(e).rsplit(":", 1)[1] for e in es}
             if isinstance(s, URIRef):  # Gruppe als Tripel (wie onto_lauf.gruppen), damit Abfragen die Menge lesen
                 gk = URIRef(f"urn:gruppe:{str(s).rsplit('#', 1)[1]}:{str(b).rsplit(':', 1)[1]}")
@@ -1410,10 +1608,12 @@ def rezept_elemente(F: Graph, onto: Graph | None = None) -> set[str]:
 
 
 def materialisiere(ifc: str, terrainpunkte: list | None = None, konstant: float | None = None,
-                   mit_baukoerper: bool = False, auswahl: str = "rezept", baukoerper_quelle: str = "baukasten") -> tuple[Graph, dict]:
-    """auswahl "rezept": nur die Elemente aus rezept_elemente (Standard seit DECISIONS 49); "alle": jedes Element mit Geometrie."""
+                   mit_baukoerper: bool = False, auswahl: str = "rezept", baukoerper_quelle: str = "baukasten",
+                   datei=None) -> tuple[Graph, dict]:
+    """auswahl "rezept": nur die Elemente aus rezept_elemente (Standard seit DECISIONS 49); "alle": jedes Element mit Geometrie.
+    datei (PF.2 P4): die schon geöffnete IFC-Datei zu ifc (nur gelesen)."""
     t0 = time.time()
-    F, f = fakten(ifc)
+    F, f = fakten(ifc, datei)
     t_fakten = time.time() - t0
     gids = {p.GlobalId for p in f.by_type("IfcProduct") if getattr(p, "Representation", None) is not None
             and not p.is_a("IfcSpatialStructureElement") and not p.is_a("IfcOpeningElement")}
@@ -1422,7 +1622,7 @@ def materialisiere(ifc: str, terrainpunkte: list | None = None, konstant: float 
         gids = (gids | {p.GlobalId for p in f.by_type("IfcSpace") if getattr(p, "Representation", None) is not None}) \
             & rezept_elemente(F)
     t1 = time.time()
-    netze = bk.lade_netze(f, gids)
+    netze = bk.lade_netze(f, gids, ifc)  # PF.2 P1: Zwischenspeicher je IFC-Hash
     t_netze = time.time() - t1
     t2 = time.time()
     n_dreiecke = 0
@@ -1478,95 +1678,8 @@ PREFIX geo: <http://www.opengis.net/ont/geosparql#> PREFIX geo3d: <""" + GEO3D_I
 PREFIX ivhb: <http://example.org/ivhb#> PREFIX ivhba: <http://example.org/ivhb-ableitung#>
 """
 
-# Elemente der Dachkonstruktion wie ivhb:Dachkonstruktion ivhba:elemente (Muster 21.11.); Abzug = Dicke der obersten Schichten,
-# die ein Muster aus ivhba:Eindeckungsschichten enthalten (sonst das andere Ende);
-# Lage und Höhe über geo3d:; Terrain lotrecht darunter; Runden auf 1 mm in SPARQL (ROUND, Hälfte nach oben).
-GESAMTHOEHE = PFX + """
-SELECT ?b ?zo ?zu ?h ?n ?lbfalsch WHERE {
-  { SELECT ?b (geo3d:hoechsteOberseite(CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?wa); separator=", "), ")"), 0.5) AS ?lage)
-           (COUNT(?e) AS ?n) (SUM(?lbf) AS ?lbfalsch) WHERE {
-      ?b a bot:Building ; bot:hasStorey/bot:containsElement ?d .
-      { ?d a beo:Roof } UNION { ?d a beo:Slab-ROOF }
-      OPTIONAL { ?d bot:hasSubElement ?t }
-      BIND(COALESCE(?t, ?d) AS ?e)
-#LB#      ?e geo:hasGeometry/geo:asWKT ?w .
-      OPTIONAL { SELECT ?e (SUM(?d1) AS ?abO) WHERE {
-        ?e ifcm:schicht ?s . ?s ifcm:vonOben ?k ; ifcm:dicke ?d1 .
-        FILTER NOT EXISTS { ?e ifcm:schicht ?s2 . ?s2 ifcm:vonOben ?k2 ; ifcm:name ?n2 . FILTER(?k2 <= ?k)
-          FILTER NOT EXISTS { ivhba:Eindeckungsschichten ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) } }
-      } GROUP BY ?e }
-      OPTIONAL { SELECT ?e (SUM(?d2) AS ?abU) WHERE {
-        ?e ifcm:schicht ?s . ?s ifcm:vonUnten ?k ; ifcm:dicke ?d2 .
-        FILTER NOT EXISTS { ?e ifcm:schicht ?s2 . ?s2 ifcm:vonUnten ?k2 ; ifcm:name ?n2 . FILTER(?k2 <= ?k)
-          FILTER NOT EXISTS { ivhba:Eindeckungsschichten ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) } }
-      } GROUP BY ?e }
-      BIND(IF(COALESCE(?abO, 0) > 0, ?abO, COALESCE(?abU, 0.0)) AS ?ab)
-      BIND(geo3d:mitAbzug(?w, ?ab) AS ?wa)
-    } GROUP BY ?b }
-  ?ter a ivhba:Terrainquelle ; geo:hasGeometry/geo:asWKT ?tw .
-  BIND(geo3d:maxZ(?lage) AS ?zo)
-  BIND(geo3d:minZUnter(?tw, ?lage) AS ?zu)
-  BIND(ROUND((?zo - ?zu) * 1000) / 1000 AS ?h)
-}"""
-
-
-#: Abzug der Eindeckung je Element ?e (wie in GESAMTHOEHE), als Baustein für weitere Abfragen
-ABZUG = GESAMTHOEHE[GESAMTHOEHE.index("      OPTIONAL { SELECT ?e (SUM(?d1)"):GESAMTHOEHE.index("      BIND(geo3d:mitAbzug(?w, ?ab) AS ?wa)")]
-
-# LoadBearing je Dachelement ?e des Gebäudes ?b. ?lbf = 1, wenn LoadBearing = falsch (Hinweisspalte ?lbfalsch = Zahl dieser
-# Elemente, die gezählt werden). Drei Fassungen:
-#   "C"      DECISIONS 47: eine Platte mit LoadBearing = falsch fällt nur weg, wenn dasselbe Gebäude noch ein
-#            anderes Dachelement hat, das nicht «falsch» ist; sonst zählt sie, mit Hinweis. Wie ivhb:Dachkonstruktion im Muster.
-#   "streng" jede Platte mit LoadBearing = falsch fällt weg (Muster bis 22.11.)
-#   "ohne"   LoadBearing wird nicht beachtet (wie der Messdienst)
-# Die Zahl je Gebäude steht in einer Unterabfrage mit GROUP BY (kein verschachteltes EXISTS: rdflib, Bericht 8.4).
-LBF = "      BIND(IF(EXISTS { ?e bsddp:LoadBearing false }, 1, 0) AS ?lbf)\n"
-TRAGEND = """      OPTIONAL { SELECT ?b (COUNT(DISTINCT ?x) AS ?tragend) WHERE {
-          ?b bot:hasStorey/bot:containsElement ?d2 .
-          { ?d2 a beo:Roof } UNION { ?d2 a beo:Slab-ROOF }
-          OPTIONAL { ?d2 bot:hasSubElement ?t2 }
-          BIND(COALESCE(?t2, ?d2) AS ?x)
-          FILTER NOT EXISTS { ?x bsddp:LoadBearing false } } GROUP BY ?b }
-"""
-LOADBEARING = {"C": LBF + TRAGEND + "      FILTER(COALESCE(?tragend, 0) = 0 || ?lbf = 0)\n",
-               "streng": LBF + "      FILTER(?lbf = 0)\n",
-               "ohne": LBF}
-
-# Fassadenhöhe (IVHB 5.2, Messweise wie Messdienst 21.11.): je Baukörper und Seite die Oberkante der Dachkonstruktion (ohne
-# Eindeckung) an der Fassadenflucht, wo die Krone einer Aussenwand höher liegt diese; Höhe über dem Terrain lotrecht darunter.
-# Seite giebelseitig, wenn die Oberkante entlang der Seite um >= 0.75 m ansteigt (Messdienst GIEBEL_MIN_ANSTIEG_M);
-# Seiten < 1.0 m und mit weniger als 2 Punkten zählen nicht (MIN_SEITE_M). Fassadenhöhe = grösste traufseitige Seite.
-# Zuordnung der Elemente zum Baukörper: Mittelpunkt im Grundriss in der Zone (Umriss + 3 m). geof:sfContains wäre der Standard,
-# Oxigraph 0.5.13 rechnet es mit EPSG:2056 aber nicht (ungebunden, belegt 22.11.); darum geo3d:enthaelt2D (planar).
-FASSADENHOEHE = PFX + """PREFIX geof: <http://www.opengis.net/def/function/geosparql/> PREFIX g3: <""" + GEO3D_IRI + """>
-SELECT ?k ?art (MAX(?hs) AS ?h) (ROUND(MAX(?hs) * 1000) / 1000 AS ?h1mm) (COUNT(?s) AS ?seiten) (MAX(?nlbf) AS ?lbfalsch) WHERE {
-  { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?wa); separator=", "), ")") AS ?dach) (SUM(?lbf) AS ?nlbf) WHERE {
-      ?k a g3:Baukoerper ; g3:zone ?z .
-      { ?d a beo:Roof } UNION { ?d a beo:Slab-ROOF }
-      OPTIONAL { ?d bot:hasSubElement ?t }
-      BIND(COALESCE(?t, ?d) AS ?e)
-#LBF#      ?e geo:hasGeometry/geo:asWKT ?w .
-      FILTER(geo3d:enthaelt2D(?z, geo3d:mitte2D(?w)))
-""" + "#ABZUG#" + """      BIND(geo3d:versetzeOberseite(?w, ?ab) AS ?wa)
-    } GROUP BY ?k }
-  OPTIONAL { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(geo3d:versetzeOberseite(?ww, 0.0)); separator=", "), ")") AS ?krone) WHERE {
-      ?k a g3:Baukoerper ; g3:zone ?z .
-      ?wand a beo:Wall ; bsddp:IsExternal true ; geo:hasGeometry/geo:asWKT ?ww .
-      FILTER(geo3d:enthaelt2D(?z, geo3d:mitte2D(?ww)))
-    } GROUP BY ?k }
-  ?k g3:umriss ?u ; g3:zurueck ?zr ; g3:seite ?s . ?s geo:asWKT ?sw ; g3:laenge ?len .
-  ?ter a ivhba:Terrainquelle ; geo:hasGeometry/geo:asWKT ?tw .
-  BIND(geo3d:probenEntlang(?sw, 0.5) AS ?pr)
-  BIND(geo3d:ersetzeLeer(geo3d:lotrechtJePunkt(?pr, ?dach),
-       geo3d:leerIn(geo3d:lotrechtJePunkt(geo3d:nachInnen(?pr, ?sw, ?u, 0.5), ?dach), ?zr)) AS ?hd)
-  BIND(geo3d:lotrechtJePunkt(geo3d:nachInnen(?pr, ?sw, ?u, 0.05), COALESCE(?krone, "")) AS ?hk)
-  BIND(geo3d:ohneLeer(geo3d:maxJePunkt(?hd, ?hk)) AS ?ok)
-  BIND(geo3d:anzahl(?ok) AS ?np)
-  FILTER(?len >= 1.0 && ?np >= 2)
-  BIND(IF(geo3d:maxZ(?ok) - geo3d:minZ(?ok) >= 0.75, "giebelseitig", "traufseitig") AS ?art)
-  BIND(geo3d:aufTerrain(?sw, ?tw, 0.5) AS ?fl)
-  BIND(geo3d:maxUeberLinie(?ok, ?fl) AS ?hs)
-} GROUP BY ?k ?art ORDER BY ?k ?art"""
+# Die alten Abfragen GESAMTHOEHE, FASSADENHOEHE und KNIESTOCK (Fassungen "streng" und "ohne" zu LoadBearing) sind entfernt
+# (ALT.1, Projektteam 26.11.2026). Die Messweise steht nur noch in der Ontologie (ivhb.ttl 9.M, DECISIONS 47 Fassung C).
 
 # Fassadenlinie (Vorlage 008.2, IVHB 3.3: Schnittlinie von Fassadenflucht und massgebendem Terrain) je Seite, für den Ist-Graphen
 # (ivhb:Fassadenlinie, Lage als LINESTRING Z). Dieselbe Funktion und dieselben Argumente wie in der Fassadenhöhe.
@@ -1587,56 +1700,21 @@ CONSTRUCT { ?s g3:fassadenlinie ?l . ?l a ivhb:Fassadenlinie ; geo:asWKT ?fl . }
 }"""
 
 
-# Kniestock (IVHB 5.3, Messweise wie Messdienst 21.11.): nur bei Steildach (der Baukörper hat eine giebelseitige Seite).
-# Oben = höchster Punkt der Oberkante der Dachkonstruktion (ohne Eindeckung, Krone wo höher) über den traufseitigen Seiten,
-# dieselben Seiten und Punkte wie in FASSADENHOEHE. Unten = höchste Oberseite einer Geschossplatte (beo:Slab ausser
-# beo:Slab-ROOF und beo:Slab-LANDING, wie ivhba:Geschossboeden; DECISIONS 53), Mittelpunkt im Umriss + 0.5 m (g3:zoneBoden), mindestens 0.3 m unter
-# oben (Messdienst KNIESTOCK_MIN_ABSTAND_M). Kniestock = oben − unten; Runden auf 1 mm in SPARQL.
-_SEITEN = FASSADENHOEHE[FASSADENHOEHE.index("WHERE {\n") + len("WHERE {\n"):FASSADENHOEHE.index("  BIND(geo3d:aufTerrain")]
-KNIESTOCK = PFX + """PREFIX geof: <http://www.opengis.net/def/function/geosparql/> PREFIX g3: <""" + GEO3D_IRI + """>
-SELECT ?k ?oben (MAX(?top) AS ?boden) (?oben - MAX(?top) AS ?h) (ROUND((?oben - MAX(?top)) * 1000) / 1000 AS ?h1mm)
-       (COUNT(DISTINCT ?p) AS ?boeden) (MAX(?lbf_k) AS ?lbfalsch) WHERE {
-  { SELECT ?k (MAX(?zt) AS ?oben) (SUM(?giebel) AS ?ngiebel) (MAX(?nlbf) AS ?lbf_k) WHERE {
-""" + _SEITEN + """      BIND(IF(?art = "traufseitig", geo3d:maxZ(?ok), -1.0e9) AS ?zt)
-      BIND(IF(?art = "giebelseitig", 1, 0) AS ?giebel)
-    } GROUP BY ?k }
-  FILTER(?ngiebel > 0 && ?oben > -1.0e8)
-  ?k g3:zoneBoden ?zb .
-  ?p a beo:Slab ; geo:hasGeometry/geo:asWKT ?pw .
-  FILTER NOT EXISTS { ?p a beo:Slab-ROOF } FILTER NOT EXISTS { ?p a beo:Slab-LANDING }
-  FILTER(geo3d:enthaelt2D(?zb, geo3d:mitte2D(?pw)))
-  BIND(geo3d:maxZ(?pw) AS ?top)
-  FILTER(?top <= ?oben - 0.3)
-} GROUP BY ?k ?oben ORDER BY ?k"""
+def kniestock_abfrage() -> str:
+    """Abfrage aus der Ontologie (U.1)."""
+    return onto_abfrage("kniestockHoehe")
 
 
-def _lb(q: str, loadbearing: str) -> str:
-    lb = LOADBEARING[loadbearing]
-    if loadbearing == "C":
-        lb = "      ?b a bot:Building ; bot:hasStorey/bot:containsElement ?d .\n" + lb
-    return q.replace("#LBF#", lb).replace("#ABZUG#", ABZUG)
-
-
-def kniestock_abfrage(loadbearing: str = "C") -> str:
-    """"C": Abfrage aus der Ontologie (U.1); sonst alte Fassung im Code, nur zum Vergleich."""
-    return onto_abfrage("kniestockHoehe") if loadbearing == "C" else _lb(KNIESTOCK, loadbearing)
-
-
-def fassadenhoehe_abfrage(loadbearing: str = "C") -> str:
-    """"C": Abfrage aus der Ontologie (U.1); "streng", "ohne": alte Fassung im Code, nur zum Vergleich."""
-    if loadbearing == "C":
-        return onto_abfrage("fassadenHoehe")
-    lb = LOADBEARING[loadbearing]
-    if loadbearing == "C":
-        lb = "      ?b a bot:Building ; bot:hasStorey/bot:containsElement ?d .\n" + lb
-    return FASSADENHOEHE.replace("#LBF#", lb).replace("#ABZUG#", ABZUG)
+def fassadenhoehe_abfrage() -> str:
+    """Abfrage aus der Ontologie (U.1)."""
+    return onto_abfrage("fassadenHoehe")
 
 
 def onto_abfrage(mass: str, O: Graph | None = None) -> str:
     """SELECT der geo3d-Messung eines Masses aus der Ontologie (ivhb:<mass> ivhba:geo3d/ivhba:regel/sh:select), mit den
     PREFIX-Zeilen von PFX (Vorrang: so schreibt materialisiere die Daten) und den übrigen der Ontologie
     (ifcm: seit NS.3 in beiden gleich)."""
-    O = O if O is not None else ableitung_graph()
+    O = O if O is not None else _ableitung_lesen()
     SH = Namespace("http://www.w3.org/ns/shacl#")
     m = O.value(URIRef(f"http://example.org/ivhb#{mass}"), IVHBA.geo3d)
     q = O.value(O.value(m, IVHBA.regel), SH.select) if m is not None else None
@@ -1655,7 +1733,7 @@ def onto_regeln(O: Graph | None = None, masse: list[str] | None = None, terrain:
     """CONSTRUCT-Regeln der Ontologie für geo3d (?x ivhba:geo3d/ivhba:regel/sh:construct), mit PREFIX-Zeilen (U.1c).
     masse: Namen in ivhb: (z. B. "fassadenHoehe"); ohne: alle Knoten mit ivhba:geo3d. Reihenfolge (U.2): was ein Knoten mit
     ivhba:benoetigt nennt, kommt vorher dran."""
-    O = O if O is not None else ableitung_graph()
+    O = O if O is not None else _ableitung_lesen()
     SH = Namespace("http://www.w3.org/ns/shacl#")
     pf = _praefixe(O)
     start = [URIRef(f"http://example.org/ivhb#{m}") for m in masse] if masse else sorted(set(O.subjects(IVHBA.geo3d, None)))
@@ -1680,16 +1758,24 @@ def onto_regeln(O: Graph | None = None, masse: list[str] | None = None, terrain:
             for r in O.objects(m, IVHBA.regel) for c in O.objects(r, SH.construct)]
 
 
-def gesamthoehe_abfrage(loadbearing: str = "C") -> str:
-    """"C" (DECISIONS 47): Abfrage aus der Ontologie (U.1). "streng" und "ohne": alte Fassungen im Code, nur zum Vergleich."""
-    if loadbearing == "C":
-        return onto_abfrage("gesamtHoehe")
-    return GESAMTHOEHE.replace("#LB#", LOADBEARING[loadbearing])
+def gesamthoehe_abfrage() -> str:
+    """Abfrage aus der Ontologie (U.1, DECISIONS 47 Fassung C)."""
+    return onto_abfrage("gesamtHoehe")
 
 
 def oxigraph_lauf(nt: Path, abfragen: dict[str, str], masse: list[str] | None = None, nach_regeln=None) -> dict:
     """Lädt N-Triples in Oxigraph, wendet die CONSTRUCT-Regeln an (masse: nur die dieser Masse samt ivhba:benoetigt; ohne:
     alle) und führt die Abfragen mit den geo3d-Funktionen aus; Zeilen als Listen, Zeiten in s."""
+    global _TINS_MERK
+    _TINS_MERK = {}  # PF.2 P2: TINs nur in diesem Lauf merken
+    FEHLER.clear()  # IE.1
+    try:
+        return _oxigraph_lauf(nt, abfragen, masse, nach_regeln)
+    finally:
+        _TINS_MERK = None
+
+
+def _oxigraph_lauf(nt: Path, abfragen: dict[str, str], masse: list[str] | None = None, nach_regeln=None) -> dict:
     import pyoxigraph as ox
     s = ox.Store()
     t = time.time()
@@ -1721,12 +1807,20 @@ def oxigraph_lauf(nt: Path, abfragen: dict[str, str], masse: list[str] | None = 
 
 
 def _rdflib_registrieren():
+    """BB.1 (Befund B2 aus PB.1): Ein Fehler lässt den Wert ungebunden (SPARQLError), wie in Oxigraph. rdflib reicht den Fehler
+    einer inneren Funktion sonst als Argument an die äussere weiter."""
     from rdflib.plugins.sparql.operators import register_custom_function
+    from rdflib.plugins.sparql.sparql import SPARQLError
     for name, fn in FUNKTIONEN.items():
         def wrap(*args, _fn=fn):
+            if any(isinstance(x, Exception) for x in args):
+                raise SPARQLError("Fehler im Argument")
             a = [float(x) if isinstance(x, Literal) and x.datatype in (XSD.double, XSD.decimal, XSD.integer, XSD.float)
                  else str(x) for x in args]
-            r = _fn(*a)
+            try:
+                r = _fn(*a)
+            except Exception as e:
+                raise SPARQLError(repr(e))
             if isinstance(r, bool):
                 return Literal(r)
             return Literal(r, datatype=XSD.double) if isinstance(r, float) else Literal(r, datatype=GEO.wktLiteral)
@@ -1734,6 +1828,43 @@ def _rdflib_registrieren():
             register_custom_function(URIRef(name) if name.startswith("http") else G3[name], wrap)
         except ValueError:
             pass
+    # RD.2 (Befund RD.1): rdflib 7.6.0 wandelt xsd:double/xsd:decimal nicht in xsd:integer (Fehler, Wert ungebunden); SPARQL 1.1
+    # (XPath-Casting) und Oxigraph schneiden ab. Betrifft ivhba:dachprojektionRezept (Nummer des Baukörpers), sonst keine Stelle.
+    register_custom_function(XSD.integer, _rdflib_ganzzahl, override=True)
+
+
+def _rdflib_ganzzahl(x):
+    """xsd:integer(x) für rdflib wie XPath 2.0 (17.1.3.4): Zahl → abgeschnitten, NaN/INF → Fehler; boolean → 0/1; Text → nur
+    gültige ganze Zahl."""
+    import math
+    from rdflib.plugins.sparql.sparql import SPARQLError
+    if isinstance(x, Exception) or not isinstance(x, Literal):
+        raise SPARQLError("xsd:integer: kein Literal")
+    if x.datatype in (XSD.double, XSD.float, XSD.decimal):
+        try:
+            v = float(x)
+        except ValueError as e:
+            raise SPARQLError(repr(e))
+        if math.isnan(v) or math.isinf(v):
+            raise SPARQLError("xsd:integer: NaN oder INF")
+        return Literal(math.trunc(v), datatype=XSD.integer)
+    if x.datatype == XSD.boolean:
+        return Literal(1 if x.toPython() is True else 0, datatype=XSD.integer)
+    import re
+    s = str(x)
+    if not re.fullmatch(r"[+-]?[0-9]+", s):  # wie Oxigraph: ohne Leerzeichen, ohne Dezimalpunkt
+        raise SPARQLError("xsd:integer: keine ganze Zahl")
+    return Literal(int(s), datatype=XSD.integer)
+
+
+#: PF.1 B: reine Funktionen (Ergebnis nur aus den Argumenten, Rückgabe str/float/bool, also unveränderlich). Ihre Ergebnisse merkt
+#: sich die Funktionstabelle von _oxigraph_funktionen, d. h. nur innerhalb eines oxigraph_lauf (eines Modells), nie über Modelle.
+#: M0: grundriss 666 Aufrufe mit 68 verschiedenen Sammlungen, anzahlTeile 1101/4, mitte2D 173/27.
+MERKBAR = ("grundriss", "anzahlTeile", "mitte2D")
+
+
+#: IE.1: Fehler der geo3d-Funktionen im letzten oxigraph_lauf, je (Funktion, Fehlerart); oxigraph_lauf setzt sie zurück
+FEHLER: "collections.Counter[tuple[str, str]]" = collections.Counter()
 
 
 def _oxigraph_funktionen():
@@ -1742,13 +1873,22 @@ def _oxigraph_funktionen():
     zahl = {str(XSD.double), str(XSD.decimal), str(XSD.integer), str(XSD.float)}
     out = {}
     for name, fn in FUNKTIONEN.items():
-        def wrap(*args, _fn=fn):
+        def wrap(*args, _fn=fn, _merk=({} if name in MERKBAR else None)):
             a = [float(x.value) if isinstance(x, ox.Literal) and x.datatype.value in zahl else x.value for x in args]
-            try:
-                r = _fn(*a)
-            except Exception as e:  # Oxigraph verschluckt Fehler (ungebunden); hier melden
-                print(f"geo3d:{_fn.__name__[2:]} Fehler: {e!r}; Argumente {[str(x)[:60] for x in a]}", file=sys.stderr)
-                raise
+            k = tuple(a) if _merk is not None else None
+            if k is not None and k in _merk:
+                r = _merk[k]
+            else:
+                try:
+                    r = _fn(*a)
+                except Exception as e:  # Oxigraph verschluckt Fehler (ungebunden); hier melden (Fehler werden nicht gemerkt)
+                    FEHLER[(_fn.__name__[2:], type(e).__name__)] += 1  # IE.1: je Lauf gezählt
+                    print(f"geo3d:{_fn.__name__[2:]} Fehler: {e!r}; Argumente {[str(x)[:60] for x in a]}", file=sys.stderr)
+                    raise
+                if k is not None:
+                    if not isinstance(r, (str, float, bool)):
+                        raise TypeError(f"geo3d:{_fn.__name__[2:]} in MERKBAR gibt {type(r).__name__} zurück (nur str/float/bool)")
+                    _merk[k] = r
             if isinstance(r, bool):
                 return ox.Literal("true" if r else "false", datatype=ox.NamedNode(str(XSD.boolean)))
             return ox.Literal(repr(r), datatype=D) if isinstance(r, float) else ox.Literal(r, datatype=W)
@@ -1781,7 +1921,7 @@ def frage_oxigraph(nt: Path):
 
 def main():
     from dispatcher import gis_aus_lauf
-    REPO = Path(r"<lokal>/FHNW\P-Masterarbeit_DMLK_M365 - General\06_Design_Science\pruefung")
+    REPO = Path(os.environ.get("PRUEF_HAUPT", r"<lokal>/FHNW\P-Masterarbeit_DMLK_M365 - General\06_Design_Science\pruefung"))
     ifc = REPO / "experiments/testmodelle/it2/EFH_M0_bassersdorf.ifc"
     lauf = REPO / "experiments/runs/testmodelle-it2/EFH_M0_bassersdorf_20261120-095524_terrainproben.json"
     punkte, _, _ = gis_aus_lauf(str(lauf))

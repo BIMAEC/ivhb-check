@@ -28,7 +28,8 @@ DECKE_TYPEN = ("IfcSlab", "IfcRoof", "IfcBeam", "IfcMember", "IfcCovering", "Ifc
 #: Grid spacing over the room's plan (m).
 RASTER_M = 0.25
 #: Inset from the room's edge (m), so the rays do not hit the faces of the bounding walls' slabs at the edge.
-RAND_M = 0.05
+#: SO.1 (26.11.): renamed from RAND_M, which in alti05.py means the 6 m terrain margin.
+EINZUG_RAUMRAND_M = 0.05
 #: The finished floor is searched from this much below to this much above the bottom of the room body (m). Own assumption.
 BODEN_UNTEN_M, BODEN_OBEN_M = 0.5, 0.3
 #: The ceiling is searched at most this much above the top of the room body (m); higher hits lie above an opening. Own assumption.
@@ -162,7 +163,7 @@ def lichte_hoehen(modell: Modell, schritt: float = RASTER_M) -> list[Raum]:
             r.hinweise.append("Raumkörper ohne Grundfläche")
             out.append(r)
             continue
-        innen = gr.buffer(-RAND_M)
+        innen = gr.buffer(-EINZUG_RAUMRAND_M)
         if innen.is_empty:
             innen = gr
         if innen.geom_type != "Polygon":

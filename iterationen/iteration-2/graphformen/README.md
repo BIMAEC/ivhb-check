@@ -31,7 +31,7 @@ Alles liegt **ausserhalb von Projektablage** (1.1 GB mit `node_modules`, Build-A
 Dialog «Baurecht prüfen», Graph G2 oder G3 → Viewer sendet den IFC-Text an `POST /api/graph-konverter?art=lbd|owl` → Dev-Server startet Java (`Lbd` bzw. `be.ugent.IfcSpfReader`) → Turtle → Viewer parst es, liest GlobalIds und Struktur aus dem Graph (`lib/graphvarianten/original.ts`).
 Fehlt Java, die Variable oder ein Ordner, bricht die Prüfung mit einer Meldung ab. Es gibt **keinen stillen Rückfall** auf den Nachbau.
 
-Gemessen (EFH_EL5324, 2-MB-Modell): IFCtoLBD 12 s (erster Aufruf 31 s mit Übersetzen), IFCtoRDF 9 s und 59 MB Turtle.
+Gemessen (EFH_EL5324, 2-MB-Modell, 37'211 IFC-Einträge): IFCtoLBD 12 s (erster Aufruf 25 bis 31 s mit Übersetzen), 8'587 Tripel, 0.6 MB Turtle, im Browser (Chrome) ca. 34 MB Heap; IFCtoRDF 9 s, 263'000 Tripel, 56 MB Turtle, im Browser ca. 474 MB Heap (rund 13 KB je IFC-Eintrag). ifcOWL (G3) wird ab 60'000 Einträgen abgelehnt (erwartet rund 760 MB).
 
 ## Vergleich mit dem Nachbau
 `lib/graphvarianten/lbd.ts` und `ifcOwl.ts` sind ein Nachbau (nur noch für Tests und Vergleich). `apps/viewer/scripts/vergleiche-graphen.ts` vergleicht Klassen und Eigenschaften mit den Originalausgaben. Ergebnis auf EFH_EL5324: `docs/DECISIONS.md` D-016.

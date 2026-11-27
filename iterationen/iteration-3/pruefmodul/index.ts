@@ -9,12 +9,12 @@
  * Regelmotor R0–R1: oxigraph 0.5.13 (oxigraphMotor, TS.G; Projektteam 26.11.: «Ja, oxigraph laden»), Rückfall Comunica
  * (cli/umgebung.mjs, PRUEF_MOTOR=comunica). SHACL immer shacl-engine.
  * Kette: Fakten (TS.F) → Messen → Prüfeingang (za-messwerte.mjs) → Regeln R0–R1 → SHACL R2/R3 → Prüfpaket.
- * Messen in TS ist noch nicht verdrahtet (materialisieren, Rezepte, Messwerte schreiben); bis dahin nimmt die Kette den Messgraphen
- * aus `kontext.messwerte` (Messwerte-Datei von messwerte_sparql.py) und führt «messen» unter `offen`.
+ * Messen (TS.I Schritt 3): mit `kontext.messen` misst die Kette selbst (src/pruefen/messen.ts: materialisiere, kontextAlsRdf, messe von
+ * TS.MG; V2 mit ifc-lite-Netzen, V1 mit Pythons ein.nt); mit `kontext.messwerte` nimmt sie den Messgraphen von Python.
  */
-export { geo3d, GEOF_DISTANCE, UOM_METRE, type Funktion, type Wert } from './geo3d.ts';
+export { geo3d, leereZwischenspeicher, vorbelege, beobachteAblage, GEOF_DISTANCE, UOM_METRE, type Funktion, type Wert } from './geo3d.ts';
 export type { Wasm2D } from './ebene.ts';
-export { lies, schreibe, literal } from './wkt.ts';
+export { lies, schreibe, literal, gleicheGeom, rundGleich } from './wkt.ts';
 
 export { fakten, knoten, merkmal, ntZeile, IFCP, BSDDP, type Fakten, type Tripel, type Objekt } from './fakten/fakten.ts';
 export { faktenGraph, faktenAusBytes, alsQuads, type Rdf, type FaktenGraph } from './fakten/graph.ts';
@@ -26,17 +26,27 @@ export { ladeOntologie, pruefeRegeln, pruefeGraph, leseRegeln, wendeRegelnAn, li
 export { oxigraphMotor, type OxigraphMotor, type OxigraphLib, type OxStore, type N3Text } from './regeln/oxigraph.ts';
 export { pruefeShacl, type ShaclErgebnis, type ShaclWerkzeuge, type ShaclFabrik } from './shacl/index.ts';
 // TS.R (Rezepte); Typen mit eigenem Namen, weil Regel, Store und Quad in src/regeln anders heissen
-export { regelnAusOntologie, extensionFunctions, laufe, fehlerUngebunden, warnungenOhneBindungen, teilabfragenEigeneVariablen, existsMitBindungen, pyRepr, argument, ergebnis,
+export { regelnAusOntologie, extensionFunctions, laufe, fehlerUngebunden, warnungenOhneBindungen, teilabfragenEigeneVariablen, existsMitBindungen, existsZwischenspeicher, filterUeberBind, billigeFehler, leereAggregateEineZeile, pyRepr, argument, ergebnis,
   type Regel as RezeptRegel, type Store as RezeptStore, type Engine as RezeptEngine, type Fabrik as RezeptFabrik,
   type Zaehler, type RegelErgebnis } from './rezepte/laeufer.ts';
 export { doubleWieOxigraph, comunicaDoubleWieOxigraph, comunicaDoubleRechnen } from './rezepte/zahlen.ts';
 // TS.K (Brücke Messgraph → Prüfeingang → Prüfpaket)
+export { messeModell, type MessWerkzeuge } from './pruefen/messen.ts';
+export { kontextAlsRdf } from './kontext/index.ts';
+export { materialisiere, rezeptElemente, tinWkt, tinGeom } from './geometrie/index.ts';
+export { netzeAusLite, schichtenAusLite, karteAusLite } from './geometrie/lite.ts';
+export { messe } from './messen/messe.ts';
+// TS.I14: Variante B, Soll aus der Atlas-Antwort in der Form einer Zonendatei (aus dem Viewer verschoben)
+export { sollAlsZonendatei, hatSollShapes, type SollAlsZone, type SollDataset, type SollUmgebung } from './soll/atlas.ts';
+// TS.I13: Einstieg Browser/Viewer, Comunica mit allen Angleichungen an einer Stelle (auch cli/umgebung.mjs)
+export { comunicaMitAngleichungen, pruefeImBrowser, type ComunicaTeile, type BrowserWerkzeuge, type BrowserKontext } from './browser.ts';
 export { pruefEingang, lesePaket, URTEILS_MASSE, type Urteil, type R3, type Hinweis, type Zustand, type ParzellenWerte } from './pruefen/za.ts';
 
 import { fakten as bildeFakten } from './fakten/fakten.ts';
 import { alsQuads, type Rdf, type Store as FaktenStore } from './fakten/graph.ts';
 import type { Lite, Store as LiteStore } from './fakten/lite.ts';
 import { ladeOntologie, liesSkolemisiert, pruefeRegeln, type Ontologie, type Werkzeuge, type Store as RegelStore } from './regeln/index.ts';
+import { messeModell, type MessWerkzeuge, type N3Messen } from './pruefen/messen.ts';
 import { lesePaket, pruefEingang, type Hinweis, type R3, type Urteil, type Zustand, type Fabrik as ZaFabrik, type MusterStore } from './pruefen/za.ts';
 
 /** Die Schlüssel der Geodienste. */
@@ -70,7 +80,9 @@ export interface Kontext {
   gruenflaeche?: string;
   /** Sollwerte der Zone (Zonengraph oder Atlas-Antwort) als Turtle */
   zonen?: string;
-  /** Messgraph als Turtle (Messwerte-Datei von messwerte_sparql.py), solange Messen in TS fehlt; Name des Modells für die Parzelle */
+  /** Messen in TS (Schritt 3): Comunica, oxigraph, geo3d.ttl und die Netze (V2) oder Pythons ein.nt (V1); braucht wasm und werkzeuge */
+  messen?: MessWerkzeuge;
+  /** Messgraph als Turtle (Messwerte-Datei von messwerte_sparql.py) statt des Messens in TS; Name des Modells für die Parzelle */
   messwerte?: string;
   modell?: string;
   /** ifc-lite-WASM (initialisiert); erst für das Messen nötig */
@@ -83,7 +95,7 @@ export interface Optionen {
 }
 
 export interface Pruefpaket {
-  kopf: { paket: '@pruefung/baurecht'; stand: string; messweg: 'ts'; messgraph: 'ts' | 'python' | 'keiner'; modell?: string; regelmotor?: string };
+  kopf: { paket: '@pruefung/baurecht'; stand: string; messweg: 'ts'; messgraph: 'ts' | 'python' | 'keiner'; modell?: string; regelmotor?: string; messeingang?: 'v1' | 'v2' };
   urteile: Urteil[];
   r3: R3[];
   hinweise: Hinweis[];
@@ -94,7 +106,7 @@ export interface Pruefpaket {
   schritte: Record<string, { ms: number; tripel?: number }>;
   /** Schritte, die noch nicht verdrahtet sind oder denen eine Eingabe fehlte */
   offen: string[];
-  graph?: { fakten: FaktenStore; regeln?: RegelStore };
+  graph?: { fakten: FaktenStore; regeln?: RegelStore; messen?: unknown[] };
 }
 
 const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
@@ -123,18 +135,36 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
   const faktenGraph = new kontext.rdf.Store(alsQuads(kontext.rdf.fabrik, f.liste));
   schritt('fakten', f.tripel.size);
 
-  // 2. Messen: in TS noch nicht verdrahtet; Messgraph aus Python, wenn im Kontext
-  offen.push('messen');
+  // 2. Messen: in TS (kontext.messen) oder der Messgraph von Python (kontext.messwerte)
   const w = kontext.werkzeuge;
-  let mess: MusterStore | undefined;
+  let mess: MusterStore | undefined, messgraph: 'ts' | 'python' | 'keiner' = 'keiner', messweg: 'v1' | 'v2' | undefined;
+  let messQuads: unknown[] | undefined;
   if (kontext.messwerte !== undefined && w) {
     mess = new w.n3.Store(liesSkolemisiert(w.n3, kontext.messwerte, 'mess')) as unknown as MusterStore;
+    messgraph = 'python';
     schritt('messgraph_lesen', (mess as unknown as { size: number }).size);
+  } else if (kontext.messen && w && kontext.wasm && kontext.ontologie) {
+    const n3 = w.n3 as unknown as N3Messen;
+    const r = await messeModell({ n3, lite: kontext.ifclite, store, fakten: alsQuads(kontext.rdf.fabrik, f.liste) as never, kontext,
+      ontologie: kontext.ontologie, werkzeuge: kontext.messen, wasm: kontext.wasm, terrain: kontext.terrain, modell: kontext.modell ?? 'modell' });
+    for (const [k, ms] of Object.entries(r.schritte)) schritte['messen_' + k] = { ms };
+    schritte['messen_regeln'] = { ms: r.messgraph.ms.regeln }; schritte['messen_abfragen'] = { ms: r.messgraph.ms.abfragen };
+    schritte['messen_schreiben'] = { ms: r.messgraph.ms.schreiben };
+    const df = w.n3.DataFactory;
+    const sk = (x: { termType: string; value: string }) => (x.termType === 'BlankNode' ? df.namedNode('urn:skolem:mess:' + x.value) : x);
+    messQuads = r.messgraph.quads;
+    mess = new w.n3.Store(r.messgraph.quads.map((q) => df.quad(sk(q.subject) as never, q.predicate as never, sk(q.object) as never))) as unknown as MusterStore;
+    messgraph = 'ts'; messweg = r.weg;
+    t = jetzt();
+    schritte['messen'] = { ms: Object.values(r.schritte).reduce((x, y) => x + y, 0), tripel: (mess as unknown as { size: number }).size };
+    if (Object.keys(r.messgraph.fehlt).length) offen.push('messen: fehlende Funktionen ' + Object.keys(r.messgraph.fehlt).join(', '));
+  } else {
+    offen.push('messen');
   }
 
   // 3. Prüfeingang, Regeln, SHACL
   const paket: Pruefpaket = {
-    kopf: { paket: '@pruefung/baurecht', stand: 'TS.I', messweg: 'ts', messgraph: mess ? 'python' : 'keiner', modell: kontext.modell, ...(w?.motorName ? { regelmotor: w.motorName } : {}) },
+    kopf: { paket: '@pruefung/baurecht', stand: 'TS.I', messweg: 'ts', messgraph, ...(messweg ? { messeingang: messweg } : {}), modell: kontext.modell, ...(w?.motorName ? { regelmotor: w.motorName } : {}) },
     urteile: [], r3: [], hinweise: [], zustaende: [], schritte, offen,
   };
   if (!w || !kontext.ontologie || !kontext.zonen || !mess) {
@@ -155,7 +185,7 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     const e = lesePaket(df, p.graph as unknown as MusterStore, p.ergebnisse.map((r) => r.fokus));
     Object.assign(paket, e, { shacl: { conforms: p.conforms, meldungen: p.ergebnisse.length } });
     schritt('paket_lesen');
-    if (optionen.mitGraph) paket.graph = { fakten: faktenGraph, regeln: p.graph };
+    if (optionen.mitGraph) paket.graph = { fakten: faktenGraph, regeln: p.graph, messen: messQuads };
   }
   if (optionen.mitGraph && !paket.graph) paket.graph = { fakten: faktenGraph };
   return paket;

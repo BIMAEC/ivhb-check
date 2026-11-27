@@ -16,6 +16,7 @@
 @prefix ivhba: <http://example.org/ivhb-ableitung#> .
 @prefix bk:   <http://example.org/baukasten#> .
 @prefix geo3d: <https://w3id.org/ivhb/geo3d#> .
+@prefix ifcm: <https://w3id.org/ivhb/ifcm#> .  # SO.1: in den Abfragen verwendet, bisher nur in geo3d.ttl deklariert
 
 # ============================================================================
 # IVHB-Ontologie
@@ -261,7 +262,7 @@ ivhb:lichteHoeheHalbeFlaeche a owl:DatatypeProperty ;
   rdfs:label "Lichte Höhe über der halben Bodenfläche"@de ;
   rdfs:range xsd:decimal ;
   skos:definition """Grösste lichte Höhe, die über wenigstens der halben Bodenfläche eines Raums erreicht wird."""@de ;
-  rdfs:comment "010.4b: Räume im Dachgeschoss erfüllen die Mindesthöhe, wenn sie sie wenigstens über der halben Bodenfläche erreichen. Messweise: ivhba:lichteHoeheHalbeFlaeche_B (Entwurf Onto-Steuerung, Anteil ivhba:LH_Flaechenanteil)."@de ;
+  rdfs:comment "010.4b: Räume im Dachgeschoss erfüllen die Mindesthöhe, wenn sie sie wenigstens über der halben Bodenfläche erreichen. Messweise: ivhba:lichteHoeheHalbeFlaecheAbleitung (Entwurf Onto-Steuerung, Anteil ivhba:LH_Flaechenanteil)."@de ;
   qudt:unit unit:M ;
   dct:source "§ 304 Abs. 3 PBG; IVHB Anhang 1, Ziffer 5.4"@de .
 
@@ -400,6 +401,40 @@ ivhba:Verkehrsbaulinie a owl:Class ; rdfs:subClassOf ivhb:Baulinie ;
   rdfs:label "Verkehrsbaulinie"@de ;
   rdfs:comment "Rohfakt: Verkehrsbaulinie aus dem Viewer-Lauf (resultate.daten.baulinien, Art «Baulinie.Verkehr», ÖREB-Kataster), geo:hasGeometry/geo:asWKT als LINESTRING in EPSG:2056, so gerichtet, dass die Strasse (Seite der Wirksamkeit) links liegt. Laden, nicht Messen. vorläufig Projektteam 24.11., ZA.6."@de ;
   dct:source "Prüfmodell; § 96 ff. PBG"@de .
+# WA.1 [O]: Abstand zur Waldabstandslinie des Zonenplans.
+#    § 262 Abs. 1 PBG: «Gebäude dürfen die im Zonenplan festgelegte Waldabstandslinie nicht überschreiten»; § 66 Abs. 1: im
+#    Bauzonengebiet setzt der Zonenplan die Linie fest. Gemessen wie ivhb:baulinienAbstand (geo3d:baulinienAbstand, Wald links der Linie).
+ivhb:waldabstandslinienAbstand a owl:DatatypeProperty , ivhb:Pruefgroesse ; rdfs:range xsd:decimal ; qudt:unit unit:M ; ivhb:gemessenAn ivhb:Gebaeudeseite ;
+  rdfs:label "Abstand zur Waldabstandslinie"@de ;
+  rdfs:comment "Kleinster Abstand der projizierten Fassadenlinie der Seite (und der Teile, die zum Gebäude zählen, geo3d:vorsprungTeil) zu den Waldabstandslinien (ivhba:Waldabstandslinie); negativ, wo die Seite die Linie zum Wald hin überschreitet (Eindringtiefe). Grenze 0 (§ 262 Abs. 1 PBG). Ohne Linie in den Daten kein Wert und am Gebäude «nicht anwendbar» (R1w). [O] § 262 Abs. 3 (offene Balkone 2 m) nicht abgebildet. vorläufig Projektteam 26.11., WA.1."@de ;
+  ivhb:bedingung [ ivhb:art ivhb:KontextNichtInKlasse ; ivhb:klasse ivhb:UnterirdischeBaute ] ;   # § 262 Abs. 2 PBG
+  dct:source "§ 262 Abs. 1 und 2, § 66 Abs. 1 PBG"@de .
+ivhba:Waldabstandslinie a owl:Class ;
+  rdfs:label "Waldabstandslinie"@de ;
+  rdfs:comment "Rohfakt: Waldabstandslinie in Kraft aus der Umgebung der Testparzelle (D.8, GIS-ZH OGDZHWFS, Ebene ms:ogd-0152_arv_basis_abstandslinie_wald_l), geo:hasGeometry/geo:asWKT als LINESTRING in EPSG:2056, so gerichtet, dass der Wald (Seite der Wirksamkeit) links liegt («rechts» umgedreht; an den 3 Linien von Dürnten und Neftenbach geprüft: alle Waldpunkte nahe der Linie links). Laden, nicht Messen. [O] Nicht als Unterklasse von ivhb:Baulinie (§ 66 PBG nennt sie Abstandslinie). vorläufig Projektteam 26.11., WA.1."@de ;
+  dct:source "§ 66 PBG; Prüfmodell"@de .
+# AL.1 (Projektteam 26.11.: «Auch die anderen Abstandslinien sollen ebenfalls wie Baulinie geprüft werden»; vorläufig Projektteam) [O]:
+#    Abstand zur Gewässerabstandslinie (§ 67 PBG: die BZO kann gegenüber Gewässern Linien festlegen). Gemessen wie ivhb:waldabstandslinienAbstand.
+ivhb:gewaesserabstandslinienAbstand a owl:DatatypeProperty , ivhb:Pruefgroesse ; rdfs:range xsd:decimal ; qudt:unit unit:M ; ivhb:gemessenAn ivhb:Gebaeudeseite ;
+  rdfs:label "Abstand zur Gewässerabstandslinie"@de ;
+  rdfs:comment "Kleinster Abstand der projizierten Fassadenlinie der Seite (und der Teile, die zum Gebäude zählen, geo3d:vorsprungTeil) zu den Gewässerabstandslinien (ivhba:Gewaesserabstandslinie); negativ, wo die Seite die Linie zum Gewässer hin überschreitet (Eindringtiefe). Grenze 0. Ohne Linie in den Daten kein Wert und am Gebäude «nicht anwendbar» (R1g). [O] Keine Ausnahme für unterirdische Bauten (§ 67 PBG nennt keine; § 21 WWG nach Atlas gilt für ober- und unterirdische). vorläufig Projektteam 26.11., AL.1."@de ;
+  dct:source "§ 67 PBG"@de .
+ivhba:Gewaesserabstandslinie a owl:Class ;
+  rdfs:label "Gewässerabstandslinie"@de ;
+  rdfs:comment "Rohfakt: Gewässerabstandslinie in Kraft aus der Umgebung der Testparzelle (D.8, GIS-ZH OGDZHWFS, Ebene ms:ogd-0153_arv_basis_abstandslinie_gewaesser_l), LINESTRING in EPSG:2056, das Gewässer (Seite der Wirksamkeit) links («rechts» umgedreht). [O] In den 6 Gemeinden keine Linie, Richtung und Attribute darum nicht an Daten geprüft. Laden, nicht Messen. vorläufig Projektteam 26.11., AL.1."@de ;
+  dct:source "§ 67 PBG; Prüfmodell"@de .
+ivhba:ohneGewaesserabstandslinie a owl:DatatypeProperty ; rdfs:domain ivhb:Grundstueck ; rdfs:range xsd:boolean ;
+  rdfs:label "keine Gewässerabstandslinie in den Daten"@de ;
+  rdfs:comment "Rohfakt: die Umgebung der Parzelle (D.8) enthält die Ebene der Gewässerabstandslinien, aber keine Linie in Kraft. Dann ist ivhb:gewaesserabstandslinienAbstand an den Gebäuden «nicht anwendbar» (R1g). vorläufig Projektteam 26.11., AL.1."@de ;
+  dct:source "Prüfmodell"@de .
+ivhba:Waldgrenze a owl:Class ;
+  rdfs:label "Waldgrenze (forstrechtlich)"@de ;
+  rdfs:comment "Rohfakt: forstrechtliche Waldgrenze in Kraft aus der Umgebung der Testparzelle (D.8, GIS-ZH OGDZHWFS, Ebene ms:ogd-0150_arv_basis_abstandslinie_waldgrenze_l), LINESTRING in EPSG:2056, Richtung wie geliefert (die Ebene hat keine Wirksamkeit). Bezug für ivhb:waldAbstand, wo keine Waldabstandslinie gilt. Laden, nicht Messen. vorläufig Projektteam 26.11., AL.1."@de ;
+  dct:source "§ 262 Abs. 1 PBG; Prüfmodell"@de .
+ivhba:ohneWaldabstandslinie a owl:DatatypeProperty ; rdfs:domain ivhb:Grundstueck ; rdfs:range xsd:boolean ;
+  rdfs:label "keine Waldabstandslinie in den Daten"@de ;
+  rdfs:comment "Rohfakt: die Umgebung der Parzelle (D.8) enthält die Ebene der Waldabstandslinien, aber keine Linie in Kraft. Dann ist ivhb:waldabstandslinienAbstand an den Gebäuden «nicht anwendbar» (R1w). Fehlt die Umgebungsdatei, steht nichts. vorläufig Projektteam 26.11., WA.1."@de ;
+  dct:source "Prüfmodell"@de .
 
 ivhb:Baubereich a owl:Class ;
   rdfs:label "Baubereich"@de ;
@@ -433,6 +468,18 @@ ivhb:Grundstueck a owl:Class ;
   rdfs:label "Grundstück"@de ;
   dct:source "IVHB Anhang 1, Ziffer 8"@de ;
   rdfs:label "Parcelle"@fr .
+
+# ON.1: Ausgangsgrösse der anrechenbaren Grundstücksfläche ist die Fläche aus der amtlichen Vermessung.
+#    aGSF = ivhb:katasterFlaeche minus die Abzüge (ivhb:AbzugGrundstuecksflaeche, je Abzug eine Klasse mit Rechtsgrundlage, unten
+#    bei den Flächen, die der IVHB-Text nennt). Heute zieht der Prototyp nichts ab: Daten für die Abzüge fehlen [O].
+ivhb:katasterFlaeche a owl:DatatypeProperty ;
+  rdfs:label "Fläche laut Kataster"@de ;
+  rdfs:domain ivhb:Grundstueck ;
+  rdfs:range xsd:decimal ;
+  qudt:unit unit:M2 ;
+  skos:definition """Fläche des Grundstücks (Liegenschaft) nach der amtlichen Vermessung. Ausgangsgrösse der anrechenbaren Grundstücksfläche: ivhb:anrechenbareGrundstuecksflaeche ist die Katasterfläche ohne die Teile, die nicht angerechnet werden (ivhb:AbzugGrundstuecksflaeche)."""@de ;
+  rdfs:comment "Basisbegriff, ON.1. Im Prototyp: ivhba:flaeche der ivhba:AVParzelle aus dem Viewer-Lauf (Regel ivhba:Grundstueck_aus_AV_R), im Ist-Graphen des Viewers ivhb:katasterFlaeche (gelesen von tools/zielbild/za-messwerte.mjs und az-messwerte.mjs). Gleiche IRI und Bedeutung wie in ontologie/ivhb-anwendung.ttl."@de ;
+  dct:source "Amtliche Vermessung (Liegenschaft); Prüfmodell"@de .
 
 ivhb:anrechenbareGrundstuecksflaeche a owl:DatatypeProperty ;
   rdfs:label "Anrechenbare Grundstücksfläche"@de ;
@@ -647,6 +694,43 @@ ivhb:FertigeDecke a owl:Class ; rdfs:label "Unterkante fertige Decke bzw. Balken
 ivhb:Parzellengrenze a owl:Class ; rdfs:label "Parzellengrenze"@de ; dct:source "IVHB Anhang 1, Ziffer 7.1 (Begriff im Text)"@de .
 ivhb:Erschliessungsflaeche a owl:Class ; rdfs:label "Fläche der Grund-, Grob- und Feinerschliessung"@de ; dct:source "IVHB Anhang 1, Ziffer 8.1 (Begriff im Text)"@de .
 ivhb:Hauszufahrt a owl:Class ; rdfs:label "Hauszufahrt"@de ; dct:source "IVHB Anhang 1, Ziffer 8.1 (Begriff im Text)"@de .
+# ON.1: Warum die anrechenbare Grundstücksfläche von der Katasterfläche abweicht.
+#    Wortlaut § 259 PBG (gleich IVHB Anhang 1, Ziffer 8.1): «1 Zur anrechenbaren Grundstücksfläche gehören die in der entsprechenden
+#    Bauzone liegenden Grundstücksflächen bzw. Grundstücksteile. 2 Die Flächen der Hauszufahrten werden angerechnet. Nicht angerechnet
+#    werden die Flächen der Grund-, Grob- und Feinerschliessung.»
+#    Kanton Zürich, Leitfaden Harmonisierung der Baubegriffe (2017), zu IVHB 8.1: Wald gehört nicht zur Bauzone und zählt darum nicht.
+#    Angerechnet werden Waldabstandsflächen (auch mehr als 15 m hinter der Waldabstandslinie) und offene Gewässer in der Bauzone.
+#    Liegt das Grundstück in mehreren Bauzonen, wird die Nutzungsziffer je Zone gesondert gerechnet.
+#    Es gilt nur das harmonisierte Recht. Alle sechs Testgemeinden haben eine
+#    harmonisierte BZO in Kraft: Bassersdorf 21.12.2023 (RRB 0145/23), Dürnten 18.03.2022 (1139/21), Elgg 24.06.2023 (1302/22),
+#    Embrach 14.10.2022 (0689/22), Neftenbach 08.10.2021 (0253/21), Richterswil 19.08.2023 (0198/23). Quelle: Kanton Zürich, Karte
+#    AreIVHBZH, WMS-Ebene ivhb-gemeinden, https://maps.zh.ch/?topic=AreIVHBZH (abgefragt 26.11.2026, verlinkt auf zh.ch
+#    «Harmonisierung Baubegriffe»).
+ivhb:AbzugGrundstuecksflaeche a owl:Class ; rdfs:label "Abzug von der Katasterfläche"@de ;
+  rdfs:comment "Teil eines Grundstücks, der nicht zur anrechenbaren Grundstücksfläche gehört. Jede Unterklasse ist ein Abzug mit eigener Rechtsgrundlage. ON.1."@de ;
+  dct:source "§ 259 PBG; IVHB Anhang 1, Ziffer 8.1"@de .
+ivhb:FlaecheAusserhalbBauzone a owl:Class ; rdfs:subClassOf ivhb:AbzugGrundstuecksflaeche ;
+  rdfs:label "Grundstücksteil ausserhalb der entsprechenden Bauzone"@de ;
+  rdfs:comment "Teil des Grundstücks, der nicht in der Bauzone liegt, für die gerechnet wird, z. B. Wald (nicht der Bauzone zugewiesen, Leitfaden ZH 2017) oder eine Nichtbauzone. Ein Teil in einer anderen Bauzone zählt dort (Nutzungsziffer je Zone gesondert). Daten: [O] Der Prototyp hat keine Geometrie des Zonenplans; er nimmt die ganze Parzelle als in der Zone der Prüfung."@de ;
+  dct:source "§ 259 Abs. 1 PBG; IVHB Anhang 1, Ziffer 8.1 Abs. 1; Kanton Zürich, Leitfaden Harmonisierung der Baubegriffe (2017), Erläuterungen zu 8.1"@de .
+ivhb:Grunderschliessungsflaeche a owl:Class ; rdfs:subClassOf ivhb:Erschliessungsflaeche , ivhb:AbzugGrundstuecksflaeche ;
+  rdfs:label "Fläche der Grunderschliessung"@de ;
+  rdfs:comment "Wird nicht angerechnet. Abgrenzung zu Grob- und Feinerschliessung: [O] im Projekt nicht belegt. Daten: [O] die AV-Bodenbedeckung «Strasse, Weg» und das Strassengebiet (ivhba:Strassengebiet) sagen nicht, welche Erschliessungsstufe eine Fläche ist."@de ;
+  dct:source "§ 259 Abs. 2 PBG; IVHB Anhang 1, Ziffer 8.1 Abs. 3"@de .
+ivhb:Groberschliessungsflaeche a owl:Class ; rdfs:subClassOf ivhb:Erschliessungsflaeche , ivhb:AbzugGrundstuecksflaeche ;
+  rdfs:label "Fläche der Groberschliessung"@de ;
+  rdfs:comment "Wird nicht angerechnet. Abgrenzung und Daten: [O], wie ivhb:Grunderschliessungsflaeche."@de ;
+  dct:source "§ 259 Abs. 2 PBG; IVHB Anhang 1, Ziffer 8.1 Abs. 3"@de .
+ivhb:Feinerschliessungsflaeche a owl:Class ; rdfs:subClassOf ivhb:Erschliessungsflaeche , ivhb:AbzugGrundstuecksflaeche ;
+  rdfs:label "Fläche der Feinerschliessung"@de ;
+  rdfs:comment "Wird nicht angerechnet, eine Hauszufahrt (ivhb:Hauszufahrt) dagegen schon. Massgebend ist, ob eine Verkehrsfläche der Feinerschliessung zuzurechnen ist oder eine Hauszufahrt ist (Leitfaden ZH 2017). Daten: [O] die Unterscheidung fehlt in den AV-Daten des Prototyps."@de ;
+  dct:source "§ 259 Abs. 2 PBG; IVHB Anhang 1, Ziffer 8.1 Abs. 3; Kanton Zürich, Leitfaden Harmonisierung der Baubegriffe (2017), «Was ändert sich?» zu 8.1"@de .
+ivhb:Waldabstandsflaeche a owl:Class ; rdfs:label "Fläche zwischen Wald und Waldabstandslinie"@de ;
+  rdfs:comment "Kein Abzug: wird angerechnet, soweit sie in der Bauzone liegt, auch mehr als 15 m hinter der Waldabstandslinie."@de ;
+  dct:source "Kanton Zürich, Leitfaden Harmonisierung der Baubegriffe (2017), «Was ändert sich?» zu 8.1"@de .
+ivhb:GewaesserInBauzone a owl:Class ; rdfs:label "offenes Gewässer in der Bauzone"@de ;
+  rdfs:comment "Kein Abzug: wird angerechnet."@de ;
+  dct:source "Kanton Zürich, Leitfaden Harmonisierung der Baubegriffe (2017), «Was ändert sich?» zu 8.1"@de .
 ivhb:Gruenflaeche a owl:Class ; rdfs:label "Grünfläche (natürlich oder bepflanzt, nicht versiegelt, keine Abstellfläche)"@de ; dct:source "IVHB Anhang 1, Ziffer 8.5 (Begriff im Text)"@de .
 
 # ---- Herleitung je Mass -----------------------------------------------------
@@ -685,6 +769,10 @@ ivhb:Gebaeudeseite ivhb:abschnittVon ivhb:ProjizierteFassadenlinie ; ivhb:liegtG
 ivhb:Parzellengrenze ivhb:grenzeVon ivhb:Grundstueck .
 ivhb:anrechenbareGrundstuecksflaeche ivhb:herleitungsart "Fläche"@de ; ivhb:messrichtung "horizontal" ; ivhb:gemessenAn ivhb:Grundstueck ;
   ivhb:begrenztDurch ivhb:Bauzone ; ivhb:angerechnet ivhb:Hauszufahrt ; ivhb:nichtAngerechnet ivhb:Erschliessungsflaeche .
+# ON.1: aus der Katasterfläche; jeder Abzug einzeln (FlaecheAusserhalbBauzone, Grund-, Grob-, Feinerschliessung), Kein-Abzug ausdrücklich.
+ivhb:anrechenbareGrundstuecksflaeche ivhb:ausDem ivhb:katasterFlaeche ;
+  ivhb:nichtAngerechnet ivhb:FlaecheAusserhalbBauzone , ivhb:Grunderschliessungsflaeche , ivhb:Groberschliessungsflaeche , ivhb:Feinerschliessungsflaeche ;
+  ivhb:angerechnet ivhb:Waldabstandsflaeche , ivhb:GewaesserInBauzone .
 ivhb:geschossflaeche ivhb:herleitungsart "Summe"@de ; ivhb:gemessenAn bot:Storey ;
   ivhb:summeVon ivhb:hauptnutzflaeche , ivhb:nebennutzflaeche , ivhb:verkehrsflaeche , ivhb:konstruktionsflaeche , ivhb:funktionsflaeche .
 ivhb:geschossflaechenziffer ivhb:herleitungsart "Verhältnis (Zähler: Summe der Geschossflächen aller Geschosse)"@de ; ivhb:gemessenAn ivhb:Grundstueck ;
@@ -722,7 +810,7 @@ ivhb:Gebaeudeseite a owl:Class ;
   dct:source "Prüfmodell"@de .
 ivhb:anliegend a owl:DatatypeProperty ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range xsd:boolean ;
   rdfs:label "liegt an einem anderen Baukörper an"@de ;
-  rdfs:comment "U.4e: Die Seite liegt an der Seite eines anderen Baukörpers (z. B. Anbau am Haus) und ist keine freie Fassade. Die Fassadenhöhe wird weiter gemessen; das Urteil lässt sie weg. Regel ivhba:anliegend_G3."@de ;
+  rdfs:comment "U.4e: Die Seite liegt an der Seite eines anderen Baukörpers (z. B. Anbau am Haus) und ist keine freie Fassade. Die Fassadenhöhe wird weiter gemessen; das Urteil lässt sie weg. Regel ivhba:anliegendRezept."@de ;
   dct:source "Prüfmodell"@de .
 ivhb:nurGemessen a owl:AnnotationProperty ; rdfs:label "nur gemessene Werte prüfen"@de ;
   rdfs:comment "An einer Klasse von Messknoten: ein Prüfknoten entsteht nur, wo der Knoten den Wert des Masses trägt. Eine Seite ohne Grenze davor oder ohne gemessene Höhe ist nicht «Istwert fehlt», sondern nicht betroffen (Schritt 6)."@de ; dct:source "Prüfmodell"@de .
@@ -785,7 +873,7 @@ ivhb:istKleinbaute a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:rang
   rdfs:comment "Schreibt R0 aus den Einstufungsregeln (ivhb-zh.ttl), nicht TypeScript."@de ; dct:source "Prüfmodell"@de .
 ivhb:grundflaeche a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:range xsd:decimal ; qudt:unit unit:M2 ; rdfs:label "Grundfläche"@de ; dct:source "Prüfmodell"@de .
 ivhb:schraegdach a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:range xsd:boolean ; rdfs:label "hat Schrägdach"@de ; dct:source "Prüfmodell"@de ;
-  rdfs:comment "Seit ZA.7 gemessen je Baukörper: Anteil der geneigten Dachfläche (geo3d:geneigtAnteil) mindestens ivhba:MP_Schraegdach_Anteil, Regel ivhba:dachNeigung_G3."@de .
+  rdfs:comment "Seit ZA.7 gemessen je Baukörper: Anteil der geneigten Dachfläche (geo3d:geneigtAnteil) mindestens ivhba:MP_Schraegdach_Anteil, Regel ivhba:dachNeigungRezept."@de .
 # DA.1 [O]: Breite der Dachaufbauten je traufseitiger Seite eines Schrägdachs gegen die Fassadenlänge.
 ivhb:dachaufbautenAnteil a owl:DatatypeProperty , ivhb:Pruefgroesse ; rdfs:range xsd:decimal ; ivhb:gemessenAn ivhb:Gebaeudeseite ;
   rdfs:label "Anteil der Dachaufbauten an der Fassadenlänge"@de ;
@@ -797,6 +885,28 @@ ivhb:dachNeigung a owl:DatatypeProperty , ivhb:Pruefgroesse ; rdfs:domain bot:Bu
   rdfs:label "Dachneigung"@de ;
   rdfs:comment "Mittlere Neigung der geneigten Dachflächen des Gebäudes (Grad, nach Fläche gewichtet; geneigt ab ivhba:MP_Dach_Neigung_Min bis ivhba:MP_Dach_Neigung_Max), nur bei Schrägdach (ivhb:schraegdach). Grenzwerte setzt die BZO (Vorlagen ZH_Dachneigung_Min/_Max, ivhb-zh.ttl). [O] «Beidseitig gleiche Neigung» (Satteldach) nicht geprüft; ein Mittel verdeckt eine einzelne steilere Fläche. vorläufig Projektteam 24.11., ZA.7."@de ;
   dct:source "Prüfmodell; BZO der Gemeinden (Dachgestaltung)"@de .
+# ON.1: Firstrichtung und Stellung als Rohfakten, gemessen, ohne Prüfung. Nicht ivhb:Pruefgroesse, kein
+#    ivhb:gemessenAn: R1a und R1z sehen sie nicht, es entsteht kein Prüfknoten. Messung: tools/dispatcher/messwerte_sparql.py (FIRST).
+ivhb:firstRichtung a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:range xsd:decimal ; qudt:unit unit:DEG ;
+  rdfs:label "Firstrichtung"@de ;
+  skos:definition """Richtung des Hauptfirsts als Achse, in Grad ab Norden im Uhrzeigersinn, im Bereich [0, 180). Bestimmt quer zum flächengewichteten Mittel der Fallrichtungen der geneigten Dachflächen (geneigt ab ivhba:MP_Dach_Neigung_Min bis ivhba:MP_Dach_Neigung_Max). Ist dieses Mittel kürzer als 0.5 (kein eindeutiger First, z. B. quadratisches Walmdach) oder gibt es keine geneigte Dachfläche, gilt die Längsachse: die lange Seite des flächenkleinsten umschliessenden Rechtecks, gleich bestimmt wie ivhb:gebaeudeLaenge. Die Messung nennt in ms:quelle «Dach» oder «Längsachse»."""@de ;
+  rdfs:comment "Rohfakt ohne Prüfung (ON.1, Projektteam 26.11.). Keine der sechs Testzonen gibt eine Firstrichtung vor; Vorgaben zur Hauptfirstrichtung stehen in Kernzonen (Kernzonenplan). Wo eine BZO «sinngemäss» sagt (Elgg Art. 42 Abs. 1), gibt es nur einen Hinweis mit Wortlaut, kein Urteil. Schwelle ivhba:MP_First_Eindeutig (MP.1, vorher nur im Code FR1_EINDEUTIG) [O]. Code: geo3d:firstRichtung, geo3d:laengsRichtung."@de ;
+  dct:source "Prüfmodell; FR.1, docs/vorschlaege/FR1-firstrichtung.md; Begriff «Hauptfirstrichtung» aus den BZO (Kernzonen)"@de .
+ivhb:Richtungsbezug a owl:Class ; rdfs:label "Bezug einer Richtung"@de ;
+  rdfs:comment "Element, zu dessen Richtung der Winkel der Firstrichtung gemessen wird (ivhb:winkelZu). ON.1."@de ; dct:source "Prüfmodell"@de .
+ivhb:Bezug_Parzellengrenze a ivhb:Richtungsbezug ; rdfs:label "nächste Parzellengrenze"@de ;
+  rdfs:comment "Der Abschnitt der Grenze der AV-Parzelle (ivhba:AVParzelle), der dem Umriss des Baukörpers am nächsten liegt."@de ; dct:source "Prüfmodell"@de .
+ivhb:Bezug_Strasse a ivhb:Richtungsbezug ; rdfs:label "nächste Strasse"@de ;
+  rdfs:comment "Die nächste Verkehrsbaulinie (ivhba:Verkehrsbaulinie); fehlt sie, der nächste Rand des Strassengebiets (ivhba:Strassengebiet). Die Messung nennt in ms:bezug, welche der beiden."@de ; dct:source "Prüfmodell"@de .
+ivhb:Bezug_Himmelsrichtung a ivhb:Richtungsbezug ; rdfs:label "nächste Himmelsrichtung"@de ;
+  rdfs:comment "Die nähere der beiden Achsen Nord-Süd (0°) und Ost-West (90°)."@de ; dct:source "Prüfmodell"@de .
+ivhb:Bezug_Hoehenlinie a ivhb:Richtungsbezug ; rdfs:label "Höhenlinie am Gebäude"@de ;
+  rdfs:comment "Richtung quer zum Gefälle einer Ebene durch das Terrain im Umriss samt 3 m (Raster 1 m); unter 5 % Gefälle kein Hang und kein Wert. [O] Puffer, Mindestgefälle und Raster: ivhba:MP_Hoehenlinie_Puffer, _Gefaelle_Min, _Raster (MP.1, vorher nur im Code FR1_HANG)."@de ;
+  dct:source "Prüfmodell; Dürnten BZO Ziffer 3.3 Abs. 4 «parallel zum Hang»"@de .
+ivhb:winkelZu a owl:ObjectProperty ; rdfs:domain bot:Building ; rdfs:range ivhb:Richtungsbezug ;
+  rdfs:label "Winkel der Firstrichtung gemessen zu"@de ;
+  rdfs:comment "Allgemeiner Winkelbegriff: der Bezug, zu dem der Winkel zwischen ivhb:firstRichtung und der Richtung des Bezugs gemessen ist. Der Winkel selbst (Grad, zwischen zwei Achsen, [0, 90]) steht als Aussage über diese Beziehung: rdf:Statement mit rdf:subject Gebäude, rdf:predicate ivhb:winkelZu, rdf:object Bezug und rdf:value Winkel (wie ivhb:gebaeudeAbstandZu, ZA.3d); die Messung (ms:Messung) nennt ms:groesse ivhb:winkelZu und ms:zu den Bezug. Ersetzt die vier Masse ivhba:winkelZurGrenze, ivhba:winkelZurStrasse, ivhba:winkelZurHimmelsrichtung und ivhba:winkelZurHoehenlinie aus FR.1 (nur im Code, nie deklariert); die Werte sind gleich. Rohfakt ohne Prüfung. ON.1."@de ;
+  dct:source "Prüfmodell"@de .
 ivhb:beruehrtAnderesGebaeude a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:range xsd:boolean ; rdfs:label "berührt ein anderes Gebäude"@de ; dct:source "Prüfmodell"@de .
 ivhb:hauptwohnseiteMehrdeutig a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:range xsd:boolean ; rdfs:label "Hauptwohnseite nicht eindeutig"@de ;
   rdfs:comment "TypeScript setzt das Merkmal, wenn mehrere Seiten das Merkmal der BZO gleich gut erfüllen; R3 meldet dann «Behörde entscheidet» (N4)."@de ; dct:source "Prüfmodell"@de .
@@ -891,7 +1001,7 @@ ivhb:wortlaut a owl:DatatypeProperty ; rdfs:label "Wortlaut"@de ; dct:source "Pr
 ivhb:vorrangVor a owl:ObjectProperty ; rdfs:label "hat bei gleichem Rang Vorrang vor"@de ;
   rdfs:comment "Speziellere Vorlage: gelten zwei Werte derselben Gruppe mit gleichem Rang, gilt der Wert dieser Vorlage (z. B. Kleinbautenabstand der BZO vor dem kleinen Grundabstand). 009.2 (Vorrang A, Entscheid Projektteam 23.11.2026): auch zwischen zwei Rechtswerten, z. B. Fassadenhöhe am Hang vor dem Grundmass. Darum ohne Domain und Range (Vorlage oder Rechtswert, beide Seiten gleicher Art). Nicht transitiv."@de ; dct:source "Prüfmodell"@de .
 ivhb:entfaellt a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "entfällt (Ausnahme der Zone)"@de ;
-  rdfs:comment "Die Zone schaltet einen kantonalen Zuschlag oder eine kantonale Vorgabe ab (z. B. BZO beschränkt die Mehrlänge ausdrücklich, DECISIONS Nr. 36)."@de ; dct:source "Prüfmodell"@de .
+  rdfs:comment "Die Zone schaltet einen kantonalen Zuschlag oder eine kantonale Vorgabe ab (z. B. BZO beschränkt die Mehrlänge ausdrücklich, DECISIONS Nr. 36). Entfällt ein Grenzwert, ist das Mass am Fokus «nicht geregelt», mit der Fundstelle als Grund (R1z, R1zg; NZ.2, Projektteam 26.11.2026)."@de ; dct:source "Prüfmodell"@de .
 
 # Betragsarten des Zuschlags
 ivhb:Betragsart a owl:Class ; rdfs:label "Betragsart"@de ; dct:source "Prüfmodell"@de .
@@ -945,8 +1055,53 @@ ivhb:ersetzt a owl:ObjectProperty ; rdfs:domain ivhb:Pruefgroesse ; rdfs:range i
   rdfs:comment "Das Subjekt ersetzt an einem Fokus, wo es geprüft wird, das Objekt (und umgekehrt: wo das Objekt geprüft wird, gilt das Subjekt nicht). Welches gilt, sagen die Bedingungen am Mass. Das nicht geltende Mass bekommt ivhb:nichtAnwendbar statt R3 (Regel R1y, regeln.ttl)."@de ;
   dct:source "Prüfmodell"@de .
 ivhb:nichtAnwendbar a owl:ObjectProperty ; rdfs:range ivhb:Pruefgroesse ; rdfs:label "nicht anwendbar"@de ;
-  rdfs:comment "Am Fokus gemessen, aber nicht anwendbar, weil ein anderes Mass es ersetzt (ivhb:ersetzt). Kein Urteil und kein R3. Schreibt R1y."@de ;
+  rdfs:comment "Am Fokus gemessen, aber nicht anwendbar: ein anderes Mass ersetzt es (ivhb:ersetzt, Regel R1y), oder es gibt einen Grenzwert dafür, dessen Bedingungen am Fokus nicht zutreffen, oder dem Fokus fehlt das Merkmal, das das Mass voraussetzt (Bedingung am Mass, z. B. Kniestock bei Flachdach; Regel R1z, NZ.1). Kein Urteil und kein R3."@de ;
   dct:source "Prüfmodell"@de .
+# NZ.1 [O]: vier Zustände je Mass am Fokus: geprüft (ivhb:Pruefung),
+#   nicht geregelt (ivhb:nichtGeregelt), nicht anwendbar (ivhb:nichtAnwendbar), nicht prüfbar (ivhb:nichtPruefbar, R3: eine Regel
+#   gilt, dem Modell fehlt eine Angabe). Regel R1z (regeln.ttl) schreibt die zwei mittleren, allgemein für jedes Mass.
+ivhb:nichtGeregelt a owl:ObjectProperty ; rdfs:range ivhb:Pruefgroesse ; rdfs:label "nicht geregelt"@de ;
+  rdfs:comment "[O] Am Fokus gemessen, aber weder die Zone des Fokus noch der Kanton setzen einen Grenzwert für dieses Mass (z. B. Gesamthöhe ohne Angabe der BZO, AZ, wo nur die BMZ geregelt ist). Kein Urteil und kein R3. Schreibt R1z (NZ.1)."@de ;
+  dct:source "Prüfmodell; Projektteam 25.11.2026 (NZ.1)"@de .
+# ZT.1 (Projektteam 26.11.2026, vorläufig; arch-review-2611 Punkt 7; DECISIONS Nr. 81): die Zustände je Mass am Fokus als eine
+#   SKOS-Liste, einzige Quelle für Namen in Regeln, Paket und Viewer. Vier Zustände (NZ.1); «geprüft» hat die zwei Urteile von R2.
+#   skos:notation = Name im Paket und in der Zählung des Viewers (pruefergebnis.ts), skos:prefLabel = Name im Viewer.
+#   ivhb:zustandsEigenschaft bzw. ivhb:zustandsKlasse sagt, woran die Regeln den Zustand schreiben. R1s (regeln.ttl) hält ihn je
+#   Fokus und Mass als ivhb:Zustandsfeststellung fest. Geprüft mit tools/zielbild/test_zustand_eindeutig.py.
+ivhb:Zustaende a skos:ConceptScheme ; skos:prefLabel "Zustände eines Masses am Fokus"@de ;
+  skos:hasTopConcept ivhb:ZustandGeprueft , ivhb:ZustandNichtGeregelt , ivhb:ZustandNichtAnwendbar , ivhb:ZustandNichtPruefbar ;
+  dct:source "Prüfmodell; Projektteam 25.11.2026 (NZ.1); ZT.1"@de .
+ivhb:zustand a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain ivhb:Zustandsfeststellung ; rdfs:label "Zustand"@de ;
+  rdfs:comment "Ein Konzept aus ivhb:Zustaende."@de ; dct:source "Prüfmodell (ZT.1)"@de .
+ivhb:zustandsEigenschaft a owl:ObjectProperty ; rdfs:domain skos:Concept ; rdfs:label "Zustand steht an der Eigenschaft"@de ;
+  rdfs:comment "Die Regeln schreiben den Zustand als Tripel Fokus – Eigenschaft – Mass (ivhb:nichtGeregelt, ivhb:nichtAnwendbar) oder Fokus – Eigenschaft – Grund (ivhb:nichtPruefbar, R3, ohne Mass)."@de ; dct:source "Prüfmodell (ZT.1)"@de .
+ivhb:zustandsKlasse a owl:ObjectProperty ; rdfs:domain skos:Concept ; rdfs:label "Zustand steht an Knoten der Klasse"@de ;
+  rdfs:comment "Die Regeln schreiben den Zustand als Knoten dieser Klasse mit ivhb:fokus und ivhb:fuerMass (ivhb:Pruefung, R1c)."@de ; dct:source "Prüfmodell (ZT.1)"@de .
+ivhb:Zustandsfeststellung a owl:Class ; rdfs:label "Zustand eines Masses am Fokus"@de ;
+  rdfs:comment "Je Fokus und Mass genau einer (R1s): ivhb:zustandAn (Fokus), ivhb:fuerMass (Mass), ivhb:zustand. Für «nicht prüfbar» gibt es keinen, weil R3 den Grund am Fokus ohne Mass schreibt [O]."@de ; dct:source "Prüfmodell (ZT.1)"@de .
+ivhb:zustandAn a owl:ObjectProperty ; rdfs:domain ivhb:Zustandsfeststellung ; rdfs:label "Zustand am Fokus"@de ; dct:source "Prüfmodell (ZT.1)"@de .
+ivhb:ZustandGeprueft a skos:Concept ; skos:inScheme ivhb:Zustaende ; skos:prefLabel "geprüft"@de ; skos:notation "pruefknoten" ;
+  skos:narrower ivhb:ZustandErfuellt , ivhb:ZustandVerletzt ; ivhb:zustandsKlasse ivhb:Pruefung ;
+  skos:definition "Ein Grenzwert gilt am Fokus; R1c schreibt einen Prüfknoten, R2 urteilt erfüllt oder verletzt."@de .
+ivhb:ZustandErfuellt a skos:Concept ; skos:inScheme ivhb:Zustaende ; skos:broader ivhb:ZustandGeprueft ; skos:prefLabel "erfüllt"@de ; skos:notation "erfuellt" ;
+  skos:definition "Prüfknoten, an dem R2 (SHACL, ivhb:R2_Vergleich) nichts meldet."@de .
+ivhb:ZustandVerletzt a skos:Concept ; skos:inScheme ivhb:Zustaende ; skos:broader ivhb:ZustandGeprueft ; skos:prefLabel "verletzt"@de ; skos:notation "verletzt" ;
+  skos:definition "Prüfknoten, an dem R2 (SHACL, ivhb:R2_Vergleich) einen Verstoss meldet."@de .
+ivhb:ZustandNichtGeregelt a skos:Concept ; skos:inScheme ivhb:Zustaende ; skos:prefLabel "nicht geregelt"@de ; skos:notation "nichtGeregelt" ;
+  ivhb:zustandsEigenschaft ivhb:nichtGeregelt ; skos:definition "Weder die Zone noch der Kanton setzen einen Grenzwert für das Mass (R1z)."@de .
+ivhb:ZustandNichtAnwendbar a skos:Concept ; skos:inScheme ivhb:Zustaende ; skos:prefLabel "nicht anwendbar"@de ; skos:notation "nichtAnwendbar" ;
+  ivhb:zustandsEigenschaft ivhb:nichtAnwendbar ; skos:definition "Ein Grenzwert besteht, gilt aber am Fokus nicht, oder ein anderes Mass ersetzt es (R1z, R1y, R1w, R1g)."@de .
+ivhb:ZustandNichtPruefbar a skos:Concept ; skos:inScheme ivhb:Zustaende ; skos:prefLabel "nicht prüfbar"@de ; skos:notation "nichtPruefbar" ;
+  ivhb:zustandsEigenschaft ivhb:nichtPruefbar ; skos:definition "Eine Regel gilt, dem Modell fehlt eine Angabe (R3, Warnung von ivhb:R3_NichtPruefbar)."@de .
+# ZB.3 [O]: der konkrete Grund je «nicht geregelt» und «nicht anwendbar», für Bericht und Viewer.
+ivhb:Zustandsgrund a owl:Class ; rdfs:label "Grund des Zustands"@de ;
+  rdfs:comment "[O] Warum ein Mass am Fokus «nicht geregelt» oder «nicht anwendbar» ist, als Satz aus der Regel (z. B. «keine Waldabstandslinie in Kraft», «weder die BZO noch der Kanton nennen einen Wert»). Schreibt R1zg (regeln.ttl). Nur erklärend: keine Regel liest ihn. ZB.3."@de ;
+  dct:source "Prüfmodell"@de .
+ivhb:grundFokus a owl:ObjectProperty ; rdfs:domain ivhb:Zustandsgrund ; rdfs:label "Grund für Fokus"@de ; dct:source "Prüfmodell"@de .
+ivhb:grundMass a owl:ObjectProperty ; rdfs:domain ivhb:Zustandsgrund ; rdfs:range ivhb:Pruefgroesse ; rdfs:label "Grund für Mass"@de ; dct:source "Prüfmodell"@de .
+ivhb:grundRang a owl:DatatypeProperty ; rdfs:domain ivhb:Zustandsgrund ; rdfs:range xsd:integer ; rdfs:label "Rang des Grundes"@de ;
+  rdfs:comment "Kleiner ist konkreter (R1zg): der Bericht zeigt nur die Gründe des kleinsten Rangs."@de ; dct:source "Prüfmodell"@de .
+ivhb:grundText a owl:DatatypeProperty ; rdfs:domain ivhb:Zustandsgrund ; rdfs:range xsd:string ; rdfs:label "Grund (Text)"@de ; dct:source "Prüfmodell"@de .
 ivhb:KontextInKlasse a ivhb:Bedingungsart ; rdfs:label "Kontext in Klasse"@de ;
   rdfs:comment "Erfüllt, wenn der Fokus oder etwas, wozu er gehört (ivhb:kontext, z. B. das Geschoss eines Raums), in der Klasse ivhb:klasse ist. 010.4b."@de ; dct:source "Prüfmodell"@de .
 ivhb:KontextNichtInKlasse a ivhb:Bedingungsart ; rdfs:label "Kontext nicht in Klasse"@de ;
@@ -1201,7 +1356,7 @@ ivhb:Dachkonstruktion
           FILTER NOT EXISTS { ?x bsddp:LoadBearing false } } GROUP BY ?this }
       FILTER(COALESCE(?tragend, 0) = 0) }""" ] ;
   # B.U3: die Eindeckung sind die äussersten Schichten des Aufbaus. Welches Ende aussen liegt, bestimmt der Code
-  #    am Aufbau selbst (Regel ivhba:gesamtHoehe_G3 über ifcm:vonOben/vonUnten: das Ende mit Eindeckungsschichten, bei beiden
+  #    am Aufbau selbst (Regel ivhba:gesamtHoeheRezept über ifcm:vonOben/vonUnten: das Ende mit Eindeckungsschichten, bei beiden
 #    das obere nach DirectionSense).
   ivhba:abzug [ ivhba:operation bk:SchichtdickeAussen ; ivhba:muster ivhba:Eindeckungsschichten ] .
 
@@ -1259,11 +1414,11 @@ ivhba:Terrainquelle a owl:Class ; rdfs:comment "Klasse des Terrainknotens urn:te
 #    gemessenVon ivhb:HoechsterPunktDachkonstruktion, gemessenBis ivhb:MassgebendesTerrain.
 #    Qto_BuildingBaseQuantities.Height ist höchstens Gegenprobe.
 # ---------------------------------------------------------------------------
-ivhb:gesamtHoehe ivhba:ableitung ivhba:gesamtHoehe_B ; ivhba:aufloesung 0.001 .
+ivhb:gesamtHoehe ivhba:ableitung ivhba:gesamtHoeheAbleitung ; ivhba:aufloesung 0.001 .
 
-# U.4 Schritt 2: Stufe B ist die Regel ivhba:gesamtHoehe_G3 unten (vorher ivhba:LotrechterAbstand
+# U.4 Schritt 2: Stufe B ist die Regel ivhba:gesamtHoeheRezept unten (vorher ivhba:LotrechterAbstand
 #    im Dispatcher, Python). Der Dispatcher führt sie wie die Messwerte-Datei in Oxigraph aus.
-ivhba:gesamtHoehe_B a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhba:gesamtHoeheAbleitung a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:vorbedingung ivhba:DQ_DachVorhanden .
 
 # U.1: Messweise der Gesamthöhe in geo3d als SPARQL (vorher Text in tools/dispatcher/geo3d.py GESAMTHOEHE).
@@ -1278,8 +1433,8 @@ ivhba:gesamtHoehe_B a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Ge
 # U.4e: eine Seite liegt an, wenn eine Seite eines anderen Baukörpers höchstens
 #    ivhba:MP_Anliegend_Abstand entfernt ist, in Gegenrichtung (Azimut 180° ± ivhba:MP_Anliegend_Winkel), und mindestens der Anteil
 #    ivhba:MP_Anliegend_Anteil der Seite längs an ihr liegt. Geschrieben an jede Seite (true/false).
-ivhb:anliegend ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:anliegend_G3 .
-ivhba:anliegend_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:anliegend ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:anliegendRezept .
+ivhba:anliegendRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?s ivhb:anliegend ?an . } WHERE {
   ?k a geo3d:Baukoerper ; geo3d:umriss ?u ; geo3d:seite ?s . ?s geo:asWKT ?sw .
@@ -1287,7 +1442,7 @@ CONSTRUCT { ?s ivhb:anliegend ?an . } WHERE {
   BIND(EXISTS {
     ?k2 a geo3d:Baukoerper ; geo3d:umriss ?u2 ; geo3d:seite ?s2 . ?s2 geo:asWKT ?sw2 . FILTER(?k2 != ?k)
     FILTER(ABS(ABS(geo3d:azimut(?sw, ?u) - geo3d:azimut(?sw2, ?u2)) - 180) <= ?wi)
-    FILTER(geo3d:laenge(geo3d:schnitt(?sw, geo3d:puffer(?sw2, ?d))) >= ?ant * geo3d:laenge(?sw))
+    FILTER(geo3d:laenge2D(geo3d:schnitt(?sw, geo3d:puffer(?sw2, ?d))) >= ?ant * geo3d:laenge2D(?sw))
   } AS ?an)
 }""" ] .
 # U.4h Anbaute (Projektteam 23.11.2026, vorläufig; IVHB 2.3: mit einem anderen Gebäude zusammengebaut, Masse nicht überschritten,
@@ -1295,8 +1450,8 @@ CONSTRUCT { ?s ivhb:anliegend ?an . } WHERE {
 #    ivhb:anliegend; grösser = Fläche des Umrisses). «Nur Nebennutzflächen» prüft die Regel nicht. Zwei gleich grosse Baukörper
 #    (z. B. Reihenhäuser im selben Modell) sind keine Anbauten. Schreibt die Klasse ivhb:Anbaute an den Baukörper (Projektteam:
 #    kein zweiter Begriff). [O] Die Klasse sagt mehr, als die Regel prüft (Masse eingehalten, nur Nebennutzflächen).
-ivhb:Anbaute ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:anbaute_G3 .
-ivhba:anbaute_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:Anbaute ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:anbauteRezept .
+ivhba:anbauteRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?k a ivhb:Anbaute . } WHERE {
   ?k a geo3d:Baukoerper ; geo3d:umriss ?u .
@@ -1306,7 +1461,7 @@ CONSTRUCT { ?k a ivhb:Anbaute . } WHERE {
     ?k2 a geo3d:Baukoerper ; geo3d:umriss ?u2 ; geo3d:seite ?s2 . ?s2 geo:asWKT ?sw2 . FILTER(?k2 != ?k)
     FILTER(geo3d:flaeche2D(?u2) > geo3d:flaeche2D(?u))
     FILTER(ABS(ABS(geo3d:azimut(?sw, ?u) - geo3d:azimut(?sw2, ?u2)) - 180) <= ?wi)
-    FILTER(geo3d:laenge(geo3d:schnitt(?sw, geo3d:puffer(?sw2, ?d))) >= ?ant * geo3d:laenge(?sw))
+    FILTER(geo3d:laenge2D(geo3d:schnitt(?sw, geo3d:puffer(?sw2, ?d))) >= ?ant * geo3d:laenge2D(?sw))
   } AS ?ab)
   FILTER(?ab)
 }""" ] .
@@ -1323,8 +1478,8 @@ ivhb:ugAusragungMittel a owl:DatatypeProperty ; rdfs:domain bot:Storey ; rdfs:ra
 ivhb:ugAusragungMaximum a owl:DatatypeProperty ; rdfs:domain bot:Storey ; rdfs:range xsd:decimal ;
   rdfs:label "Ausragung über die Fassadenlinie höchstens (Untergeschoss)"@de ;
   rdfs:comment "Hilfsmass für die Geschossart: die grösste Stelle desselben Masses."@de ; dct:source "§ 275 Abs. 3 PBG"@de .
-ivhb:ugAusragungMittel ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:ugAusragung_G3 .
-ivhba:ugAusragung_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:ugAusragungMittel ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:ugAusragungRezept .
+ivhba:ugAusragungRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?st ?h ?hmax WHERE {
   ivhb:Fassadenflucht ivhba:bestimmtDurch ?rz . ?rz ivhba:auf ?grp ; ivhba:schliessen/ivhb:wert ?sl ;
@@ -1352,8 +1507,8 @@ ivhb:terrainUeberragen a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdfs:
   rdfs:label "Überragen des Terrains in der Fassadenflucht, höchstens"@de ;
   rdfs:comment "Hilfsmass für die Einstufung Unterniveaubaute und unterirdische Baute (IVHB 2.4/2.5). [O] Messweise vorläufig (H6)."@de ;
   dct:source "IVHB Anhang 1, Ziffern 2.4 und 2.5; § 2b und § 2c ABV"@de .
-ivhb:terrainUeberragen ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , geo3d:dach ; ivhba:geo3d ivhba:terrainUeberragen_G3 .
-ivhba:terrainUeberragen_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:terrainUeberragen ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , geo3d:dach ; ivhba:geo3d ivhba:terrainUeberragenRezept .
+ivhba:terrainUeberragenRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?k ?h WHERE {
   { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?w); separator=", "), ")") AS ?roh) WHERE {
@@ -1379,8 +1534,8 @@ ivhb:abgrabungTiefe a owl:DatatypeProperty , ivhb:Pruefgroesse ; rdfs:domain bot
   rdfs:label "Abgrabung"@de ;
   rdfs:comment "H4: grösste Tiefe des gestalteten unter dem massgebenden Terrain an der Fassade, m. [O] Messweise vorläufig; der Anteil am Gebäudeumfang (häufige BZO-Regel) ist nicht gemessen."@de ;
   dct:source "§ 5 ABV; BZO der Gemeinden (Abgrabungen)"@de .
-ivhb:abgrabungTiefe ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:abgrabungTiefe_G3 .
-ivhba:abgrabungTiefe_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:abgrabungTiefe ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:abgrabungTiefeRezept .
+ivhba:abgrabungTiefeRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?k ?h WHERE {
   { SELECT (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(DISTINCT STR(?w); separator=", "), ")") AS ?gt) (COUNT(?w) AS ?n) WHERE {
@@ -1406,7 +1561,7 @@ SELECT ?k ?h WHERE {
 #    Die Terrasse unter einer Attika ist im Modell oft eine Geschossdecke (IfcSlab FLOOR), kein Dachelement.
 ivhb:flachdachDarunter a owl:DatatypeProperty ; rdfs:domain bot:Storey ; rdfs:range xsd:boolean ;
   rdfs:label "das Geschoss darunter hat ein Flachdach"@de ;
-  rdfs:comment "Hilfsmerkmal für die Geschossart (Attikageschoss: «auf Flachdächern aufgesetzt», IVHB 6.4). Gemessen in ivhba:ruecksprung_G3. [O] Messung vorläufig."@de ;
+  rdfs:comment "Hilfsmerkmal für die Geschossart (Attikageschoss: «auf Flachdächern aufgesetzt», IVHB 6.4). Gemessen in ivhba:ruecksprungRezept. [O] Messung vorläufig."@de ;
   dct:source "IVHB Anhang 1, Ziffer 6.4"@de .
 ivhb:ruecksprungTraufseiten a owl:DatatypeProperty ; rdfs:domain bot:Storey ; rdfs:range xsd:decimal ;
   rdfs:label "Rücksprung der Traufseiten gegenüber dem Geschoss darunter"@de ;
@@ -1414,13 +1569,13 @@ ivhb:ruecksprungTraufseiten a owl:DatatypeProperty ; rdfs:domain bot:Storey ; rd
 ivhb:geschossHoeheBisDach a owl:DatatypeProperty ; rdfs:domain bot:Storey ; rdfs:range xsd:decimal ;
   rdfs:label "Höhe des Geschosses bis zur Oberkante des Dachs darüber"@de ;
   rdfs:comment "Hilfsmass für die Geschossart (Attikageschoss: Rückversetzung als Anteil dieser Höhe). [O] Messung vorläufig."@de ; dct:source "§ 275 Abs. 4 PBG; Leitfaden S. 34"@de .
-# H3 (AB.3, vorläufig Projektteam 25.11.): ivhba:ruecksprung_G3 gibt auch den Umriss des Geschosses (?oben) aus. Der Messdienst setzt
+# H3 (AB.3, vorläufig Projektteam 25.11.): ivhba:ruecksprungRezept gibt auch den Umriss des Geschosses (?oben) aus. Der Messdienst setzt
 #    damit ivhb:attikaFassadenbuendig je Gebäudeseite (§ 280 Abs. 2 PBG «fassadenbündige Seiten»): das oberste Geschoss desselben Gebäudes mit
 #    Flachdach darunter (ivhb:flachdachDarunter) liegt auf mehr als 2 × ivhba:MP_Attika_Buendig der Seite höchstens ivhba:MP_Attika_Buendig
 #    von ihr entfernt (geo3d:buendigLaenge). Ob das Geschoss ein Attikageschoss ist, entscheidet die Prüfung (R0d, § 275 Abs. 4 PBG);
 #    der Attikazuschlag verlangt darum auch ivhb:attikageschossZahl > 0 (ivhb-zh.ttl). Ohne solches Geschoss: kein Wert.
-ivhb:ruecksprungTraufseiten ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:ruecksprung_G3 .
-ivhba:ruecksprung_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:ruecksprungTraufseiten ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:ruecksprungRezept .
+ivhba:ruecksprungRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?st ?h ?hg ?au ?fl ?oben WHERE {
   ivhb:Fassadenflucht ivhba:bestimmtDurch ?rz . ?rz ivhba:auf ?grp ; ivhba:schliessen/ivhb:wert ?sl ;
@@ -1442,12 +1597,12 @@ SELECT ?st ?h ?hg ?au ?fl ?oben WHERE {
       ?rd ivhba:operation bk:Dachprojektion ; ivhba:auf ?gd . ?gg ivhba:gruppe ?gd . ?d ivhba:inGruppe ?gg ; geo:hasGeometry/geo:asWKT ?dw .
       ?b3 bot:hasStorey ?st . ?st ifc:hoehe ?zs3 . BIND(geo3d:maxZ(?dw) AS ?zd) BIND(geo3d:minZ(?dw) AS ?zdu) FILTER(?zdu > ?zs3 + 0.05)
       FILTER NOT EXISTS { ?b3 bot:hasStorey ?sx . ?sx ifc:hoehe ?zx . FILTER(?zx > ?zs3 + 0.05 && ?zx < ?zdu) }
-      { SELECT ?st (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?wst); separator=", "), ")") AS ?gcst) WHERE {
+      { SELECT ?st (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?wst); separator=", "), ")") AS ?gcst_u) WHERE {
       ivhb:Fassadenflucht ivhba:bestimmtDurch/ivhba:auf ?grpst . ?gst ivhba:gruppe ?grpst . ?est ivhba:inGruppe ?gst ; geo:hasGeometry/geo:asWKT ?wst .
       ?st a bot:Storey ; bot:containsElement ?est } GROUP BY ?st }
       ivhb:Fassadenflucht ivhba:bestimmtDurch ?rz3 . ?rz3 ivhba:schliessen/ivhb:wert ?sl3 ; ivhba:vereinfachen/ivhb:wert ?vf3 ; ivhba:mindestflaeche/ivhb:wert ?mf3 ; ivhba:beruehrung/ivhb:wert ?bt3 .
       ivhba:MP_Dach_UeberGeschoss_Puffer ivhb:wert ?pd3 .
-      FILTER(geo3d:enthaelt2D(geo3d:puffer(geo3d:aussenRinge(?gcst, ?sl3, ?vf3, ?mf3, ?bt3), ?pd3), geo3d:schwerpunkt2D(?dw)))
+      FILTER(geo3d:enthaelt2D(geo3d:puffer(geo3d:aussenRinge(?gcst_u, ?sl3, ?vf3, ?mf3, ?bt3), ?pd3), geo3d:schwerpunkt2D(?dw)))
     } GROUP BY ?st }
   OPTIONAL { SELECT ?stu (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?dwu); separator=", "), ")") AS ?gdu) WHERE {
       { ?rdu ivhba:operation bk:Dachprojektion ; ivhba:auf ?gdu0 } UNION { BIND(ivhba:Geschossboeden AS ?gdu0) }
@@ -1462,11 +1617,11 @@ SELECT ?st ?h ?hg ?au ?fl ?oben WHERE {
   BIND(ROUND((?zdach - ?zst) * ?je) / ?je AS ?hg)
   FILTER(BOUND(?h))
 } ORDER BY ?st""" ] .
-# ZA.7: je Baukörper aus seinen Dachelementen (geo3d:dach) der Anteil geneigter Fläche (wie ivhba:ruecksprung_G3,
+# ZA.7: je Baukörper aus seinen Dachelementen (geo3d:dach) der Anteil geneigter Fläche (wie ivhba:ruecksprungRezept,
 #    ivhba:MP_Dach_Neigung_Min/Max) → ivhb:schraegdach (ab ivhba:MP_Schraegdach_Anteil), und bei Schrägdach die mittlere Neigung
 #    (geo3d:dachNeigung) → ivhb:dachNeigung. Ohne Dachelement: kein Wert. Der Messdienst schreibt beide an das Gebäude des Baukörpers.
-ivhb:dachNeigung ivhba:aufloesung 0.1 ; ivhba:benoetigt geo3d:Baukoerper , geo3d:dach ; ivhba:geo3d ivhba:dachNeigung_G3 .
-ivhba:dachNeigung_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:dachNeigung ivhba:aufloesung 0.1 ; ivhba:benoetigt geo3d:Baukoerper , geo3d:dach ; ivhba:geo3d ivhba:dachNeigungRezept .
+ivhba:dachNeigungRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?k ivhb:schraegdach ?sd ; ivhb:dachNeigung ?n . } WHERE {
   { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(REPLACE(STR(?w), "^<[^>]*> *", ""); separator=", "), ")") AS ?gd) WHERE {
@@ -1511,6 +1666,10 @@ CONSTRUCT { ?k ivhb:schraegdach ?sd ; ivhb:dachNeigung ?n . } WHERE {
 #    ihrer Aussenkante); die Fassadenflucht selbst (Länge, Höhe der Seite) bleibt ohne den Erker. Seit ZA.4d misst
 #    die Regel auch eine Seite nur mit Erker (ohne Platte und Dachteil davor); ivhba:vorsprung ist dann die Tiefe des Erkers
 #    (höchstens ivhba:MP_Vorsprung_Tiefe, tiefere bleiben in der Fassadenflucht). 30 Modelle: 0 Erker.
+#    VD.2: Vordach = vorspringender Gebäudeteil, kein
+#    Dachvorsprung (Leitfaden ZH 2017 S. 17: «Vordächer (beispielsweise über einem Eingangsbereich)»; Erl. BPUK 2010 Ziff. 3.4).
+#    Kandidat ist jede beo:Slab-ROOF, die keinem Baukörper als geo3d:dach gehört (fällt wegen LoadBearing false aus der
+#    Dachkonstruktion, DECISIONS Nr. 39); sie zählt für Tiefe und Breite wie eine Platte. Für die Höhen zählt sie weiter nicht.
 ivhba:vorsprung a owl:DatatypeProperty ; rdfs:domain ivhb:Gebaeudeseite ; rdfs:range xsd:decimal ; qudt:unit unit:M ;
   rdfs:label "Tiefe des Vorsprungs über die Fassadenflucht"@de ;
   rdfs:comment "Reine Messung: grösster Abstand der Platten, Dachteile und Erker (ZA.4d) vor der Seite (ausserhalb der Fassadenflucht) zur Fassadenflucht. Vorläufig Projektteam 24.11., ZA.4. Dazu schreibt dieselbe Regel geo3d:vorsprungTeil, wo Teile zum Gebäude zählen (ZA.4b)."@de ;
@@ -1519,8 +1678,8 @@ ivhba:vorsprungBreite a owl:DatatypeProperty ; rdfs:domain ivhb:Gebaeudeseite ; 
   rdfs:label "Breite der vorspringenden Teile, auf die Seite projiziert"@de ;
   rdfs:comment "Reine Messung: Länge der Vereinigung der Projektionen von Platten und Erkern vor der Seite (ohne Dachvorsprünge, alle Geschosse) auf die Seite; Vergleich mit ivhba:MP_Vorsprung_Anteil × Länge der Seite (§ 6c Abs. 1 und 2 ABV). Für Bericht und Viewer. Vorläufig Projektteam 24.11., ZA.4c."@de ;
   dct:source "Prüfmodell; § 6c ABV"@de .
-ivhba:vorsprung ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , geo3d:dach ; ivhba:geo3d ivhba:vorsprung_G3 .
-ivhba:vorsprung_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhba:vorsprung ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , geo3d:dach ; ivhba:geo3d ivhba:vorsprungRezept .
+ivhba:vorsprungRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?s ivhba:vorsprung ?v ; ivhba:vorsprungBreite ?br ; geo3d:vorsprungTeil ?vz . } WHERE {
   OPTIONAL { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(REPLACE(STR(?w), "^<[^>]*> *", ""); separator=", "), ")") AS ?gc) WHERE {
@@ -1528,12 +1687,14 @@ CONSTRUCT { ?s ivhba:vorsprung ?v ; ivhba:vorsprungBreite ?br ; geo3d:vorsprungT
           ?k a geo3d:Baukoerper ; geo3d:umriss ?ku .
           { ?k geo3d:dach ?e . ?e geo:hasGeometry/geo:asWKT ?w }
           UNION { ?gb ivhba:gruppe ivhba:Geschossboeden . ?e ivhba:inGruppe ?gb ; geo:hasGeometry/geo:asWKT ?w }
+          UNION { ?e a beo:Slab-ROOF ; geo:hasGeometry/geo:asWKT ?w . FILTER NOT EXISTS { ?kx geo3d:dach ?e } }   # VD.2: Vordach
           FILTER(<http://www.opengis.net/def/function/geosparql/distance>(geo3d:grundriss(?w), ?ku, <http://www.opengis.net/def/uom/OGC/1.0/metre>) <= 0.05) } }
   } GROUP BY ?k }
   OPTIONAL { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(REPLACE(STR(?wp), "^<[^>]*> *", ""); separator=", "), ")") AS ?gp) WHERE {
       { SELECT DISTINCT ?k ?wp WHERE {   # ZA.4b: nur Platten (ohne Dachvorsprünge)
           ?k a geo3d:Baukoerper ; geo3d:umriss ?ku2 .
-          ?gb2 ivhba:gruppe ivhba:Geschossboeden . ?e2 ivhba:inGruppe ?gb2 ; geo:hasGeometry/geo:asWKT ?wp .
+          { ?gb2 ivhba:gruppe ivhba:Geschossboeden . ?e2 ivhba:inGruppe ?gb2 ; geo:hasGeometry/geo:asWKT ?wp }
+          UNION { ?e2 a beo:Slab-ROOF ; geo:hasGeometry/geo:asWKT ?wp . FILTER NOT EXISTS { ?kx2 geo3d:dach ?e2 } }   # VD.2: Vordach wie Platte
           FILTER(<http://www.opengis.net/def/function/geosparql/distance>(geo3d:grundriss(?wp), ?ku2, <http://www.opengis.net/def/uom/OGC/1.0/metre>) <= 0.05) } }
   } GROUP BY ?k }
   { SELECT (CONCAT("GEOMETRYCOLLECTION (", GROUP_CONCAT(REPLACE(STR(?u2), "^<[^>]*> *", ""); separator=", "), ")") AS ?alle) WHERE {
@@ -1552,11 +1713,11 @@ CONSTRUCT { ?s ivhba:vorsprung ?v ; ivhba:vorsprungBreite ?br ; geo3d:vorsprungT
   BIND(geo3d:projektionsLaenge(?pe, ?sw) AS ?br0)
   BIND(ROUND(?br0 * ?je) / ?je AS ?br)
   BIND(IF(?v > ?vmax, ?va,
-          IF(?br0 > ?vant * geo3d:laenge(?sw), geo3d:vereinige(?pe), ?nichts)) AS ?vz)  # ZA.4b/c; sonst kein Teil
+          IF(?br0 > ?vant * geo3d:laenge2D(?sw), geo3d:vereinige(?pe), ?nichts)) AS ?vz)  # ZA.4b/c; sonst kein Teil
 }""" ] .
-ivhb:grenzAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:grenzAbstand_G3 ;
+ivhb:grenzAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:grenzAbstandRezept ;
   ivhb:messart ivhb:Messart_MitEcken .
-ivhba:grenzAbstand_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhba:grenzAbstandRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?s ivhb:grenzAbstand ?a . } WHERE {
   ?k a geo3d:Baukoerper ; geo3d:umriss ?u ; geo3d:seite ?s . ?s geo:asWKT ?sw .
@@ -1573,8 +1734,8 @@ CONSTRUCT { ?s ivhb:grenzAbstand ?a . } WHERE {
 ivhb:grenzAbstandLotrecht a owl:DatatypeProperty ; rdfs:label "Grenzabstand lotrecht vor der Seite"@de ;
   rdfs:comment "U.4f: Abstand der Seite zum Parzellenrand, nur lotrecht vor der Seite gemessen (ohne Ecken). Der grosse Grenzabstand (Hauptwohnseite) prüft diesen Wert (ivhb:istAus an ivhb:ZH_GrosserGrundabstand)."@de ;
   ivhb:messart ivhb:Messart_Lotrecht ; dct:source "Prüfmodell"@de .
-ivhb:grenzAbstandLotrecht ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:grenzAbstandLotrecht_G3 .
-ivhba:grenzAbstandLotrecht_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:grenzAbstandLotrecht ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:grenzAbstandLotrechtRezept .
+ivhba:grenzAbstandLotrechtRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?s ivhb:grenzAbstandLotrecht ?a . } WHERE {
   ?k a geo3d:Baukoerper ; geo3d:umriss ?u ; geo3d:seite ?s . ?s geo:asWKT ?sw .
@@ -1594,8 +1755,8 @@ CONSTRUCT { ?s ivhb:grenzAbstandLotrecht ?a . } WHERE {
 #    aller Baukörper zusammen die Linie schneiden; ein Haus jenseits der Strasse liegt sonst auch «links» der Baulinie der Gegenseite
 #    (erster Messlauf 03744d8: Elgg, Neftenbach, Richterswil −20 bis −40 m). Zusammen, weil ein angebauter Baukörper ganz jenseits der
 #    Linie liegen kann (M4 Richterswil, Elgg: Baukörper 3). [O] Ein Projekt ganz auf der Strassenseite zählte positiv (30 Modelle: keins). [O] Andere Baulinien (Wald, Gewässer) nicht.
-ivhb:baulinienAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:baulinienAbstand_G3 .
-ivhba:baulinienAbstand_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:baulinienAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:baulinienAbstandRezept .
+ivhba:baulinienAbstandRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?s ivhb:baulinienAbstand ?a . } WHERE {
   { SELECT ?s (MIN(?a1) AS ?amin) WHERE {
@@ -1613,6 +1774,65 @@ CONSTRUCT { ?s ivhb:baulinienAbstand ?a . } WHERE {
   ivhb:baulinienAbstand ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(ROUND(?amin * ?je) / ?je AS ?a)
 }""" ] .
+# WA.1: wie ivhba:baulinienAbstandRezept, gegen ivhba:Waldabstandslinie (Wald links). Ohne Linie: kein Wert.
+ivhb:waldabstandslinienAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:waldabstandslinienAbstandRezept .
+ivhba:waldabstandslinienAbstandRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
+  ivhba:regel [ sh:construct """
+CONSTRUCT { ?s ivhb:waldabstandslinienAbstand ?a . } WHERE {
+  { SELECT ?s (MIN(?a1) AS ?amin) WHERE {
+      { SELECT (CONCAT("GEOMETRYCOLLECTION (", GROUP_CONCAT(REPLACE(STR(?u2), "^<[^>]*> *", ""); separator=", "), ")") AS ?alle) WHERE {
+          ?k2 a geo3d:Baukoerper ; geo3d:umriss ?u2 } }
+      ?k a geo3d:Baukoerper ; geo3d:seite ?s . ?s geo:asWKT ?sw .
+      ?l a ivhba:Waldabstandslinie ; geo:hasGeometry/geo:asWKT ?lw .
+      OPTIONAL { ?s geo3d:vorsprungTeil ?vt }
+      BIND(geo3d:vereinige(?alle) AS ?bau)
+      BIND(geo3d:baulinienAbstand(?sw, ?lw, ?bau) AS ?a0)   # negativ nur, wenn die Baukörper zusammen die Linie schneiden
+      BIND(IF(BOUND(?vt), geo3d:baulinienAbstand(?vt, ?lw, geo3d:vereinige(CONCAT("GEOMETRYCOLLECTION (", REPLACE(STR(?bau), "^<[^>]*> *", ""), ", ", REPLACE(STR(?vt), "^<[^>]*> *", ""), ")"))), ?a0) AS ?av)
+      BIND(IF(?av < ?a0, ?av, ?a0) AS ?a1)
+  } GROUP BY ?s }
+  FILTER(BOUND(?amin))
+  ivhb:waldabstandslinienAbstand ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
+  BIND(ROUND(?amin * ?je) / ?je AS ?a)
+}""" ] .
+# AL.1: wie ivhba:waldabstandslinienAbstandRezept, gegen ivhba:Gewaesserabstandslinie (Gewässer links). Ohne Linie: kein Wert.
+ivhb:gewaesserabstandslinienAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:gewaesserabstandslinienAbstandRezept .
+ivhba:gewaesserabstandslinienAbstandRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
+  ivhba:regel [ sh:construct """
+CONSTRUCT { ?s ivhb:gewaesserabstandslinienAbstand ?a . } WHERE {
+  { SELECT ?s (MIN(?a1) AS ?amin) WHERE {
+      { SELECT (CONCAT("GEOMETRYCOLLECTION (", GROUP_CONCAT(REPLACE(STR(?u2), "^<[^>]*> *", ""); separator=", "), ")") AS ?alle) WHERE {
+          ?k2 a geo3d:Baukoerper ; geo3d:umriss ?u2 } }
+      ?k a geo3d:Baukoerper ; geo3d:seite ?s . ?s geo:asWKT ?sw .
+      ?l a ivhba:Gewaesserabstandslinie ; geo:hasGeometry/geo:asWKT ?lw .
+      OPTIONAL { ?s geo3d:vorsprungTeil ?vt }
+      BIND(geo3d:vereinige(?alle) AS ?bau)
+      BIND(geo3d:baulinienAbstand(?sw, ?lw, ?bau) AS ?a0)   # negativ nur, wenn die Baukörper zusammen die Linie schneiden
+      BIND(IF(BOUND(?vt), geo3d:baulinienAbstand(?vt, ?lw, geo3d:vereinige(CONCAT("GEOMETRYCOLLECTION (", REPLACE(STR(?bau), "^<[^>]*> *", ""), ", ", REPLACE(STR(?vt), "^<[^>]*> *", ""), ")"))), ?a0) AS ?av)
+      BIND(IF(?av < ?a0, ?av, ?a0) AS ?a1)
+  } GROUP BY ?s }
+  FILTER(BOUND(?amin))
+  ivhb:gewaesserabstandslinienAbstand ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
+  BIND(ROUND(?amin * ?je) / ?je AS ?a)
+}""" ] .
+# AL.1: Waldabstand von der forstrechtlichen Waldgrenze (§ 262 Abs. 1 PBG), wie ivhba:strassenAbstandRezept
+#    ohne Vorzeichen (die Waldgrenze hat keine Wirksamkeit). Nur wo keine Waldabstandslinie in den Daten steht: die Linie geht vor (WA.1).
+ivhb:waldAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:waldAbstandRezept .
+ivhba:waldAbstandRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
+  ivhba:regel [ sh:construct """
+CONSTRUCT { ?s ivhb:waldAbstand ?a . } WHERE {
+  { SELECT ?s (MIN(?a1) AS ?amin) WHERE {
+      ?k a geo3d:Baukoerper ; geo3d:seite ?s . ?s geo:asWKT ?sw .
+      ?l a ivhba:Waldgrenze ; geo:hasGeometry/geo:asWKT ?lw .
+      OPTIONAL { ?s geo3d:vorsprungTeil ?vt }
+      BIND(<http://www.opengis.net/def/function/geosparql/distance>(?sw, ?lw, <http://www.opengis.net/def/uom/OGC/1.0/metre>) AS ?a0)
+      BIND(IF(BOUND(?vt), <http://www.opengis.net/def/function/geosparql/distance>(?vt, ?lw, <http://www.opengis.net/def/uom/OGC/1.0/metre>), ?a0) AS ?av)
+      BIND(IF(?av < ?a0, ?av, ?a0) AS ?a1)
+  } GROUP BY ?s }
+  FILTER(BOUND(?amin))
+  FILTER NOT EXISTS { ?w a ivhba:Waldabstandslinie }
+  ivhb:waldAbstand ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
+  BIND(ROUND(?amin * ?je) / ?je AS ?a)
+}""" ] .
 # A8b: je Seite, ob der Parzellenrand vor ihr an die Strasse grenzt statt an eine Nachbarparzelle
 #    (geo3d:anStrasse): fünf Strahlen lotrecht aus der Seite (10 bis 90 % ihrer Länge); ein Strahl zählt, wenn sein erster Treffer
 #    auf dem Parzellenrand höchstens ivhba:MP_Strassengebiet_Angrenzend vom Strassengebiet liegt oder er vorher (bis
@@ -1623,8 +1843,8 @@ ivhb:grenzeAnStrasse a owl:DatatypeProperty ; rdfs:domain ivhb:Gebaeudeseite ; r
   rdfs:label "Rand vor der Seite grenzt an die Strasse"@de ;
   rdfs:comment "A8b: Hilfsmerkmal für den Hinweis Näherbaurecht (§ 270 Abs. 3 PBG gilt gegenüber Nachbarn). [O] Messweise vorläufig."@de ;
   dct:source "Prüfmodell; § 270 Abs. 3 PBG"@de .
-ivhb:grenzeAnStrasse ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:grenzeAnStrasse_G3 .
-ivhba:grenzeAnStrasse_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:grenzeAnStrasse ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:grenzeAnStrasseRezept .
+ivhba:grenzeAnStrasseRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?s ?an WHERE {
   { SELECT (CONCAT("GEOMETRYCOLLECTION (", GROUP_CONCAT(REPLACE(STR(?gw), "^<[^>]*> *", ""); separator=", "), ")") AS ?strassen) WHERE {
@@ -1642,8 +1862,8 @@ SELECT ?s ?an WHERE {
 #    die zum Gebäude zählen (geo3d:vorsprungTeil). Nur ohne Verkehrsbaulinie im Modell («Fehlen Baulinien»). [O] Wege (3.5 m): alle
 #    AV-Achsen der 6 Testparzellen haben die Art «Strasse». [O] Mit Verkehrsbaulinie an einer Strasse und ohne an einer anderen gilt
 #    § 265 an der zweiten; die Zuordnung Linie zu Strasse fehlt, darum nur ganz ohne Linie.
-ivhb:strassenAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:strassenAbstand_G3 .
-ivhba:strassenAbstand_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:strassenAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , ivhba:vorsprung ; ivhba:geo3d ivhba:strassenAbstandRezept .
+ivhba:strassenAbstandRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?s ivhb:strassenAbstand ?a . } WHERE {
   { SELECT ?s (MIN(?a1) AS ?amin) WHERE {
@@ -1670,44 +1890,44 @@ ivhb:Messart_MitEcken a owl:NamedIndividual ; rdfs:label "kürzester Abstand, au
 ivhb:Messart_Lotrecht a owl:NamedIndividual ; rdfs:label "senkrecht zur Fassade"@de ;
   rdfs:comment "Gilt für den grossen Grenzabstand (und wo Mehrlängenzuschläge gelten)."@de ;
   dct:source "BPUK 2010, Erläuterungen zur IVHB, Anhang 1, Ziffer 7.1: «Wo grosse und kleine Grenzabstände bestehen oder Mehrlängenzuschläge gelten, wird der grosse Grenzabstand senkrecht zur Fassade gemessen.» (01_Literatur/07_IVHB/I_01_Erlaeuterungen_BPUK_2010.pdf); Projektteam 24.11.2026"@de .
-ivhb:gebaeudeLaenge ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:gebaeudeLaenge_G3 .
-ivhba:gebaeudeLaenge_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:gebaeudeLaenge ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:gebaeudeLaengeRezept .
+ivhba:gebaeudeLaengeRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?k (ROUND(MAX(?l) * ?je) / ?je AS ?h) WHERE {
   ?k a geo3d:Baukoerper ; geo3d:umriss ?u .
   ivhb:gebaeudeLaenge ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(geo3d:seiten(geo3d:minRechteck(?u)) AS ?r)
   VALUES ?i { 1 2 3 4 }
-  BIND(geo3d:laenge(geo3d:teil(?r, ?i)) AS ?l)
+  BIND(geo3d:laenge2D(geo3d:teil(?r, ?i)) AS ?l)
 } GROUP BY ?k ?je ORDER BY ?k""" ] .
 # U.4g: Grundfläche je Baukörper = Fläche seiner projizierten Fassadenlinie (geo3d:umriss), für die
 #    Einstufung Kleinbaute/Anbaute (§ 2a ABV, ZH_Einstufung_Kleinbaute_*: höchstens 50 m²). Damit gilt für Anbauten und Kleinbauten
 #    der Grenzabstand der BZO für Kleinbauten (ZH_KleinbautenGrenzabstand), wo die Zone einen nennt. Projektteam 24.11., U.4n: Fläche innerhalb der Fassadenlinie.
-ivhb:grundflaeche ivhba:aufloesung 0.01 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:grundflaeche_G3 .
-ivhba:grundflaeche_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:grundflaeche ivhba:aufloesung 0.01 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:grundflaecheRezept .
+ivhba:grundflaecheRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?k (ROUND(geo3d:flaeche2D(?u) * ?je) / ?je AS ?h) WHERE {
   ?k a geo3d:Baukoerper ; geo3d:umriss ?u .
   ivhb:grundflaeche ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
 } ORDER BY ?k""" ] .
-ivhb:gebaeudeBreite ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:gebaeudeBreite_G3 .
-ivhba:gebaeudeBreite_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:gebaeudeBreite ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:gebaeudeBreiteRezept .
+ivhba:gebaeudeBreiteRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?k (ROUND(MIN(?l) * ?je) / ?je AS ?h) WHERE {
   ?k a geo3d:Baukoerper ; geo3d:umriss ?u .
   ivhb:gebaeudeBreite ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(geo3d:seiten(geo3d:minRechteck(?u)) AS ?r)
   VALUES ?i { 1 2 3 4 }
-  BIND(geo3d:laenge(geo3d:teil(?r, ?i)) AS ?l)
+  BIND(geo3d:laenge2D(geo3d:teil(?r, ?i)) AS ?l)
 } GROUP BY ?k ?je ORDER BY ?k""" ] .
 # U.4 Schritt 5: anrechenbare Gebäudefläche (IVHB 8.4) je bot:Building: Fläche der vereinigten
 #    projizierten Fassadenlinien (geo3d:umriss) aller Baukörper, deren Dachelemente (geo3d:dach) im Gebäude stehen.
 #    Vereinigt, damit sich überlappende Baukörper eines Gebäudes nicht doppelt zählen. Spalte ?b (Gebäude) statt ?k.
 #    Wintergarten (§ 11 ABV, recht-zh.ttl ZH_Wintergarten_Ueberbauung) erhöht die zulässige Ziffer (Soll), nicht die Ist-Fläche.
 ivhb:anrechenbareGebaeudeflaeche ivhba:aufloesung 0.01 ; ivhba:benoetigt geo3d:Baukoerper , geo3d:dach ;
-  ivhba:ableitung ivhba:anrechenbareGebaeudeflaeche_B ; ivhba:geo3d ivhba:anrechenbareGebaeudeflaeche_G3 .
-ivhba:anrechenbareGebaeudeflaeche_B a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Geo3dAbfrage .
-ivhba:anrechenbareGebaeudeflaeche_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+  ivhba:ableitung ivhba:anrechenbareGebaeudeflaecheAbleitung ; ivhba:geo3d ivhba:anrechenbareGebaeudeflaecheRezept .
+ivhba:anrechenbareGebaeudeflaecheAbleitung a ivhba:Ableitung ; ivhba:stufe 2 ; ivhba:verfahren ivhba:Geo3dAbfrage .
+ivhba:anrechenbareGebaeudeflaecheRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?b (ROUND(geo3d:flaeche2D(geo3d:vereinige(?gc)) * ?je) / ?je AS ?h) WHERE {
   { SELECT ?b (CONCAT("GEOMETRYCOLLECTION (", GROUP_CONCAT(REPLACE(STR(?u), "^<[^>]*> *", ""); separator=", "), ")") AS ?gc) WHERE {
@@ -1731,8 +1951,9 @@ SELECT ?b (ROUND(geo3d:flaeche2D(geo3d:vereinige(?gc)) * ?je) / ?je AS ?h) WHERE
 #    vom eigenen entfernt, ist es kein Gebäudeabstand (Anbau, IVHB 2.3).
 #    ZA.3d: der Messdienst schreibt zusätzlich jede Zeile (?s ?n ?h) als Abstand je Ziel (rdf:Statement über
 #    ivhb:gebaeudeAbstandZu mit rdf:value); R0k bildet daraus ivhb:gebaeudeAbstandKleinbaute und ivhb:gebaeudeAbstandGebaeude.
-ivhb:gebaeudeAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , geo3d:dach , ivhba:vorsprung ; ivhba:geo3d ivhba:gebaeudeAbstand_G3 .
-ivhba:gebaeudeAbstand_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+#    TS.MG6: eine Seite zählt nur, wenn der Schnitt von Eckband und Nachbar mindestens ivhba:MP_Schnitt_Flaeche_Min gross ist.
+ivhb:gebaeudeAbstand ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:Baukoerper , geo3d:dach , ivhba:vorsprung ; ivhba:geo3d ivhba:gebaeudeAbstandRezept .
+ivhba:gebaeudeAbstandRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?s ?n (MIN(?a) AS ?h) WHERE {
   { SELECT ?b (CONCAT("GEOMETRYCOLLECTION (", GROUP_CONCAT(REPLACE(STR(?u), "^<[^>]*> *", ""); separator=", "), ")") AS ?gc) WHERE {
@@ -1754,6 +1975,7 @@ SELECT ?s ?n (MIN(?a) AS ?h) WHERE {
   ivhba:MP_Grenzabstand_Streifentiefe ivhb:wert ?t .
   ivhb:gebaeudeAbstand ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(geo3d:schnitt(geo3d:eckband(?sw, ?ku, ?t), ?nw) AS ?vorne)
+  ivhba:MP_Schnitt_Flaeche_Min ivhb:wert ?smin . FILTER(geo3d:flaeche2D(?vorne) >= ?smin)   # D4: ein Splitter im Eckband zählt nicht
   OPTIONAL { ?s ivhba:vorsprung ?vv ; geo3d:vorsprungTeil ?vt . ivhba:MP_Vorsprung_Tiefe ivhb:wert ?vmax . BIND(IF(?vv > ?vmax, 1, 0) AS ?tief) }  # ZA.4b: Teil zählt (Tiefe oder Hälfte)
   ivhba:MP_Vorsprung_Zuschlag ivhb:wert ?zus .   # ZA.4a Schalter: 0 = (b) ab der Aussenkante des Teils, 2 = (a) nur der Teil über 2 m
   BIND(<http://www.opengis.net/def/function/geosparql/distance>(?sw, ?vorne, <http://www.opengis.net/def/uom/OGC/1.0/metre>) AS ?a0)
@@ -1761,8 +1983,10 @@ SELECT ?s ?n (MIN(?a) AS ?h) WHERE {
   BIND(ROUND(IF(?a1 < ?a0, ?a1, ?a0) * ?je) / ?je AS ?a)
   FILTER(BOUND(?a))
 } GROUP BY ?s ?n ORDER BY ?s ?n""" ] .
-ivhb:gesamtHoehe ivhba:benoetigt geo3d:dach ; ivhba:geo3d ivhba:gesamtHoehe_G3 .
-ivhba:gesamtHoehe_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:gesamtHoehe ivhba:benoetigt geo3d:dach ; ivhba:geo3d ivhba:gesamtHoeheRezept .
+# TS.MG8: Schicht-Abzüge oben und unten wie TS.MG5 (giebelseite): MIN(Rang) der ersten Schicht, die zu keinem Parameter passt, statt
+#    NOT EXISTS in NOT EXISTS; nur Dachelemente (SELECT DISTINCT). Gleiches Ergebnis (30 Modelle).
+ivhba:gesamtHoeheRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?k ?zo ?zu ?h ?n ?lbfalsch WHERE {
   { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?w); separator=", "), ")") AS ?roh)
@@ -1772,21 +1996,28 @@ SELECT ?k ?zo ?zu ?h ?n ?lbfalsch WHERE {
       ?k geo3d:dach ?e . ?g ivhba:gruppe ?gr . ?e ivhba:inGruppe ?g ; geo:hasGeometry/geo:asWKT ?w .
       BIND(IF(EXISTS { ?e bsddp:LoadBearing false }, 1, 0) AS ?lbf)
       OPTIONAL { SELECT ?gr ?e (SUM(?d1) AS ?abO) WHERE {
-        ?gr ivhba:abzug/ivhba:muster ?mu . ?e ifcm:schicht ?s . ?s ifcm:vonOben ?k ; ifcm:dicke ?d1 .
-        FILTER NOT EXISTS { ?e ifcm:schicht ?s2 . ?s2 ifcm:vonOben ?k2 ; ifcm:name ?n2 . FILTER(?k2 <= ?k)
-          FILTER NOT EXISTS { ?mu ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) } }
+        ?gr ivhba:abzug/ivhba:muster ?mu . { SELECT DISTINCT ?e WHERE { [] geo3d:dach ?e } } ?e ifcm:schicht ?s . ?s ifcm:vonOben ?k_u ; ifcm:dicke ?d1 .
+        OPTIONAL { SELECT ?e ?mu (MIN(?k2) AS ?kx) WHERE {   # erste Schicht (Rang), deren Name zu keinem Parameter des Musters passt
+          [] ivhba:abzug/ivhba:muster ?mu . { SELECT DISTINCT ?e WHERE { [] geo3d:dach ?e } } ?e ifcm:schicht ?s2 . ?s2 ifcm:vonOben ?k2 ; ifcm:name ?n2 .
+          FILTER NOT EXISTS { ?mu ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) }
+        } GROUP BY ?e ?mu }
+        FILTER(!BOUND(?kx) || ?k_u < ?kx)
       } GROUP BY ?gr ?e }
       OPTIONAL { SELECT ?gr ?e (SUM(?d2) AS ?abU) WHERE {
-        ?gr ivhba:abzug/ivhba:muster ?mu . ?e ifcm:schicht ?s . ?s ifcm:vonUnten ?k ; ifcm:dicke ?d2 .
-        FILTER NOT EXISTS { ?e ifcm:schicht ?s2 . ?s2 ifcm:vonUnten ?k2 ; ifcm:name ?n2 . FILTER(?k2 <= ?k)
-          FILTER NOT EXISTS { ?mu ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) } }
+        ?gr ivhba:abzug/ivhba:muster ?mu . { SELECT DISTINCT ?e WHERE { [] geo3d:dach ?e } } ?e ifcm:schicht ?s . ?s ifcm:vonUnten ?k_u ; ifcm:dicke ?d2 .
+        OPTIONAL { SELECT ?e ?mu (MIN(?k2) AS ?kx) WHERE {   # erste Schicht (Rang), deren Name zu keinem Parameter des Musters passt
+          [] ivhba:abzug/ivhba:muster ?mu . { SELECT DISTINCT ?e WHERE { [] geo3d:dach ?e } } ?e ifcm:schicht ?s2 . ?s2 ifcm:vonUnten ?k2 ; ifcm:name ?n2 .
+          FILTER NOT EXISTS { ?mu ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) }
+        } GROUP BY ?e ?mu }
+        FILTER(!BOUND(?kx) || ?k_u < ?kx)
       } GROUP BY ?gr ?e }
       BIND(IF(COALESCE(?abO, 0) > 0, ?abO, COALESCE(?abU, 0.0)) AS ?ab)
     } GROUP BY ?k }
   ivhb:HoechsterPunktDachkonstruktion ivhba:bestimmtDurch/ivhba:abstand/ivhb:wert ?abstand .
+  ivhba:MP_First_Kantentoleranz ivhb:wert ?kante . ivhba:MP_Flachdach_Neigung_Max ivhb:wert ?flach .  # MP.1
   ivhb:gesamtHoehe ivhba:aufloesung ?aufl .
   ?ter a ivhba:Terrainquelle ; geo:hasGeometry/geo:asWKT ?tw .
-  BIND(geo3d:lotrechtAuf(geo3d:hoechsteLinie(?roh, ?abstand), ?oben) AS ?lage)
+  BIND(geo3d:lotrechtAuf(geo3d:hoechsteLinie(?roh, ?abstand, ?kante, ?flach), ?oben) AS ?lage)
   BIND(geo3d:maxZ(?lage) AS ?zo)
   BIND(geo3d:minZUnter(?tw, ?lage) AS ?zu)
   BIND(1.0e0 / xsd:double(?aufl) AS ?je)
@@ -1802,9 +2033,9 @@ SELECT ?k ?zo ?zu ?h ?n ?lbfalsch WHERE {
 #    Kniestock nur bei Steildach (eine Seite giebelseitig): oben = höchster Punkt der Oberkante über den traufseitigen Seiten,
 #    unten = höchster Geschossboden (ivhba:Geschossboeden, Mittelpunkt in geo3d:zoneBoden), mindestens ivhba:MP_Kniestock_Mindestabstand
 #    tiefer. Bauteile aus den Gruppen (ivhba:inGruppe).
-#    U.1c: Seiten einmal in der Regel ivhba:giebelseite_G3 (ivhb:giebelseite, geo3d:oberkante); Krone innen ivhba:MP_Krone_Innen.
-ivhb:fassadenHoehe ivhba:aufloesung 0.001 ; ivhba:benoetigt ivhb:giebelseite , ivhba:fassadenHoeheSeite ; ivhba:geo3d ivhba:fassadenHoehe_G3 .
-ivhb:kniestockHoehe ivhba:aufloesung 0.001 ; ivhba:benoetigt ivhb:giebelseite ; ivhba:geo3d ivhba:kniestockHoehe_G3 .
+#    U.1c: Seiten einmal in der Regel ivhba:giebelseiteRezept (ivhb:giebelseite, geo3d:oberkante); Krone innen ivhba:MP_Krone_Innen.
+ivhb:fassadenHoehe ivhba:aufloesung 0.001 ; ivhba:benoetigt ivhb:giebelseite , ivhba:fassadenHoeheSeite ; ivhba:geo3d ivhba:fassadenHoeheRezept .
+ivhb:kniestockHoehe ivhba:aufloesung 0.001 ; ivhba:benoetigt ivhb:giebelseite ; ivhba:geo3d ivhba:kniestockHoeheRezept .
 # U.3: welche Dachelemente und welche Aussenwände (Krone) zu einem Baukörper gehören, einmal als Regel. Baukörper aus der
 #    Fassadenflucht: Mittelpunkt in geo3d:zone. Baukörper aus der Dachprojektion (geo3d:dachElement): nur die eigenen Dächer;
 #    Krone nur Aussenwände in geo3d:wandzone, die höchstens ivhba:MP_Nebenbau_Krone_Toleranz über das Dach reichen.
@@ -1820,8 +2051,8 @@ ivhb:kniestockHoehe ivhba:aufloesung 0.001 ; ivhba:benoetigt ivhb:giebelseite ; 
 #    mit Abstand und Toleranz des Dachprojektion-Rezepts), ist Wand des Nebenbaus. Sie zählt nicht zur Fassadenflucht; der Nebenbau
 #    bekommt seinen Umriss aus der Dachprojektion. Vorläufiger Umriss = äussere Ringe aller Aussenwände (wie bisher die Fassadenflucht).
 geo3d:umriss ivhba:benoetigt geo3d:nebenbauWand .
-geo3d:nebenbauWand ivhba:geo3d ivhba:nebenbauWand_G3 .
-ivhba:nebenbauWand_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+geo3d:nebenbauWand ivhba:geo3d ivhba:nebenbauWandRezept .
+ivhba:nebenbauWandRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?wd geo3d:nebenbauWand true . } WHERE {
   ivhb:Fassadenflucht ivhba:bestimmtDurch ?rz . ?rz ivhba:auf ?grp ; ivhba:schliessen/ivhb:wert ?sl ;
@@ -1836,8 +2067,8 @@ CONSTRUCT { ?wd geo3d:nebenbauWand true . } WHERE {
   ?g3 ivhba:gruppe ?grp . ?wd ivhba:inGruppe ?g3 ; geo:hasGeometry/geo:asWKT ?ww .
   FILTER(geo3d:getragen(?dw, CONCAT("GEOMETRYCOLLECTION Z (", STR(?ww), ")"), ?ab, ?tol))
 }""" ] .
-geo3d:umriss ivhba:geo3d ivhba:fassadenflucht_G3 .
-ivhba:fassadenflucht_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+geo3d:umriss ivhba:geo3d ivhba:fassadenfluchtRezept .
+ivhba:fassadenfluchtRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?k a geo3d:Baukoerper ; geo3d:nr ?nr ; geo3d:umriss ?u . <urn:fassadenflucht> geo3d:aussen ?aussen ; geo3d:innen ?innen . } WHERE {
   ivhb:Fassadenflucht ivhba:bestimmtDurch ?rz . ?rz ivhba:auf ?grp ; ivhba:schliessen/ivhb:wert ?sl ;
@@ -1849,11 +2080,11 @@ CONSTRUCT { ?k a geo3d:Baukoerper ; geo3d:nr ?nr ; geo3d:umriss ?u . <urn:fassad
   BIND(geo3d:nachFlaeche(geo3d:aussenRinge(?gc, ?sl, ?vf, ?mf, ?bt)) AS ?aussen)
   BIND(geo3d:innenRinge(?gc, ?sl, ?vf, ?mf, ?bt) AS ?innen)
   VALUES ?z1 { 0 1 2 } VALUES ?z2 { 0 1 2 3 4 5 6 7 8 9 } VALUES ?z3 { 0 1 2 3 4 5 6 7 8 9 } BIND(100 * ?z1 + 10 * ?z2 + ?z3 + 1 AS ?nr)
+  OPTIONAL { ?rz ivhba:ruecksprungTiefe/ivhb:wert ?rtief ; ivhba:ruecksprungAnteil/ivhb:wert ?ranteil }  # IE.1: vor dem FILTER (keine gemeinsame Variable), sonst bekäme geo3d:teil alle 300 Nummern
   FILTER(?nr <= geo3d:anzahlTeile(?aussen))
   BIND(IRI(CONCAT("urn:baukoerper:", STR(?nr))) AS ?k)
   ivhba:MP_Vorsprung_Tiefe ivhb:wert ?vtief . ivhba:MP_Vorsprung_Anteil ivhb:wert ?vanteil .
   BIND(geo3d:ohneVorspruenge(geo3d:teil(?aussen, ?nr), ?vtief, ?vanteil) AS ?u0)  # ZA.4: Erker bis 2 m nicht in der Fassadenflucht (§ 6 Abs. 2 ABV)
-  OPTIONAL { ?rz ivhba:ruecksprungTiefe/ivhb:wert ?rtief ; ivhba:ruecksprungAnteil/ivhb:wert ?ranteil }
   BIND(IF(BOUND(?rtief), geo3d:ohneRuecksprunge(?u0, ?rtief, ?ranteil), ?u0) AS ?u)  # Z6: unbedeutende Rücksprünge geschlossen (§ 6d Abs. 2 ABV)
 }""" ] .
 # M.N2 Carport: Kandidat ist jedes Dachelement ausserhalb der Fassadenflucht, dessen
@@ -1862,8 +2093,8 @@ CONSTRUCT { ?k a geo3d:Baukoerper ; geo3d:nr ?nr ; geo3d:umriss ?u . <urn:fassad
 #    das eine geo3d:nebenbauWand trägt, bleibt Kandidat, auch wenn es an die Flucht stösst (M4 Garage).
 #    [O] Gewollt: auch ein freistehendes Vordach oder eine Pergola ohne Stützen wird so ein Baukörper.
 #    [O] Ein Dach an der Flucht ohne Anbauwand (Carport ans Haus gestellt) ist kein Kandidat mehr.
-geo3d:nebenbauKandidat ivhba:benoetigt geo3d:umriss ; ivhba:geo3d ivhba:nebenbauKandidat_G3 .
-ivhba:nebenbauKandidat_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+geo3d:nebenbauKandidat ivhba:benoetigt geo3d:umriss ; ivhba:geo3d ivhba:nebenbauKandidatRezept .
+ivhba:nebenbauKandidatRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?e geo3d:nebenbauKandidat true . } WHERE {
   ?rd ivhba:operation bk:Dachprojektion ; ivhba:auf ?gd ; ivhba:hausAbstand/ivhb:wert ?ha ; ivhba:abstand/ivhb:wert ?ab ; ivhba:toleranz/ivhb:wert ?tol .
@@ -1875,8 +2106,9 @@ CONSTRUCT { ?e geo3d:nebenbauKandidat true . } WHERE {
          || EXISTS { ?wd geo3d:nebenbauWand true ; geo:hasGeometry/geo:asWKT ?ww .
                      FILTER(geo3d:getragen(?w, CONCAT("GEOMETRYCOLLECTION Z (", STR(?ww), ")"), ?ab, ?tol)) })
 }""" ] .
-geo3d:umrissQuelle ivhba:benoetigt geo3d:nebenbauKandidat ; ivhba:geo3d ivhba:dachprojektion_G3 .
-ivhba:dachprojektion_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+geo3d:umrissQuelle ivhba:benoetigt geo3d:nebenbauKandidat ; ivhba:geo3d ivhba:dachprojektionRezept .
+ivhba:dachprojektionRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
+  rdfs:comment "Ordnung der Nebenbauten nach kleinster Dachelement-GUID, Projektteam 27.11. D6. Nummer = Anzahl der Baukörper aus der Fassadenflucht + Rang des Teils nach der kleinsten STR(Dachelement) unter seinen Dachelementen. Vorher Rang nach der Fläche (geo3d:nachFlaeche): gleich grosse Nebenbauten tauschten durch Rechenrauschen die Nummer (TS.I4, TS.I17)."@de ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?k a geo3d:Baukoerper ; geo3d:nr ?nr ; geo3d:umriss ?u ; geo3d:umrissQuelle "Dachprojektion" ; geo3d:dachElement ?e . } WHERE {
   ?rd ivhba:operation bk:Dachprojektion ; ivhba:mindestflaeche/ivhb:wert ?mf .
@@ -1888,12 +2120,31 @@ CONSTRUCT { ?k a geo3d:Baukoerper ; geo3d:nr ?nr ; geo3d:umriss ?u ; geo3d:umris
   ?e geo3d:nebenbauKandidat true ; geo:hasGeometry/geo:asWKT ?w .
   BIND(geo3d:teilNr(?teile, ?w) AS ?j)
   FILTER(?j > 0)
-  BIND(xsd:integer(?nw + ?j) AS ?nr)
+  { SELECT ?j (COUNT(DISTINCT ?j2) AS ?rang) WHERE {   # D6: Rang = Zahl der Teile, deren kleinste Dachelement-GUID nicht grösser ist
+      { SELECT ?j (MIN(STR(?e1)) AS ?g1) WHERE {
+          ?rd1 ivhba:operation bk:Dachprojektion ; ivhba:mindestflaeche/ivhb:wert ?mf1 .
+          { SELECT (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?w3); separator=", "), ")") AS ?gc1) WHERE {
+              ?e3 geo3d:nebenbauKandidat true ; geo:hasGeometry/geo:asWKT ?w3 } }
+          BIND(geo3d:nachFlaeche(geo3d:vereinigeSchneidende(?gc1, ?mf1)) AS ?teile1)
+          ?e1 geo3d:nebenbauKandidat true ; geo:hasGeometry/geo:asWKT ?w1 .
+          BIND(geo3d:teilNr(?teile1, ?w1) AS ?j)
+          FILTER(?j > 0) } GROUP BY ?j }
+      { SELECT ?j2 (MIN(STR(?e2)) AS ?g2) WHERE {
+          ?rd2 ivhba:operation bk:Dachprojektion ; ivhba:mindestflaeche/ivhb:wert ?mf2 .
+          { SELECT (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?w4); separator=", "), ")") AS ?gc2) WHERE {
+              ?e4 geo3d:nebenbauKandidat true ; geo:hasGeometry/geo:asWKT ?w4 } }
+          BIND(geo3d:nachFlaeche(geo3d:vereinigeSchneidende(?gc2, ?mf2)) AS ?teile2)
+          ?e2 geo3d:nebenbauKandidat true ; geo:hasGeometry/geo:asWKT ?w2 .
+          BIND(geo3d:teilNr(?teile2, ?w2) AS ?j2)
+          FILTER(?j2 > 0) } GROUP BY ?j2 }
+      FILTER(?g2 <= ?g1)
+    } GROUP BY ?j }
+  BIND(xsd:integer(?nw + ?rang) AS ?nr)
   BIND(IRI(CONCAT("urn:baukoerper:", STR(?nr))) AS ?k)
   BIND(geo3d:teil(?teile, ?j) AS ?u)
 }""" ] .
-geo3d:Baukoerper ivhba:benoetigt geo3d:umrissQuelle ; ivhba:geo3d ivhba:baukoerper_G3 .
-ivhba:baukoerper_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+geo3d:Baukoerper ivhba:benoetigt geo3d:umrissQuelle ; ivhba:geo3d ivhba:baukoerperRezept .
+ivhba:baukoerperRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?k geo3d:zone ?zo ; geo3d:zoneBoden ?zb ; geo3d:zurueck ?zr ; geo3d:wandzone ?wz ; geo3d:seite ?s .
             ?s geo3d:nr ?i ; geo3d:laenge ?len ; geo:asWKT ?sw . } WHERE {
@@ -1910,12 +2161,12 @@ CONSTRUCT { ?k geo3d:zone ?zo ; geo3d:zoneBoden ?zb ; geo3d:zurueck ?zr ; geo3d:
   FILTER(?i <= geo3d:anzahlTeile(?ss))
   BIND(IRI(CONCAT(STR(?k), ":seite:", STR(?i))) AS ?s)
   BIND(geo3d:teil(?ss, ?i) AS ?sw)
-  BIND(geo3d:laenge(?sw) AS ?len)
+  BIND(geo3d:laenge2D(?sw) AS ?len)
 }""" ] .
 geo3d:dach ivhba:benoetigt geo3d:Baukoerper .
 geo3d:kroneWand ivhba:benoetigt geo3d:Baukoerper .
-geo3d:dach ivhba:geo3d ivhba:dach_G3 .
-ivhba:dach_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+geo3d:dach ivhba:geo3d ivhba:dachRezept .
+ivhba:dachRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?k geo3d:dach ?e . } WHERE {
   ?k a geo3d:Baukoerper ; geo3d:zone ?z .
@@ -1923,8 +2174,8 @@ CONSTRUCT { ?k geo3d:dach ?e . } WHERE {
   OPTIONAL { ?k geo3d:umrissQuelle ?q }
   FILTER(IF(BOUND(?q), EXISTS { ?k geo3d:dachElement ?e }, geo3d:enthaelt2D(?z, geo3d:mitte2D(?w))))
 }""" ] .
-geo3d:kroneWand ivhba:geo3d ivhba:kroneWand_G3 .
-ivhba:kroneWand_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+geo3d:kroneWand ivhba:geo3d ivhba:kroneWandRezept .
+ivhba:kroneWandRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?k geo3d:kroneWand ?wand . } WHERE {
   ?k a geo3d:Baukoerper ; geo3d:zone ?z .
@@ -1936,8 +2187,10 @@ CONSTRUCT { ?k geo3d:kroneWand ?wand . } WHERE {
             geo3d:enthaelt2D(?z, geo3d:mitte2D(?ww))))
 }""" ] .
 ivhb:giebelseite ivhba:benoetigt geo3d:dach , geo3d:kroneWand .
-ivhb:giebelseite ivhba:geo3d ivhba:giebelseite_G3 .
-ivhba:giebelseite_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:giebelseite ivhba:geo3d ivhba:giebelseiteRezept .
+# TS.MG5: Schicht-Abzüge je Dachelement mit MIN(Rang) der ersten Schicht, die zu keinem Parameter passt, statt
+#    NOT EXISTS in NOT EXISTS; nur Dachelemente (SELECT DISTINCT, ohne Doppelzählung bei zwei Baukörpern). Gleiches Ergebnis (30 Modelle).
+ivhba:giebelseiteRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   rdfs:comment "U.1c: je Seite eines Baukörpers die Oberkante (geo3d:oberkante) und ob sie giebelseitig ist; dazu je Baukörper die Zahl der gezählten Dachelemente mit LoadBearing = falsch (Hinweis). Fassadenhöhe und Kniestock lesen das."@de ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?s ivhb:giebelseite ?gs ; geo3d:oberkante ?ok . ?k geo3d:dachLbFalsch ?nlbf . } WHERE {
@@ -1947,14 +2200,20 @@ CONSTRUCT { ?s ivhb:giebelseite ?gs ; geo3d:oberkante ?ok . ?k geo3d:dachLbFalsc
       BIND(ivhb:Dachkonstruktion AS ?gr)
       BIND(IF(EXISTS { ?e bsddp:LoadBearing false }, 1, 0) AS ?lbf)
       OPTIONAL { SELECT ?gr ?e (SUM(?d1) AS ?abO) WHERE {
-        ?gr ivhba:abzug/ivhba:muster ?mu . ?e ifcm:schicht ?s . ?s ifcm:vonOben ?k1 ; ifcm:dicke ?d1 .
-        FILTER NOT EXISTS { ?e ifcm:schicht ?s2 . ?s2 ifcm:vonOben ?k2 ; ifcm:name ?n2 . FILTER(?k2 <= ?k1)
-          FILTER NOT EXISTS { ?mu ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) } }
+        ?gr ivhba:abzug/ivhba:muster ?mu . { SELECT DISTINCT ?e WHERE { [] geo3d:dach ?e } } ?e ifcm:schicht ?s_u . ?s_u ifcm:vonOben ?k1 ; ifcm:dicke ?d1 .
+        OPTIONAL { SELECT ?e ?mu (MIN(?k2) AS ?kx) WHERE {   # erste Schicht (Rang), deren Name zu keinem Parameter des Musters passt
+          [] ivhba:abzug/ivhba:muster ?mu . { SELECT DISTINCT ?e WHERE { [] geo3d:dach ?e } } ?e ifcm:schicht ?s2 . ?s2 ifcm:vonOben ?k2 ; ifcm:name ?n2 .
+          FILTER NOT EXISTS { ?mu ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) }
+        } GROUP BY ?e ?mu }
+        FILTER(!BOUND(?kx) || ?k1 < ?kx)
       } GROUP BY ?gr ?e }
       OPTIONAL { SELECT ?gr ?e (SUM(?d2) AS ?abU) WHERE {
-        ?gr ivhba:abzug/ivhba:muster ?mu . ?e ifcm:schicht ?s . ?s ifcm:vonUnten ?k1 ; ifcm:dicke ?d2 .
-        FILTER NOT EXISTS { ?e ifcm:schicht ?s2 . ?s2 ifcm:vonUnten ?k2 ; ifcm:name ?n2 . FILTER(?k2 <= ?k1)
-          FILTER NOT EXISTS { ?mu ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) } }
+        ?gr ivhba:abzug/ivhba:muster ?mu . { SELECT DISTINCT ?e WHERE { [] geo3d:dach ?e } } ?e ifcm:schicht ?s_u . ?s_u ifcm:vonUnten ?k1 ; ifcm:dicke ?d2 .
+        OPTIONAL { SELECT ?e ?mu (MIN(?k2) AS ?kx) WHERE {   # erste Schicht (Rang), deren Name zu keinem Parameter des Musters passt
+          [] ivhba:abzug/ivhba:muster ?mu . { SELECT DISTINCT ?e WHERE { [] geo3d:dach ?e } } ?e ifcm:schicht ?s2 . ?s2 ifcm:vonUnten ?k2 ; ifcm:name ?n2 .
+          FILTER NOT EXISTS { ?mu ivhb:parameter ?p2 . FILTER(CONTAINS(LCASE(?n2), LCASE(STR(?p2)))) }
+        } GROUP BY ?e ?mu }
+        FILTER(!BOUND(?kx) || ?k1 < ?kx)
       } GROUP BY ?gr ?e }
       BIND(IF(COALESCE(?abO, 0) > 0, ?abO, COALESCE(?abU, 0.0)) AS ?ab)
     } GROUP BY ?k }
@@ -1962,12 +2221,12 @@ CONSTRUCT { ?s ivhb:giebelseite ?gs ; geo3d:oberkante ?ok . ?k geo3d:dachLbFalsc
       ?k geo3d:kroneWand ?wand . ?wand geo:hasGeometry/geo:asWKT ?ww .
     } GROUP BY ?k }
   ?k geo3d:umriss ?u ; geo3d:zurueck ?zr ; geo3d:seite ?s . ?s geo:asWKT ?sw ; geo3d:laenge ?len .
-  ivhba:MP_Oberkante_Abstand ivhb:wert ?abst . ivhba:MP_Krone_Innen ivhb:wert ?innen .
+  ivhba:MP_Oberkante_Abstand ivhb:wert ?abst . ivhba:MP_Krone_Innen ivhb:wert ?innen . ivhba:MP_Lotrecht_Kante ivhb:wert ?kante .
   ivhba:MP_Seite_Mindestlaenge ivhb:wert ?minlen . ivhba:MP_Giebel_Mindestanstieg ivhb:wert ?anstieg .
   BIND(geo3d:probenEntlang(?sw, ?abst) AS ?pr)
-  BIND(geo3d:ersetzeLeer(geo3d:lotrechtJePunkt(?pr, ?dach),
-       geo3d:leerIn(geo3d:lotrechtJePunkt(geo3d:nachInnen(?pr, ?sw, ?u, ?abst), ?dach), ?zr)) AS ?hd)
-  BIND(geo3d:lotrechtJePunkt(geo3d:nachInnen(?pr, ?sw, ?u, ?innen), COALESCE(?krone, "")) AS ?hk)
+  BIND(geo3d:ersetzeLeer(geo3d:lotrechtJePunkt(?pr, ?dach, ?kante),
+       geo3d:leerIn(geo3d:lotrechtJePunkt(geo3d:nachInnen(?pr, ?sw, ?u, ?abst), ?dach, ?kante), ?zr)) AS ?hd)
+  BIND(geo3d:lotrechtJePunkt(geo3d:nachInnen(?pr, ?sw, ?u, ?innen), COALESCE(?krone, ""), ?kante) AS ?hk)
   BIND(geo3d:ohneLeer(geo3d:maxJePunkt(?hd, ?hk)) AS ?ok)
   BIND(geo3d:anzahl(?ok) AS ?np)
   FILTER(?len >= ?minlen && ?np >= 2)
@@ -1978,11 +2237,11 @@ CONSTRUCT { ?s ivhb:giebelseite ?gs ; geo3d:oberkante ?ok . ?k geo3d:dachLbFalsc
 #    Grad im Uhrzeigersinn ab Norden). Der Wert je Gebäude (unten) ist das Maximum je Art. Braucht das massgebende Terrain, darum
 #    nach dem Terrain (ivhba:benoetigt ivhb:MassgebendesTerrain).
 ivhba:fassadenHoeheSeite a owl:AnnotationProperty ; rdfs:label "Fassadenhöhe je Gebäudeseite (Regelknoten)"@de ;
-  ivhba:benoetigt ivhb:giebelseite , ivhb:MassgebendesTerrain , ivhb:absturzsicherungAn , ivhb:dachNeigung ; ivhba:geo3d ivhba:fassadenHoeheSeite_G3 .
+  ivhba:benoetigt ivhb:giebelseite , ivhb:MassgebendesTerrain , ivhb:absturzsicherungAn , ivhb:dachNeigung ; ivhba:geo3d ivhba:fassadenHoeheSeiteRezept .
 # BR.1 (AB.7, R0f): bei Flachdach (kein ivhb:schraegdach) gilt das Höhere von der Oberkante (Dach, Krone) und der höchsten
 #    Absturzsicherung an der Seite, die weniger als ivhb:ZH_MP_Bruestung_Rueckversatz hinter der Fassadenflucht steht
 #    (= ivhba:bruestungOberkante der Regel R0f, hier aus denselben Rohfakten).
-ivhba:fassadenHoeheSeite_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhba:fassadenHoeheSeiteRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?s a ivhb:Gebaeudeseite ; geo3d:fassadenHoeheRoh ?hs ; ivhb:fassadenHoehe ?h1mm ; ivhb:fassadenLaenge ?len ; ivhb:azimut ?az . } WHERE {
   ?k a geo3d:Baukoerper ; geo3d:umriss ?u ; geo3d:seite ?s . ?s ivhb:giebelseite ?gs ; geo3d:oberkante ?ok ; geo:asWKT ?sw ; geo3d:laenge ?len .
@@ -2011,8 +2270,8 @@ ivhba:MP_Absturzsicherung_Aussen a ivhb:Messparameter ; ivhb:wert 0.2 ;
 ivhba:MP_Absturzsicherung_UnterOberkante a ivhb:Messparameter ; ivhb:wert 0.5 ;
   rdfs:label "Absturzsicherung auf Dachhöhe: Unterkante höchstens so weit (m) unter der Oberkante der Seite"@de ;
   dct:source "Prüfmodell (Annahme BR.1, [O]: Brüstung steht auf der Dachkonstruktion, die Brüstungsmauer reicht höchstens um die Dachstärke tiefer)"@de .
-ivhb:absturzsicherungAn ivhba:benoetigt geo3d:Baukoerper , ivhb:giebelseite , ivhb:MassgebendesTerrain ; ivhba:geo3d ivhba:absturzsicherung_G3 .
-ivhba:absturzsicherung_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:absturzsicherungAn ivhba:benoetigt geo3d:Baukoerper , ivhb:giebelseite , ivhb:MassgebendesTerrain ; ivhba:geo3d ivhba:absturzsicherungRezept .
+ivhba:absturzsicherungRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?e ivhb:absturzsicherungAn ?s ; ivhb:rueckversatz ?r ; ivhb:oberkanteUeberFassadenlinie ?h . } WHERE {
   { SELECT ?e ?ew ?k (MIN(?d) AS ?r) WHERE {
@@ -2044,22 +2303,22 @@ ivhba:MP_Hauptdach_Anteil a ivhb:Messparameter ; ivhb:wert 0.1 ;
 ivhba:MP_Dachaufbau_Ausnahme a ivhb:Messparameter ; ivhb:parameter "kamin" , "schornstein" , "cheminee" , "chimney" , "solar" , "photovolt" ;
   rdfs:label "Dachaufbau: Elemente mit diesem Namensteil zählen nicht (Kamine, Solaranlagen; § 292 PBG)"@de ;
   dct:source "§ 292 PBG; Prüfmodell (DA.1, [O])"@de .
-ivhb:dachaufbautenAnteil ivhba:aufloesung 0.001 ; ivhba:benoetigt ivhb:giebelseite , ivhb:dachNeigung ; ivhba:geo3d ivhba:dachaufbautenAnteil_G3 .
-ivhba:dachaufbautenAnteil_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:dachaufbautenAnteil ivhba:aufloesung 0.001 ; ivhba:benoetigt ivhb:giebelseite , ivhb:dachNeigung ; ivhba:geo3d ivhba:dachaufbautenAnteilRezept .
+ivhba:dachaufbautenAnteilRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?s ivhba:dachaufbautenBreite ?b ; ivhb:dachaufbautenAnteil ?a . } WHERE {
   ?k a geo3d:Baukoerper ; ivhb:schraegdach true ; geo3d:seite ?s . ?s ivhb:giebelseite false ; geo:asWKT ?sw ; geo3d:laenge ?len .
   OPTIONAL { SELECT ?s (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?ew); separator=", "), ")") AS ?auf) WHERE {
-      { SELECT ?e ?ew ?k (MIN(?d) AS ?r) WHERE {
+      { SELECT ?e ?ew ?k_u (MIN(?d) AS ?r) WHERE {
           ?ga ivhba:gruppe ivhba:Aussenwaende . ?e ivhba:inGruppe ?ga ; geo:hasGeometry/geo:asWKT ?ew .
           FILTER NOT EXISTS { ?e rdfs:label ?n . ivhba:MP_Dachaufbau_Ausnahme ivhb:parameter ?p . FILTER(CONTAINS(LCASE(STR(?n)), LCASE(STR(?p)))) }
-          ?k a geo3d:Baukoerper ; ivhb:schraegdach true ; geo3d:umriss ?u ; geo3d:seite ?s0 . ?s0 geo:asWKT ?sw0 .
+          ?k_u a geo3d:Baukoerper ; ivhb:schraegdach true ; geo3d:umriss ?u ; geo3d:seite ?s0 . ?s0 geo:asWKT ?sw0 .
           FILTER(geo3d:enthaelt2D(?u, geo3d:mitte2D(?ew)))
           BIND(geo3d:abstand2D(geo3d:mitte2D(?ew), ?sw0) AS ?d)
-        } GROUP BY ?e ?ew ?k }
-      { SELECT ?k (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?dw); separator=", "), ")") AS ?dach) WHERE {
-          ?k geo3d:dach ?de . ?de geo:hasGeometry/geo:asWKT ?dw } GROUP BY ?k }
-      ?k geo3d:umriss ?u2 ; geo3d:seite ?s . ?s ivhb:giebelseite false ; geo:asWKT ?sw2 ; geo3d:oberkante ?ok .
+        } GROUP BY ?e ?ew ?k_u }
+      { SELECT ?k_u (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?dw); separator=", "), ")") AS ?dach) WHERE {
+          ?k_u geo3d:dach ?de . ?de geo:hasGeometry/geo:asWKT ?dw } GROUP BY ?k_u }
+      ?k_u geo3d:umriss ?u2 ; geo3d:seite ?s . ?s ivhb:giebelseite false ; geo:asWKT ?sw2 ; geo3d:oberkante ?ok .
       FILTER(geo3d:abstand2D(geo3d:mitte2D(?ew), ?sw2) = ?r)
       ivhba:MP_Dachaufbau_Ueber ivhb:wert ?ueber . ivhba:MP_Hauptdach_Anteil ivhb:wert ?anteil .
       FILTER(geo3d:ueberDach(?ew, geo3d:hauptdach(?dach, ?u2, ?anteil), geo3d:maxZ(?ok) + ?ueber, ?ueber))
@@ -2068,14 +2327,14 @@ CONSTRUCT { ?s ivhba:dachaufbautenBreite ?b ; ivhb:dachaufbautenAnteil ?a . } WH
   ivhb:dachaufbautenAnteil ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(ROUND(?b / ?len * ?je) / ?je AS ?a)
 }""" ] .
-ivhba:fassadenHoehe_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhba:fassadenHoeheRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?k ?art (MAX(?hs) AS ?h) (ROUND(MAX(?hs) * ?je) / ?je AS ?h1mm) (COUNT(?s) AS ?seiten) (MAX(?nlbf) AS ?lbfalsch) WHERE {
   ?k a geo3d:Baukoerper ; geo3d:seite ?s ; geo3d:dachLbFalsch ?nlbf . ?s ivhb:giebelseite ?gs ; geo3d:fassadenHoeheRoh ?hs .
   BIND(IF(?gs, "giebelseitig", "traufseitig") AS ?art)
   ivhb:fassadenHoehe ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
 } GROUP BY ?k ?art ?je ORDER BY ?k ?art""" ] .
-ivhba:kniestockHoehe_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhba:kniestockHoeheRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   ivhba:regel [ sh:select """
 SELECT ?k ?oben (MAX(?top) AS ?boden) (?oben - MAX(?top) AS ?h) (ROUND((?oben - MAX(?top)) * ?je) / ?je AS ?h1mm)
        (COUNT(DISTINCT ?p) AS ?boeden) (MAX(?lbf_k) AS ?lbfalsch) WHERE {
@@ -2190,6 +2449,28 @@ ivhba:flaecheInnerhalbAussenwaende a owl:AnnotationProperty ; rdfs:label "Fläch
 # Merkmal des Planers. Bis dahin: Stufe A1 aus der Angabe des Planers (unten).
 # § 255 Abs. 3 PBG (Dach-, Attika-, Untergeschoss nur über der Normalgeschossfläche) steht in ivhb-zh.ttl (R1n1, U.4 #7). [O] «dazugehörige» VF fehlt noch.
 # 001.R: bis die Nutzung abgeleitet ist, gilt wie im Viewer und im Entwurf die Angabe des Planers (IDS IVHB-06), Stufe A1.
+# GW.2 [O]: Wohn- und Gewerbeanteil, Variante B (Angabe je Raum).
+ivhba:nutzungsangabe a owl:DatatypeProperty ; rdfs:range xsd:string ; rdfs:label "Nutzungsangabe des Raums"@de ;
+  rdfs:comment "Rohfakt: Pset_SpaceOccupancyRequirements.OccupancyType des IfcSpace, wie im Modell geschrieben. Welche Werte Wohnen und Gewerbe heissen, steht als Daten in recht-zh.ttl (ivhba:MP_Nutzung_Wohnen, ivhba:MP_Nutzung_Gewerbe). Laden, nicht Messen. GW.2."@de ;
+  dct:source "IFC 4 Pset_SpaceOccupancyRequirements; Prüfmodell"@de .
+ivhba:raumtypSia416 a owl:DatatypeProperty ; rdfs:range xsd:string ; rdfs:label "Raumtyp nach SIA 416"@de ;
+  rdfs:comment "Rohfakt: CustomPset_SIA416.Raumtyp des IfcSpace (HNF, NNF, VF, FF, KF), wie im Modell geschrieben; fehlt das Pset, die Klassifikation «SIA 416» (IfcClassificationReference, ifcp:Klassifikation.SIA%20416; SIA.1, Projektteam 26.11.). Weichen beide ab, gilt das Pset (Hinweis am Raum). Für den Wohn- und Gewerbeanteil zählen nur HNF-Räume (R0wg). Laden, nicht Messen. GW.2."@de ;
+  dct:source "SIA 416; Prüfmodell"@de .
+ivhb:wohnanteil a owl:DatatypeProperty , ivhb:Pruefgroesse ; rdfs:range xsd:decimal ; ivhb:gemessenAn bot:Building ;
+  rdfs:label "Wohnanteil"@de ;
+  rdfs:comment "[O] Fläche der HNF-Räume mit der Nutzung Wohnen geteilt durch die Fläche aller HNF-Räume mit Wohnen oder Gewerbe des Gebäudes (Regel R0wg). Ohne Wert, wenn einem HNF-Raum die Angabe oder die Fläche fehlt. GW.2."@de ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:hatHauptnutzflaeche ] ;
+  dct:source "BZO der Gemeinden (Nutzweise, Wohnanteil); SIA 416"@de .
+ivhb:gewerbeanteil a owl:DatatypeProperty , ivhb:Pruefgroesse ; rdfs:range xsd:decimal ; ivhb:gemessenAn bot:Building ;
+  rdfs:label "Gewerbeanteil"@de ;
+  rdfs:comment "[O] Wie ivhb:wohnanteil, für die Nutzung Gewerbe (Regel R0wg). GW.2."@de ;
+  ivhb:bedingung [ ivhb:art ivhb:EigenschaftWahr ; ivhb:eigenschaft ivhb:hatHauptnutzflaeche ] ;
+  dct:source "BZO der Gemeinden (Nutzweise, Gewerbeanteil); SIA 416"@de .
+ivhb:wohnanteil ivhba:brauchtNutzungsangabe true . ivhb:gewerbeanteil ivhba:brauchtNutzungsangabe true .
+ivhba:brauchtNutzungsangabe a owl:AnnotationProperty ; rdfs:label "braucht die Nutzungsangabe je HNF-Raum"@de ;
+  rdfs:comment "Das Mass rechnet mit der Nutzungsangabe der HNF-Räume (R0wg). R3 nennt dann die HNF-Räume ohne Angabe, und ein Gebäude ganz ohne Räume mit Angabe bekommt R3 «Nutzung je Raum fehlt», wo ein Grenzwert gilt. GW.2."@de ; dct:source "Prüfmodell"@de .
+ivhba:hnfRaumOhneNutzung a owl:ObjectProperty ; rdfs:domain bot:Building ; rdfs:range bot:Space ; rdfs:label "HNF-Raum ohne Nutzungsangabe"@de ;
+  rdfs:comment "Ein HNF-Raum des Gebäudes ohne Nutzungsangabe oder mit einem Wert, der weder Wohnen noch Gewerbe ist (Regel R0wg2). Für den Text von R3. GW.2."@de ; dct:source "Prüfmodell"@de .
 ivhba:azAnrechenbar a owl:AnnotationProperty ; rdfs:label "für die AZ anrechenbar"@de ; ivhb:gemessenAn bot:Space ;
   ivhba:fokusFilter """FILTER NOT EXISTS { ?this ifcp:PredefinedType "GFA" }""" ;
   ivhba:ableitung ivhba:azAnrechenbar_A1 .
@@ -2254,19 +2535,19 @@ ivhba:azGeschossflaeche_Regel a sh:SPARQLRule ; sh:construct """
 ivhba:MP_RaumWand_Abstand a ivhb:Messparameter ; ivhb:wert 0.05 ;
   rdfs:label "Raum-Wand-Grenze: eine Wand begrenzt einen Raum, wenn ihre Projektion höchstens so weit (m) von der des Raums liegt"@de ;
   dct:source "Prüfmodell (Annahme U.4 #7; Räume enden an der Wandfläche)"@de .
-ivhb:istAussenwand ivhba:geo3d ivhba:istAussenwand_G3 .
-ivhba:istAussenwand_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhb:istAussenwand ivhba:geo3d ivhba:istAussenwandRezept .
+ivhba:istAussenwandRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?w ivhb:istAussenwand ?x } WHERE { { ?w a beo:Wall } UNION { ?w a beo:CurtainWall } ?w bsddp:IsExternal ?x }""" ] .
-ivhb:wandGrundflaeche ivhba:geo3d ivhba:wandGrundflaeche_G3 .
-ivhba:wandGrundflaeche_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhb:wandGrundflaeche ivhba:geo3d ivhba:wandGrundflaecheRezept .
+ivhba:wandGrundflaecheRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?w ivhb:wandGrundflaeche ?a } WHERE {
   { ?w a beo:Wall } UNION { ?w a beo:CurtainWall }  # CW.3: Glastrennwand aus der Projektion
   OPTIONAL { ?w ifcp:Qto_WallBaseQuantities.GrossFootprintArea ?q }
   OPTIONAL { ?w geo:hasGeometry/geo:asWKT ?ww }
   ivhb:wandGrundflaeche ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(COALESCE(?q, ROUND(geo3d:flaeche2D(?ww) * ?je) / ?je) AS ?a) FILTER(BOUND(?a)) }""" ] .
-ivhba:raumflaeche ivhba:geo3d ivhba:raumflaeche_G3 .
-ivhba:raumflaeche_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhba:raumflaeche ivhba:geo3d ivhba:raumflaecheRezept .
+ivhba:raumflaecheRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?r ivhba:raumflaeche ?a } WHERE {
   ?r a bot:Space . FILTER NOT EXISTS { ?r ifcp:PredefinedType "GFA" }
   ?r geo:hasGeometry/geo:asWKT ?rw .  # Projektteam 24.11., FL.1: keine Qto (NetFloorArea, GrossFloorArea), auch nicht als Rückfall
@@ -2290,30 +2571,34 @@ ivhb:hatHauptnutzflaeche a owl:DatatypeProperty ; rdfs:domain bot:Building ; rdf
   rdfs:label "hat Hauptnutzfläche (Raum für dauernden Aufenthalt)"@de ;
   rdfs:comment "H5: Gegenteil von «nur Nebennutzflächen» (§ 2a ABV). [O] Raumart über die Angabe des Planers (azAnrechenbar), nicht über SIA 416; PredefinedType des Raums nicht ausgewertet."@de ;
   dct:source "§ 2a ABV; Prüfmodell"@de .
-ivhb:hatAnrechenbareRaeume ivhba:benoetigt ivhba:azAnrechenbar ; ivhba:geo3d ivhba:hatAnrechenbareRaeume_G3 .
-ivhba:hatAnrechenbareRaeume_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhb:hatAnrechenbareRaeume ivhba:benoetigt ivhba:azAnrechenbar ; ivhba:geo3d ivhba:hatAnrechenbareRaeumeRezept .
+ivhba:hatAnrechenbareRaeumeRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?st ivhb:hatAnrechenbareRaeume ?w } WHERE {
   ?st a bot:Storey . BIND(EXISTS { ?st bot:hasSpace ?r . ?r ivhba:azAnrechenbar true } AS ?w) }""" ] .
 # GS.1: die IT3-Modelle tragen statt der Angabe des Planers die Flächenart
 #    nach SIA 416 (CustomPset_SIA416.Raumtyp: HNF, NNF, VF, FF, KF). Ohne Angabe des Planers (sie geht vor, IT2 unverändert):
 #    HNF anrechenbar, VF nur in einem Geschoss mit einem HNF-Raum («dazugehörige Erschliessungsflächen», § 255 Abs. 2 PBG;
 #    sonst zählte der Flur im Keller-UG und machte das UG anrechenbar), NNF, FF, KF nicht. [O] Sanitärräume (§ 255 Abs. 2 PBG)
-#    stehen in den Modellen als HNF; ein als NNF geführter Sanitärraum zählte nicht. [O] Die IT2-Angabe weicht ab: dort sind Bad
-#    und Toilette nicht anrechenbar, das Reduit (NNF) anrechenbar.
-ivhba:azAnrechenbar ivhba:geo3d ivhba:azAnrechenbar_G3 .
-ivhba:azAnrechenbar_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+#    stehen in den Modellen als HNF und zählen; das Reduit ist NNF und zählt nicht.
+#    Die IT2-Angabe des Planers weicht davon ab (dort Bad und Toilette nicht anrechenbar, das Reduit anrechenbar); die Abweichung
+#    IT3 gegenüber IT2 ist gewollt.
+ivhba:azAnrechenbar ivhba:geo3d ivhba:azAnrechenbarRezept .
+ivhba:azAnrechenbarRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?r ivhba:azAnrechenbar ?w } WHERE {
   ?r a bot:Space . FILTER NOT EXISTS { ?r ifcp:PredefinedType "GFA" }
   { ?r ifcp:CustomPset_Ausnuetzung.Ausnutzbare%20Geschossfl%C3%A4che ?w }
   UNION
-  { ?r ifcp:CustomPset_SIA416.Raumtyp ?t .
+  { { ?r ifcp:CustomPset_SIA416.Raumtyp ?t }
+    UNION  # SIA.1: auch aus der Klassifikation «SIA 416»; das Pset geht vor
+    { ?r ifcp:Klassifikation.SIA%20416 ?t . FILTER NOT EXISTS { ?r ifcp:CustomPset_SIA416.Raumtyp ?t1 } }
     FILTER NOT EXISTS { ?r ifcp:CustomPset_Ausnuetzung.Ausnutzbare%20Geschossfl%C3%A4che ?w0 }
     OPTIONAL { ?st bot:hasSpace ?r . }
     BIND(UCASE(STR(?t)) AS ?tu)
-    BIND(?tu = "HNF" || (?tu = "VF" && BOUND(?st) && EXISTS { ?st bot:hasSpace ?h . ?h ifcp:CustomPset_SIA416.Raumtyp ?th .
-                                                               FILTER(UCASE(STR(?th)) = "HNF") }) AS ?w) } }""" ] .
-ivhba:wandBegrenztRaum ivhba:geo3d ivhba:wandBegrenztRaum_G3 .
-ivhba:wandBegrenztRaum_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+    BIND(?tu = "HNF" || (?tu = "VF" && BOUND(?st) && EXISTS { ?st bot:hasSpace ?h .
+           { ?h ifcp:CustomPset_SIA416.Raumtyp ?th } UNION { ?h ifcp:Klassifikation.SIA%20416 ?th . FILTER NOT EXISTS { ?h ifcp:CustomPset_SIA416.Raumtyp ?th1 } }
+           FILTER(UCASE(STR(?th)) = "HNF") }) AS ?w) } }""" ] .
+ivhba:wandBegrenztRaum ivhba:geo3d ivhba:wandBegrenztRaumRezept .
+ivhba:wandBegrenztRaumRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?w ivhba:wandBegrenztRaum ?r } WHERE {
   { ?r a bot:Space ; bot:adjacentElement ?w . { ?w a beo:Wall } UNION { ?w a beo:CurtainWall } }  # CW.3
   UNION
@@ -2323,8 +2608,8 @@ CONSTRUCT { ?w ivhba:wandBegrenztRaum ?r } WHERE {
     ivhba:MP_RaumWand_Abstand ivhb:wert ?d .
     FILTER(<http://www.opengis.net/def/function/geosparql/distance>(geo3d:grundriss(?ww), geo3d:grundriss(?rw),
            <http://www.opengis.net/def/uom/OGC/1.0/metre>) <= ?d) } }""" ] .
-ivhba:flaecheInnerhalbAussenwaende ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:flaecheInnerhalbAussenwaende_G3 .
-ivhba:flaecheInnerhalbAussenwaende_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhba:flaecheInnerhalbAussenwaende ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:flaecheInnerhalbAussenwaendeRezept .
+ivhba:flaecheInnerhalbAussenwaendeRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?st ivhba:flaecheInnerhalbAussenwaende ?a } WHERE {
   ivhb:Fassadenflucht ivhba:bestimmtDurch ?rz . ?rz ivhba:schliessen/ivhb:wert ?sl ; ivhba:vereinfachen/ivhb:wert ?vf ; ivhba:mindestflaeche/ivhb:wert ?mf ; ivhba:beruehrung/ivhb:wert ?bt .
   { SELECT ?st (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?wa); separator=", "), ")") AS ?gca) WHERE {
@@ -2333,8 +2618,8 @@ CONSTRUCT { ?st ivhba:flaecheInnerhalbAussenwaende ?a } WHERE {
   ivhba:flaecheInnerhalbAussenwaende ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(ROUND(geo3d:flaeche2D(geo3d:differenz(geo3d:vereinige(geo3d:aussenRinge(?gca, ?sl, ?vf, ?mf, ?bt)),
                                              geo3d:grundriss(?gca))) * ?je) / ?je AS ?a) FILTER(BOUND(?a)) }""" ] .
-ivhb:azGeschossflaeche ivhba:aufloesung 0.001 ; ivhba:geo3d ivhba:azGeschossflaeche_G3 .
-ivhba:azGeschossflaeche_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel ivhba:azGeschossflaeche_Regel .
+ivhb:azGeschossflaeche ivhba:aufloesung 0.001 ; ivhba:geo3d ivhba:azGeschossflaecheRezept .
+ivhba:azGeschossflaecheRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel ivhba:azGeschossflaeche_Regel .
 
 
 ivhb:Ausnuetzungsziffer ivhba:benoetigt ivhb:azGeschossflaeche ;
@@ -2399,8 +2684,8 @@ ivhba:MP_Gruen_Ausschluss a ivhb:Messparameter ;
   rdfs:label "Bodenbedeckung, die nie als Grünfläche zählt (geht der Liste der grünen Arten vor)"@de ;
   ivhb:parameter "unterirdisch", "gebäude", "gebaeude", "strasse", "trottoir", "bahn", "verkehrsinsel", "flugplatz", "befestigt", "wasserbecken" ;
   dct:source "wie Viewer av-bodenbedeckung.ts (bodenArtVon: unterirdisch, gebaeude, strasse, befestigt); IVHB 8.5 nicht versiegelt"@de .
-ivhb:anrechenbareGruenflaeche ivhba:aufloesung 0.01 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:anrechenbareGruenflaeche_G3 .
-ivhba:anrechenbareGruenflaeche_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhb:anrechenbareGruenflaeche ivhba:aufloesung 0.01 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:anrechenbareGruenflaecheRezept .
+ivhba:anrechenbareGruenflaecheRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?pz ivhb:anrechenbareGruenflaeche ?a } WHERE {
   ?pz a ivhba:AVParzelle ; geo:hasGeometry/geo:asWKT ?pw .
   { SELECT (CONCAT("GEOMETRYCOLLECTION (", GROUP_CONCAT(REPLACE(STR(?u), "^<[^>]*> *", ""); separator=", "), ")") AS ?bk) WHERE {
@@ -2413,8 +2698,8 @@ CONSTRUCT { ?pz ivhb:anrechenbareGruenflaeche ?a } WHERE {
   ivhb:anrechenbareGruenflaeche ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(ROUND(geo3d:flaeche2D(geo3d:differenz(geo3d:schnitt(geo3d:vereinige(?gr), ?pw), geo3d:vereinige(?bk))) * ?je) / ?je AS ?a)
   FILTER(BOUND(?a)) }""" ] .
-ivhba:unbebauteParzellenflaeche ivhba:aufloesung 0.01 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:unbebauteParzellenflaeche_G3 .
-ivhba:unbebauteParzellenflaeche_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhba:unbebauteParzellenflaeche ivhba:aufloesung 0.01 ; ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:unbebauteParzellenflaecheRezept .
+ivhba:unbebauteParzellenflaecheRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?pz ivhba:unbebauteParzellenflaeche ?a } WHERE {
   ?pz a ivhba:AVParzelle ; geo:hasGeometry/geo:asWKT ?pw .
   { SELECT (CONCAT("GEOMETRYCOLLECTION (", GROUP_CONCAT(REPLACE(STR(?u), "^<[^>]*> *", ""); separator=", "), ")") AS ?bk) WHERE {
@@ -2439,14 +2724,14 @@ ivhba:MP_Fenster_Seite_Abstand a ivhb:Messparameter ; ivhb:wert 0.3 ;
 ivhba:MP_RaumFenster_Abstand a ivhb:Messparameter ; ivhb:wert 0.5 ;
   rdfs:label "Raum-Fenster-Grenze: das Fenster liegt höchstens so weit (m) vom Raum (Projektion)"@de ;
   dct:source "Prüfmodell (Annahme U.4 Fenster; das Fenster sitzt in der Wand, der Raum endet an der Wandinnenfläche)"@de .
-ivhb:fensterflaeche ivhba:aufloesung 0.001 ; ivhba:geo3d ivhba:fensterflaeche_G3 .
-ivhba:fensterflaeche_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhb:fensterflaeche ivhba:aufloesung 0.001 ; ivhba:geo3d ivhba:fensterflaecheRezept .
+ivhba:fensterflaecheRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?f ivhb:fensterflaeche ?a } WHERE {
   ?f a beo:Window ; ifcp:OverallWidth ?b ; ifcp:OverallHeight ?h . FILTER(?b > 0 && ?h > 0)
   ivhb:fensterflaeche ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(ROUND(?b * ?h * ?je) / ?je AS ?a) }""" ] .
-ivhb:anSeite ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:anSeite_G3 .
-ivhba:anSeite_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhb:anSeite ivhba:benoetigt geo3d:Baukoerper ; ivhba:geo3d ivhba:anSeiteRezept .
+ivhba:anSeiteRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?f ivhb:anSeite ?s } WHERE {
   { SELECT ?f (MIN(?d0) AS ?dmin) WHERE {
       ?w0 bot:hostsElement ?f . ?f a beo:Window ; geo:hasGeometry/geo:asWKT ?fw0 . ?w0 geo:hasGeometry/geo:asWKT ?ww0 .
@@ -2459,8 +2744,8 @@ CONSTRUCT { ?f ivhb:anSeite ?s } WHERE {
   FILTER(<http://www.opengis.net/def/function/geosparql/distance>(?sw, geo3d:grundriss(?ww), <http://www.opengis.net/def/uom/OGC/1.0/metre>) <= ?t)
   FILTER(<http://www.opengis.net/def/function/geosparql/distance>(?sw, geo3d:grundriss(?fw), <http://www.opengis.net/def/uom/OGC/1.0/metre>) <= ?dmin + 1.0e-6) }""" ] .
 ivhba:fensterBegrenztRaum a owl:AnnotationProperty ; rdfs:label "Fenster begrenzt den Raum"@de ; ivhb:gemessenAn beo:Window ;
-  ivhba:geo3d ivhba:fensterBegrenztRaum_G3 .
-ivhba:fensterBegrenztRaum_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+  ivhba:geo3d ivhba:fensterBegrenztRaumRezept .
+ivhba:fensterBegrenztRaumRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?f ivhba:fensterBegrenztRaum ?r } WHERE {
   { ?r a bot:Space ; bot:adjacentElement ?f . ?f a beo:Window }
   UNION
@@ -2477,8 +2762,8 @@ CONSTRUCT { ?f ivhba:fensterBegrenztRaum ?r } WHERE {
 ivhb:Hauptwohnseite ivhba:benoetigt ivhb:fensterflaeche , ivhb:anSeite , ivhba:fensterBegrenztRaum .  # Einstieg für geo3d (masse=)
 
 ivhb:bauvolumenUeberTerrain ivhba:benoetigt ivhba:huellvolumen , ivhba:UeberdeckterTeil .  # Einstieg für geo3d (masse=)
-ivhba:huellvolumen ivhba:benoetigt ivhb:MassgebendesTerrain , geo3d:umriss ; ivhba:aufloesung 0.001 ; ivhba:geo3d ivhba:huellvolumen_G3 .
-ivhba:huellvolumen_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhba:huellvolumen ivhba:benoetigt ivhb:MassgebendesTerrain , geo3d:umriss ; ivhba:aufloesung 0.001 ; ivhba:geo3d ivhba:huellvolumenRezept .
+ivhba:huellvolumenRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?b ivhba:huellvolumen ?v } WHERE {
   ivhba:MP_Bauvolumen_Zelle_Min ivhb:wert ?zmin . ivhba:MP_Bauvolumen_Zelle_Max ivhb:wert ?zmax . ivhba:MP_Bauvolumen_Zellen_Max ivhb:wert ?nmax .
   { SELECT ?b (CONCAT("GEOMETRYCOLLECTION Z (", GROUP_CONCAT(STR(?w); separator=", "), ")") AS ?gc) WHERE {
@@ -2486,8 +2771,8 @@ CONSTRUCT { ?b ivhba:huellvolumen ?v } WHERE {
   ?ter a ivhba:Terrainquelle ; geo:hasGeometry/geo:asWKT ?tw .
   ivhba:huellvolumen ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(ROUND(geo3d:volumenUeber(?gc, ?tw, ?zmin, ?zmax, ?nmax) * ?je) / ?je AS ?v) FILTER(BOUND(?v)) }""" ] .
-ivhba:UeberdeckterTeil ivhba:benoetigt ivhb:MassgebendesTerrain ; ivhba:aufloesung 0.001 ; ivhba:geo3d ivhba:UeberdeckterTeil_G3 .
-ivhba:UeberdeckterTeil_G3 ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
+ivhba:UeberdeckterTeil ivhba:benoetigt ivhb:MassgebendesTerrain ; ivhba:aufloesung 0.001 ; ivhba:geo3d ivhba:UeberdeckterTeilRezept .
+ivhba:UeberdeckterTeilRezept ivhba:verfahren ivhba:Geo3dAbfrage ; ivhba:regel [ sh:construct """
 CONSTRUCT { ?t a ivhba:UeberdeckterTeil ; ivhba:teilVon ?b ; ivhba:umgrenzungsanteil ?a ; ivhba:teilVolumen ?vt ; ivhba:teilFlaeche ?ft ;
             geo:asWKT ?p } WHERE {
   ivhba:MP_Bauvolumen_Zelle_Min ivhb:wert ?zmin . ivhba:MP_Bauvolumen_Zelle_Max ivhb:wert ?zmax . ivhba:MP_Bauvolumen_Zellen_Max ivhb:wert ?nmax .
@@ -2522,7 +2807,7 @@ ivhb:ueberbauungsziffer ivhba:benoetigt ivhb:anrechenbareGebaeudeflaeche ;
 # 9.M7 Herkunft an Räumen und Geschossen (E1.N, vorläufig Projektteam 23.11.2026; Namen wie im Viewer herkunft.ts)
 #    «IFC zu Graph» schreibt diese Namen als Herkunft eines Werts. Nr. 41: Höhen werden gemessen; ein IFC-Wert bestimmt
 #    das Mass nicht. Darum hängen die A-Wege der lichten Höhe als ivhba:gegenprobe am Mass, nicht als ivhba:ableitung.
-#    Reihenfolge der lichten Höhe: gemessen (ivhba:lichteHoehe_B, Entwurf Onto-Steuerung, Stufe 2) vor der
+#    Reihenfolge der lichten Höhe: gemessen (ivhba:lichteHoeheAbleitung, Entwurf Onto-Steuerung, Stufe 2) vor der
 #    Bounding Box (_B1, Stufe 2.5). Keine Nummer kollidiert; _B und _B1 sind zwei Wege zum selben Mass.
 # ---------------------------------------------------------------------------
 ivhba:Viewermessung a ivhba:Verfahren ; rdfs:label "Messung im Viewer (TypeScript), noch ohne Basisoperation des Baukastens"@de .
@@ -2571,10 +2856,10 @@ ivhb:FertigeDecke
 ivhba:Raumkoerper
   ivhba:elemente """SELECT DISTINCT ?e WHERE { $this bot:hasStorey/bot:hasSpace ?e }""" .
 
-ivhb:lichteHoehe ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:deckeTreffer ; ivhba:geo3d ivhba:lichteHoehe_G3 .
-ivhb:lichteHoeheHalbeFlaeche ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:deckeTreffer ; ivhba:geo3d ivhba:lichteHoeheHalbeFlaeche_G3 .
-geo3d:deckeTreffer ivhba:geo3d ivhba:lichteTreffer_G3 .
-ivhba:lichteTreffer_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhb:lichteHoehe ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:deckeTreffer ; ivhba:geo3d ivhba:lichteHoeheRezept .
+ivhb:lichteHoeheHalbeFlaeche ivhba:aufloesung 0.001 ; ivhba:benoetigt geo3d:deckeTreffer ; ivhba:geo3d ivhba:lichteHoeheHalbeFlaecheRezept .
+geo3d:deckeTreffer ivhba:geo3d ivhba:lichteTrefferRezept .
+ivhba:lichteTrefferRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   rdfs:comment "Je Raum (ohne GFA) die Bodentreffer (MULTIPOINT Z) und darüber die Deckentreffer (MULTIPOINT ZM, M = lichte Höhe am Punkt)."@de ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?r geo3d:bodenTreffer ?pb ; geo3d:deckeTreffer ?pd . } WHERE {
@@ -2593,7 +2878,7 @@ CONSTRUCT { ?r geo3d:bodenTreffer ?pb ; geo3d:deckeTreffer ?pd . } WHERE {
   FILTER(geo3d:punktzahl(?pb) > 0)
   BIND(geo3d:trefferDarueber(?decke, ?pb, ?spalt, ?zo + ?du) AS ?pd)
 }""" ] .
-ivhba:lichteHoehe_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhba:lichteHoeheRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   rdfs:comment "Kleinste lichte Höhe über den Deckentreffern."@de ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?r ivhb:lichteHoehe ?h . } WHERE {
@@ -2601,7 +2886,7 @@ CONSTRUCT { ?r ivhb:lichteHoehe ?h . } WHERE {
   ivhb:lichteHoehe ivhba:aufloesung ?aufl . BIND(1.0e0 / xsd:double(?aufl) AS ?je)
   BIND(ROUND(geo3d:minM(?pd) * ?je) / ?je AS ?h)
 }""" ] .
-ivhba:lichteHoeheHalbeFlaeche_G3 ivhba:verfahren ivhba:Geo3dAbfrage ;
+ivhba:lichteHoeheHalbeFlaecheRezept ivhba:verfahren ivhba:Geo3dAbfrage ;
   rdfs:comment "Grösste Höhe, die über mindestens LH_Flaechenanteil der Bodentreffer erreicht wird (geo3d:quantilM; Nenner = Bodentreffer, 010.4b)."@de ;
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?r ivhb:lichteHoeheHalbeFlaeche ?h . } WHERE {
@@ -2615,7 +2900,8 @@ CONSTRUCT { ?r ivhb:lichteHoeheHalbeFlaeche ?h . } WHERE {
 # >>> Messweise (IFC) 9.M8 -----------------------------------------------------------
 # 9.M8 Zahlen der Messweise (010.3, Projektteam 23.11.2026 «A»): jede Zahl, die ein Urteil ändern kann, als ivhb:Messparameter mit
 #    ivhb:wert und Quelle «Annahme Messdienst» (Name der Konstante im Messdienst). Rezepte nennen den Parameter, nicht die Zahl.
-#    Die Abfragen in tools/dispatcher/geo3d.py tragen die Zahlen heute noch selbst (Leser: Prüfarchitektur).
+#    MP.1: auch die Abfragen in tools/dispatcher lesen ihre Zahlen hier (vorher fest im Code: Gesamthöhe,
+#    FR.1); test_messparameter.py vergleicht die Werte mit Messdienst und Viewer.
 #    Nicht hier: Rechengenauigkeit ohne Baurecht (RASTER_VEREINIGUNG_M, STEIL_NZ im Baukasten).
 # ---------------------------------------------------------------------------
 ivhba:MP_Fassadenflucht_Schliessen a ivhb:Messparameter ; ivhb:wert 0.05 ;
@@ -2665,6 +2951,10 @@ ivhba:MP_Vorsprung_Zuschlag a ivhb:Messparameter ; ivhb:wert 0.0 ;
   dct:source "Prüfmodell; § 6, § 6c ABV"@de .
 ivhba:MP_Grenzabstand_Streifentiefe a ivhb:Messparameter ; ivhb:wert 500 ;
   rdfs:label "Grenzabstand: so weit reicht der Streifen lotrecht vor der Seite (m)"@de ; dct:source "Viewer pufferband.ts BEREICH_M (wie der Messdienst)"@de .
+ivhba:MP_Schnitt_Flaeche_Min a ivhb:Messparameter ; ivhb:wert 0.01 ;
+  rdfs:label "Gebäudeabstand: kleinste Fläche des Schnitts von Eckband und Nachbar, damit die Seite zählt (m²)"@de ;
+  rdfs:comment "D4: Eine Überlappung unter 0.01 m² zählt nicht. Liegt eine Ecke zufällig auf der Grenze, soll kein Splitter von µm-Grösse entscheiden, an welcher Seite gemessen wird (M4 Bassersdorf, Kleinbaute: Splitter 4e-6 m², Seite 4 statt 2). Gilt in ivhba:gebaeudeAbstandRezept."@de ;
+  dct:source "Projektteam 27.11., D4"@de .
 ivhba:MP_Gebaeudeabstand_GleichesGebaeude a ivhb:Messparameter ; ivhb:wert 0.3 ;
   rdfs:label "Gebäudeabstand: ein AV-Gebäude, das zu mehr als diesem Anteil im Gebäude liegt (oder es enthält), ist dasselbe Gebäude (Bestand), kein Nachbar"@de ;
   dct:source "Viewer av-bodenbedeckung.ts nachbargebaeude (eigenerAnteil > 0.3)"@de .
@@ -2696,6 +2986,23 @@ ivhba:MP_Kniestock_Mindestabstand a ivhb:Messparameter ; ivhb:wert 0.3 ;
   rdfs:label "Kniestock: der Geschossboden liegt mindestens so tief unter der Oberkante (m)"@de ; dct:source "Annahme Messdienst (KNIESTOCK_MIN_ABSTAND_M)"@de .
 ivhba:MP_Kniestock_ZoneBoden a ivhb:Messparameter ; ivhb:wert 0.5 ;
   rdfs:label "Kniestock: Geschossböden zählen, wenn ihr Mittelpunkt im Umriss plus diesem Abstand liegt (m)"@de ; dct:source "Annahme Messdienst"@de .
+# MP.1: Zahlen, die bis hier nur im Code standen, mit dem Wert aus dem Code.
+#    Neue Begriffe, Urteil gleich: vorläufig Projektteam, Stufe 2 bei Projektteam.
+ivhba:MP_First_Kantentoleranz a ivhb:Messparameter ; ivhb:wert 0.02 ;
+  rdfs:label "Höchste Linie der Oberseite (Gesamthöhe): Kanten, deren beide Enden höchstens so weit unter dem höchsten Punkt liegen, bilden den First (m)"@de ;
+  dct:source "Annahme Messdienst (FIRST_TOLERANZ_M); vorher fest in geo3d.f_hoechsteLinie über baukasten.op_hoechste_linie_oberseite"@de .
+ivhba:MP_Flachdach_Neigung_Max a ivhb:Messparameter ; ivhb:wert 5.0 ;
+  rdfs:label "Höchste Linie der Oberseite (Gesamthöhe): sind alle Oberseiten flacher als dieser Winkel (Grad), gilt die ganze Oberseite"@de ;
+  dct:source "Annahme Messdienst (FLACHDACH_MAX_NEIGUNG_GRAD); vorher fest in geo3d.f_hoechsteLinie über baukasten.op_hoechste_linie_oberseite"@de .
+ivhba:MP_First_Eindeutig a ivhb:Messparameter ; ivhb:wert 0.5 ;
+  rdfs:label "Firstrichtung: Länge des Mittels der Fallrichtungen (0 bis 1), darunter kein First aus dem Dach (Längsachse)"@de ;
+  dct:source "Annahme FR.1, vorher fest in messwerte_sparql.py (FR1_EINDEUTIG) [O]"@de .
+ivhba:MP_Hoehenlinie_Puffer a ivhb:Messparameter ; ivhb:wert 3.0 ;
+  rdfs:label "Höhenlinie: Terrain im Umriss plus diesem Abstand (m)"@de ; dct:source "Annahme FR.1, vorher fest in messwerte_sparql.py (FR1_HANG) [O]"@de .
+ivhba:MP_Hoehenlinie_Gefaelle_Min a ivhb:Messparameter ; ivhb:wert 0.05 ;
+  rdfs:label "Höhenlinie: unter diesem Gefälle (m/m) kein Hang, kein Wert"@de ; dct:source "Annahme FR.1, vorher fest in messwerte_sparql.py (FR1_HANG) [O]"@de .
+ivhba:MP_Hoehenlinie_Raster a ivhb:Messparameter ; ivhb:wert 1.0 ;
+  rdfs:label "Höhenlinie: Raster der Terrainpunkte für die Ausgleichsebene (m)"@de ; dct:source "Annahme FR.1, vorher fest in geo3d.f_hoehenlinie [O]"@de .
 # U.2: Zahlen der lichten Höhe (aus dem Entwurf onto-steuerung-2026-11-22, Abschnitte A und E)
 ivhba:LH_Raster a ivhb:Messparameter ; ivhb:wert 0.25 ; rdfs:label "Raster der Strahlen über dem Grundriss (m)"@de ;
   dct:source "Messdienst RASTER_M; Annahme, keine Rechtsquelle"@de .
@@ -2714,6 +3021,9 @@ ivhba:LH_Flaechenanteil a ivhb:Messparameter ; ivhb:wert 0.5 ;
   dct:source "§ 304 Abs. 3 PBG: «wenigstens über der halben Bodenfläche»"@de .
 ivhba:MP_Krone_Innen a ivhb:Messparameter ; ivhb:wert 0.05 ;
   rdfs:label "Krone einer Aussenwand: so weit innen an der Fassadenflucht gesucht (m)"@de ; dct:source "Annahme Messdienst"@de .
+ivhba:MP_Lotrecht_Kante a ivhb:Messparameter ; ivhb:wert 1.0e-6 ;
+  rdfs:label "Probe lotrecht auf Dach oder Krone: liegt sie im Grundriss höchstens so weit neben einem Dreieck, zählt sie als Treffer; es gilt der höchste Treffer (m)"@de ;
+  rdfs:comment "Projektteam 27.11. D7, Lesart (a) Projektteam"@de ; dct:source "Annahme Messdienst"@de .
 ivhba:MP_Ruecksprung_Puffer a ivhb:Messparameter ; ivhb:wert 0.1 ;
   rdfs:label "Rücksprung (innerer Ring, Attika): konvexe Hülle plus dieser Abstand, dort wird nicht hinter der Fassadenflucht gesucht (m)"@de ; dct:source "Annahme Messdienst"@de .
 # U.3: Baukörper ohne geschlossenen Wandumriss
@@ -2731,6 +3041,8 @@ ivhba:MP_Nebenbau_Krone_Toleranz a ivhb:Messparameter ; ivhb:wert 0.05 ;
   rdfs:label "Krone beim Baukörper aus der Dachprojektion: nur Aussenwände, die höchstens so weit über das Dach reichen (die Hauswand neben dem Carport ist nicht seine Brüstung) (m)"@de ; dct:source "Annahme Messdienst"@de .
 # U.3 Teil 2 (vorher fest in dispatcher.py Dispatcher.__init__): Die Fläche der Parzelle aus der AV (Rohfakt ivhba:AVParzelle)
 #    ist die anrechenbare Grundstücksfläche; jedes Gebäude steht darauf. [O] Erschliessung nicht abgezogen.
+#    ON.1: Die AV-Fläche ist die Katasterfläche (ivhb:katasterFlaeche). Abgezogen wird nichts, denn für die Abzüge
+#    (ivhb:AbzugGrundstuecksflaeche) fehlen die Daten [O]; darum aGSF = Katasterfläche. Die Regel bleibt unverändert.
 ivhba:Grundstueck_aus_AV_R
   ivhba:regel [ sh:construct """
 CONSTRUCT { ?gs a ivhb:Grundstueck ; ivhb:anrechenbareGrundstuecksflaeche ?a ;
@@ -2744,7 +3056,7 @@ ivhba:Fassadenflucht_Rezept ivhba:operation bk:Fassadenflucht ; ivhba:auf ivhba:
   # AB.2 Z6: unbedeutend rückspringende Gebäudeteile (§ 6 Abs. 2 und § 6d Abs. 2 ABV) zählen nicht;
   # Wortlaut § 6d Abs. 2 ABV: «Unbedeutend rückspringende Gebäudeteile sind um höchstens 1,5 m gegenüber der Fassadenflucht
   # zurückversetzt und überschreiten einen Fünftel des zugehörigen Fassadenabschnitts nicht.» Ausgeführt (Z6): die Regel
-  # ivhba:fassadenflucht_G3 schliesst nach den Erkern rechteckige Rücksprünge bis zur Tiefe und zum Anteil (geo3d:ohneRuecksprunge);
+  # ivhba:fassadenfluchtRezept schliesst nach den Erkern rechteckige Rücksprünge bis zur Tiefe und zum Anteil (geo3d:ohneRuecksprunge);
   # die Werte stehen in recht-zh.ttl (vom Messdienst mitgeladen; ohne sie bleibt die Fassadenflucht wie vorher). [O] Nur rechteckige
   # Nischen in einer Seite (E auf der Geraden von A); zurückgesetzte Ecken (L-Form) und schräge Rücksprünge bleiben offen.
   ivhba:ruecksprungTiefe ivhb:ZH_MP_UnbedeutendRueckspringend_Tiefe ; ivhba:ruecksprungAnteil ivhb:ZH_MP_UnbedeutendRueckspringend_Anteil ;

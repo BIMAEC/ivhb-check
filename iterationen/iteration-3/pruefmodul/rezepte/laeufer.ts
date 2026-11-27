@@ -291,6 +291,155 @@ export function leereAggregateEineZeile(m: { ActorQueryOperationGroup: { prototy
   P.__aggregatEineZeile = true;
 }
 
+/**
+ * TS.MG4, nur Zeit: Comunica 5.4.1 wertet EXISTS für jede Bindung als eigene Abfrage aus (InternalEvaluator.evalExistence:
+ * Einsetzen, Mediatoren, Join-Wahl), rund 1.2 ms je Aufruf; M0 Embrach, Regel ivhba:giebelseite, 206 EXISTS = 256 von 277 ms.
+ * Hier wird das Ergebnis je Abfrage gemerkt (Schlüssel: queryTimestamp, ein Objekt je Abfrage; die Quelle ändert sich in der
+ * Abfrage nicht), und zwar je Text des EXISTS-Ausdrucks (nach dem Einsetzen der äusseren Bindungen, so wie er hier ankommt) und je
+ * Werte seiner Variablen (nur diese setzt materializeOperation ein). Gleicher Text und gleiche Werte = gleiches Muster = gleiches
+ * Ergebnis. Ausdrücke mit RAND, UUID, STRUUID oder BNODE werden nie gemerkt. Wirkt vor allem bei EXISTS in EXISTS (giebelseite:
+ * FILTER NOT EXISTS je Schicht und Name). m = das Modul InternalEvaluator derselben Instanz; nach existsMitBindungen aufrufen
+ * (wickelt jenes ein). z zählt Treffer und neue Auswertungen (für Messungen).
+ */
+export function existsZwischenspeicher(m: { InternalEvaluator: { prototype: any } }, z?: { treffer: number; neu: number }): void {
+  const E = m.InternalEvaluator.prototype;
+  if (E.__existsSpeicher) return;
+  const ev = E.evalExistence;
+  const UNSICHER = new Set(['rand', 'uuid', 'struuid', 'bnode']);
+  const term = (t: any) => `${t.termType} ${t.value} ${t.datatype?.value ?? ''} ${t.language ?? ''}`;
+  const info = new WeakMap<object, { vs: string[]; text: string } | null>();
+  const lies = (ex: any) => {
+    if (info.has(ex)) return info.get(ex)!;
+    const vs = new Set<string>(), teile: string[] = [], gesehen = new Set<any>();
+    let sicher = true;
+    const geh = (x: any): void => {
+      if (x === null || x === undefined) { teile.push('~'); return; }
+      if (typeof x !== 'object') { if (typeof x !== 'function') teile.push(JSON.stringify(x)); return; }
+      if (gesehen.has(x)) { teile.push('^'); return; }
+      gesehen.add(x);
+      if (x.termType === 'Variable') { vs.add(x.value); teile.push('?' + x.value); return; }
+      if (x.termType && x.termType !== 'Quad') { teile.push(term(x)); return; } // Muster sind Quad-Terme
+      if (typeof x.operator === 'string' && UNSICHER.has(x.operator.toLowerCase())) sicher = false;
+      if (Array.isArray(x)) { teile.push('['); for (const y of x) geh(y); teile.push(']'); return; }
+      teile.push('{');
+      for (const k of Object.keys(x).sort()) if (k !== 'metadata') { teile.push(k + ':'); geh(x[k]); }
+      teile.push('}');
+    };
+    geh(ex);
+    const r = sicher ? { vs: [...vs].sort(), text: teile.join('') } : null;
+    info.set(ex, r);
+    return r;
+  };
+  const speicher = new WeakMap<object, Map<string, Promise<unknown>>>();
+  E.evalExistence = function (this: any, expr: any, mapping: any) {
+    const ex = lies(expr.expression);
+    if (!ex) return ev.call(this, expr, mapping);
+    const df = this.context.getSafe({ name: '@comunica/actor-init-query:dataFactory' });
+    const k = ex.text + '' + ex.vs.map((v) => { const t = mapping.get(df.variable(v)); return t ? term(t) : ''; }).join('');
+    const abfrage = this.context.get({ name: '@comunica/actor-init-query:queryTimestamp' }) ?? this;
+    let mp = speicher.get(abfrage);
+    if (!mp) { mp = new Map(); speicher.set(abfrage, mp); }
+    let r = mp.get(k);
+    if (r) { if (z) z.treffer++; return r; }
+    if (z) z.neu++;
+    const neu: Promise<unknown> = ev.call(this, expr, mapping);
+    mp.set(k, neu);
+    return neu;
+  };
+  E.__existsSpeicher = true;
+}
+
+/**
+ * TS.MG4, nur Zeit: Comunica 5.4.1 schiebt einen FILTER mit Erweiterungsfunktion nicht nach unten (filter-pushdown ohne
+ * aggressivePushdown); er bleibt über der ganzen Gruppe. M0 Embrach, Regel geo3d:umriss: FILTER(?nr <= geo3d:anzahlTeile(?aussen))
+ * steht über OPTIONAL, Join mit den Massparametern und den BINDs ?k, ?u0, ?u; alle 300 Nummern aus VALUES laufen da durch
+ * (rund 300 ms statt 30 ms). aggressivePushdown gibt in anderen Regeln andere Ergebnisse (anSeite 1 statt 13 Zeilen), darum hier
+ * nur drei Schritte, die nach der SPARQL-Algebra gleich sind (F = Menge aller Variablen im FILTER, auch in EXISTS darin):
+ *   Filter(F, Extend(X, v, e))     = Extend(Filter(F, X), v, e)         wenn v nicht in F
+ *   Filter(F, LeftJoin(A, B, e))   = LeftJoin(Filter(F, A), B, e)       wenn keine Variable von F irgendwo in B vorkommt
+ *   Filter(F, Join(A1..An))        = Join(.., Filter(F, Ai), ..)         wenn Variablen von F nur in Ai vorkommen
+ * «Vorkommt» zählt jede Variable im Teilbaum (auch in Teilabfragen und nicht projiziert), also eher zu viele: dann bleibt der
+ * FILTER, wo er ist. Läuft nach dem Optimierer (und nach existsMitBindungen, das EXISTS dann wieder sichtbar hat).
+ * m = das Modul filter-pushdown derselben Instanz; nach existsMitBindungen aufrufen. z zählt verschobene Schritte.
+ */
+export function filterUeberBind(m: { ActorOptimizeQueryOperationFilterPushdown: { prototype: any } }, z?: { verschoben: number }): void {
+  const P = m.ActorOptimizeQueryOperationFilterPushdown.prototype;
+  if (P.__filterUeberBind) return;
+  const lauf = P.run;
+  const variablen = (x: any, s = new Set<string>(), g = new Set<any>()): Set<string> => {
+    if (!x || typeof x !== 'object' || g.has(x)) return s;
+    g.add(x);
+    if (x.termType === 'Variable') { s.add(x.value); return s; }
+    if (x.termType && x.termType !== 'Quad') return s;
+    for (const k of Object.keys(x)) if (k !== 'metadata') variablen(x[k], s, g);
+    return s;
+  };
+  const getrennt = (a: Set<string>, b: Set<string>) => { for (const v of a) if (b.has(v)) return false; return true; };
+  const sinke = (f: any): any => {
+    const x = f.input, fv = variablen(f.expression);
+    if (!x || typeof x !== 'object') return f;
+    if (x.type === 'extend' && x.variable?.termType === 'Variable' && !fv.has(x.variable.value) && x.input && !Array.isArray(x.input)) {
+      if (z) z.verschoben++;
+      return { ...x, input: sinke({ ...f, input: x.input }) };
+    }
+    if (x.type === 'leftjoin' && Array.isArray(x.input) && x.input.length === 2 && getrennt(fv, variablen(x.input[1]))) {
+      if (z) z.verschoben++;
+      return { ...x, input: [sinke({ ...f, input: x.input[0] }), x.input[1]] };
+    }
+    if (x.type === 'join' && Array.isArray(x.input) && x.input.length >= 2) {
+      const mit = x.input.map((i: any, n: number) => (getrennt(fv, variablen(i)) ? -1 : n)).filter((n: number) => n >= 0);
+      if (mit.length === 1) {
+        if (z) z.verschoben++;
+        return { ...x, input: x.input.map((i: any, n: number) => (n === mit[0] ? sinke({ ...f, input: i }) : i)) };
+      }
+    }
+    return f;
+  };
+  const geh = (o: any): any => {
+    if (!o || typeof o !== 'object' || o.termType) return o;
+    if (Array.isArray(o)) { let neu = false; const r = o.map((y) => { const w = geh(y); if (w !== y) neu = true; return w; }); return neu ? r : o; }
+    let r = o;
+    for (const k of Object.keys(o)) {
+      if (k === 'metadata') continue;
+      const w = geh(o[k]);
+      if (w !== o[k]) { if (r === o) r = { ...o }; r[k] = w; }
+    }
+    return r.type === 'filter' && r.input && !Array.isArray(r.input) ? sinke(r) : r;
+  };
+  P.run = async function (this: any, action: any) {
+    const r = await lauf.call(this, action);
+    return { ...r, operation: geh(r.operation) };
+  };
+  P.__filterUeberBind = true;
+}
+
+/**
+ * TS.MG4, nur Zeit: Comunica 5.4.1 baut für jede ungebundene Variable ein UnboundVariableError (mit Stack und JSON des Namens)
+ * und für jeden Fehler einer Erweiterungsfunktion ein ExtensionFunctionError, dessen Text den ganzen Stack des Fehlers enthält
+ * (Errors.js:193, formatiert den Stack). Beide fängt der Auswerter als ExpressionError und verwirft sie (BIND leer, FILTER falsch);
+ * M0 Embrach, Regel ivhba:umriss: rund 0.6 + 0.5 s CPU in fünf Läufen. Hier entstehen beide ohne Stack (Object.create, gleiche
+ * Klasse, instanceof bleibt), UnboundVariableError mit gleichem Text, ExtensionFunctionError ohne den angehängten Stack.
+ * Das Ergebnis ändert sich nicht. modul = lib/util/Errors.js von @comunica/utils-expression-evaluator, dieselbe Instanz (der Index
+ * liest die Klassen über Getter); nach fehlerUngebunden aufrufen.
+ */
+export function billigeFehler(modul: Record<string, any>): void {
+  if (modul.__billig) return;
+  const U = modul.UnboundVariableError, X = modul.ExtensionFunctionError;
+  function Ungebunden(variable: unknown, bindings: unknown) {
+    const e = Object.create(U.prototype);
+    e.message = `Unbound variable '${JSON.stringify(variable)}'`; e.variable = variable; e.bindings = bindings;
+    return e;
+  }
+  function Erweiterung(name: string, fehler: unknown) {
+    const e = Object.create(X.prototype);
+    e.message = fehler instanceof Error ? `Error thrown in ${name}: ${fehler.message}` : `Error thrown in ${name}`;
+    return e;
+  }
+  Ungebunden.prototype = U.prototype; Erweiterung.prototype = X.prototype;
+  modul.UnboundVariableError = Ungebunden; modul.ExtensionFunctionError = Erweiterung;
+  modul.__billig = true;
+}
+
 // ---------------------------------------------------------------------------------------------------- Messwerte schreiben
 export interface RegelErgebnis { regel: Regel; quads: Quad[]; ms: number; fehler?: string }
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import json
 import subprocess
 import sys
@@ -41,7 +42,7 @@ HIER = Path(__file__).resolve().parent
 #: davor der Entwurf in docs/entwuerfe.
 ZIELBILD = HIER.parents[1] / "ontologie" / "zielbild"
 ABLEITUNG = ZIELBILD / "ivhb.ttl"
-WERKZEUGE = Path(r"<lokal>/werkzeuge")
+WERKZEUGE = Path(os.environ.get("PRUEF_WERKZEUGE", r"<lokal>/werkzeuge"))
 JAVA = WERKZEUGE / "jdk21" / "bin" / "java.exe"
 JENA_CP = f"{WERKZEUGE / 'geosparql' / 'lib2'}\\*;{WERKZEUGE / 'm2/repository/org/apache/jena/jena-shacl/6.0.0/jena-shacl-6.0.0.jar'}"
 
@@ -374,7 +375,7 @@ class Dispatcher:
                 return {"fehler": "Regel ergab keinen Wert für dieses Gebäude"}
             w = ist_wert(x["h"], float(self.O.value(mass, IVHBA.aufloesung) or 0.001))
             self.I.add((fokus, mass, w))
-            return {"wert": w, "operationen": ["Geo3dAbfrage"], "regel": f"ivhba:{name}_G3", "hinweise": []}
+            return {"wert": w, "operationen": ["Geo3dAbfrage"], "regel": "ivhba:" + str(self.O.value(IVHB[name], IVHBA.geo3d)).split("#")[-1], "hinweise": []}
         k = e["gebaeude"].get(self.gid(fokus))
         if k is None:
             return {"fehler": "kein Baukörper mit Dach in diesem Gebäude"}
@@ -383,7 +384,7 @@ class Dispatcher:
             return {"fehler": "Regel ergab keinen Wert"}
         w = ist_wert(x["h"], float(self.O.value(mass, IVHBA.aufloesung) or 0.001))
         self.I.add((fokus, mass, w))
-        return {"wert": w, "operationen": ["Geo3dAbfrage"], "regel": f"ivhba:{name}_G3", "baukoerper": k, "hinweise": []}
+        return {"wert": w, "operationen": ["Geo3dAbfrage"], "regel": "ivhba:" + str(self.O.value(IVHB[name], IVHBA.geo3d)).split("#")[-1], "baukoerper": k, "hinweise": []}
 
     def grundriss(self, mass, ab, fokus) -> dict | None:
         raum = self.lade({self.gid(fokus)})
@@ -393,7 +394,11 @@ class Dispatcher:
         if mh is not None:
             h = zahl(self.O, mh)
             darueber = self.lade({self.gid(r[0]) for r in self.sel(str(self.O.value(ab, IVHBA.darueber)), fokus)})
-            r = bk.op_flaeche_mit_mindesthoehe(raum[0], darueber, h, zahl(self.O, self.O.value(ab, IVHBA.raster), 0.25))
+            ras = zahl(self.O, self.O.value(ab, IVHBA.raster))
+            if ras is None:  # MP.1: Rückfall mit Warnung (heute nennt kein Rezept ivhba:mindesthoehe, der Weg läuft nicht)
+                ras = 0.25
+                print(f"WARNUNG grundriss: Rezept {ab} ohne ivhba:raster, Rückfall {ras} m aus dem Code (MP.1)", file=sys.stderr)
+            r = bk.op_flaeche_mit_mindesthoehe(raum[0], darueber, h, ras)
             ops = ["FlaecheMitMindesthoehe", "Grundrissprojektion"]
         else:
             r = bk.op_grundrissprojektion(raum)

@@ -1,0 +1,151 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * TS.I Schritt 3a: materialisieren wie geo3d.materialisiere (Tag python-referenz), vor den Rezepten:
+ *  1. Auswahl (rezept_elemente): je ivhba:elemente der Ontologie (ohne die Hinweise) und je bot:Building die Elemente der
+ *     Abfrage ($this = Gebäude); dazu die Gruppen-Tripel `urn:gruppe:<Name>:<Gebäude>` (ivhba:gruppe, ivhba:von, ivhba:inGruppe).
+ *  2. Geometrie: je ausgewähltes Element mit Netz `<urn:ifc:gid> geo:hasGeometry _:g . _:g geo:asWKT "TIN Z (…)"` (tin_wkt,
+ *     Koordinaten wie Python repr, EPSG:2056).
+ *  3. Materialschichten (ifcm:schicht mit vonOben, vonUnten, name, dicke).
+ * Netze, Schichten und die SPARQL-Auswahl kommen als Eingabe (Hülle: src/geometrie/lite.ts für ifc-lite, oder die Netze von
+ * ifcopenshell für V1); das Paket lädt nichts selbst. Ohne fs, Netz und DOM.
+ */
+import { pyRepr } from '../rezepte/laeufer.ts';
+
+export interface Term { termType: string; value: string }
+export interface Quad { subject: Term; predicate: Term; object: Term }
+export interface DataFactory {
+  namedNode(v: string): Term;
+  blankNode(v?: string): Term;
+  literal(v: string, langOrDt?: string | Term): Term;
+  quad(s: Term, p: Term, o: Term): Quad;
+}
+/** Muster-Abfrage (N3.Store) für die Ontologie */
+export interface MusterStore { getQuads(s: Term | null, p: Term | null, o: Term | null, g: Term | null): Quad[] }
+
+/** Dreiecksnetz eines Elements in Weltkoordinaten (E, N, H in m, LV95), wie baukasten.Netz: V (n×3), F (m×3) */
+export interface Netz { gid: string; typ: string; V: ArrayLike<number>; F: ArrayLike<number> }
+/** Materialschichten eines Elements, schon in der Reihenfolge von oben (DirectionSense beachtet) */
+export interface Schichten { gid: string; schichten: Array<{ name: string; dicke: number }> }
+/** SELECT über den Faktengraphen; Ergebnis: die IRI der ersten Variablen je Zeile (andere Terme fallen weg) */
+export type Auswahl = (abfrage: string) => Promise<string[]>;
+
+const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+const GEO = 'http://www.opengis.net/ont/geosparql#', IVHBA = 'http://example.org/ivhb-ableitung#';
+const IFCM = 'https://w3id.org/ivhb/ifcm#', BOT = 'https://w3id.org/bot#', XSD = 'http://www.w3.org/2001/XMLSchema#';
+export const CRS = '<http://www.opengis.net/def/crs/EPSG/0/2056> ';
+export const knoten = (gid: string) => 'urn:ifc:' + gid;
+
+/** Python repr: zwischen 1e-4 und 1e16 dieselben kürzesten Ziffern wie String() (ganze Zahlen mit «.0»), sonst pyRepr */
+function repr(x: number): string {
+  const a = Math.abs(x);
+  if (a >= 1e-4 && a < 1e16) { const s = String(x); return Number.isInteger(x) ? s + '.0' : s; }
+  return pyRepr(x);
+}
+
+/** geo3d.tin_wkt: Dreiecke als «TIN Z», jede Koordinate mit Python repr */
+export function tinWkt(V: ArrayLike<number>, F: ArrayLike<number>): string {
+  const cache = new Map<number, string>();
+  const p = (i: number) => {
+    let s = cache.get(i);
+    if (s === undefined) { s = `${repr(Number(V[3 * i]))} ${repr(Number(V[3 * i + 1]))} ${repr(Number(V[3 * i + 2]))}`; cache.set(i, s); }
+    return s;
+  };
+  const teile: string[] = [];
+  for (let k = 0; k + 2 < F.length; k += 3) {
+    const a = p(Number(F[k])), b = p(Number(F[k + 1])), c = p(Number(F[k + 2]));
+    teile.push(`((${a}, ${b}, ${c}, ${a}))`);
+  }
+  return CRS + 'TIN Z (' + teile.join(', ') + ')';
+}
+
+/** Dieselben Dreiecke wie tinWkt als Geometrie für geo3d (TS.M4 vorbelege): T mit 9 Zahlen je Dreieck (a, b, c), dieselben
+ *  Zahlen und dieselbe Reihenfolge wie im Text (repr liest sich verlustfrei zurück). */
+export function tinGeom(V: ArrayLike<number>, F: ArrayLike<number>): { t: 'Tin'; T: Float64Array; M: null } {
+  const m = Math.floor(F.length / 3), T = new Float64Array(9 * m);
+  for (let k = 0; k < m; k++) for (let j = 0; j < 3; j++) {
+    const i = Number(F[3 * k + j]);
+    T[9 * k + 3 * j] = Number(V[3 * i]); T[9 * k + 3 * j + 1] = Number(V[3 * i + 1]); T[9 * k + 3 * j + 2] = Number(V[3 * i + 2]);
+  }
+  return { t: 'Tin', T, M: null };
+}
+
+/** dispatcher.binde: $this als ?this, mit VALUES am Ende */
+export const binde = (abfrage: string, fokus: string) => abfrage.replaceAll('$this', '?this') + `\nVALUES ?this { <${fokus}> }`;
+
+/** rezept_elemente: GlobalIds der angeforderten Elemente und die Gruppen-Tripel.
+ *  onto: ivhb.ttl + geo3d.ttl; praefix: PREFIX-Zeilen der Ontologie; gebaeude: IRIs der bot:Building im Faktengraphen. */
+export async function rezeptElemente(df: DataFactory, onto: MusterStore, praefix: string, gebaeude: string[], auswahl: Auswahl):
+  Promise<{ gids: Set<string>; gruppen: Quad[] }> {
+  const N = (v: string) => df.namedNode(v);
+  const hinweise = new Set(onto.getQuads(null, N(IVHBA + 'hinweis'), null, null).map((q) => q.object.value));
+  const gids = new Set<string>(), gruppen: Quad[] = [];
+  for (const q of onto.getQuads(null, N(IVHBA + 'elemente'), null, null)) {
+    const s = q.subject;
+    if (hinweise.has(s.value)) continue;
+    for (const b of gebaeude) {
+      const es = await auswahl(praefix + binde(q.object.value, b));
+      for (const e of es) gids.add(e.slice(e.lastIndexOf(':') + 1));
+      if (s.termType === 'NamedNode') {
+        const gk = N(`urn:gruppe:${s.value.slice(s.value.lastIndexOf('#') + 1)}:${b.slice(b.lastIndexOf(':') + 1)}`);
+        gruppen.push(df.quad(gk, N(IVHBA + 'gruppe'), s), df.quad(gk, N(IVHBA + 'von'), N(b)));
+        for (const e of es) gruppen.push(df.quad(N(e), N(IVHBA + 'inGruppe'), gk));
+      }
+    }
+  }
+  return { gids, gruppen };
+}
+
+export interface MaterialEingabe {
+  netze: Netz[];
+  /** Auswahl aus rezeptElemente; ohne: alle Netze */
+  gids?: Set<string>;
+  gruppen?: Quad[];
+  schichten?: Schichten[];
+  /** je geschriebenes asWKT-Literal (mit CRS-Vorsatz) die Geometrie dazu, etwa für geo3d vorbelege (TS.I7) */
+  vorbelegen?: (text: string, geom: { t: 'Tin'; T: Float64Array; M: null }) => void;
+}
+export interface Materialisiert { quads: Quad[]; elemente: number; dreiecke: number; ms: { wkt: number } }
+
+const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
+
+/** materialisiere: ohne IfcOpeningElement und ohne IfcSpatialStructureElement ausser IfcSpace (IFC 2x3 bis 4.3) */
+const OHNE = new Set(['IFCOPENINGELEMENT', 'IFCOPENINGSTANDARDCASE', 'IFCSITE', 'IFCBUILDING', 'IFCBUILDINGSTOREY', 'IFCFACILITY',
+  'IFCFACILITYPART', 'IFCBRIDGE', 'IFCBRIDGEPART', 'IFCROAD', 'IFCROADPART', 'IFCRAILWAY', 'IFCRAILWAYPART', 'IFCMARINEFACILITY',
+  'IFCMARINEPART', 'IFCFACILITYPARTCOMMON']);
+export const ohneGeometrie = (typ: string) => OHNE.has(typ.toUpperCase());
+
+/** Geometrie, Gruppen und Schichten als Quads (die Fakten selbst kommen von bildeFakten). Räume und Elemente nur mit Netz. */
+export function materialisiere(df: DataFactory, e: MaterialEingabe): Materialisiert {
+  const N = (v: string) => df.namedNode(v);
+  const quads: Quad[] = [...(e.gruppen ?? [])];
+  const t = jetzt();
+  let elemente = 0, dreiecke = 0;
+  for (const nz of e.netze) {
+    if ((e.gids && !e.gids.has(nz.gid)) || nz.F.length < 3 || ohneGeometrie(nz.typ)) continue;
+    const g = df.blankNode(), text = tinWkt(nz.V, nz.F);
+    quads.push(df.quad(N(knoten(nz.gid)), N(GEO + 'hasGeometry'), g),
+      df.quad(g, N(GEO + 'asWKT'), df.literal(text, N(GEO + 'wktLiteral'))));
+    e.vorbelegen?.(text, tinGeom(nz.V, nz.F));
+    elemente++; dreiecke += Math.floor(nz.F.length / 3);
+  }
+  const ms = jetzt() - t;
+  for (const s of e.schichten ?? []) {
+    s.schichten.forEach((x, i) => {
+      const b = df.blankNode();
+      quads.push(df.quad(N(knoten(s.gid)), N(IFCM + 'schicht'), b),
+        df.quad(b, N(IFCM + 'vonOben'), df.literal(String(i + 1), N(XSD + 'integer'))),
+        df.quad(b, N(IFCM + 'vonUnten'), df.literal(String(s.schichten.length - i), N(XSD + 'integer'))),
+        df.quad(b, N(IFCM + 'name'), df.literal(x.name)),
+        df.quad(b, N(IFCM + 'dicke'), df.literal(pyRepr(x.dicke), N(XSD + 'double'))));
+    });
+  }
+  return { quads, elemente, dreiecke, ms: { wkt: ms } };
+}
+
+/** Gebäude im Faktengraphen (bot:Building) */
+export function gebaeudeIris(fakten: MusterStore, df: DataFactory): string[] {
+  return fakten.getQuads(null, df.namedNode(RDF_TYPE), df.namedNode(BOT + 'Building'), null).map((q) => q.subject.value);
+}

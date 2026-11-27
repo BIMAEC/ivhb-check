@@ -56,14 +56,14 @@ for name, teile, soll in (("Erker allein", erker, 3.0), ("Balkon allein", balkon
     ok = abs(b_ - soll) < 1e-9
     fehler += not ok
     print("ok    " if ok else "FEHLER", f"{name}: Projektion {b_:.2f} m (soll {soll}), {'> 6 m: zählt ganz zum Gebäude' if b_ > 6 else 'bis 6 m: vorspringend'}")
-# ZA.4d: eine Seite nur mit Erker (ohne Platte und Dachteil davor) misst die Regel ivhba:vorsprung_G3 auch.
+# ZA.4d: eine Seite nur mit Erker (ohne Platte und Dachteil davor) misst die Regel ivhba:vorsprungRezept auch.
 # Haus 10 x 10, Erker 1.5 m tief und 3 m breit an der Westseite: Tiefe 1.5, Breite 3.0, bis 5 m: kein Teil zählt zum Gebäude.
 def regel_erker() -> list[tuple]:
     import pyoxigraph as ox
     from rdflib import URIRef
     O = g3.ableitung_graph()
     SH = "http://www.w3.org/ns/shacl#"
-    r = next(O.objects(g3.IVHBA.vorsprung_G3, g3.IVHBA.regel))
+    r = next(O.objects(g3.IVHBA.vorsprungRezept, g3.IVHBA.regel))
     q = g3._praefixe(O) + str(next(O.objects(r, URIRef(SH + "construct"))))
     s = ox.Store()
     G, W = g3.GEO3D_IRI, "http://www.opengis.net/ont/geosparql#"

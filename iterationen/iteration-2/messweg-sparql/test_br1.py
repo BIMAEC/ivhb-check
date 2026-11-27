@@ -1,6 +1,6 @@
-"""BR.1 (AB.7, vorläufig Projektteam 25.11.; § 278 Abs. 2 PBG): Rohfakten der Absturzsicherung (ivhba:absturzsicherung_G3) und die
+"""BR.1 (AB.7, vorläufig Projektteam 25.11.; § 278 Abs. 2 PBG): Rohfakten der Absturzsicherung (ivhba:absturzsicherungRezept) und die
 Fassadenhöhe je Seite bis zur Oberkante einer Brüstung bzw. eines Geländers weniger als 1 m hinter der Fassadenflucht
-(ivhba:fassadenHoeheSeite_G3). Synthetischer Baukörper 10 x 10 m, Flachdach, Oberkante 6 m über flachem Terrain (0 m):
+(ivhba:fassadenHoeheSeiteRezept). Synthetischer Baukörper 10 x 10 m, Flachdach, Oberkante 6 m über flachem Terrain (0 m):
 Süd Brüstung (PARAPET) bündig bis 7.0 m, Nord Geländer 0.9 m zurück bis 7.1 m, Ost Geländer 1.1 m zurück bis 7.5 m (zählt nicht),
 West Geländer bündig bis 7.2 m. Mit Schrägdach zählt keine. Aufruf: python tools/dispatcher/test_br1.py"""
 import pyoxigraph as ox
@@ -74,7 +74,7 @@ def lauf(schraegdach: bool) -> dict:
     st.load(F.serialize(format="nt").encode("utf-8"), format=ox.RdfFormat.N_TRIPLES)
     cf = g3._oxigraph_funktionen()
     pf = g3._praefixe(O)
-    for m in (g3.IVHBA.absturzsicherung_G3, g3.IVHBA.fassadenHoeheSeite_G3):
+    for m in (g3.IVHBA.absturzsicherungRezept, g3.IVHBA.fassadenHoeheSeiteRezept):
         for r in O.objects(m, g3.IVHBA.regel):
             for c in O.objects(r, SH.construct):
                 st.extend([ox.Quad(x.subject, x.predicate, x.object) for x in st.query(pf + str(c), custom_functions=cf)])

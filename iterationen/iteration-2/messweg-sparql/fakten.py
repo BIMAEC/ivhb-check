@@ -46,8 +46,8 @@ def merkmal(pset: str, name: str) -> URIRef:
     """Standard-Pset (Name beginnt mit «Pset_») -> bsddp:<Name>; sonst ifcp:<Pset>.<Name>, prozentkodiert (DECISIONS 53).
     [O] merkmale.ttl nennt nur Psets der offiziellen IFC4X3-ADD2-Veröffentlichung; «Pset_» ist die Näherung dafür."""
     if pset.startswith("Pset_"):
-        return BSDDP[quote(name, safe="")]
-    return IFCP[quote(f"{pset}.{name}", safe=".")]
+        return BSDDP[quote(name, safe="!*'()")]  # QR.3 (N8): wie encodeURIComponent im Viewer (merkmale.ts)
+    return IFCP[quote(f"{pset}.{name}", safe=".!*'()")]
 
 
 def _lit(v):
@@ -70,16 +70,24 @@ def _welthoehe(f, el) -> float:
     return float(geoloc.xyz2enh(x, y, z, **mc)[2]) if mc else z
 
 
-def fakten(pfad: str) -> tuple[Graph, ifcopenshell.file]:
-    f = ifcopenshell.open(pfad)
+def fakten(pfad: str, datei: ifcopenshell.file | None = None) -> tuple[Graph, ifcopenshell.file]:
+    """datei (PF.2 P4): die schon geöffnete IFC-Datei zu pfad (nur gelesen), sonst wird pfad geöffnet."""
+    f = datei if datei is not None else ifcopenshell.open(pfad)
     skala = ifcopenshell.util.unit.calculate_unit_scale(f)
     g = Graph()
     g.bind("bot", BOT); g.bind("beo", BEO); g.bind("ifc", IFC); g.bind("ifcp", IFCP); g.bind("bsddp", BSDDP)
 
     def merkmale(el, s):
         for pset, werte in ue.get_psets(el).items():
+            # PY.D9: ohne IfcPreDefinedPropertySet (Door/WindowPanelProperties u. a.) und ohne
+            # logisch unbekannt (.U.); kein Prüfschritt liest sie (reports/drafts/fl1-fakten-ifclite.md)
+            ps = f.by_id(werte["id"]) if "id" in werte else None
+            if ps is not None and ps.is_a("IfcPreDefinedPropertySet"):
+                continue
+            unbekannt = {p.Name for p in (getattr(ps, "HasProperties", None) or ()) if p.is_a("IfcPropertySingleValue")
+                         and p.NominalValue is not None and p.NominalValue.is_a("IfcLogical") and p.NominalValue.wrappedValue == "UNKNOWN"}
             for name, v in werte.items():
-                if name == "id" or v is None or isinstance(v, (list, tuple, dict)):
+                if name == "id" or v is None or isinstance(v, (list, tuple, dict)) or name in unbekannt:
                     continue
                 g.add((s, merkmal(pset, name), _lit(v)))
 
@@ -93,6 +101,21 @@ def fakten(pfad: str) -> tuple[Graph, ifcopenshell.file]:
         elif pt in BEO_TYP.get(el.is_a(), ()):  # Bauteile: Typ in der BEO-Klasse
             g.add((s, RDF.type, BEO[f"{BEO_KLASSE[el.is_a()]}-{pt}"]))
         merkmale(el, s)
+        klassifikationen(el, s)
+
+    def klassifikationen(el, s):
+        """SIA.1: IfcClassificationReference als Rohfakt
+        ifcp:Klassifikation.<System> = Identification (sonst Name), z. B. ifcp:Klassifikation.SIA%20416 "HNF"."""
+        for r in getattr(el, "HasAssociations", None) or ():
+            if not r.is_a("IfcRelAssociatesClassification") or not r.RelatingClassification.is_a("IfcClassificationReference"):
+                continue
+            k = r.RelatingClassification
+            wert = getattr(k, "Identification", None) or getattr(k, "ItemReference", None) or k.Name
+            quelle = k.ReferencedSource
+            while quelle is not None and quelle.is_a("IfcClassificationReference"):
+                quelle = quelle.ReferencedSource
+            if wert and quelle is not None and quelle.Name:
+                g.add((s, merkmal("Klassifikation", quelle.Name), Literal(str(wert))))
 
     for b in f.by_type("IfcBuilding"):
         s = knoten(b.GlobalId); g.add((s, RDF.type, BOT.Building)); grund(b, s)
