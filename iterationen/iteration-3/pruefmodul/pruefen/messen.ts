@@ -16,7 +16,7 @@ import type { Store as RezeptStore } from '../rezepte/laeufer.ts';
 import { materialisiere, rezeptElemente, gebaeudeIris, type Quad, type MusterStore } from '../geometrie/index.ts';
 import { netzeAusLite, schichtenAusLite, karteAusLite, type LiteNetz, type LiteKoordinaten, type Karte } from '../geometrie/lite.ts';
 import { oxigraphAuswahl, type OxAuswahlLib } from '../geometrie/auswahl.ts';
-import { kontextAlsRdf, type KontextEingabe } from '../kontext/index.ts';
+import { kontextAlsRdf, type KontextEingabe, type KontextEintrag } from '../kontext/index.ts';
 import type { Lite, Store as LiteStore } from '../fakten/lite.ts';
 
 /** Was die Hülle für das Messen mitgibt */
@@ -53,6 +53,8 @@ export interface MessAufruf {
   werkzeuge: MessWerkzeuge;
   wasm: Wasm2D;
   terrain?: (umrisse: string[]) => Promise<string>;
+  /** Nachbargebäude zu den Umrissen der Baukörper (Kontext.nachbarn, K1b); ersetzt kontext.geodienste.avGebaeude */
+  nachbarn?: (umrisse: string[]) => Promise<{ avGebaeude: KontextEintrag[]; leer?: boolean; grund?: string }>;
   modell: string;
 }
 
@@ -64,7 +66,7 @@ const RDF_TYP = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', IVHB_NS = 'ht
 const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
 
 /** Messgraph eines Modells; schritte: Zeit je Teil in ms */
-export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph; eingang: number; schritte: Record<string, number>; weg: 'v1' | 'v2' }> {
+export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph; eingang: number; schritte: Record<string, number>; weg: 'v1' | 'v2'; nachbarnLeer?: string }> {
   const { n3, werkzeuge: w } = a;
   const df = n3.DataFactory;
   const schritte: Record<string, number> = {};
@@ -107,7 +109,7 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
     const m = materialisiere(df, { netze, gids, gruppen, schichten: schichtenAusLite(a.lite, a.store),
       vorbelegen: (s, x) => vorbelege(F, s, x, w.vorbelegenPruefen ?? false) });
     lap('materialisiere');
-    const k = kontextAlsRdf(df, a.kontext);
+    const k = kontextAlsRdf(df, a.nachbarn ? { ...a.kontext, geodienste: { ...a.kontext.geodienste, avGebaeude: [] } } : a.kontext);
     // g3.ontologie_nt(ABLEITUNG, RECHT_ZH): ivhb.ttl und recht-zh.ttl an die Fakten
     const o = [text('ivhb.ttl'), text('recht-zh.ttl')].flatMap((x) => new n3.Parser().parse(x));
     eingang = [...a.fakten, ...m.quads, ...k, ...o];
@@ -119,10 +121,16 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
   const gebaeude = [...(a.store.entityIndex.byType.get('IFCBUILDING') ?? [])].sort((x, y) => x - y).map((id) => 'urn:ifc:' + a.store.entities.getGlobalId(id));
   const direkt = { mitte2D: F.mitte2D, maxZ: F.maxZ, enthaelt2D: F.enthaelt2D, buendigLaenge: F.buendigLaenge };
   lap('messeingang');
-  let messgraph: Messgraph;
+  let messgraph: Messgraph, nachbarnLeer: string | undefined;
+  // K1b: die Nachbargebäude als ivhba:AVGebaeude wie kontextAlsRdf, nach dem Messen der Umrisse
+  const nachbarn = a.nachbarn && (async (umrisse: string[]) => {
+    const r = await (a.nachbarn as NonNullable<MessAufruf['nachbarn']>)(umrisse);
+    nachbarnLeer = r.leer ? r.grund ?? 'Geodienst lieferte keine Bodenbedeckung' : undefined;
+    return kontextAlsRdf(df, { geodienste: { avGebaeude: r.avGebaeude } }) as never[];   // n3-Quads (df.quad mit Standardgraph)
+  });
   try {
-    messgraph = await messe({ engine: w.engine, store, df, onto, praefixe, funktionen: F, direkt, terrain: a.terrain, gebaeude, modell: a.modell });
+    messgraph = await messe({ engine: w.engine, store, df, onto, praefixe, funktionen: F, direkt, terrain: a.terrain, nachbarn, gebaeude, modell: a.modell });
   } finally { leereZwischenspeicher(F); }
   lap('messe');
-  return { messgraph, eingang: store.size, schritte, weg };
+  return { messgraph, eingang: store.size, schritte, weg, ...(nachbarnLeer ? { nachbarnLeer } : {}) };
 }

@@ -44,6 +44,8 @@ export interface MessEingabe {
   direkt?: Record<string, MessFunktion>;
   /** massgebendes Terrain (TIN Z mit CRS) um die Umrisse der Baukörper; ohne: das Terrain im Store bleibt */
   terrain?: (umrisse: string[]) => Promise<string>;
+  /** Nachbargebäude als Quads (ivhba:AVGebaeude) zu den Umrissen der Baukörper, nach dem Terrain in den Store (K1b) */
+  nachbarn?: (umrisse: string[]) => Promise<Quad[]>;
   /** IRIs der IfcBuilding in der Reihenfolge der IFC-Datei (Python: f.by_type); ohne: nach IRI sortiert */
   gebaeude?: string[];
   /** Stamm des Modells (ms:lauf_sparql_<modell>) */
@@ -104,9 +106,12 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   const t0 = performance.now();
   const regeln = regelnAusOntologie(e.onto, e.praefixe, [...MASSE]);
   const haken = async (st: Store) => {
-    if (!e.terrain) return;
+    if (!e.terrain && !e.nachbarn) return;
     const umr = [...st.match(null, N(G3 + 'umriss'), null)].filter((q) => [...st.match(q.subject, N(RDF + 'type'), N(G3 + 'Baukoerper'))].length)
       .map((q) => q.object.value);
+    // auch ohne Umriss gefragt: der Rückruf meldet dann «leer» mit Grund (r3), statt dass die Nachbarn still fehlen
+    if (e.nachbarn) for (const q of await e.nachbarn(umr)) st.addQuad(q as never);
+    if (!e.terrain) return;
     if (!umr.length) throw new Error('kein Terrain: kein Baukörper');
     const tin = await e.terrain(umr);
     for (const t of subjekte(RDF + 'type', N(IVHBA + 'Terrainquelle'))) {

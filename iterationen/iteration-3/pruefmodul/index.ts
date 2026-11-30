@@ -33,6 +33,16 @@ export { doubleWieOxigraph, comunicaDoubleWieOxigraph, comunicaDoubleRechnen } f
 // TS.K (Brücke Messgraph → Prüfeingang → Prüfpaket)
 export { messeModell, type MessWerkzeuge } from './pruefen/messen.ts';
 export { kontextAlsRdf } from './kontext/index.ts';
+// TS.K1 (D17): Live-Kontext, gleich für Viewer und CLI (Terrain, WFS-Umgebung, Parzelle api3, Zone GIS-ZH, Nachbargebäude)
+export * from './kontext/geometrie2d.ts';
+export * from './kontext/terrain.ts';
+export * from './kontext/umgebung.ts';
+export * from './kontext/parzelle.ts';
+export * from './kontext/nutzungsplanung.ts';
+export * from './kontext/bodenbedeckung.ts';
+export * from './kontext/zonendatei.ts';
+export * from './kontext/nachbarn.ts';
+export * from './kontext/live.ts';
 export { materialisiere, rezeptElemente, tinWkt, tinGeom } from './geometrie/index.ts';
 export { netzeAusLite, schichtenAusLite, karteAusLite } from './geometrie/lite.ts';
 export { messe } from './messen/messe.ts';
@@ -40,6 +50,8 @@ export { messe } from './messen/messe.ts';
 export { sollAlsZonendatei, hatSollShapes, type SollAlsZone, type SollDataset, type SollUmgebung } from './soll/atlas.ts';
 // TS.I13: Einstieg Browser/Viewer, Comunica mit allen Angleichungen an einer Stelle (auch cli/umgebung.mjs)
 export { comunicaMitAngleichungen, pruefeImBrowser, type ComunicaTeile, type BrowserWerkzeuge, type BrowserKontext } from './browser.ts';
+export { r3OhneGeodienst, MASSE_AUS_GEODIENST } from './pruefen/leer.ts';
+import { r3OhneGeodienst } from './pruefen/leer.ts';
 export { pruefEingang, lesePaket, URTEILS_MASSE, type Urteil, type R3, type Hinweis, type Zustand, type ParzellenWerte } from './pruefen/za.ts';
 
 import { fakten as bildeFakten } from './fakten/fakten.ts';
@@ -70,8 +82,14 @@ export interface Kontext {
   ontologie?: Array<{ name: string; turtle: string }>;
   /** Massgebendes Terrain als TIN Z (EPSG:2056) um die Umrisse der Baukörper; der Kern ruft es nach dem Messen der Umrisse auf */
   terrain?: (umrisse: string[]) => Promise<string>;
+  /** Nachbargebäude (ivhba:AVGebaeude) zu den Umrissen der Baukörper; der Kern ruft es mit dem Terrain auf (K1b, z. B.
+   *  nachbarnAusUmrissen). Ersetzt geodienste.avGebaeude. `leer`: keine Nachbarsuche möglich, `grund` sagt warum */
+  nachbarn?: (umrisse: string[]) => Promise<{ avGebaeude: Geodienst[]; leer?: boolean; grund?: string }>;
   /** Antworten der Geodienste je Schlüssel */
   geodienste?: Partial<Record<GeodienstSchluessel, Geodienst[]>>;
+  /** Geodienste, die leer blieben, je Schlüssel der Grund (umgebungHolen.leer, z. B. «Geodienst lieferte keine Bodenbedeckung»,
+   *  «Geodienst nicht erreichbar»); die betroffenen Urteile stehen dann in r3 mit diesem Grund (pruefen/leer.ts) */
+  leer?: Partial<Record<GeodienstSchluessel, string>>;
   /** WA.1 / AL.1: Ebene da, keine Linie in Kraft */
   ohneWaldabstandslinie?: boolean;
   ohneGewaesserabstandslinie?: boolean;
@@ -110,6 +128,7 @@ export interface Pruefpaket {
 }
 
 const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
+
 const ontologieMerken = new WeakMap<object, Ontologie>();
 
 /** Prüfung eines Modells aus den IFC-Bytes: lesen mit ifc-lite, dann pruefeStore. */
@@ -139,6 +158,7 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
   const w = kontext.werkzeuge;
   let mess: MusterStore | undefined, messgraph: 'ts' | 'python' | 'keiner' = 'keiner', messweg: 'v1' | 'v2' | undefined;
   let messQuads: unknown[] | undefined;
+  const leer: Partial<Record<GeodienstSchluessel, string>> = { ...kontext.leer };
   if (kontext.messwerte !== undefined && w) {
     mess = new w.n3.Store(liesSkolemisiert(w.n3, kontext.messwerte, 'mess')) as unknown as MusterStore;
     messgraph = 'python';
@@ -146,7 +166,8 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
   } else if (kontext.messen && w && kontext.wasm && kontext.ontologie) {
     const n3 = w.n3 as unknown as N3Messen;
     const r = await messeModell({ n3, lite: kontext.ifclite, store, fakten: alsQuads(kontext.rdf.fabrik, f.liste) as never, kontext,
-      ontologie: kontext.ontologie, werkzeuge: kontext.messen, wasm: kontext.wasm, terrain: kontext.terrain, modell: kontext.modell ?? 'modell' });
+      ontologie: kontext.ontologie, werkzeuge: kontext.messen, wasm: kontext.wasm, terrain: kontext.terrain, nachbarn: kontext.nachbarn, modell: kontext.modell ?? 'modell' });
+    if (r.nachbarnLeer) leer.avGebaeude = r.nachbarnLeer;
     for (const [k, ms] of Object.entries(r.schritte)) schritte['messen_' + k] = { ms };
     schritte['messen_regeln'] = { ms: r.messgraph.ms.regeln }; schritte['messen_abfragen'] = { ms: r.messgraph.ms.abfragen };
     schritte['messen_schreiben'] = { ms: r.messgraph.ms.schreiben };
@@ -184,6 +205,7 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     schritt('regeln_shacl', p.graph.size);
     const e = lesePaket(df, p.graph as unknown as MusterStore, p.ergebnisse.map((r) => r.fokus));
     Object.assign(paket, e, { shacl: { conforms: p.conforms, meldungen: p.ergebnisse.length } });
+    if (Object.keys(leer).length) paket.r3 = [...paket.r3, ...r3OhneGeodienst(df, p.graph as unknown as MusterStore, e.urteile, leer)];
     schritt('paket_lesen');
     if (optionen.mitGraph) paket.graph = { fakten: faktenGraph, regeln: p.graph, messen: messQuads };
   }

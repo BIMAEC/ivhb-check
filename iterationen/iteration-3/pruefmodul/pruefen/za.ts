@@ -124,7 +124,8 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
 }
 
 export interface Urteil { mass: string; fokus: string; ist: string; grenze: string | undefined; verletzt: boolean }
-export interface R3 { fokus: string; grund: string }
+/** mass: nur bei R3 des Kerns (Geodienst lieferte keine Bodenbedeckung, K1b); die Regeln nennen das Mass im Grund */
+export interface R3 { fokus: string; grund: string; mass?: string }
 export interface Hinweis { fokus: string; text: string }
 export interface Zustand { zustand: 'nichtGeregelt' | 'nichtAnwendbar'; fokus: string; mass: string; grund?: string }
 export interface Ergebnisse { urteile: Urteil[]; r3: R3[]; hinweise: Hinweis[]; zustaende: Zustand[] }
