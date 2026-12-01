@@ -7,51 +7,9 @@
  * its long side is the Länge, its short side the Breite. Points are in render space (x, z in metres, y up).
  */
 
-import { convexHull, footprintOBB } from '../wall-rects-from-meshes';
-import { berechneFassadenflucht, grundrissDreiecke, grundrissPolygone } from '../geo/fassadenflucht';
-import { FACADE_WALL_TYPES } from '../geo/fassadenhoehe';
+import { footprintOBB } from '../wall-rects-from-meshes';
 
-// The same parts as the check (`hooks/useBaurechtCheck.ts`) lays on the walls to find the Fassadenflucht.
-const FLUCHT_DACHARTIGE_TYPEN: ReadonlySet<string> = new Set(['IfcSlab', 'IfcCovering', 'IfcPlate']);
-const FLUCHT_TEILE_TYPEN: ReadonlySet<string> = new Set(['IfcColumn', 'IfcBeam', 'IfcMember', 'IfcStair', 'IfcStairFlight', 'IfcRamp', 'IfcRampFlight']);
-
-type FluchtMesh = Parameters<typeof grundrissPolygone>[0][number] & { ifcType?: string; positions: ArrayLike<number>; origin?: ArrayLike<number> };
-
-/**
- * The Fassadenflucht (IVHB 3.1–3.5) of the meshes as the check takes it: the outline of the walls, roof overhangs and the
- * Vorsprünge left out. `bodenY` is ±0.00 in render space, `oberstesGeschossM` the elevation of the top storey (slabs above
- * its floor count as roof). Without walls the convex hull of `punkte` is returned, as in the check.
- */
-export function fassadenfluchtRing(
-  meshes: readonly FluchtMesh[],
-  bodenY: number,
-  oberstesGeschossM: number,
-  punkte: ReadonlyArray<readonly [number, number]>,
-): [number, number][] {
-  const waende = meshes.filter((m) => FACADE_WALL_TYPES.has(m.ifcType ?? ''));
-  const rueckfall = () => convexHull(punkte.map((p) => [p[0], p[1]] as [number, number]));
-  if (waende.length === 0) return rueckfall();
-  const dachAb = Number.isFinite(oberstesGeschossM) ? bodenY + oberstesGeschossM + 0.3 : Infinity;
-  const tiefster = (m: FluchtMesh) => {
-    const oy = m.origin ? m.origin[1] : 0;
-    let lo = Infinity;
-    for (let i = 1; i < m.positions.length; i += 3) lo = Math.min(lo, m.positions[i] + oy);
-    return lo;
-  };
-  const dach: FluchtMesh[] = [];
-  const teile: FluchtMesh[] = [];
-  for (const m of meshes) {
-    const typ = m.ifcType ?? '';
-    if (typ === 'IfcRoof') dach.push(m);
-    else if (FLUCHT_DACHARTIGE_TYPEN.has(typ)) (tiefster(m) >= dachAb ? dach : teile).push(m);
-    else if (FLUCHT_TEILE_TYPEN.has(typ)) teile.push(m);
-  }
-  const f = berechneFassadenflucht(grundrissPolygone(waende, bodenY), {
-    dach: grundrissDreiecke(dach, bodenY),
-    teile: grundrissDreiecke(teile, bodenY),
-  });
-  return f ? f.ring : rueckfall();
-}
+// The outline itself comes from the check (`BaurechtCheckResult.grundrissRing`, its Fassadenflucht); it is not built here (TS.V10).
 
 export interface Masslinie {
   von: { x: number; y: number; z: number };
