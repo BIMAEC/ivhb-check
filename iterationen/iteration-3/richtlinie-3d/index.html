@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modellierungsrichtlinie IFC · Baugesetz</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Modellierungsrichtlinie IFC</h1>
+    <span class="sub" id="idsInfo">Baugesetz · Entwurf</span>
+  </div>
+  <nav class="quick" aria-label="Schnellzugriffe">
+    <button data-modal="checkliste">Checkliste</button>
+    <button data-modal="export">Export-Einstellungen</button>
+    <button data-modal="sia">SIA 416</button>
+    <button type="button" id="dlIds">IDS laden</button>
+    <a class="btn" href="../Modellierungsrichtlinie_IFC_Baugesetz.docx" download="Modellierungsrichtlinie_IFC_Baugesetz.docx">Richtlinie (Word)</a>
+  </nav>
+</header>
+
+<main class="layout">
+  <aside class="nav" aria-label="Prüfpunkte">
+    <h2>Prüfpunkte</h2>
+    <ul id="navList"></ul>
+    <button id="focusOff" class="ghost" hidden>Fokus aufheben</button>
+  </aside>
+
+  <section class="stage">
+    <div id="view" aria-label="3D-Modell des Beispielhauses"></div>
+    <div id="tip" class="tip" hidden></div>
+    <div class="toolbar">
+      <div class="group" role="group" aria-label="Ansicht">
+        <button data-cam="persp" class="on">Perspektive</button>
+        <button data-cam="sued">Süd</button>
+        <button data-cam="ost">Ost</button>
+        <button data-cam="oben">Grundriss</button>
+      </div>
+      <div class="group" role="group" aria-label="Darstellung">
+        <button id="tglExplode" aria-pressed="false">Explosion</button>
+        <button id="tglSection" aria-pressed="false">Schnitt</button>
+        <button id="tglGlass" aria-pressed="false">Wände transparent</button>
+      </div>
+      <label class="slider" id="sectionWrap" hidden>Schnitthöhe
+        <input type="range" id="sectionPos" min="-3" max="11" step="0.1" value="1.2">
+      </label>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <header><h2 id="modalTitle"></h2><button id="modalClose" aria-label="Schliessen">×</button></header>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="data.js"></script>
+<script src="haus.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

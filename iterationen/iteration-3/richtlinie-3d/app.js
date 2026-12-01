@@ -1,0 +1,599 @@
+/* Interaktive Modellierungsrichtlinie: Beispielhaus (three.js) + Anforderungs-Panel.
+   Die Anforderungen kommen aus data.js (erzeugt aus dem IDS). Das Haus kommt aus haus.js (erzeugt aus dem
+   IFC «EFH_Grundlage» mit build_haus.py): Geometrie und die Werte unter «Dieses Element im IFC» sind die des IFC. */
+(function () {
+  'use strict';
+  var D = window.RICHTLINIE;
+  var SPECS = {};
+  D.specs.forEach(function (s) { SPECS[s.id] = s; });
+
+  var COLORS = { 'BG-01': '#7c6cf0', 'BG-02': '#2fa36b', 'BG-03': '#b79f7d', 'BG-04': '#c2603a', 'BG-05': '#1f7ae0',
+    'BG-06': '#1f7ae0', 'BG-07': '#2bb3c8', 'BG-08': '#4aa3ff', 'BG-09': '#e0a020' };
+  var IFCNAME = { IFCBUILDINGSTOREY: 'IfcBuildingStorey', IFCSPACE: 'IfcSpace', IFCWALL: 'IfcWall', IFCSLAB: 'IfcSlab',
+    IFCBEAM: 'IfcBeam', IFCMAPCONVERSION: 'IfcMapConversion', IFCPROJECTEDCRS: 'IfcProjectedCRS', IFCCURTAINWALL: 'IfcCurtainWall',
+    IFCWINDOW: 'IfcWindow', IFCOPENINGELEMENT: 'IfcOpeningElement', IFCBUILDING: 'IfcBuilding',
+    IFCLABEL: 'IfcLabel', IFCAREAMEASURE: 'IfcAreaMeasure', IFCLENGTHMEASURE: 'IfcLengthMeasure', IFCBOOLEAN: 'IfcBoolean',
+    IFCRELFILLSELEMENT: 'IfcRelFillsElement', IFCRELCONTAINEDINSPATIALSTRUCTURE: 'IfcRelContainedInSpatialStructure',
+    IFCRELVOIDSELEMENT: 'IfcRelVoidsElement', IFCVOLUMEMEASURE: 'IfcVolumeMeasure' };
+  var ifcn = function (s) { return IFCNAME[s] || s; };
+
+  /* ---------- kleine DOM-Helfer ---------- */
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]);
+    return parent;
+  }
+  function table(head, rows) {
+    var t = h('table'), thd = h('thead'), tr = h('tr');
+    head.forEach(function (c) { add(tr, h('th', null, c)); });
+    add(t, add(thd, tr));
+    var tb = h('tbody');
+    rows.forEach(function (r) {
+      var row = h('tr');
+      r.forEach(function (c) {
+        var td = h('td');
+        if (c instanceof Node) td.appendChild(c); else td.textContent = c == null ? '' : c;
+        row.appendChild(td);
+      });
+      tb.appendChild(row);
+    });
+    return add(t, tb);
+  }
+  function copyBtn(text) {
+    var b = h('button', 'copy', 'kopieren');
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      var done = function () { b.textContent = 'kopiert'; setTimeout(function () { b.textContent = 'kopieren'; }, 1200); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done);
+      else done();
+    });
+    return b;
+  }
+  function badge(id) {
+    var b = h('span', 'badge', id);
+    b.style.background = COLORS[id];
+    return b;
+  }
+
+  /* ---------- Szene ---------- */
+  var view = document.getElementById('view');
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0xeef2f8, 1);
+  view.appendChild(renderer.domElement);
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI * 0.499;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a93a3, 0.95));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.6);
+  sun.position.set(8, 16, 10);
+  scene.add(sun);
+
+  var ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60),
+    new THREE.MeshLambertMaterial({ color: 0xcfd8c6, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  scene.add(ground);
+  var grid = new THREE.GridHelper(60, 60, 0xaab3c2, 0xd5dbe5);
+  grid.position.y = -0.03;
+  scene.add(grid);
+
+  var houseRoot = new THREE.Group();
+  scene.add(houseRoot);
+
+  /* ---------- Modell: Elemente und Meshes ---------- */
+  var elements = [];     // {name, bg:[ids], ifc, props:[], note, meshes:[], storey}
+  var allMeshes = [];
+  var storeyGroups = [];
+
+  function mkMesh(geo, color, opacity) {
+    var m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+      color: color, transparent: true, opacity: opacity == null ? 1 : opacity,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    m.userData.base = opacity == null ? 1 : opacity;
+    m.userData.color = new THREE.Color(color);
+    return m;
+  }
+  function box(w, hh, d, x, y, z, color, opacity) {
+    var g = new THREE.BoxGeometry(w, hh, d);
+    var m = mkMesh(g, color, opacity);
+    m.position.set(x, y + hh / 2, z);
+    return m;
+  }
+  function reg(group, info, meshes) {
+    var el = { name: info.name, bg: info.bg || [], ifc: info.ifc || '', props: info.props || [], note: info.note || '',
+      meshes: meshes, storey: info.storey, rooms: info.room || null, part: !!info.part, id: elements.length };
+    meshes.forEach(function (m) {
+      m.userData.el = el;
+      m.userData.ctx = !el.bg.length;
+      group.add(m);
+      allMeshes.push(m);
+    });
+    elements.push(el);
+    return el;
+  }
+  function sprite(text, scale, color) {
+    var c = document.createElement('canvas');
+    c.width = 384; c.height = 96;
+    var g = c.getContext('2d');
+    g.fillStyle = 'rgba(255,255,255,.94)';
+    g.strokeStyle = color || '#5d6678';
+    g.lineWidth = 4;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(4, 4, 376, 88, 18); else g.rect(4, 4, 376, 88);
+    g.fill(); g.stroke();
+    g.fillStyle = '#1c2230';
+    g.font = '600 38px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 192, 50, 360);
+    var tex = new THREE.CanvasTexture(c);
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    s.scale.set(scale * 4, scale, 1);
+    s.renderOrder = 10;
+    return s;
+  }
+
+  /* ---------- Haus aus dem IFC (haus.js, erzeugt aus EFH_Grundlage) ---------- */
+  var HAUS = window.HAUS;
+  var STOREYS = HAUS.geschosse;
+  var BB = HAUS.bbox;                                   // minx, miny, minz, maxx, maxy, maxz (three.js-Achsen)
+  var SPANX = BB[3] - BB[0], SPANZ = BB[5] - BB[2];
+  var CLR = { ext: 0xd8cdb8, int: 0xe6e0d2, slab: 0xb4b9c4, roof: 0xc2603a, glass: 0x8ec9ff, door: 0x9a7b5a, stair: 0xa0a6b0,
+    IfcRailing: 0x6b7280, curtain: 0x7fd6e3, storey: 0x7c6cf0 };
+  var ROOMCLR = { HNF: 0x39b878, NNF: 0x4fb8c4, VF: 0xb9c74a, FF: 0xe39a45, KFT: 0x888888, KFN: 0xaaaaaa };
+  var f2 = function (n) { return n.toFixed(2); };
+  var thousands = function (n) { return f2(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009'); };
+
+  var groupByStorey = {};
+  STOREYS.forEach(function (st) {
+    var g = new THREE.Group();
+    g.userData.explode = st.explode;
+    houseRoot.add(g);
+    storeyGroups.push(g);
+    groupByStorey[st.name] = g;
+  });
+  function groupOf(name) { return groupByStorey[name] || houseRoot; }
+
+  function meshFromItem(it, color, opacity) {
+    var n = it.f.length, arr = new Float32Array(n * 3), v = it.v;
+    for (var i = 0; i < n; i++) {
+      var k = it.f[i] * 3;
+      arr[i * 3] = v[k]; arr[i * 3 + 1] = v[k + 1]; arr[i * 3 + 2] = v[k + 2];
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    geo.computeVertexNormals();                          // nicht indiziert: flache Flächen
+    var m = mkMesh(geo, color, opacity);
+    m.material.side = THREE.DoubleSide;
+    return m;
+  }
+
+  // Geschosse (BG-01): Ebene als Platte über dem Grundriss
+  STOREYS.forEach(function (st) {
+    var plate = mkMesh(new THREE.PlaneGeometry(SPANX + 1.6, SPANZ + 1.6), CLR.storey, 0.2);
+    plate.material.side = THREE.DoubleSide; plate.material.depthWrite = false;
+    plate.rotation.x = -Math.PI / 2;
+    plate.position.set((BB[0] + BB[3]) / 2, st.elevation + 0.03, (BB[2] + BB[5]) / 2);
+    plate.add(new THREE.LineSegments(new THREE.EdgesGeometry(plate.geometry), new THREE.LineBasicMaterial({ color: CLR.storey })));
+    reg(groupOf(st.name), { name: 'Geschoss ' + st.name, bg: ['BG-01'], ifc: 'IfcBuildingStorey', storey: st.name, props: st.props }, [plate]);
+  });
+
+  // Bauteile aus dem IFC
+  HAUS.items.forEach(function (it) {
+    var color, op = 1;
+    if (it.ifc === 'IfcWall') color = it.kind === 'ext' ? CLR.ext : CLR.int;
+    else if (it.ifc === 'IfcSpace') { color = ROOMCLR[it.sia] || 0x888888; op = 0.5; }
+    else if (it.ifc === 'IfcWindow') { color = CLR.glass; op = 0.75; }
+    else if (it.ifc === 'IfcDoor') color = CLR.door;
+    else if (it.ifc === 'IfcStairFlight') color = CLR.stair;
+    else if (it.ifc === 'IfcRailing') color = CLR.IfcRailing;
+    else if (it.kind === 'roof') color = CLR.roof;
+    else color = CLR.slab;
+    var m = meshFromItem(it, color, op);
+    var el = reg(groupOf(it.storey), { name: it.name, bg: it.bg, ifc: it.ifc, storey: it.storey, props: it.props, note: it.note, part: true }, [m]);
+    if (it.ifc === 'IfcSpace') {
+      m.geometry.computeBoundingBox();
+      var c = new THREE.Vector3(); m.geometry.boundingBox.getCenter(c);
+      el.rooms = { label: it.label + (it.sia ? ' · ' + it.sia : ''), pos: c };
+    }
+  });
+
+  // Gebäude (BG-09): das IfcBuilding hat keine Geometrie, die Marke zeigt seinen Namen
+  var labelSprites = [];
+  (function () {
+    var s = sprite(HAUS.gebaeude || 'Gebäude', 1.1, COLORS['BG-09']);
+    s.position.set((BB[0] + BB[3]) / 2, BB[4] + 1.6, (BB[2] + BB[5]) / 2);
+    reg(houseRoot, { name: 'Gebäude ' + (HAUS.gebaeude || ''), bg: ['BG-09'], ifc: 'IfcBuilding',
+      props: [{ set: '(Attribut)', name: 'Name', value: HAUS.gebaeude || 'fehlt', type: 'IfcLabel', ok: !!HAUS.gebaeude }],
+      note: 'Das Gebäude hat keine eigene Form. Ein freistehender Nebenbau wäre ein eigenes IfcBuilding; ein Anbau darf im Hauptgebäude liegen.' }, [s]);
+  })();
+
+  // Georeferenz (BG-05/06): Pfahl mit Fahne neben dem Haus
+  (function () {
+    var G = HAUS.georef;
+    if (!G) return;
+    var px = BB[0] - 2.2, pz = BB[5] + 1.8;
+    var blue = new THREE.MeshLambertMaterial({ color: 0x1f7ae0, transparent: true });
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 12), blue.clone());
+    pole.position.set(px, 1.7, pz);
+    pole.userData.base = 1; pole.userData.color = new THREE.Color(0x1f7ae0);
+    var flag = box(1.6, 0.9, 0.05, px + 0.8, 2.4, pz, 0x1f7ae0, 1);
+    var tipM = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), blue.clone());
+    tipM.position.set(px, 3.5, pz);
+    tipM.userData.base = 1; tipM.userData.color = new THREE.Color(0x1f7ae0);
+    var lab = sprite('LV95 · ' + G.crs, 0.7, COLORS['BG-05']);
+    lab.position.set(px + 0.5, 4.4, pz);
+    reg(houseRoot, { name: 'Georeferenz (Projektposition LV95)', bg: ['BG-05', 'BG-06'], ifc: 'IfcMapConversion · IfcProjectedCRS',
+      props: [
+        { set: 'IfcMapConversion', name: 'Eastings', value: thousands(G.eastings) + ' m', type: 'IfcLengthMeasure', ok: true },
+        { set: 'IfcMapConversion', name: 'Northings', value: thousands(G.northings) + ' m', type: 'IfcLengthMeasure', ok: true },
+        { set: 'IfcMapConversion', name: 'OrthogonalHeight', value: thousands(G.height) + ' m', type: 'IfcLengthMeasure', ok: true },
+        { set: 'IfcProjectedCRS', name: 'Name', value: G.crs, type: 'IfcLabel', ok: true }
+      ], note: 'Die Georeferenz kommt aus der Projektposition des Modells, nicht aus einem Bauteil. Das Symbol steht nur als Anschauung neben dem Haus.' },
+      [pole, flag, tipM, lab]);
+  })();
+
+  /* ---------- Zustand und Darstellung ---------- */
+  var state = { focus: null, selected: null, hover: null, glass: false, explode: false, section: false };
+  // Horizontaler Schnitt: alles über der Schnitthöhe wird weggeschnitten (constant = Höhe in m)
+  var clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.2);
+
+  // Fokus «Gebäude» (BG-09): das ganze Haus zählt als Gebäude, nicht nur die Marke
+  function isBuildingFocus() { return state.focus === 'BG-09'; }
+  function inFocus(el) { return !state.focus || (el.bg.indexOf(state.focus) >= 0) || (isBuildingFocus() && el.part); }
+  var BLD_TINT = new THREE.Color(COLORS['BG-09']);
+  function buildingEl() { return elements.filter(function (e) { return e.ifc === 'IfcBuilding'; })[0] || null; }
+  function pickable(m) {
+    if (m.userData.ctx || !m.userData.el) return false;
+    var o = m;
+    while (o) { if (o.visible === false) return false; o = o.parent; }
+    return inFocus(m.userData.el);
+  }
+  function refresh() {
+    allMeshes.forEach(function (m) {
+      if (!m.material || !m.material.color) return;
+      var el = m.userData.el, op = m.userData.base;
+      if (m.userData.isLabel) return;
+      if (state.glass && el.bg.indexOf('BG-03') >= 0) op = 0.18;
+      var foc = !state.focus || (el.bg.length ? inFocus(el) : false);
+      var tint = isBuildingFocus() && el.part;
+      if (tint) foc = true;
+      if (m.material.color && m.userData.color) {
+        if (tint) m.material.color.copy(m.userData.color).lerp(BLD_TINT, 0.65); else m.material.color.copy(m.userData.color);
+      }
+      var emissive = 0x000000;
+      if (state.focus && !foc) op = Math.min(op, 0.05);
+      if (state.selected === el) emissive = 0x2b3f9a;
+      else if (state.hover === el && foc) emissive = 0x1a2a66;
+      if (m.material.emissive) m.material.emissive.setHex(emissive);
+      m.material.opacity = op;
+      m.material.depthWrite = op >= 0.9;
+    });
+  }
+  var selEdges = [];
+  function highlightEdges() {
+    selEdges.forEach(function (l) { if (l.parent) l.parent.remove(l); l.geometry.dispose(); });
+    selEdges = [];
+    if (!state.selected) return;
+    state.selected.meshes.forEach(function (m) {
+      if (!m.geometry || m.isSprite) return;
+      var l = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 20), new THREE.LineBasicMaterial({ color: 0xffb703, depthTest: false }));
+      l.renderOrder = 9;
+      m.add(l); selEdges.push(l);
+    });
+  }
+
+  /* ---------- Kamera ---------- */
+  var CX = (BB[0] + BB[3]) / 2, CZ = (BB[2] + BB[5]) / 2, CY = (BB[1] + BB[4]) / 2, RR = Math.max(SPANX, SPANZ);
+  var CAM = { persp: [CX + RR * 1.7, CY + RR * 1.0, CZ + RR * 1.9, CX, CY, CZ], sued: [CX, CY + RR * 0.2, CZ + RR * 3.1, CX, CY, CZ],
+    ost: [CX + RR * 3.1, CY + RR * 0.2, CZ, CX, CY, CZ], oben: [CX, RR * 3.3, CZ + 0.01, CX, 0, CZ] };
+  var camTarget = null;
+  function setCam(key) {
+    var c = CAM[key];
+    camTarget = { pos: new THREE.Vector3(c[0], c[1], c[2]), look: new THREE.Vector3(c[3], c[4], c[5]) };
+    document.querySelectorAll('[data-cam]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cam') === key); });
+  }
+  camera.position.set(CAM.persp[0], CAM.persp[1], CAM.persp[2]);
+  controls.target.set(CAM.persp[3], CAM.persp[4], CAM.persp[5]);
+  controls.update();
+
+  function resize() {
+    var w = view.clientWidth || 600, hh = view.clientHeight || 400;
+    renderer.setSize(w, hh, false);
+    camera.aspect = w / hh;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(view);
+  resize();
+
+  var clock = new THREE.Clock();
+  function loop() {
+    requestAnimationFrame(loop);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    storeyGroups.forEach(function (g) {
+      var t = state.explode ? g.userData.explode : 0;
+      g.position.y += (t - g.position.y) * Math.min(1, dt * 6);
+    });
+    if (camTarget) {
+      camera.position.lerp(camTarget.pos, Math.min(1, dt * 5));
+      controls.target.lerp(camTarget.look, Math.min(1, dt * 5));
+      if (camera.position.distanceTo(camTarget.pos) < 0.05) camTarget = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  loop();
+  controls.addEventListener('start', function () { camTarget = null; });
+
+  /* ---------- Auswahl per Maus ---------- */
+  var ray = new THREE.Raycaster();
+  var mouse = new THREE.Vector2();
+  var tip = document.getElementById('tip');
+  function hit(ev) {
+    var r = renderer.domElement.getBoundingClientRect();
+    mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    var list = allMeshes.filter(pickable);
+    var res = ray.intersectObjects(list, false);
+    if (state.section) res = res.filter(function (x) { return clipPlane.distanceToPoint(x.point) >= -0.001; });
+    var found = res.length ? res[0].object.userData.el : null;
+    if (found && found.part && isBuildingFocus()) return buildingEl();   // im Fokus «Gebäude» wählt ein Klick auf das Haus das Gebäude
+    return found;
+  }
+  renderer.domElement.addEventListener('pointermove', function (ev) {
+    if (ev.buttons) { tip.hidden = true; return; }
+    var el = hit(ev);
+    if (el !== state.hover) { state.hover = el; refresh(); }
+    renderer.domElement.style.cursor = el ? 'pointer' : 'grab';
+    if (el) {
+      var r = view.getBoundingClientRect();
+      tip.textContent = el.name + (el.bg.length ? ' · ' + el.bg.join(' / ') : '');
+      tip.style.left = (ev.clientX - r.left + 12) + 'px';
+      tip.style.top = (ev.clientY - r.top + 12) + 'px';
+      tip.hidden = false;
+    } else tip.hidden = true;
+  });
+  renderer.domElement.addEventListener('pointerleave', function () { tip.hidden = true; if (state.hover) { state.hover = null; refresh(); } });
+  var down = null;
+  renderer.domElement.addEventListener('pointerdown', function (ev) { down = { x: ev.clientX, y: ev.clientY }; });
+  renderer.domElement.addEventListener('pointerup', function (ev) {
+    if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 4) return;
+    var el = hit(ev);
+    select(el);
+  });
+
+  function select(el) {
+    state.selected = el;
+    highlightEdges();
+    refresh();
+    renderPanel();
+  }
+
+  /* ---------- Navigation links ---------- */
+  var nav = document.getElementById('navList');
+  var focusOff = document.getElementById('focusOff');
+  function count(id) { return elements.filter(function (e) { return e.bg.indexOf(id) >= 0; }).length; }
+  D.specs.forEach(function (s) {
+    var li = h('li'), b = h('button');
+    b.type = 'button';
+    b.setAttribute('data-bg', s.id);
+    var dot = h('span', 'dot'); dot.style.background = COLORS[s.id];
+    add(b, dot, h('span', 'id', s.id), h('span', null, s.titel), h('span', 'cnt', count(s.id) ? String(count(s.id)) : ''));
+    b.addEventListener('click', function () { setFocus(state.focus === s.id ? null : s.id); });
+    add(nav, add(li, b));
+  });
+  function setFocus(id) {
+    state.focus = id;
+    if (state.selected && id && state.selected.bg.indexOf(id) < 0) { state.selected = null; highlightEdges(); }
+    nav.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-bg') === id); });
+    focusOff.hidden = !id;
+    refresh();
+    renderPanel();
+  }
+  focusOff.addEventListener('click', function () { setFocus(null); });
+
+  /* ---------- Panel ---------- */
+  var panel = document.getElementById('panel');
+  function facetRow(f) {
+    var pf = function (v) { return Array.isArray(v) ? v.join(' · ') : v; };
+    var bool = function (f2_, v) { return (f2_.datentyp === 'IFCBOOLEAN' && v) ? String(v).toUpperCase() : v; };
+    if (f.typ === 'property') {
+      var key = f.pset + '.' + f.name;
+      var c = h('span'); add(c, h('code', null, f.name), copyBtn(key));
+      return [f.pset, c, ifcn(f.datentyp), f.wert ? pf(bool(f, f.wert)) : 'beliebig'];
+    }
+    if (f.typ === 'attribute') return ['Attribut', h('code', null, f.name), '', f.wert ? pf(f.wert) : 'vorhanden'];
+    if (f.typ === 'classification') return ['Klassifikation «' + f.system + '»', h('code', null, 'Identification'), 'IfcLabel', pf(f.wert)];
+    if (f.typ === 'partOf') return ['Beziehung ' + f.relation.split(' ').map(ifcn).join(', '), ifcn(f.name), '', 'erforderlich'];
+    return [f.typ, f.name || '', '', ''];
+  }
+  function giltText(s) {
+    var ents = s.gilt.filter(function (f) { return f.typ === 'entity'; });
+    var names = [];
+    ents.forEach(function (f) { (Array.isArray(f.name) ? f.name : [f.name]).forEach(function (n) { names.push(ifcn(n)); }); });
+    var txt = names.join(' oder ');
+    var pt = ents.length && ents[0].predefinedType ? ' (PredefinedType ' + ents[0].predefinedType + ')' : '';
+    var occ = s.minOccurs === '0' ? 'Nur wenn das Modell solche Elemente enthält.' : 'Pflicht: mindestens eines im Modell.';
+    return txt + pt + '. ' + occ;
+  }
+  function specCard(id) {
+    var s = SPECS[id], box_ = h('section', 'spec');
+    var top = h('h2'); add(top, badge(id), document.createTextNode(s.titel));
+    add(box_, top, h('p', 'sub', 'Kapitel ' + s.kapitel + ' der Richtlinie · ' + s.klasse));
+    add(box_, h('p', null, s.text));
+    add(box_, h('h3', null, 'Gilt für'), h('p', null, giltText(s)));
+    add(box_, h('h3', null, 'Pflichteigenschaften im IFC'),
+      table(['Eigenschaftssatz', 'Eigenschaft', 'Datentyp', 'Erlaubt'], s.verlangt.map(facetRow)));
+    if (id === 'BG-02') {
+      var wrap = h('p');
+      (s.sia416 || []).forEach(function (r) { add(wrap, h('span', 'chip', r.code + ' · ' + r.name)); });
+      add(box_, h('h3', null, 'Raumtypen SIA 416'), wrap);
+    }
+    if (id === 'BG-01') {
+      var w2 = h('p');
+      var present = {};
+      STOREYS.forEach(function (g) { if (g.typ) present[g.typ] = 1; });
+      ['Vollgeschoss', 'Dachgeschoss', 'Attikageschoss', 'Untergeschoss'].forEach(function (t) {
+        var c = h('span', 'chip' + (present[t] ? '' : ' off'), t + (present[t] ? '' : ' (im Beispielhaus nicht vorhanden)'));
+        add(w2, c);
+      });
+      add(box_, h('h3', null, 'Erlaubte Geschosstypen'), w2);
+    }
+    if (s.hinweise && s.hinweise.length) {
+      var ul = h('ul', 'plain'); s.hinweise.forEach(function (t) { add(ul, h('li', null, t)); });
+      add(box_, h('h3', null, 'Hinweise'), ul);
+    }
+    if (s.nichtGeprueft) add(box_, h('h3', null, 'Vom IDS nicht geprüft'), h('p', 'note', s.nichtGeprueft));
+    var det = h('details');
+    add(det, h('summary', null, 'Text aus dem IDS'), h('p', null, s.beschreibung), h('p', 'mono', s.anleitung));
+    add(box_, det);
+    return box_;
+  }
+  function renderPanel() {
+    panel.textContent = '';
+    var el = state.selected;
+    if (el) {
+      var inst = h('div', 'inst');
+      add(inst, h('h3', null, 'Dieses Element im IFC (' + HAUS.quelle.replace(/\.ifc$/, '') + ')'));
+      var hd = h('p'); add(hd, h('strong', null, el.name));
+      if (el.ifc) add(hd, document.createTextNode(' · ' + el.ifc));
+      add(inst, hd);
+      if (el.props.length) {
+        add(inst, table(['Eigenschaftssatz', 'Eigenschaft', 'Wert', ''], el.props.map(function (p) {
+          return [p.set, p.name, p.value, p.info ? h('span', null, '') : (p.ok === false ? h('span', 'bad', '✗') : h('span', 'ok', '✓'))];
+        })));
+      } else add(inst, h('p', null, 'Kontextelement: wird nicht geprüft, hilft aber zur Orientierung.'));
+      if (el.note) add(inst, h('p', 'note', el.note));
+      add(panel, inst);
+      el.bg.forEach(function (id) { add(panel, specCard(id)); });
+      var back = h('p'); var bb = h('button', 'ghost', 'Auswahl aufheben'); bb.type = 'button';
+      bb.addEventListener('click', function () { select(null); });
+      add(panel, add(back, bb));
+      return;
+    }
+    if (state.focus) {
+      add(panel, specCard(state.focus));
+      return;
+    }
+    // Einstieg
+    add(panel, h('h2', null, 'Wie muss das Modell aussehen?'));
+    add(panel, h('p', null, 'Klicke im Beispielhaus ein Bauteil an. Du siehst, welche IFC-Eigenschaften die Baugesuchsprüfung verlangt und welche Werte das Bauteil im Beispielmodell hat.'));
+    var ul = h('ul', 'plain intro');
+    ['Links einen Prüfpunkt wählen blendet den Rest aus (Fokus).', 'Explosion und Schnitt zeigen die Geschosse und Räume.', 'Oben: Checkliste, Export-Einstellungen, SIA 416 und die Downloads.'].forEach(function (t) { add(ul, h('li', null, t)); });
+    add(panel, ul);
+    add(panel, h('h3', null, 'Farben'));
+    var lg = h('div', 'legend');
+    D.specs.forEach(function (s) { var sp = h('span'); var dt = h('span', 'dot'); dt.style.background = COLORS[s.id]; add(sp, dt, document.createTextNode(s.id + ' ' + s.titel)); add(lg, sp); });
+    add(panel, lg);
+    add(panel, h('h3', null, 'Grenzen'));
+    add(panel, h('p', 'note', 'Das IDS prüft nur, ob Elemente und Eigenschaften vorhanden sind und zulässige Werte haben. Es prüft nicht die Beziehung zwischen Räumen und Wänden, ob ein Bau freistehend ist, ob die Öffnung eines Fensters in einer Wand liegt und ob jedes Dachelement LoadBearing trägt. Grenzwerte der Gemeinde werden nicht geprüft.'));
+    add(panel, h('p', 'sub', 'Das Haus ist das Beispielmodell «' + HAUS.quelle.replace(/\.ifc$/, '') + '», direkt aus der IFC-Datei übernommen. Ein ✗ bei einem Bauteil heisst: Die Eigenschaft fehlt in diesem Modell.'));
+  }
+  renderPanel();
+
+  /* ---------- Symbolleiste ---------- */
+  document.querySelectorAll('[data-cam]').forEach(function (b) {
+    b.addEventListener('click', function () { setCam(b.getAttribute('data-cam')); });
+  });
+  function toggle(id, key, fn) {
+    var b = document.getElementById(id);
+    b.addEventListener('click', function () {
+      state[key] = !state[key];
+      b.setAttribute('aria-pressed', state[key] ? 'true' : 'false');
+      if (fn) fn();
+      refresh();
+    });
+  }
+  toggle('tglExplode', 'explode');
+  toggle('tglGlass', 'glass');
+  toggle('tglSection', 'section', function () {
+    renderer.clippingPlanes = state.section ? [clipPlane] : [];
+    document.getElementById('sectionWrap').hidden = !state.section;
+  });
+  var secPos = document.getElementById('sectionPos');
+  secPos.min = String(Math.floor(BB[1])); secPos.max = String(Math.ceil(BB[4])); secPos.value = String(clipPlane.constant);
+  secPos.addEventListener('input', function (e) { clipPlane.constant = parseFloat(e.target.value); });
+
+  /* ---------- Fenster (Modal) ---------- */
+  var modal = document.getElementById('modal'), mTitle = document.getElementById('modalTitle'), mBody = document.getElementById('modalBody');
+  var lastFocus = null;
+  function openModal(title, node) {
+    lastFocus = document.activeElement;
+    mTitle.textContent = title;
+    mBody.textContent = '';
+    mBody.appendChild(node);
+    modal.hidden = false;
+    document.getElementById('modalClose').focus();
+  }
+  function closeModal() { modal.hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  document.getElementById('modalClose').addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { if (!modal.hidden) closeModal(); else if (state.selected) select(null); }
+  });
+
+  function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+
+  function checklistNode() {
+    var wrap = h('div'), saved = store('rw-check') || {};
+    var bar = h('div', 'progress'), fill = h('i'); add(bar, fill);
+    var info = h('p', 'sub');
+    add(wrap, info, bar);
+    function upd() {
+      var n = D.checkliste.filter(function (_, i) { return saved[i]; }).length;
+      info.textContent = n + ' von ' + D.checkliste.length + ' erledigt';
+      fill.style.width = (100 * n / D.checkliste.length) + '%';
+    }
+    D.checkliste.forEach(function (t, i) {
+      var row = h('label', 'check'), cb = h('input'); cb.type = 'checkbox'; cb.checked = !!saved[i];
+      cb.addEventListener('change', function () { saved[i] = cb.checked; store('rw-check', saved); upd(); });
+      add(row, cb, h('span', null, t));
+      add(wrap, row);
+    });
+    var rs = h('button', 'ghost', 'Zurücksetzen'); rs.type = 'button';
+    rs.addEventListener('click', function () { saved = {}; store('rw-check', saved); openModal('Prüfen vor der Baurechtsprüfung', checklistNode()); });
+    add(wrap, h('p'), rs);
+    upd();
+    return wrap;
+  }
+  function exportNode() {
+    var wrap = h('div');
+    add(wrap, h('p', null, 'Was beim IFC-Export einzustellen ist, damit die Angaben der Richtlinie im IFC stehen. Die Bezeichnungen der Einstellungen sind je nach Software verschieden.'));
+    add(wrap, table(['Einstellung', 'Anforderung'], D.exportEinstellungen));
+    return wrap;
+  }
+  function siaNode() {
+    var wrap = h('div');
+    add(wrap, h('p', null, 'Raumtypen nach SIA 416. Am Raum steht der Code als Klassifikation «SIA 416».'));
+    add(wrap, table(['Code', 'Bedeutung', 'Gruppe'], SPECS['BG-02'].sia416.map(function (r) { return [r.code, r.name, r.gruppe]; })));
+    add(wrap, h('p', 'sub', 'Geschossfläche GF = Nettogeschossfläche NGF (Nutzfläche NF aus HNF und NNF, Verkehrsfläche VF, Funktionsfläche FF) + Konstruktionsfläche KF (KFT tragend, KFN nichttragend).'));
+    return wrap;
+  }
+  var MODALS = {
+    checkliste: ['Prüfen vor der Baurechtsprüfung', checklistNode],
+    export: ['Export-Einstellungen', exportNode],
+    sia: ['Raumtypen SIA 416', siaNode]
+  };
+  document.querySelectorAll('[data-modal]').forEach(function (b) {
+    b.addEventListener('click', function () { var m = MODALS[b.getAttribute('data-modal')]; openModal(m[0], m[1]()); });
+  });
+
+  function saveText(name, text) {
+    var blob = new Blob([text], { type: 'application/octet-stream' });
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  }
+  document.getElementById('dlIds').addEventListener('click', function () { saveText(D.ids.dateiname, D.ids.datei); });
+  document.getElementById('idsInfo').textContent = 'Baugesetz · IDS v' + D.ids.version + ' vom ' + D.ids.datum;
+  refresh();
+  window.__rw = { state: state, select: select, setFocus: setFocus, elements: elements };
+})();
