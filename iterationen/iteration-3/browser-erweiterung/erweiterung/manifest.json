@@ -1,0 +1,38 @@
+{
+  "manifestVersion": 1,
+  "id": "local.pruefung.ext1-probe",
+  "name": "EXT.1 Probe Baurechtsprüfung",
+  "description": "Machbarkeitsprobe (pruefung EXT.1): IDS-Knopf über idsValidators, Höhe über bim.*, Netz über network.fetch. Nur lokal, nicht veröffentlichen.",
+  "version": "0.0.1",
+  "license": "MPL-2.0",
+  "engines": { "ifcLiteSdk": ">=0.0.0" },
+  "capabilities": ["model.read", "network.fetch:api3.geo.admin.ch"],
+  "activation": [
+    "onCommand:local.pruefung.ext1.ids",
+    "onCommand:local.pruefung.ext1.hoehe",
+    "onCommand:local.pruefung.ext1.netz",
+    "onIdsValidator:ivhb-pruefung"
+  ],
+  "contributes": {
+    "commands": [
+      { "id": "local.pruefung.ext1.ids", "title": "EXT.1 IDS für diese Prüfung", "icon": "shield-check", "paletteCategory": "Prüfung" },
+      { "id": "local.pruefung.ext1.hoehe", "title": "EXT.1 Höhe aus bim.*", "icon": "ruler", "paletteCategory": "Prüfung" },
+      { "id": "local.pruefung.ext1.netz", "title": "EXT.1 Netz api3.geo.admin.ch", "icon": "globe", "paletteCategory": "Prüfung" }
+    ],
+    "toolbar": [
+      { "command": "local.pruefung.ext1.ids", "slot": "toolbar.right" },
+      { "command": "local.pruefung.ext1.hoehe", "slot": "toolbar.right" },
+      { "command": "local.pruefung.ext1.netz", "slot": "toolbar.right" }
+    ],
+    "idsValidators": [
+      { "id": "ivhb-pruefung", "name": "IVHB-Prüfung (aus der Ontologie erzeugte IDS)", "handler": "src/ids/validator.js" }
+    ]
+  },
+  "entry": {
+    "commands": {
+      "local.pruefung.ext1.ids": "src/commands/ids.js",
+      "local.pruefung.ext1.hoehe": "src/commands/hoehe.js",
+      "local.pruefung.ext1.netz": "src/commands/netz.js"
+    }
+  }
+}
