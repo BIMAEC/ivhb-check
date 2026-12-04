@@ -4,13 +4,23 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { azGeschosseAusPruefpaket, NICHT_IM_PRUEFPAKET } from './azRaeume';
+import { azGeschosseAusPruefpaket, azStatusVonRaum, NICHT_IM_PRUEFPAKET } from './azRaeume';
 
 const geschosse = [
   { guid: 'U', name: 'UG', art: 'Untergeschoss' },
   { guid: 'E', name: 'EG', art: 'Vollgeschoss' },
   { guid: 'D', name: 'DG', art: 'Dachgeschoss' },
 ];
+
+describe('azStatusVonRaum (D60: nur Angaben des Prüfpakets)', () => {
+  const eg = { guid: 'E', name: 'EG', art: 'Vollgeschoss', status: 'voll' as const, grund: '' };
+  it('anrechenbar: wie das Geschoss; nicht anrechenbar: zählt nicht; unbekannt oder ohne Geschoss: nicht im Prüfpaket', () => {
+    assert.equal(azStatusVonRaum({ anrechenbar: true }, eg), 'voll');
+    assert.equal(azStatusVonRaum({ anrechenbar: false }, eg), 'nicht');
+    assert.equal(azStatusVonRaum({ anrechenbar: undefined }, eg), 'fehlt');
+    assert.equal(azStatusVonRaum({ anrechenbar: true }, undefined), 'fehlt');
+  });
+});
 
 describe('azGeschosseAusPruefpaket (TS.V10: die Werte des Kerns, keine eigene Rechnung)', () => {
   it('übernimmt Fläche, angerechneten Teil und Geschossart aus dem Prüfpaket', () => {

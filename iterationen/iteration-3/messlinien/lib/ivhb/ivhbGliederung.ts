@@ -7,17 +7,15 @@
  * carries its IVHB number, the verdict, the measured value against the limit and a «Kontrolle»: what the reader can look at
  * to check the measurement (a drawing in the panel, or the elements in the 3D view).
  *
- * A pure function of `BaurechtCheckResult` and, with a kern run, of the Prüfpaket (TS.V10b: then chapters 4 to 8 show only the
- * Prüfpaket's values); no viewer state. The drawings are in `ivhbSkizzen.ts`, the panel in
- * `components/viewer/IvhbRueckmeldung.tsx`.
+ * ALT.1/D42: a pure function of the Prüfpaket of a kern run alone (`baueIvhbAusPaket`); the viewer's own check and with it
+ * chapters 1 to 3 are gone. No viewer state. The panel is `components/viewer/IvhbRueckmeldung.tsx`.
  */
 
-import { herkunftFuerPunkt, type Herkunft } from './grenzwertHerkunft';
-import type { BaurechtCheckResult } from '@/hooks/baurechtCheckGraphStore';
+import type { Herkunft } from './grenzwertHerkunft';
 import type { Urteil } from '@/lib/rdf/klartext';
 import type { HoehenschemaDaten } from '@/lib/geo/hoehenSchemaSvg';
 import type { GrenzabstandPlanDaten } from '@/lib/geo/grenzabstandPlanSvg';
-import type { KernDarstellung } from '@/lib/baurecht-kern/darstellung';
+import type { KernDarstellung, KernFlaeche, KernOrt, LinienPunkt } from '@/lib/baurecht-kern/darstellung';
 
 /** Elements of the model to show in 3D, by IFC GlobalId. */
 export interface Bauteilziel {
@@ -36,7 +34,12 @@ export type Kontrolle =
   | { art: 'ziffer'; name: string; ist: number; soll?: number; einheit: string; erklaerung: string }
   | { art: 'abstand'; ist: number; soll: number; nachbar: string };
 
-export type MasslinieArt = 'laenge' | 'breite' | 'gesamthoehe' | 'fassadenhoehe' | 'giebelhoehe' | 'lichteHoehe' | 'grenzabstand' | 'ausnuetzung' | 'vollgeschosse';
+export type MasslinieArt = 'laenge' | 'breite' | 'gesamthoehe' | 'fassadenhoehe' | 'giebelhoehe' | 'lichteHoehe' | 'grenzabstand' | 'ausnuetzung' | 'vollgeschosse'
+  // DAR.1: lines of any other Mass, areas, elements, Seiten, and rooms by their share of Gewerbe
+  | 'messlinie' | 'flaeche' | 'bauteil' | 'seite' | 'raeume';
+
+/** A line of the kern with the Urteil it belongs to: value, limit and whether it is kept (LV95; heights LN02). */
+export interface PunktMesslinie { fokus: string; von: LinienPunkt; nach: LinienPunkt; laenge: number; soll?: number; ok: boolean; text?: string }
 
 export interface IvhbPunkt {
   /** IVHB number, e.g. «5.2». */
@@ -59,6 +62,14 @@ export interface IvhbPunkt {
   masslinie?: MasslinieArt;
   /** Why the 3D line of this point cannot be drawn (e.g. the Prüfpaket has no line): the button stays, greyed, with this text. */
   masslinieFehlt?: string;
+  /** The lines of the kern that are not drawn because their length is not the Istwert, with the values (some of the others are drawn). */
+  masslinieVerworfen?: string;
+  /** The lines the kern measured the Urteile of this point on (4.1, 4.2, 5.1, 5.2, 7.1), from the Prüfpaket. */
+  messlinien?: PunktMesslinie[];
+  /** DAR.1: the areas of the kern (Ziffern), the elements measured on, and the Seiten of the Urteile without a line (only the place). */
+  flaechen?: Array<KernFlaeche & { ok: boolean }>;
+  bauteile?: Array<{ guid: string; ok: boolean }>;
+  orte?: Array<KernOrt & { ok: boolean; text: string }>;
   /** The measured value of a height in metres (the vertical line is drawn this long, as the check measured it). */
   masslinieWert?: number;
   /** GlobalId of the room that decides the lichte Höhe (5.4): the view starts in it. */
@@ -67,10 +78,10 @@ export interface IvhbPunkt {
   azGeschosse?: Array<{ guid: string; name: string; art: string }>;
   /** Where the limit comes from (level, article, source) with links to the documents. */
   herkunft?: Herkunft;
-  /** Vollgeschosse (6.1): the storeys with their kind, whether they count, the reason and their height (to sort them). */
+  /** UI.2: the Fundstellen of the limits of this point's Urteile, each once, as the Prüfpaket has them (ivhb:fundstelle). */
+  fundstellen?: string[];
+  /** Geschosszahlen (6.1 to 6.3 and the others): the storeys with their kind, whether they count, the reason and their height (to sort them). */
   vgGeschosse?: Array<{ guid: string; name: string; art: string; zaehlt: boolean; grund: string; hoehe: number }>;
-  /** The outline the check measured on (render space x, z), for drawing Länge, Breite and the heights (TS.V10). */
-  grundrissRing?: ReadonlyArray<readonly [number, number]>;
   /** All rooms with a measured lichte Höhe (5.4), the deciding one first: each gets its own line. */
   masslinieRaeume?: Array<{ guid: string; name: string; hoeheM: number; ok: boolean }>;
 }
@@ -149,6 +160,8 @@ export interface PaketUrteil {
   ist: number;
   grenze?: number;
   verletzt: boolean;
+  /** UI.2: ivhb:fundstelle of the limit the Urteil stands on, as the Prüfpaket has it. */
+  fundstelle?: string;
 }
 
 /**
@@ -162,7 +175,7 @@ export interface PaketWerte {
 
 /** The Urteile of a Prüfpaket with a numeric `ist`, for `baueIvhbGliederung`. */
 export function paketWerteAus(
-  urteile: ReadonlyArray<{ mass?: unknown; fokus?: unknown; ist?: unknown; grenze?: unknown; verletzt?: unknown }> | undefined,
+  urteile: ReadonlyArray<{ mass?: unknown; fokus?: unknown; ist?: unknown; grenze?: unknown; verletzt?: unknown; fundstelle?: unknown }> | undefined,
   darstellung?: KernDarstellung,
 ): PaketWerte {
   return {
@@ -174,6 +187,7 @@ export function paketWerteAus(
         ist: Number(u.ist),
         ...(Number.isFinite(Number(u.grenze)) && u.grenze !== undefined && u.grenze !== null ? { grenze: Number(u.grenze) } : {}),
         verletzt: u.verletzt === true,
+        ...(typeof u.fundstelle === 'string' && u.fundstelle.trim() ? { fundstelle: u.fundstelle.trim() } : {}),
       })),
     ...(darstellung ? { darstellung } : {}),
   };
@@ -193,6 +207,12 @@ function massgebend(us: readonly PaketUrteil[], obergrenze: boolean): PaketUrtei
   const marge = (u: PaketUrteil) => (u.grenze === undefined ? Infinity : obergrenze ? u.grenze - u.ist : u.ist - u.grenze);
   return [...us].sort((a, b) => Number(b.verletzt) - Number(a.verletzt) || marge(a) - marge(b))[0];
 }
+
+/** UI.2: the Fundstellen of the Urteile, each once in the order of the Urteile (none: no field). Nothing is added or guessed. */
+export const fundstellenVon = (us: readonly PaketUrteil[]): { fundstellen?: string[] } => {
+  const f = [...new Set(us.flatMap((u) => (u.fundstelle ? [u.fundstelle] : [])))];
+  return f.length > 0 ? { fundstellen: f } : {};
+};
 
 const urteilAus = (us: readonly PaketUrteil[]): Urteil => (us.length === 0 ? 'offen' : us.some((u) => u.verletzt) ? 'verletzt' : 'ok');
 
@@ -215,29 +235,88 @@ function jeSeite(us: readonly PaketUrteil[], einheit: string): string {
 
 /**
  * Chapters 4 to 8 from the Prüfpaket (TS.V10b, Projektteam 27.11.: the kern leads, the feedback only shows its values). A point is
- * there where the Prüfpaket has its Urteil, or where the check shows the topic; then «nicht im Prüfpaket». The result of the
- * check only gives what is drawn (outline, plan, rooms), never a value or a verdict.
+ * there where the Prüfpaket has its Urteil (Länge/Breite and 6.1 also without one: then «nicht im Prüfpaket»).
  */
 function kapitelAusPaket(
   k: (nr: string) => IvhbPunkt[],
-  r: BaurechtCheckResult,
   paket: PaketWerte,
   gebaeudeZiele: Bauteilziel[],
 ): void {
   const alle = (...m: string[]) => paket.urteile.filter((u) => m.includes(u.mass));
   const d = paket.darstellung;
   const seiten = d?.seiten ?? [];
+  // LIN.1: the lines of the Urteile come only from the Prüfpaket; nothing is placed or measured here (D42).
+  const linien = (us: readonly PaketUrteil[]): PunktMesslinie[] =>
+    us.flatMap((u): PunktMesslinie[] => {
+      const l = d?.messlinien?.find((x) => x.mass === u.mass && x.fokus === u.fokus);
+      if (!l) return [];
+      // an Überschreitung of 0 has no line of its own: the Abstand of the nearest Seite, said so
+      if (l.abstand !== undefined) return [{ fokus: u.fokus, von: l.von, nach: l.nach, laenge: l.abstand, ok: !u.verletzt, text: `Überschreitung 0, Abstand ${mass(l.abstand, 'm')}` }];
+      return [{ fokus: u.fokus, von: l.von, nach: l.nach, laenge: u.ist, ...(u.grenze !== undefined ? { soll: u.grenze } : {}), ok: !u.verletzt }];
+    });
+  /** DAR.1: the Seiten of the Urteile that have no line. */
+  const orte = (us: readonly PaketUrteil[]): IvhbPunkt['orte'] =>
+    us.flatMap((u) => {
+      if (d?.messlinien?.some((x) => x.mass === u.mass && x.fokus === u.fokus)) return [];
+      return (d?.orte ?? []).filter((x) => x.mass === u.mass && x.fokus === u.fokus)
+        .map((x) => ({ ...x, ok: !u.verletzt, text: `${zahl(u.ist)}${u.grenze !== undefined ? ` (Grenze ${zahl(u.grenze)})` : ''}` }));
+    });
+  /** The lines whose length is not the Istwert (darstellung.ts): not drawn, with the reason. */
+  const verworfenText = (us: readonly PaketUrteil[]): string | undefined => {
+    const v = us.flatMap((u) => d?.linienVerworfen?.find((x) => x.mass === u.mass && x.fokus === u.fokus) ?? []);
+    if (v.length === 0) return undefined;
+    return `Nicht gezeichnet, weil die Länge der Linie nicht der Istwert ist: ${v.map((x) => `Linie ${zahl(x.laenge, 3)} m, Istwert ${zahl(x.ist, 3)} m`).join('; ')}`;
+  };
+  /** The button with its lines, or greyed with the reason. */
+  const mitLinie = (art: MasslinieArt, us: readonly PaketUrteil[]): Partial<IvhbPunkt> => {
+    const l = linien(us);
+    const verworfen = verworfenText(us);
+    const ort = orte(us) ?? [];
+    const bruestung = (x: { mass: string; fokus: string }) => x.mass === 'fassadenHoehe' && seiten.find((s) => s.fokus === x.fokus)?.bruestung === true;
+    const ABSTURZ = 'Massgebend ist eine Absturzsicherung, dafür liefert der Kern keine Linie';
+    const warum = verworfen ?? (ort.some(bruestung) ? ABSTURZ : undefined);
+    if (l.length > 0) return { masslinie: art, messlinien: l, ...(ort.length > 0 ? { orte: ort } : {}), ...(warum ? { masslinieVerworfen: warum } : {}) };
+    if (ort.length > 0) return { masslinie: 'seite', orte: ort, ...(warum ? { masslinieVerworfen: warum } : {}) };
+    const grund = verworfen ?? (us.every(bruestung) ? ABSTURZ : NICHT_IM_PAKET);
+    return { masslinieFehlt: `Messlinie im 3D: ${grund}.` };
+  };
+  /** DAR.1: what the kern gives for a Mass without an own view: the lines, else the areas, the elements, or the Seiten. */
+  const mitBild = (us: readonly PaketUrteil[]): Partial<IvhbPunkt> => {
+    const zu = <T extends { mass: string; fokus: string }>(liste: readonly T[] | undefined): Array<T & { ok: boolean }> => {
+      const verletzt = new Map<string, boolean>();
+      for (const u of us) verletzt.set(`${u.mass}|${u.fokus}`, u.verletzt || (verletzt.get(`${u.mass}|${u.fokus}`) ?? false));
+      return (liste ?? []).flatMap((x) => { const v = verletzt.get(`${x.mass}|${x.fokus}`); return v === undefined ? [] : [{ ...x, ok: !v }]; });
+    };
+    if (linien(us).length > 0) return mitLinie('messlinie', us);
+    const flaechen = zu(d?.flaechen);
+    const ort = orte(us) ?? [];
+    if (flaechen.length > 0) return { masslinie: 'flaeche', flaechen, ...(ort.length > 0 ? { orte: ort } : {}) };
+    const bauteile = zu(d?.bauteile).flatMap((b) => b.guids.map((guid) => ({ guid, ok: b.ok })));
+    if (bauteile.length > 0) return { masslinie: 'bauteil', bauteile };
+    return mitLinie('messlinie', us);
+  };
+  /** DAR.1: the storeys, those the Mass counts (ivhb:zaehlt) marked. */
+  const mitGeschossen = (m: string): Partial<IvhbPunkt> => {
+    const arten = d?.zaehlt?.[m] ?? (m === 'vollgeschossZahl' ? ['Vollgeschoss'] : []);
+    if (kernGeschosse.length === 0 || arten.length === 0) return {};
+    const nurMit = d?.zaehltNurMit?.[m];
+    return {
+      masslinie: 'vollgeschosse',
+      vgGeschosse: kernGeschosse.map((g, i) => {
+        const ohne = arten.includes(g.art!) && nurMit !== undefined && !nurMit.includes(g.guid);
+        return { guid: g.guid, name: g.name ?? g.guid, art: g.art!, zaehlt: arten.includes(g.art!) && !ohne, grund: `${g.art}${ohne ? ' ohne anrechenbaren Raum' : ''} (Prüfpaket)`, hoehe: i };
+      }),
+    };
+  };
   const nichtDa = (nr: string, titel: string, kap: string, extra: Partial<IvhbPunkt> = {}) =>
     k(kap).push({ nr, titel, urteil: 'offen', ist: NICHT_IM_PAKET, text: `${titel}: ${NICHT_IM_PAKET}.`, ...extra });
-  const el = r.elemente;
 
-  // 4 Längenmasse: Länge and Breite where the Prüfpaket has them, else «nicht im Prüfpaket». The line in 3D lies on the
-  // outline of the viewer geometry; only its label is the Prüfpaket's value.
+  // 4 Längenmasse: Länge and Breite where the Prüfpaket has them, else «nicht im Prüfpaket».
   const laengen = [
     ['4.1', 'Gebäudelänge', 'Länge des Gebäudes.', alle('gebaeudeLaenge'), 'laenge'],
     ['4.2', 'Gebäudebreite', 'Breite des Gebäudes.', alle('gebaeudeBreite'), 'breite'],
   ] as const;
-  const laengeDa = r.gebaeudeLaengeBreite !== undefined || laengen.some(([, , , us]) => us.length > 0);
+  const laengeDa = laengen.some(([, , , us]) => us.length > 0);
   for (const [nr, titel, was, us, art] of laengen) {
     const m = massgebend(us, true);
     if (!m) {
@@ -247,14 +326,13 @@ function kapitelAusPaket(
     k('4').push({
       nr,
       titel,
-      urteil: urteilAus(us),
+      urteil: urteilAus(us), ...fundstellenVon(us),
       ist: mass(m.ist, 'm'),
       soll: mass(m.grenze, 'm'),
       text: `${was} ${AUS_PAKET}`,
       ziele: gebaeudeZiele,
-      masslinie: art,
+      ...mitLinie(art, us),
       masslinieWert: m.ist,
-      grundrissRing: r.grundrissRing,
     });
   }
 
@@ -265,15 +343,15 @@ function kapitelAusPaket(
     k('5').push({
       nr: '5.1',
       titel: 'Gesamthöhe',
-      urteil: urteilAus(gh),
+      urteil: urteilAus(gh), ...fundstellenVon(gh),
       ist: mass(mgh.ist, 'm'),
       soll: mass(mgh.grenze, 'm'),
       text: `Höchster Punkt über dem Terrain. ${AUS_PAKET}`,
       ziele: gebaeudeZiele,
-      masslinie: 'gesamthoehe',
+      ...mitLinie('gesamthoehe', gh),
       masslinieWert: mgh.ist,
     });
-  } else if (r.gebaeudehoehe) nichtDa('5.1', 'Gesamthöhe', '5', { ziele: gebaeudeZiele });
+  }
   const fh = alle('fassadenHoehe');
   if (fh.length > 0) {
     // Trauf- and giebelseitig only as the kern says (ivhb:giebelseite of the Seite). A Seite without it is not taken as
@@ -290,20 +368,18 @@ function kapitelAusPaket(
       k('5').push({
         nr: '5.2',
         titel,
-        urteil: urteilAus(us),
+        urteil: urteilAus(us), ...fundstellenVon(us),
         ist: mass(m.ist, 'm'),
         soll: mass(m.grenze, 'm'),
         text: `${jeSeite(us, 'm')}.${art ? '' : ` Ob trauf- oder giebelseitig: ${NICHT_IM_PAKET}.`} ${AUS_PAKET}`,
         ziele: gebaeudeZiele,
-        ...(art ? { masslinie: art, grundrissRing: r.grundrissRing, masslinieWert: m.ist } : {}),
+        ...(art ? { ...mitLinie(art, us), masslinieWert: m.ist } : {}),
       });
     }
-  } else if (r.fassadenhoehe) nichtDa('5.2', 'Fassadenhöhe', '5', { ziele: gebaeudeZiele });
-  if (r.geschossgrenzen?.some((g) => /kniestock/i.test(g.label))) nichtDa('5.3', 'Kniestockhöhe', '5');
+  }
   const lh = alle('lichteHoehe', 'lichteHoeheHalbeFlaeche');
   if (lh.length > 0) {
     const nameVon = new Map<string, string>([
-      ...(el?.raeume ?? []).map((x) => [x.guid, x.name] as [string, string]),
       ...(d?.raeume ?? []).filter((x) => x.name).map((x) => [x.guid, x.name!] as [string, string]),
     ]);
     const raeume = lh.map((u) => ({
@@ -318,7 +394,7 @@ function kapitelAusPaket(
     k('5').push({
       nr: '5.4',
       titel: 'Lichte Höhe',
-      urteil: urteilAus(lh),
+      urteil: urteilAus(lh), ...fundstellenVon(lh),
       ist: `${lh.length - zuTief} von ${lh.length} Räumen ≥ Mindestmass`,
       soll: grenzenText(lh, 'm'),
       text: `${zuTief} Räume zu niedrig. Urteile aus dem Prüfpaket.`,
@@ -329,11 +405,10 @@ function kapitelAusPaket(
       masslinieRaum: sortiert[0].guid,
       masslinieRaeume: sortiert,
     });
-  } else if (r.raumhoehen) nichtDa('5.4', 'Lichte Höhe', '5');
+  }
 
   // 6 Geschosse: the numbers of the Prüfpaket; the storeys and their kind as the kern has them.
   const kernGeschosse = (d?.geschosse ?? []).filter((g) => g.art);
-  const hoeheVon = new Map((el?.geschosse ?? []).map((g) => [g.guid, g.hoeheUeberNullM]));
   const geschossZiele = (art: (a: string) => boolean): Bauteilziel[] =>
     kernGeschosse
       .filter((g) => art(g.art!))
@@ -346,31 +421,19 @@ function kapitelAusPaket(
     const us = alle(m);
     const u = massgebend(us, true);
     if (!u) {
-      if (nr === '6.1' || r.geschossgrenzen?.some((g) => new RegExp(nr === '6.2' ? 'untergeschoss' : 'dach|attika', 'i').test(g.label))) nichtDa(nr, titel, '6');
+      if (nr === '6.1') nichtDa(nr, titel, '6');
       continue;
     }
     k('6').push({
       nr,
       titel,
-      urteil: urteilAus(us),
+      urteil: urteilAus(us), ...fundstellenVon(us),
       ist: String(u.ist),
       soll: u.grenze !== undefined ? String(u.grenze) : undefined,
       text: AUS_PAKET,
       ziele: geschossZiele(art),
-      // The 3D view colours the rooms of each storey: green where the kern takes it as Vollgeschoss.
-      ...(nr === '6.1' && kernGeschosse.length > 0
-        ? {
-            masslinie: 'vollgeschosse' as const,
-            vgGeschosse: kernGeschosse.map((g, i) => ({
-              guid: g.guid,
-              name: g.name ?? g.guid,
-              art: g.art!,
-              zaehlt: g.art === 'Vollgeschoss',
-              grund: `${g.art} (Prüfpaket)`,
-              hoehe: hoeheVon.get(g.guid) ?? i,
-            })),
-          }
-        : {}),
+      // The 3D view colours the rooms of each storey: green where the Mass counts it.
+      ...mitGeschossen(m),
     });
   }
 
@@ -378,32 +441,21 @@ function kapitelAusPaket(
   const ga = alle('grenzAbstand');
   const mg = massgebend(ga, false);
   if (mg) {
-    // The Messlinien come only from the Prüfpaket: per Seite the line the kern measured on (`ivhb:grenzAbstandMesslinie`,
-    // darstellung.ts), with the kern's value, limit and Urteil of that Seite. Nothing is placed or measured here; without a
-    // line from the kern the plan draws none and the 3D button stays greyed. Parcel and outline come from the viewer geometry
-    // and are only the background. The Baulinien of the viewer check stay out, their verdict is not the kern's.
-    const linienAusPaket = ga.flatMap((u) => {
-      const s = seiten.find((x) => x.fokus === u.fokus);
-      if (!s?.grenzAbstandLinie || u.grenze === undefined) return [];
-      return [{ neighborId: u.fokus, von: s.grenzAbstandLinie.von, nach: s.grenzAbstandLinie.nach, laenge: u.ist, soll: u.grenze, ok: !u.verletzt, haupt: s.hauptwohnseite === true }];
-    });
-    const plan = r.grenzabstand?.plan ? { ...r.grenzabstand.plan, linien: linienAusPaket, baulinien: undefined } : undefined;
-    const mitLinien = !!plan && linienAusPaket.length > 0;
+    // Since ALT.1 there is no site plan (its parcel and outline came from the viewer's own check): the lines are drawn in 3D
+    // only, and without a line from the kern the 3D button stays greyed.
+    const mitLinien = linien(ga).length > 0;
     const hws = seiten.filter((s) => s.hauptwohnseite).map((s) => seiteVon(s.fokus));
     k('7').push({
       nr: '7.1',
       titel: 'Grenzabstand',
-      urteil: urteilAus(ga),
+      urteil: urteilAus(ga), ...fundstellenVon(ga),
       ist: mass(mg.ist, 'm'),
       soll: grenzenText(ga, 'm'),
-      text: `${jeSeite(ga, 'm')}.${hws.length > 0 ? ` Hauptwohnseite: Seite ${hws.join(', ')}.` : ''}${mitLinien ? '' : ` Messlinien im Plan: ${NICHT_IM_PAKET}.`} ${AUS_PAKET}`,
-      kontrolle: plan ? { art: 'lageplan', plan, titel: mitLinien ? 'Lageplan mit Messlinien' : `Lageplan (Messlinien: ${NICHT_IM_PAKET})` } : undefined,
+      text: `${jeSeite(ga, 'm')}.${hws.length > 0 ? ` Hauptwohnseite: Seite ${hws.join(', ')}.` : ''}${mitLinien ? '' : ` Messlinien im Plan: ${verworfenText(ga) ?? NICHT_IM_PAKET}.`} ${AUS_PAKET}`,
       ziele: gebaeudeZiele,
-      ...(mitLinien
-        ? { masslinie: 'grenzabstand' as const }
-        : { masslinieFehlt: `Messlinie im 3D: ${NICHT_IM_PAKET}. Der Kern liefert je Seite nur die Zahl, noch keine Linie (Wunsch in INTERFACES.md, Abschnitt 4).` }),
+      ...mitLinie('grenzabstand', ga),
     });
-  } else if (r.grenzabstand) nichtDa('7.1', 'Grenzabstand', '7', { ziele: gebaeudeZiele });
+  }
   const gab = alle('gebaeudeAbstandGebaeude');
   const mgab = massgebend(gab, false);
   if (mgab) {
@@ -411,29 +463,34 @@ function kapitelAusPaket(
     k('7').push({
       nr: '7.2',
       titel: 'Gebäudeabstand',
-      urteil: urteilAus(gab),
+      urteil: urteilAus(gab), ...fundstellenVon(gab),
       ist: mass(mgab.ist, 'm'),
       soll: grenzenText(gab, 'm'),
       text: `${jeSeite(gab, 'm')}. ${AUS_PAKET}`,
       kontrolle: mgab.grenze !== undefined ? { art: 'abstand', ist: mgab.ist, soll: mgab.grenze, nachbar: `nächstes Gebäude${nr !== undefined ? ` (Seite ${nr})` : ''}` } : undefined,
       ziele: gebaeudeZiele,
+      ...mitBild(gab),
     });
-  } else if (r.gebaeudeabstand) nichtDa('7.2', 'Gebäudeabstand', '7', { ziele: gebaeudeZiele });
-  const bl = alle('baulinienAbstand');
-  if (bl.length > 0) {
+  }
+  // 7.3: baulinienAbstand is no Prüfgrösse (its point never showed); the Urteil is the Überschreitung (DAR.1)
+  const bl = alle('baulinienUeberschreitung');
+  const mbl = massgebend(bl, true);
+  if (mbl) {
     k('7').push({
       nr: '7.3',
-      titel: 'Baulinien',
-      urteil: urteilAus(bl),
-      ist: `${bl.length} Seiten gemessen`,
-      text: `${jeSeite(bl, 'm')}. ${AUS_PAKET}`,
+      titel: 'Baulinien (Überschreitung)',
+      urteil: urteilAus(bl), ...fundstellenVon(bl),
+      ist: mass(mbl.ist, 'm'),
+      soll: grenzenText(bl, 'm'),
+      text: `${bl.length > 1 ? `${bl.length} Urteile, ${bl.filter((u) => u.verletzt).length} verletzt. ` : ''}${AUS_PAKET}`,
+      ...mitBild(bl),
     });
-  } else if (r.baulinien) nichtDa('7.3', 'Baulinien', '7');
+  }
 
   // 8 Nutzungsziffern
   const az = azAusPruefpaket(paket.urteile, d);
   const bmz = alle('baumassenziffer');
-  if (az || r.ausnuetzung || bmz.length > 0 || r.baumassenziffer) {
+  if (az || bmz.length > 0) {
     k('8').push({
       nr: '8.1',
       titel: 'Anrechenbare Grundstücksfläche',
@@ -448,7 +505,7 @@ function kapitelAusPaket(
     k('8').push({
       nr: '8.2',
       titel: 'Ausnützungs-/Geschossflächenziffer',
-      urteil: az.verletzt ? 'verletzt' : 'ok',
+      urteil: az.verletzt ? 'verletzt' : 'ok', ...fundstellenVon(alle('Ausnuetzungsziffer')),
       ist: zahl(az.ist),
       soll: az.grenze !== undefined ? zahl(az.grenze) : undefined,
       text: `${flaeche !== undefined ? `Anrechenbare Geschossfläche ${mass(flaeche, 'm²', 1)}` : `Anrechenbare Geschossfläche (${NICHT_IM_PAKET})`} geteilt durch die Grundstücksfläche${grundstueck !== undefined ? ` ${mass(grundstueck, 'm²', 2)}` : ''}.${az.gekuerztM2 ? ` ${mass(az.gekuerztM2, 'm²', 1)} zählen nicht (Normalgeschossfläche).` : ''} ${AUS_PAKET}`,
@@ -461,415 +518,75 @@ function kapitelAusPaket(
       masslinie: 'ausnuetzung',
       azGeschosse: kernGeschosse.map((g) => ({ guid: g.guid, name: g.name ?? g.guid, art: g.art! })),
     });
-  } else if (r.ausnuetzung) nichtDa('8.2', 'Ausnützungs-/Geschossflächenziffer', '8');
+  }
   const mb = massgebend(bmz, true);
   if (mb) {
     k('8').push({
       nr: '8.3',
       titel: 'Baumassenziffer',
-      urteil: urteilAus(bmz),
+      urteil: urteilAus(bmz), ...fundstellenVon(bmz),
       ist: `${zahl(mb.ist)} m³/m²`,
       soll: grenzenText(bmz, 'm³/m²'),
       text: `Baumasse über dem Terrain: ${NICHT_IM_PAKET}.${bmz.length > 1 ? ` ${bmz.length} Grenzwerte im Prüfpaket, ${bmz.filter((u) => u.verletzt).length} verletzt.` : ''} ${AUS_PAKET}`,
       kontrolle: { art: 'ziffer', name: 'Baumassenziffer', ist: mb.ist, soll: mb.grenze, einheit: 'm³/m²', erklaerung: NICHT_IM_PAKET },
       ziele: gebaeudeZiele,
+      ...mitBild(bmz),
     });
-  } else if (r.baumassenziffer) nichtDa('8.3', 'Baumassenziffer', '8', { ziele: gebaeudeZiele });
-  if (r.ueberbauungsziffer) nichtDa('8.4', 'Überbauungsziffer', '8', { ziele: gebaeudeZiele });
+  }
+
+  // 9 every other Urteil of the Prüfpaket, with what the kern gives to show it (DAR.1)
+  const weitere = new Map<string, PaketUrteil[]>();
+  for (const u of paket.urteile) if (!IVHB_MASSE.has(u.mass)) weitere.set(u.mass, [...(weitere.get(u.mass) ?? []), u]);
+  let i = 0;
+  for (const [m, us] of weitere) {
+    const g = massgebend(us, true);
+    k('9').push({
+      nr: `9.${++i}`,
+      titel: m,
+      urteil: urteilAus(us), ...fundstellenVon(us),
+      ist: g ? zahl(g.ist) : undefined,
+      soll: grenzenText(us, ''),
+      text: `${us.length > 1 ? `${us.length} Urteile, ${us.filter((u) => u.verletzt).length} verletzt. ` : ''}${AUS_PAKET}`,
+      ...(RAUM_MASSE.has(m) ? { masslinie: 'raeume' as const } : d?.zaehlt?.[m] ? mitGeschossen(m) : mitBild(us)),
+    });
+  }
 }
 
-/** Marks a point of chapters 4 to 8 shown without a kern run: its values are the viewer's check, not the Prüfpaket's. */
-const OHNE_PAKET = 'Anzeige der Viewer-Prüfung, nicht aus dem Prüfpaket.';
+/** The shares of Gewerbe and Wohnen: their 3D view colours the rooms by ivhb-ableitung:teilGewerbeanteil (DAR.1). */
+const RAUM_MASSE = new Set(['gewerbeanteilGeschossflaeche', 'gewerbeanteil', 'wohnanteil', 'gewerbeanteilZulaessig']);
+
+/** The masses chapters 4 to 8 show (`kapitelAusPaket`); every other Urteil of the Prüfpaket goes to chapter 9. */
+const IVHB_MASSE = new Set([
+  'gebaeudeLaenge', 'gebaeudeBreite', 'gesamtHoehe', 'fassadenHoehe', 'lichteHoehe', 'lichteHoeheHalbeFlaeche',
+  'vollgeschossZahl', 'untergeschossZahl', 'dachUndAttikageschossZahl', 'grenzAbstand', 'gebaeudeAbstandGebaeude',
+  'baulinienUeberschreitung', 'Ausnuetzungsziffer', 'baumassenziffer',
+]);
 
 /**
- * `paket`: the Prüfpaket of a kern run for this model. With it, chapters 4 to 8 show only its values and verdicts
- * (`kapitelAusPaket`); without it they show the viewer's check, each point marked as such. The kern leads (TS.V10b).
+ * ALT.1/D42 (Projektteam 1.12.: «alle fenster und panel umstellen auf unseren prüfweg»): the feedback «Ergebnis nach IVHB» from the
+ * Prüfpaket alone, without the viewer's own check. Chapters 4 to 8 as `kapitelAusPaket`; chapter 9 «Weitere Prüfgrössen» has
+ * every other Urteil of the Prüfpaket (e.g. Dachaufbauten), so that no Urteil is missing. Chapters 1
+ * to 3 (Terrain, Gebäude, Gebäudeteile) came only from the old check and are not shown. `quelle`: where the limits come from
+ * (the Soll of the run, e.g. «Zonendatei Bassersdorf W2L 1.5»).
  */
-export function baueIvhbGliederung(r: BaurechtCheckResult, nurThemen = true, paket?: PaketWerte): IvhbKapitel[] {
+export function baueIvhbAusPaket(paket: PaketWerte, quelle?: string): IvhbKapitel[] {
   const kapitel: Array<{ nr: string; titel: string; punkte: IvhbPunkt[] }> = [
-    { nr: '1', titel: 'Terrain', punkte: [] },
-    { nr: '2', titel: 'Gebäude', punkte: [] },
-    { nr: '3', titel: 'Gebäudeteile', punkte: [] },
     { nr: '4', titel: 'Längenbegriffe, Längenmasse', punkte: [] },
     { nr: '5', titel: 'Höhenbegriffe, Höhenmasse', punkte: [] },
     { nr: '6', titel: 'Geschosse', punkte: [] },
     { nr: '7', titel: 'Abstände und Abstandsbereiche', punkte: [] },
     { nr: '8', titel: 'Nutzungsziffern', punkte: [] },
+    { nr: '9', titel: 'Weitere Prüfgrössen', punkte: [] },
   ];
   const k = (nr: string) => kapitel.find((c) => c.nr === nr)!.punkte;
-  const el = r.elemente;
-  const geschosseSchnitt = (r.hoehenschema?.geschosse ?? el?.geschosse.map((g) => ({ name: g.name, boden: g.bodenUeberTerrainM ?? g.hoeheUeberNullM, art: g.art, zaehlt: g.zaehlt }))) ?? [];
-  const geschossZiele = (filter: (art: string) => boolean): Bauteilziel[] =>
-    (el?.geschosse ?? [])
-      .filter((g) => filter(g.art))
-      .map((g) => ({ guid: g.guid, typ: 'IfcBuildingStorey' as const, label: g.name, urteil: g.zaehlt ? 'ok' : 'offen' }));
-  // With one building examined the result has no building list: «*» then stands for every IfcBuilding of the model.
-  const gebaeudeZiele: Bauteilziel[] =
-    r.gebaeude && r.gebaeude.length > 0
-      ? r.gebaeude.map((g) => ({ guid: g.id, typ: 'IfcBuilding' as const, label: g.name }))
-      : [{ guid: ALLE, typ: 'IfcBuilding' as const, label: 'Gebäude' }];
-  const bezug = r.hoehenschema?.bezug ?? 'modell';
-
-  // 1 Terrain
-  k('1').push({
-    nr: '1.1',
-    titel: 'Massgebendes Terrain',
-    urteil: 'offen',
-    ist: r.terrain ? `${mass(r.terrain.hoeheMin, 'm ü. M.', 1)} bis ${mass(r.terrain.hoeheMax, 'm ü. M.', 1)}` : undefined,
-    text: r.terrain
-      ? `${r.terrain.quelle}${r.terrain.rasterweiteM ? `, Raster ${r.terrain.rasterweiteM} m` : ''}; ${r.terrain.punkte} Messpunkte unter dem Gebäude.`
-      : (r.terrainFehler ?? 'Kein Gelände verfügbar: die Höhen beziehen sich auf die Höhe ±0.00 des Modells.'),
-  });
-
-  // 2 Gebäude
-  k('2').push({
-    nr: '2.1',
-    titel: 'Gebäude',
-    urteil: 'offen',
-    ist: gebaeudeZiele.length > 0 ? `${gebaeudeZiele.length} geprüft` : undefined,
-    text:
-      [
-        r.ausgeschlosseneGebaeude?.length ? `${r.ausgeschlosseneGebaeude.length} Gebäude auf anderen Parzellen nicht geprüft.` : '',
-        r.gebaeudeOhneGeschosse?.length ? `Ohne Geschoss, nicht geprüft: ${r.gebaeudeOhneGeschosse.join(', ')}.` : '',
-      ]
-        .filter(Boolean)
-        .join(' ') || undefined,
-    ziele: gebaeudeZiele,
-  });
-  for (const kb of r.kleinbauten ?? []) {
-    k('2').push({
-      nr: kb.art === 'kleinbaute' ? '2.2' : '2.3',
-      titel: `${kb.art === 'kleinbaute' ? 'Kleinbaute' : 'Anbaute'} «${kb.name}»`,
-      urteil: urteilVon(kb.conforming),
-      ist: mass(kb.ist, 'm'),
-      soll: mass(kb.soll, 'm'),
-      text: `Kleinster Abstand zur Grenze, Fläche ${zahl(kb.flaeche, 1)} m².`,
-      kontrolle: { art: 'abstand', ist: kb.ist, soll: kb.soll, nachbar: 'Parzellengrenze' },
-    });
-  }
-  if (r.bauart) k('2').push({ nr: '2.4', titel: 'Unterirdische Bauten / Unterniveaubauten', urteil: 'offen', ist: r.bauart.art, text: r.bauart.grund });
-
-  // 3 Gebäudeteile
-  if (r.fassadenflucht) {
-    const f = r.fassadenflucht;
-    k('3').push({
-      nr: '3.1',
-      titel: 'Fassadenflucht',
-      urteil: 'offen',
-      text: `${f.vorspruenge} Vorsprünge und ${f.ruecksprunge} Rücksprünge, ${f.dachvorspruenge} Dachvorsprünge bis 2 m ausgenommen; ${f.bauteileEingerechnet} Teile eingerechnet.${f.streng ? ' Strenge Lesart: alles zählt.' : ''}`,
-    });
-  }
-
-  // 4 Längenmasse
-  const lb = r.gebaeudeLaengeBreite;
-  if (lb) {
-    for (const [nr, titel, ist, soll, ok] of [
-      ['4.1', 'Gebäudelänge', lb.laenge, lb.laengeSoll, lb.laengeConforming],
-      ['4.2', 'Gebäudebreite', lb.breite, lb.breiteSoll, lb.breiteConforming],
-    ] as const) {
-      k('4').push({
-        nr,
-        titel,
-        urteil: urteilVon(ok),
-        ist: mass(ist, 'm'),
-        soll: mass(soll, 'm'),
-        text: 'Kleinstes umschriebenes Rechteck des Grundrisses über dem Terrain.',
-        kontrolle: { art: 'grundriss', laenge: lb.laenge, breite: lb.breite, laengeSoll: lb.laengeSoll, breiteSoll: lb.breiteSoll },
-        ziele: gebaeudeZiele,
-        masslinie: nr === '4.1' ? 'laenge' : 'breite',
-        grundrissRing: r.grundrissRing,
-      });
-    }
-  }
-
-  // 5 Höhenmasse
-  const gh = r.gebaeudehoehe;
-  if (gh) {
-    k('5').push({
-      nr: '5.1',
-      titel: 'Gesamthöhe',
-      urteil: urteilVon(gh.conforming, gh.knapp),
-      ist: mass(gh.ist, 'm'),
-      soll: mass(gh.soll, 'm'),
-      text: gh.approximate
-        ? 'Näherung: Höhe der Umgrenzung des ganzen Modells, kein Terrain verfügbar.'
-        : `Höchster Punkt minus massgebendes Terrain.${r.dachaufbautenAusgenommen ? ` ${r.dachaufbautenAusgenommen} technisch notwendige Dachaufbauten ausgenommen.` : ''}`,
-      kontrolle: r.hoehenschema ? { art: 'hoehenschema', daten: r.hoehenschema } : undefined,
-      ziele: gebaeudeZiele,
-      masslinie: 'gesamthoehe',
-      grundrissRing: r.grundrissRing,
-      masslinieWert: gh.ist,
-    });
-  }
-  const fh = r.fassadenhoehe;
-  if (fh) {
-    k('5').push({
-      nr: '5.2',
-      titel: 'Fassadenhöhe',
-      urteil: urteilVon(fh.conforming, fh.knapp),
-      ist: mass(fh.ist, 'm'),
-      soll: mass(fh.soll, 'm'),
-      text: [
-        fh.approximate ? 'Näherung ohne Terrain.' : 'Oberkante Fassade minus massgebendes Terrain.',
-        fh.parapetsApplied ? `${fh.parapetsApplied} Brüstungen/Geländer erhöhen die Fassade.` : '',
-        fh.attikaZuschlagMoeglich ? 'Überschreitung nur zulässig, wenn es ein fassadenbündiges Attikageschoss ist (§ 280 Abs. 2 PBG).' : '',
-      ]
-        .filter(Boolean)
-        .join(' '),
-      kontrolle: r.hoehenschema ? { art: 'hoehenschema', daten: r.hoehenschema } : undefined,
-      ziele: gebaeudeZiele,
-      masslinie: 'fassadenhoehe',
-      grundrissRing: r.grundrissRing,
-      masslinieWert: fh.ist,
-    });
-  }
-  const gf = r.giebelfassade;
-  if (gf) {
-    k('5').push({
-      nr: '5.2',
-      titel: 'Fassadenhöhe giebelseitig',
-      urteil: urteilVon(gf.conforming),
-      ist: mass(gf.ist, 'm'),
-      soll: mass(gf.soll, 'm'),
-      masslinie: 'giebelhoehe',
-      grundrissRing: r.grundrissRing,
-      masslinieWert: gf.ist,
-      text: gf.quelle === 'PBG' ? `Ersatzregel: Fassadenhöhe plus Zuschlag ${mass(gf.zuschlag, 'm')} (45°, Wandbreite ${mass(gf.breiteM, 'm', 1)}).` : 'Höchstmass der BZO für die Giebelseite.',
-      kontrolle: r.hoehenschema ? { art: 'hoehenschema', daten: r.hoehenschema } : undefined,
-    });
-  }
-  const kn = r.geschossgrenzen?.find((g) => /kniestock/i.test(g.label));
-  if (kn) {
-    k('5').push({
-      nr: '5.3',
-      titel: 'Kniestockhöhe',
-      urteil: urteilVon(kn.conforming, kn.knapp),
-      ist: mass(kn.ist, kn.einheit || 'm', kn.stellen),
-      soll: mass(kn.soll, kn.einheit || 'm', kn.stellen),
-      kontrolle: r.hoehenschema ? { art: 'hoehenschema', daten: r.hoehenschema } : undefined,
-      ziele: geschossZiele((a) => /dach/i.test(a)),
-    });
-  }
-  if (r.raumhoehen && el) {
-    const rh = r.raumhoehen;
-    const raeumeAlle = el.raeume;
-    const gesamt = rh.totalCount;
-    const zuTief = rh.nonConformingCount;
-    const mindest = rh.thresholdMeters;
-    k('5').push({
-      nr: '5.4',
-      titel: 'Lichte Höhe',
-      urteil: gesamt === 0 ? 'offen' : zuTief > 0 ? 'verletzt' : 'ok',
-      ist: `${gesamt - zuTief} von ${gesamt} Räumen ≥ Mindestmass`,
-      soll: mass(mindest, 'm'),
-      text: `${zuTief} Räume zu niedrig${rh.unresolvedCount ? `, ${rh.unresolvedCount} ohne messbare Höhe` : ''}.`,
-      kontrolle: { art: 'raumhoehen', mindest, raeume: raeumeAlle.map((x) => ({ name: x.name, hoeheM: x.hoeheM, ok: x.ok })) },
-      ziele: raeumeAlle.map((x) => ({ guid: x.guid, typ: 'IfcSpace' as const, label: x.name, urteil: x.ok ? ('ok' as const) : ('verletzt' as const) })),
-      // A line in every room; the view starts in the lowest room (a too low one first): that is the one that decides.
-      ...(() => {
-        const raeume = [...raeumeAlle].filter((x) => Number.isFinite(x.hoeheM)).sort((a, b) => Number(a.ok) - Number(b.ok) || a.hoeheM - b.hoeheM);
-        const r0 = raeume[0];
-        return r0
-          ? {
-              masslinie: 'lichteHoehe' as const,
-              masslinieWert: r0.hoeheM,
-              masslinieRaum: r0.guid,
-              masslinieRaeume: raeume.map((x) => ({ guid: x.guid, name: x.name, hoeheM: x.hoeheM, ok: x.ok })),
-            }
-          : {};
-      })(),
-    });
-  }
-
-  // 6 Geschosse
-  const gz = r.geschosszahl;
-  k('6').push({
-    nr: '6.1',
-    titel: 'Vollgeschosse',
-    urteil: urteilVon(gz.conforming),
-    ist: String(gz.actualCount),
-    soll: String(gz.zulaessigeVollgeschosse),
-    text: `${gz.untergeschossAngerechnet ? 'Untergeschoss angerechnet.' : 'Untergeschoss nicht angerechnet.'}${gz.excessCount > 0 ? ` ${gz.excessCount} zu viel.` : ''}`,
-    ziele: geschossZiele(() => true),
-    // No drawing: the 3D view colours the rooms of each storey: green where it counts as Vollgeschoss.
-    ...(el && el.geschosse.length > 0
-      ? {
-          masslinie: 'vollgeschosse' as const,
-          vgGeschosse: el.geschosse.map((g) => ({ guid: g.guid, name: g.name, art: g.art, zaehlt: g.zaehlt, grund: g.grund, hoehe: g.hoeheUeberNullM })),
-        }
-      : {}),
-  });
-  for (const [nr, titel, muster, artMuster] of [
-    ['6.2', 'Untergeschosse', /untergeschoss/i, /untergeschoss/i],
-    ['6.3', 'Dachgeschosse', /dachgeschoss/i, /dach/i],
-    ['6.4', 'Attikageschosse', /attika/i, /attika/i],
-  ] as const) {
-    const g = r.geschossgrenzen?.find((x) => muster.test(x.label));
-    if (!g) continue;
-    k('6').push({
-      nr,
-      titel,
-      urteil: urteilVon(g.conforming, g.knapp),
-      ist: mass(g.ist, g.einheit, g.stellen),
-      soll: mass(g.soll, g.einheit, g.stellen),
-      kontrolle: geschosseSchnitt.length > 0 ? { art: 'geschossschnitt', geschosse: geschosseSchnitt, bezug } : undefined,
-      ziele: geschossZiele((a) => artMuster.test(a)),
-    });
-  }
-
-  // 7 Abstände
-  const ga = r.grenzabstand;
-  if (ga) {
-    const seiten = [...(ga.hauptwohnseite ? [{ ...ga.hauptwohnseite, haupt: true }] : []), ...ga.andereSeiten.map((s) => ({ ...s, haupt: false }))];
-    const kleinster = seiten.reduce<number | undefined>((m, s) => (m === undefined || s.distance < m ? s.distance : m), undefined);
-    k('7').push({
-      nr: '7.1',
-      titel: 'Grenzabstand',
-      urteil: schlechtestes(seiten.map((s) => urteilVon(s.conforming, s.knapp))),
-      ist: mass(kleinster, 'm'),
-      soll: `${mass(ga.kleinSoll, 'm')} / ${mass(ga.grossSoll, 'm')}`,
-      text: `${seiten.length} Seiten gemessen (kleiner / grosser Grenzabstand). Rote Linien im Plan: Abstand unterschritten.${ga.insideOwnParcel ? '' : ' Das Gebäude liegt nicht ganz auf der eigenen Parzelle.'}`,
-      kontrolle: ga.plan ? { art: 'lageplan', plan: ga.plan, titel: 'Lageplan mit Messlinien' } : undefined,
-      ziele: gebaeudeZiele,
-      // The lines of the plan (LV95) are drawn into the 3D view too, where the model is georeferenced.
-      ...(ga.plan && ga.plan.linien.length > 0 ? { masslinie: 'grenzabstand' as const } : {}),
-    });
-  }
-  const gab = r.gebaeudeabstand;
-  if (gab) {
-    k('7').push({
-      nr: '7.2',
-      titel: 'Gebäudeabstand',
-      urteil: urteilVon(gab.conforming),
-      ist: mass(gab.ist, 'm'),
-      soll: mass(gab.soll, 'm'),
-      text: `Zum nächsten Gebäude der amtlichen Vermessung: ${gab.nachbar}${gab.weitere ? ` (${gab.weitere} weitere in der Nähe)` : ''}.`,
-      kontrolle: gab.soll !== undefined ? { art: 'abstand', ist: gab.ist, soll: gab.soll, nachbar: gab.nachbar } : undefined,
-      ziele: gebaeudeZiele,
-    });
-  }
-  if (r.baulinien) {
-    k('7').push({
-      nr: '7.3',
-      titel: 'Baulinien',
-      urteil: r.baulinien.verletzt ? 'verletzt' : r.baulinien.linien.length > 0 ? 'ok' : 'offen',
-      ist: r.baulinien.linien.length > 0 ? `${r.baulinien.linien.length} Linien in der Nähe` : 'keine in der Nähe',
-      text: `Quelle: ${r.baulinien.quelle}. Orange: Baulinie, rot: überschritten.`,
-      kontrolle: {
-        art: 'lageplan',
-        titel: 'Lageplan mit Baulinien',
-        plan: {
-          gebaeude: r.baulinien.plan.gebaeude,
-          eigene: r.baulinien.plan.eigene,
-          nachbarn: [],
-          linien: [],
-          baulinien: r.baulinien.plan.linien,
-        },
-      },
-    });
-  }
-
-  // 8 Nutzungsziffern
-  const az = r.ausnuetzung;
-  if (az) {
-    k('8').push({
-      nr: '8.1',
-      titel: 'Anrechenbare Grundstücksfläche',
-      urteil: 'offen',
-      ist: mass(az.grundstuecksflaeche, 'm²', 1),
-      text: 'Fläche der Parzelle, auf die sich die Ziffern beziehen.',
-    });
-    const { ist, soll, flaeche, grundstuecksflaeche: grundstueck } = az;
-    const gekuerzt = az.flaecheGekuerzt;
-    const flaecheText = `Anrechenbare Geschossfläche ${mass(flaeche, 'm²', 1)}`;
-    k('8').push({
-      nr: '8.2',
-      titel: 'Ausnützungs-/Geschossflächenziffer',
-      urteil: urteilVon(az.conforming),
-      ist: zahl(ist),
-      soll: soll !== undefined ? zahl(soll) : undefined,
-      text: `${flaecheText} geteilt durch die Grundstücksfläche${grundstueck !== undefined ? ` ${mass(grundstueck, 'm²', 2)}` : ''}.${gekuerzt ? ` ${mass(gekuerzt, 'm²', 1)} zählen nicht (Normalgeschossfläche).` : ''}`,
-      kontrolle: {
-        art: 'ziffer', name: 'Ausnützungsziffer', ist, soll, einheit: '',
-        erklaerung: `${zahl(flaeche, 1)} m² ÷ ${zahl(grundstueck, 2)} m²`,
-      },
-      ziele: geschossZiele((a) => !/untergeschoss/i.test(a)),
-      // The 3D view shows the rooms that were counted, each with its area.
-      masslinie: 'ausnuetzung',
-      azGeschosse: el?.geschosse.map((g) => ({ guid: g.guid, name: g.name, art: g.art })),
-    });
-  }
-  const bmz = r.baumassenziffer;
-  if (bmz) {
-    k('8').push({
-      nr: '8.3',
-      titel: 'Baumassenziffer',
-      urteil: urteilVon(bmz.conforming),
-      ist: `${zahl(bmz.ist)} m³/m²`,
-      soll: bmz.soll !== undefined ? `${zahl(bmz.soll)} m³/m²` : undefined,
-      text: `Volumen über ±0.00: ${mass(bmz.volumen, 'm³', 0)}.${bmz.offeneTeile ? ` Offene Gebäudeteile (${mass(bmz.offeneTeile.volumen, 'm³', 0)}) nicht eingerechnet.` : ''}${bmz.offeneTeileVerworfen ? ' Offene Teile so gross, dass die Wände unvollständig scheinen: Regel nicht angewendet.' : ''}`,
-      kontrolle: { art: 'ziffer', name: 'Baumassenziffer', ist: bmz.ist, soll: bmz.soll, einheit: 'm³/m²', erklaerung: `${zahl(bmz.volumen, 0)} m³ ÷ ${zahl(bmz.grundstuecksflaeche, 1)} m²` },
-      ziele: gebaeudeZiele,
-    });
-  }
-  const uz = r.ueberbauungsziffer;
-  if (uz) {
-    k('8').push({
-      nr: '8.4',
-      titel: 'Überbauungsziffer',
-      urteil: urteilVon(uz.conforming),
-      ist: zahl(uz.ist),
-      soll: uz.soll !== undefined ? zahl(uz.soll) : undefined,
-      text: `Fläche innerhalb der projizierten Fassadenlinie: ${mass(uz.gebaeudeflaeche, 'm²', 1)}${uz.ausFassadenflucht ? '' : ' (Näherung über die konvexe Hülle)'}.`,
-      kontrolle: { art: 'ziffer', name: 'Überbauungsziffer', ist: uz.ist, soll: uz.soll, einheit: '', erklaerung: `${zahl(uz.gebaeudeflaeche, 1)} m² ÷ ${zahl(uz.grundstuecksflaeche, 1)} m²` },
-      ziele: gebaeudeZiele,
-    });
-  }
-  // 8.5 Grünflächenziffer: not in the check's result (our state, TS.V10), so not shown.
-
-  // TS.V10b: with a kern run, chapters 4 to 8 come from the Prüfpaket alone; without, the points above are marked.
-  if (paket) {
-    for (const nr of ['4', '5', '6', '7', '8']) k(nr).length = 0;
-    kapitelAusPaket(k, r, paket, gebaeudeZiele);
-  } else {
-    for (const nr of ['4', '5', '6', '7', '8']) for (const p of k(nr)) p.text = p.text ? `${p.text} ${OHNE_PAKET}` : OHNE_PAKET;
-  }
-
-  const gewaehlt = nurThemen ? waehleThemen(kapitel, r) : kapitel;
-  return gewaehlt
+  // the model's buildings («*»: every IfcBuilding), as without a building list in the old result
+  kapitelAusPaket(k, paket, [{ guid: ALLE, typ: 'IfcBuilding', label: 'Gebäude' }]);
+  const herkunft: Herkunft | undefined = quelle ? { text: quelle, links: [] } : undefined;
+  return kapitel
     .filter((c) => c.punkte.length > 0)
     .map((c) => ({
       ...c,
-      punkte: c.punkte.map((p) => {
-        const herkunft = p.soll !== undefined ? herkunftFuerPunkt(r, p.nr, p.titel) : undefined;
-        return herkunft ? { ...p, herkunft } : p;
-      }),
+      punkte: c.punkte.map((p) => (herkunft && p.soll !== undefined ? { ...p, herkunft } : p)),
       urteil: schlechtestes(c.punkte.map((p) => p.urteil)),
     }));
-}
-
-/**
- * The topics of the reduced feedback: Baumassen- OR Ausnützungsziffer (whichever is checked), Grenzabstand, lichte Höhe,
- * Gesamthöhe OR Fassadenhöhe (traufseitig and giebelseitig), number of Vollgeschosse, Länge and Breite. Everything else
- * (terrain, buildings, Kniestock, Unter-/Dach-/Attikageschosse, Gebäudeabstand, Baulinien, other Ziffern) is left out.
- */
-const THEMEN_NR = new Set(['4.1', '4.2', '5.1', '5.2', '5.4', '6.1', '7.1', '8.2', '8.3']);
-
-function waehleThemen(kapitel: Array<{ nr: string; titel: string; punkte: IvhbPunkt[] }>, r: BaurechtCheckResult) {
-  const mitSoll = (p: IvhbPunkt) => p.soll !== undefined;
-  return kapitel.map((c) => {
-    let punkte = c.punkte.filter((p) => THEMEN_NR.has(p.nr));
-    // Height: show the measures that have a limit; without any limit show all three so the values stay visible.
-    if (c.nr === '5') {
-      const hoehen = punkte.filter((p) => p.nr === '5.1' || p.nr === '5.2');
-      if (hoehen.some(mitSoll)) punkte = punkte.filter((p) => !(hoehen.includes(p) && !mitSoll(p)));
-    }
-    // Density: the one the Soll-Graph names; if it names neither or both, the ones with a limit, else both.
-    if (c.nr === '8') {
-      if (r.dichteArt === 'AZ') punkte = punkte.filter((p) => p.nr === '8.2');
-      else if (r.dichteArt === 'BMZ') punkte = punkte.filter((p) => p.nr === '8.3');
-      else if (punkte.some(mitSoll)) punkte = punkte.filter(mitSoll);
-    }
-    return { ...c, punkte };
-  });
 }

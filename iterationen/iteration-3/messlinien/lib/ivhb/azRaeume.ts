@@ -4,17 +4,11 @@
 
 /**
  * Rooms and storeys for the 3D views of the feedback. Nothing is computed here on its own (TS.V10).
- * - `azRaeume`: the rooms of the model as the check takes them (`useBaurechtCheck.ts`): the room graph
- *   (`raeumeAusGraph(raumGraph(…))`: Geschossräume left out, the model's own yes/no, the area the model states to 0.001 m²)
- *   and `isAnrechenbareNutzflaeche` (`lib/rdf/raumAnrechenbar.ts`); used for the Vollgeschosse view.
+ * - `AzRaum`: a room as the views show it; the rooms come from the Prüfpaket (`IvhbRueckmeldung.tsx`, RAUM.2, D45).
  * - `azGeschosseAusPruefpaket`: for the Ausnützungsziffer the values of the kern run (Prüfpaket, its rule graph), or
  *   «nicht im Prüfpaket».
  */
 
-import type { IfcDataStore } from '@ifc-lite/parser';
-import { raeumeAusGraph, raumGraph } from '@/lib/rdf/raumGraph';
-import { isAnrechenbareNutzflaeche } from '@/lib/rdf/raumAnrechenbar';
-import { getModelLengthUnitScale } from '@/lib/length-unit-scale';
 import type { KernGeschoss } from '@/lib/baurecht-kern/darstellung';
 
 export interface AzRaum {
@@ -23,28 +17,10 @@ export interface AzRaum {
   name: string;
   /** m²; `null` where no area could be read. */
   flaecheM2: number | null;
-  anrechenbar: boolean;
-}
-
-/** The rooms of one model (optionally only those of one building), Geschossräume left out as in the check. */
-export function azRaeume(store: IfcDataStore, imHaus?: (expressId: number) => boolean, planflaeche?: (expressId: number) => number | undefined): AzRaum[] {
-  const ausGraph = raeumeAusGraph(raumGraph(store, getModelLengthUnitScale(store)));
-  const raeume: AzRaum[] = [];
-  for (const e of store.getEntitiesByType('IfcSpace')) {
-    if (imHaus && !imHaus(e.expressId)) continue;
-    const guid = store.entities.getGlobalId(e.expressId);
-    const g = ausGraph.get(guid);
-    if (g?.auslassen) continue;
-    const plan = g?.flaecheM2 === undefined ? planflaeche?.(e.expressId) : undefined;
-    raeume.push({
-      expressId: e.expressId,
-      guid,
-      name: store.entities.getName(e.expressId) || 'Raum',
-      flaecheM2: g?.flaecheM2 ?? (plan !== undefined && plan > 0 ? plan : null),
-      anrechenbar: isAnrechenbareNutzflaeche(store, e.expressId, g?.ausnutzbar),
-    });
-  }
-  return raeume;
+  /** ivhba:azAnrechenbar; `undefined` where the Prüfpaket does not say (room without SIA 416 classification). */
+  anrechenbar: boolean | undefined;
+  /** GUID of the storey as the kern has it (bot:hasSpace), `''` without one. */
+  geschoss: string;
 }
 
 /**
@@ -65,6 +41,10 @@ export interface AzGeschoss {
   /** Why, in a short German sentence. */
   grund: string;
 }
+
+/** How a room is coloured: as the Prüfpaket says for the room (anrechenbar) and for its storey; nothing is assumed (D60). */
+export const azStatusVonRaum = (r: Pick<AzRaum, 'anrechenbar'>, geschoss: AzGeschoss | undefined): AzStatus =>
+  r.anrechenbar === undefined ? 'fehlt' : r.anrechenbar ? (geschoss?.status ?? 'fehlt') : 'nicht';
 
 /** Text «nicht im Prüfpaket», for a storey or room the kern run has no value for. */
 export const NICHT_IM_PRUEFPAKET = 'nicht im Prüfpaket';
