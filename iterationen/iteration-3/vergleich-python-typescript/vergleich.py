@@ -25,30 +25,12 @@ GEO = "http://www.opengis.net/ont/geosparql#"
 KLASSE = {"avGebaeude": "AVGebaeude", "verkehrsbaulinien": "Verkehrsbaulinie", "strassengebiet": "Strassengebiet",
           "waldabstandslinien": "Waldabstandslinie", "gewaesserabstandslinien": "Gewaesserabstandslinie", "waldgrenzen": "Waldgrenze",
           "bodenflaechen": "Bodenflaeche", "parzelle": "AVParzelle"}
-PANEL = re.compile(r"\.(Panel\w*|Lining\w*|Threshold\w*|Transom\w*|Casing\w*|Frame\w*|First\w*|Second\w*)$")
-
-
-def wert(o):
-    if isinstance(o, Literal):
-        v = o.toPython()
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
-            return ("zahl", float(v), str(o.datatype or ""))
-        return ("lit", str(o), str(o.datatype or ""))
-    return ("iri", str(o))
-
-
-def gleich(a, b):
-    if a[0] == b[0] == "zahl":
-        return a[2] == b[2] and abs(a[1] - b[1]) <= 1e-9 * max(1.0, abs(a[1]))
-    return a == b
+# CODE.1 M9: gemeinsame Hilfen (PANEL, wert, gleich, lade) in test/rdf_vergleich.py; -I nimmt den Ordner nicht in sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from rdf_vergleich import PANEL, gleich, lade, wert  # noqa: E402
 
 
 def fakten(py_nt, ts_nt):
-    def lade(f):
-        g = Graph(); g.parse(f, format="nt"); d = defaultdict(list)
-        for s, p, o in g:
-            d[(str(s), str(p))].append(wert(o))
-        return d, len(g)
     py, n_py = lade(py_nt); ts, n_ts = lade(ts_nt)
     z = Counter(tripel_py=n_py, tripel_ts=n_ts)
     for k in set(py) | set(ts):

@@ -28,7 +28,11 @@ export interface TerrainWerkzeuge {
   /** LV95 (E, N) -> WGS84 [lon, lat], z. B. (e, n) => proj4(LV95_PROJ4, 'WGS84', [e, n]) */
   nachWgs84: (e: number, n: number) => number[];
   geotiff: GeotiffModul;
+  /** GEO.1 Schritt 3: Abrufprotokoll (STAC-Seiten mit Hash, Kacheln mit file:checksum) */
+  protokoll?: Abruf[];
 }
+
+import { protokollFetch, QUELLE, type Abruf } from './protokoll.ts';
 
 const STAC = 'https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items';
 const RAND_M = 6;   // wie alti05.RAND_M (Messdienst, Python)
@@ -117,10 +121,43 @@ export async function rasterAusKacheln(kasten: readonly [number, number, number,
   return { e0: 0.5 * gi0, n1: 0.5 * (q1 + 1), breite, hoehe, z };
 }
 
-/** STAC-Item je Kachel: das neueste (Id absteigend) mit Endung _ek-nk, sein Asset 0.5 m. */
-export function hrefJeKachel(features: ReadonlyArray<{ id: string; assets: Record<string, { href: string }> }>, ek: number, nk: number): string | undefined {
-  const item = features.filter((f) => f.id.endsWith(`_${ek}-${nk}`)).sort((a, b) => b.id.localeCompare(a.id))[0];
-  return item && Object.values(item.assets).map((a) => a.href).find((h) => /_0\.5_2056_\d+\.tif$/.test(h));
+/** Ein STAC-Item von swissALTI3D (Id swissalti3d_<Jahr>_<ek>-<nk>, properties.datetime = Jahr der Ausgabe). */
+export interface StacItem { id: string; properties?: { datetime?: string | null }; assets: Record<string, { href: string; 'file:checksum'?: string }> }
+
+/** STAC-Item je Kachel: das neueste mit Endung _ek-nk, sein Asset 0.5 m in LV95, bevorzugt LN02 (2056/5728).
+ *  TS.H3: «neueste» nach properties.datetime (Jahr der Ausgabe), bei gleichem oder fehlendem Datum nach Id absteigend (die Id trägt
+ *  das Jahr: swissalti3d_2026_… vor swissalti3d_2020_…). An den 6 M0 gibt es je Kachel 2020 und 2026; genommen wird 2026.
+ *  TS.H2: fehlt LN02 (z. B. nur eine LHN95-Ausgabe, 5729), wird die andere Ausgabe genommen, damit das Terrain nicht wegfällt
+ *  (sonst änderten sich Urteile); terrainStac meldet sie dann mit terrainNichtLn02 als Hinweis. */
+export function hrefJeKachel(features: ReadonlyArray<StacItem>, ek: number, nk: number): string | undefined {
+  // TS.H4: ohne datetime zählt das Jahr aus der Id (swissalti3d_<Jahr>_…), sonst verlöre ein Item ohne Datum gegen jedes ältere mit Datum
+  const datum = (f: StacItem) => f.properties?.datetime ?? /^swissalti3d_(\d{4})_/.exec(f.id)?.[1] ?? '';
+  const item = features.filter((f) => f.id.endsWith(`_${ek}-${nk}`))
+    .sort((a, b) => datum(b).localeCompare(datum(a)) || b.id.localeCompare(a.id))[0];
+  const hrefs = item ? Object.values(item.assets).map((a) => a.href) : [];
+  return hrefs.find((h) => /_0\.5_2056_5728\.tif$/.test(h)) ?? hrefs.find((h) => /_0\.5_2056_\d+\.tif$/.test(h));
+}
+
+/** TS.H2: Antwort eines Terrain-Rückrufs mit Hinweisen (z. B. «Terrain nicht in LN02 (…)»); ein reiner Text ist nur das TIN. */
+/** GEO.1 Schritt 4: hoehenbezug = Höhensystem(e) der genommenen Kacheln als EPSG-IRI (5728 LN02, 5729 LHN95); geht als ivhb:hoehenbezug
+ *  an den Terrainknoten (messe.ts). */
+export interface TerrainAntwort { tin: string; hinweise?: string[]; hoehenbezug?: string[] }
+
+/** GEO.1 Schritt 4: Höhensysteme (EPSG-IRI) der Kacheln aus dem Dateinamen …_0.5_2056_<vertikal>.tif, ohne Wiederholung. */
+export function hoehenbezugDerKacheln(hrefs: readonly string[]): string[] {
+  const aus: string[] = [];
+  for (const h of hrefs) {
+    const v = /_2056_(\d+)\.tif$/.exec(h)?.[1];
+    const iri = v ? `http://www.opengis.net/def/crs/EPSG/0/${v}` : undefined;
+    if (iri && !aus.includes(iri)) aus.push(iri);
+  }
+  return aus;
+}
+
+/** TS.H2: Hinweistext, wenn eine Kachel nicht in LN02 (5728) vorliegt; undefined bei LN02. Asset = Dateiname der Kachel. */
+export function terrainNichtLn02(href: string): string | undefined {
+  if (/_2056_5728\.tif$/.test(href)) return undefined;
+  return `Terrain nicht in LN02 (${href.slice(href.lastIndexOf('/') + 1)}), Höhen 8–13 cm unsicher`;
 }
 
 /** TS.V4: Höhen auf cm wie die XYZ-Ausgabe, die alti05 (Python) liest («XYZ, cell centres, cm»); das GeoTIFF hat float32 ohne
@@ -134,20 +171,57 @@ export function aufZentimeter(z: ArrayLike<number>): number[] {
 /** Terrain-Rückruf für den Kern: swissALTI3D 0.5 m (Ausgabe des STAC-Items), je berührte Kachel ein Fenster mit geotiff.js, zu
  *  einem Raster zusammengesetzt (rasterAusKacheln), Punkte wie alti05_gelaende. Das TIN teilt jede Zelle an derselben Diagonale;
  *  Python (geo3d.terrain_tin) nimmt Delaunay, dort ist die Diagonale je Zelle frei (M0: Baumassenziffer 1.242879 statt 1.242847). */
-export async function terrainStac(umrisse: string[], w: TerrainWerkzeuge): Promise<string> {
-  const kasten = kastenUm(umrisse);
+export async function terrainStac(umrisse: string[], w: TerrainWerkzeuge, hinweis?: (text: string) => void, kacheln?: (hrefs: string[]) => void): Promise<string> {
+  const r = await terrainRasterStac(kastenUm(umrisse), w, hinweis);
+  kacheln?.(r.kacheln);   // GEO.1: für den Höhenbezug
+  return rasterAlsTin(r.e0, r.n1, r.breite, r.hoehe, r.z);
+}
+
+/** Höchstens so viele STAC-Seiten (je 100 Items) je Kasten; ein Kasten bis 250 m braucht eine. */
+const STAC_SEITEN = 20;
+
+/** TS.H3: alle STAC-Items im Kasten (WGS84), über die Seiten (rel=next); sonst fehlten ab 100 Items die neuesten Ausgaben. */
+export async function stacItems(bbox: readonly number[], fetchImpl: typeof fetch = (i, o) => fetch(i, o)): Promise<StacItem[]> {
+  const items: StacItem[] = [];
+  let url: string | undefined = `${STAC}?bbox=${bbox.join(',')}&limit=100`;
+  for (let s = 0; url && s < STAC_SEITEN; s++) {
+    if (!erlaubteKachel(url)) throw new Error(`STAC: Seite nicht von data.geo.admin.ch (${url})`);
+    const antwort = await fetchImpl(url, { signal: AbortSignal.timeout(TERRAIN_TIMEOUT_MS) });
+    if (!antwort.ok) throw new Error(`STAC: HTTP ${antwort.status}`);
+    const seite = (await antwort.json()) as { features: StacItem[]; links?: Array<{ rel: string; href: string }> };
+    items.push(...seite.features);
+    url = seite.links?.find((l) => l.rel === 'next')?.href;
+  }
+  return items;
+}
+
+/** Raster der 0.5-m-Rasterpunkte eines Kastens (LV95), Zeile 0 im Norden; dazu die geladenen Kacheln (href). */
+export interface TerrainRaster { e0: number; n1: number; breite: number; hoehe: number; z: ArrayLike<number>; kacheln: string[] }
+
+/**
+ * TS.H3: Raster des Terrains (swissALTI3D 0.5 m, neueste Ausgabe je Kachel, cm wie die XYZ-Ausgabe) für einen Kasten (e0, n0, e1, n1).
+ * terrainStac (Prüfung) und die 3D-Anzeige des Viewers nehmen beide diese Funktion: gleiche Punkte, gleiche Dreiecke (rasterAlsTin,
+ * hoeheImRaster). Nur in der Schweiz (STAC hat ausserhalb keine Kachel: «kein Terrain: keine Kachel 0.5 m …»).
+ */
+export async function terrainRasterStac(kasten: readonly [number, number, number, number], w: TerrainWerkzeuge, hinweis?: (text: string) => void): Promise<TerrainRaster> {
   const [e0, n0, e1, n1] = kasten;
   const [lon0, lat0] = w.nachWgs84(e0, n0);
   const [lon1, lat1] = w.nachWgs84(e1, n1);
-  const antwort = await fetch(`${STAC}?bbox=${lon0},${lat0},${lon1},${lat1}`, { signal: AbortSignal.timeout(TERRAIN_TIMEOUT_MS) });
-  if (!antwort.ok) throw new Error(`STAC: HTTP ${antwort.status}`);
-  const items = (await antwort.json()) as { features: Array<{ id: string; assets: Record<string, { href: string }> }> };
+  const items = await stacItems([lon0, lat0, lon1, lat1], w.protokoll ? protokollFetch(w.protokoll, QUELLE + 'swissalti3d') : undefined);
   const geotiff = w.geotiff;
   const client = clientOhneCache(geotiff);
+  const kacheln: string[] = [];
   const r = await rasterAusKacheln(kasten, async (ek, nk) => {
-    const href = hrefJeKachel(items.features, ek, nk);
+    const href = hrefJeKachel(items, ek, nk);
     if (!href) throw new Error(`kein Terrain: keine Kachel 0.5 m für ${ek}-${nk}`);
     if (!erlaubteKachel(href)) throw new Error(`kein Terrain: Kachel nicht von data.geo.admin.ch (${href})`);
+    kacheln.push(href);
+    if (w.protokoll) {   // GEO.1: die Kachel mit der Prüfsumme aus STAC (geotiff liest sie in Stücken)
+      const pruefsumme = items.flatMap((it) => Object.values(it.assets)).find((a) => a.href === href)?.['file:checksum'];
+      w.protokoll.push({ quelle: QUELLE + 'swissalti3d', url: href, zeit: new Date().toISOString(), ...(pruefsumme ? { pruefsumme } : {}) });
+    }
+    const h = terrainNichtLn02(href);
+    if (h) hinweis?.(h);
     const bild = await (await geotiff.fromCustomClient(client(href) as never, {}, AbortSignal.timeout(TERRAIN_TIMEOUT_MS))).getImage();
     const [ox, oy] = bild.getOrigin();
     return {
@@ -155,7 +229,19 @@ export async function terrainStac(umrisse: string[], w: TerrainWerkzeuge): Promi
       lies: async (fenster) => aufZentimeter(((await bild.readRasters({ window: fenster, signal: AbortSignal.timeout(TERRAIN_TIMEOUT_MS) })) as unknown as [ArrayLike<number>])[0]),
     };
   });
-  return rasterAlsTin(r.e0, r.n1, r.breite, r.hoehe, r.z);
+  return { ...r, kacheln };
+}
+
+/** TS.H3: Höhe des TIN aus rasterAlsTin am Punkt (e, n): dieselben Dreiecke (Diagonale Nordwest–Südost je Zelle), linear im
+ *  Dreieck; undefined ausserhalb der Rastermitten. So misst der Viewer dieselbe Fläche wie die Prüfung. */
+export function hoeheImRaster(r: Pick<TerrainRaster, 'e0' | 'n1' | 'breite' | 'hoehe' | 'z'>, e: number, n: number): number | undefined {
+  const fi = (e - r.e0 - 0.25) / 0.5, fj = (r.n1 - 0.25 - n) / 0.5;
+  if (!(fi >= 0 && fj >= 0 && fi <= r.breite - 1 && fj <= r.hoehe - 1) || r.breite < 2 || r.hoehe < 2) return undefined;
+  const i = Math.min(Math.floor(fi), r.breite - 2), j = Math.min(Math.floor(fj), r.hoehe - 2);
+  const u = fi - i, v = fj - j;
+  const z = (ii: number, jj: number) => r.z[jj * r.breite + ii];
+  const a = z(i, j), b = z(i + 1, j), c = z(i + 1, j + 1), d = z(i, j + 1);   // a NW, b NO, c SO, d SW
+  return u >= v ? a + u * (b - a) + v * (c - b) : a + v * (d - a) + u * (c - d);
 }
 
 /**

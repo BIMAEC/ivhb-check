@@ -12,13 +12,28 @@
 import type { GeodienstSchluessel } from '../index.ts';
 import type { Fabrik, MusterStore, R3, Urteil } from './za.ts';
 
-const IVHB = 'http://example.org/ivhb#', RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+const IVHB = 'http://example.org/ivhb#', RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type',
+  RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 
 /** Masse, deren Eingang aus dem Geodienst kommt. Die Bodenflächen (Grünflächenziffer U.4m) tragen heute kein Urteil
  *  (0 in vergleich-30 und den 6 M0), darum nicht hier. */
 export const MASSE_AUS_GEODIENST: ReadonlyArray<[GeodienstSchluessel, string]> = [
   ['avGebaeude', 'gebaeudeAbstandGebaeude'], ['strassengebiet', 'strassenAbstand'],
 ];
+
+/** TER.1 (D55.2): Masse, deren Wert vom Terrain abhängt, direkt oder weil der Messgraph die Seite nur mit Fassadenhöhe führt (Abfrage
+ *  SEITEN) oder die Geschosse nach dem Terrain einstuft (Untergeschoss, Vollgeschoss). Geprüft gegen die Ontologie in
+ *  test/kontext/terrain-deckung.test.mjs. */
+export const MASSE_AUS_TERRAIN: readonly string[] = [
+  'fassadenHoehe', 'gesamtHoehe', 'abgrabungTiefe', 'baumassenziffer', 'vollgeschossZahl', 'untergeschossZahl', 'dachaufbautenAnteil',
+  'grenzAbstand', 'gebaeudeAbstandGebaeude', 'gebaeudeAbstandKleinbaute', 'strassenAbstand', 'baulinienUeberschreitung',
+];
+/** dazu die Masse zu einer Linie, nur gemeldet, wenn der Kontext eine solche Linie trägt (sonst gäbe es ohnehin kein Urteil) */
+export const MASSE_AUS_TERRAIN_LINIE: ReadonlyArray<[GeodienstSchluessel, string]> = [
+  ['waldgrenzen', 'waldAbstand'], ['waldabstandslinien', 'waldabstandslinienUeberschreitung'],
+  ['gewaesserabstandslinien', 'gewaesserabstandslinienUeberschreitung'],
+];
+export const GRUND_TERRAIN = 'Terrain deckt das Gebäude nicht';
 
 /** Kurzform wie lesePaket (za.ts): ohne urn:baukoerper: und urn:ifc:. */
 const kurz = (v: string) => v.replace(/^urn:(baukoerper|ifc):/, '');
@@ -41,4 +56,23 @@ export function r3OhneGeodienst(df: Fabrik, g: MusterStore, urteile: readonly Ur
     }
   }
   return aus;
+}
+
+/** TER.1: an den Gebäuden `ohne` (IRI), die das Terrain nicht deckt, kein Urteil eines Masses aus dem Terrain (auch kein falsches, z. B.
+ *  zählt ohne Terrain das Untergeschoss als Vollgeschoss), sondern je Gebäude und geregeltem Mass ein R3. «Istwert fehlt» der Regeln (R3)
+ *  zu diesen Massen entfällt, der Grund ist bekannt. Die Baumassenziffer steht an der Parzelle, sie fällt für alle Gebäude. */
+export function r3OhneTerrain(df: Fabrik, g: MusterStore, urteile: readonly Urteil[], r3: readonly R3[], ohne: readonly string[],
+  geodienste: Partial<Record<GeodienstSchluessel, unknown[]>> = {}): { urteile: Urteil[]; r3: R3[] } {
+  const nn = (v: string) => df.namedNode(v);
+  const masse = [...MASSE_AUS_TERRAIN, ...MASSE_AUS_TERRAIN_LINIE.filter(([schl]) => geodienste[schl]?.length).map(([, m]) => m)];
+  const fokusse = new Set(ohne.flatMap((b) => [kurz(b), ...g.getObjects(nn(b), nn(IVHB + 'hatSeite'), null).map((s) => kurz(s.value))]));
+  const weg = (mass: string, fokus: string) => masse.includes(mass) && (mass === 'baumassenziffer' || fokusse.has(fokus));
+  const fehlt = new Map(masse.flatMap((m) => g.getObjects(nn(IVHB + m), nn(RDFS_LABEL), null).map((l): [string, string] => [`${l.value}: Istwert fehlt`, m])));
+  const geregelt = masse.filter((m) => g.getSubjects(nn(IVHB + 'fuerMass'), nn(IVHB + m), null)
+    .some((w) => g.has(df.quad(w, nn(RDF_TYPE), nn(IVHB + 'Grenzwert')))));
+  return {
+    urteile: urteile.filter((u) => !weg(u.mass, u.fokus)),
+    r3: [...r3.filter((x) => !(fehlt.has(x.grund) && weg(fehlt.get(x.grund)!, x.fokus))),
+      ...ohne.flatMap((b) => geregelt.map((mass) => ({ fokus: kurz(b), grund: GRUND_TERRAIN, mass })))],
+  };
 }

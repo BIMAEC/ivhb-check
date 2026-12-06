@@ -134,7 +134,7 @@ export function comunicaZahlenWieOxigraph(DecimalLiteral: { prototype: object })
 
 export interface Ontologie { quads: Quad[]; regeln: Regel[]; formen: Quad[] }
 
-/** Ontologie aus den Turtle-Texten (ivhb.ttl, sia416.ttl, regeln.ttl, ivhb-zh.ttl, recht-zh.ttl): die skolemisierten Quads für
+/** Ontologie aus den Turtle-Texten (ivhb.ttl, messung.ttl, sia416.ttl, regeln.ttl, ivhb-zh.ttl, recht-zh.ttl, recht-gemeinden.ttl): die skolemisierten Quads für
  *  den Graphen, die Regeln und die Formen für SHACL (ohne Skolemisierung, wie regeln.mjs sie in shacl-engine lädt). */
 export function ladeOntologie(w: Werkzeuge, texte: string[]): Ontologie {
   const quads = texte.flatMap((t, i) => liesSkolemisiert(w.n3, t, `onto${i + 1}`));

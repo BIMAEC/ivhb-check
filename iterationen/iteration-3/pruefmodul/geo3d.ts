@@ -7,8 +7,10 @@
  * Namen und Argumente wie tools/dispatcher/geo3d.py (Python bleibt die Referenz). Argumente und Ergebnisse sind WKT-Literale
  * (mit CRS) oder Zahlen; ein Fehler heisst «ungebunden» wie in Python.
  */
+// CODE.1 M2: Rückfallwerte der Funktionen (nur ohne Argument aus der Abfrage) aus der Ontologie (ivhba:MP_*), nicht als Zahl im Code
+import { MESSPARAMETER } from './messparameter-vorgabe.ts';
 import { CRS, type Geom, gleicheGeom, istLeer, lies, literal, ohneCrs, punkte, rundGleich, tins, zahlText as r } from './wkt.ts';
-import { abstand, alsGeom, Ebene, entlang, flaeche, flaechenVon, gemeinsamerRand, huelle, innererPunkt, lage, lageVieler, linieInFlaechen,
+import { abstand, alsGeom, Ebene, entlang, flaeche, flaechenVon, gemeinsamerRand, huelle, innererPunkt, lage, lageVieler, linieInFlaechen, naechstePunkte,
   einfacherRing, linienAlsGeom, linienLaenge, linienVon, minRechteck, type Poly, polyFlaeche, ringFlaeche, ohneZwischenpunkte, schneidenFlaechen, schwerpunkt, vereinfacheRing,
   type Wasm2D } from './ebene.ts';
 import { baryEins, boden, hoehenraster, nzVon, rastermaske, Suchgitter, TerrainTIN, ueberdeckteTeile, zellenPolygone, zi, zj, type Raster } from './raster.ts';
@@ -121,9 +123,7 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
   const bodenFn = (terrain: string) => {
     let f = terrainMerk.get(terrain);
     if (!f) {
-      const T = tins(g(terrain))[0].T, seen = new Set<string>(), P: number[] = [];
-      for (let i = 0; i < T.length; i += 3) { const k = `${T[i]},${T[i + 1]},${T[i + 2]}`; if (!seen.has(k)) { seen.add(k); P.push(T[i], T[i + 1], T[i + 2]); } }
-      f = boden(T, Float64Array.from(P));
+      f = boden(tins(g(terrain))[0].T);
       terrainMerk.clear(); terrainMerk.set(terrain, f);
     }
     return f;
@@ -268,6 +268,14 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
       if (istLeer(A) || istLeer(B)) throw new Error('geof:distance: leere Geometrie');
       return abstand(A, B);
     },
+    // LIN.1: die Linie, auf der geof:distance misst (Punkt auf a, Punkt auf b)
+    kuerzesteLinie: (a: string, b: string) => {
+      const A = g(a), B = g(b);
+      if (istLeer(A) || istLeer(B)) throw new Error('geo3d:kuerzesteLinie: leere Geometrie');
+      const [p, q] = naechstePunkte(A, B);
+      if (Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - abstand(A, B)) > 1e-6) throw new Error('geo3d:kuerzesteLinie: eine Geometrie liegt in der anderen');
+      return CRS + `LINESTRING (${r(p[0])} ${r(p[1])}, ${r(q[0])} ${r(q[1])})`;
+    },
     abstand2D: (a: string, b: string) => {
       const P = punkte(g(a));
       if (!P.length) throw new Error('geo3d:abstand2D: keine Punkte');
@@ -357,6 +365,21 @@ const r2 = r;
 /** GEOS contains(Punkt) für Flächen: echt innen */
 const enthaeltPunkt = (fl: Poly[], p: number[]) => fl.some((q) => lage(p, q) === 1);
 
+const abstandPunkt = (x: Geom, p: number[]) => abstand(x, { t: 'Point', c: p });
+/** ZA.6: Wert von geo3d:baulinienAbstand und die Ecken links der Linie, an denen die Eindringtiefe gemessen ist (leer: kürzester Abstand) */
+function baulinie(F: Geom, L: Geom, U?: Geom): { d: number; pts: number[][] } {
+  if (U !== undefined && abstand(U, L) > 0) return { d: abstand(F, L), pts: [] };
+  const ring = linksPuffer(linienVon(L)[0], 500); // nur die erste Linie (die Baulinien kommen als LINESTRING)
+  // Ecken von F ∩ Bereich; bei einer Fläche genügt ihr Rand (Ecken des Bereichs in F liegen auf L, Abstand 0)
+  const st = linienImRing(linienVon(F), ring), pts: number[][] = [];
+  for (let i = 0; i < st.length; i += 2) if (Math.hypot(st[i + 1][0] - st[i][0], st[i + 1][1] - st[i][1]) >= 1e-9) pts.push(st[i], st[i + 1]);
+  if (!pts.length) return { d: abstand(F, L), pts };
+  return { d: -Math.max(0, ...pts.map((p) => abstandPunkt(L, p))), pts };
+}
+
+/** KNA.2: Proben je Zellseite für geo3d:volumenIn (wie VOLUMEN_IN_PROBEN in geo3d.py) */
+export const VOLUMEN_IN_PROBEN = 10;
+
 function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
   const { g, E, alle, projektion } = U;
   // Puffer des Strassennetzes je (Literal, Abstand) gemerkt: anStrasse fragt je Seite neu, das Netz bleibt gleich (Tempo, TS.M2)
@@ -392,9 +415,81 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
   const polysOben = (x: Geom) => teileVon(x).filter((p) => p.t === 'Polygon' && !istLeer(p)).map((p) => (p as { r: number[][][] }).r.map((q) => q.map(p2)));
   const flaecheAus = (x: Geom) => flaeche(flaechenVon(x));
   /** Punkt-zu-Geometrie-Abstand (GEOS distance) */
-  const abstandPunkt = (x: Geom, p: number[]) => abstand(x, { t: 'Point', c: p });
   const groesste = (ps: Poly[]) => ps.reduce((m, p) => (polyFlaeche(p) > polyFlaeche(m) ? p : m), ps[0]);
 
+  // DAR.9: nur Darstellung, kein Urteil. Der Körper, dessen Volumen
+  // volumenIn misst: dasselbe Höhenraster, dieselben Zellen (Anteil im Umriss > 0). Deckfläche (Oberkante) und Terrainschnitt
+  // (Unterkante) je als MULTIPOLYGON Z. Volle Zellen, deren Höhe in einem Rechteck eben verläuft (Abweichung von der Ebene höchstens
+  // `toleranz` m), werden zu einem Rechteck mit vier Eckhöhen zusammengefasst: eine Dachfläche wird so ein Rechteck. Randzellen genau
+  // auf die Fläche geschnitten. Volumen des Körpers = Summe Fläche × mittlere Eckhöhe der Deckfläche minus der Unterkante.
+  const koerper = (gc: string, terrain: string, zmin: number, zmax: number, nmax: number, flaeche: string, toleranz: number) => {
+    const rr = hoehenraster(alle(gc), U.bodenFn(terrain), zmin, zmax, nmax);
+    const P = flaechenVon(U.g(flaeche));
+    if (!rr || !P.length) return CRS + 'GEOMETRYCOLLECTION Z EMPTY';
+    const S = VOLUMEN_IN_PROBEN, z = rr.zelle, nx = rr.nx, tol = Math.max(toleranz, 1e-9);
+    const n = new Int16Array(rr.nx * rr.ny); // Proben im Umriss, wie volumenIn
+    for (let j = 0; j < rr.ny; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      if (!(rr.oben[k] - rr.boden[k] > 0)) continue;
+      for (let b = 0; b < S; b++) for (let a = 0; a < S; a++)
+        if (lageVieler([rr.e0 + (i + (a + 0.5) / S) * z, rr.n0 + (j + (b + 0.5) / S) * z], P) === 1) n[k]++;
+    }
+    const t = (v: number) => v.toFixed(3);
+    const ring = (q: number[][]) => `((${q.map((x) => `${t(x[0])} ${t(x[1])} ${t(x[2])}`).join(', ')}))`;
+    // Rechteck der Zellen i0..i1, j0..j1 mit der Ebene h = A + s·(i − i0) + u·(j − j0) (Zellmitten); Ecken an den Zellrändern
+    type Eben = { i0: number; i1: number; j0: number; j1: number; A: number; s: number; u: number | undefined };
+    const rechteck = (x: Eben) => {
+      const u = x.u ?? 0, h = (di: number, dj: number) => x.A + x.s * di + u * dj;
+      const e0 = rr.e0 + x.i0 * z, e1 = rr.e0 + (x.i1 + 1) * z, n0 = rr.n0 + x.j0 * z, n1 = rr.n0 + (x.j1 + 1) * z;
+      const ri = x.i1 - x.i0 + 0.5, rj = x.j1 - x.j0 + 0.5;
+      return ring([[e0, n0, h(-0.5, -0.5)], [e1, n0, h(ri, -0.5)], [e1, n1, h(ri, rj)], [e0, n1, h(-0.5, rj)], [e0, n0, h(-0.5, -0.5)]]);
+    };
+    // volle Zellen: Läufe je Zeile, deren Höhe gleichmässig steigt; dann Läufe der nächsten Zeile mit gleicher Lage und Steigung,
+    // deren Anfangshöhe ebenso gleichmässig weitergeht
+    const zusammen = (hoehe: Float64Array) => {
+      const out: string[] = [];
+      const H = (i: number, j: number) => hoehe[j * nx + i];
+      let offen = new Map<string, Eben>();
+      for (let j = 0; j < rr.ny; j++) {
+        const jetzt = new Map<string, Eben>();
+        for (let i = 0; i < nx; i++) {
+          if (n[j * nx + i] !== S * S) continue;
+          const A = H(i, j);
+          const s = i + 1 < nx && n[j * nx + i + 1] === S * S ? H(i + 1, j) - A : 0;
+          let i1 = i;
+          while (i1 + 1 < nx && n[j * nx + i1 + 1] === S * S && Math.abs(H(i1 + 1, j) - (A + s * (i1 + 1 - i))) <= tol) i1++;
+          const ss = i1 > i ? s : 0, key = `${i},${i1}`, alt = offen.get(key);
+          const passt = alt && Math.abs(ss - alt.s) * Math.max(1, i1 - i) <= tol
+            && (alt.u === undefined || Math.abs(A - (alt.A + alt.u * (j - alt.j0))) <= tol);
+          if (alt && passt) {
+            if (alt.u === undefined) alt.u = A - alt.A;
+            alt.j1 = j; jetzt.set(key, alt); offen.delete(key);
+          } else jetzt.set(key, { i0: i, i1, j0: j, j1: j, A, s: ss, u: undefined });
+          i = i1;
+        }
+        for (const x of offen.values()) out.push(rechteck(x));
+        offen = jetzt;
+      }
+      for (const x of offen.values()) out.push(rechteck(x));
+      return out;
+    };
+    const deck = zusammen(rr.oben), unten = zusammen(rr.boden);
+    // Randzellen: das Quadrat geschnitten mit der Fläche, mit der Höhe der Zelle
+    for (let j = 0; j < rr.ny; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      if (n[k] === 0 || n[k] === S * S) continue;
+      const e0 = rr.e0 + i * z, n0 = rr.n0 + j * z;
+      for (const poly of U.E.schnitt([[[[e0, n0], [e0 + z, n0], [e0 + z, n0 + z], [e0, n0 + z], [e0, n0]]]], P)) {
+        const r0 = poly[0];
+        if (!r0 || r0.length < 3) continue;
+        const zu = r0[0][0] === r0[r0.length - 1][0] && r0[0][1] === r0[r0.length - 1][1] ? r0 : [...r0, r0[0]];
+        deck.push(ring(zu.map((q) => [q[0], q[1], rr.oben[k]])));
+        unten.push(ring(zu.map((q) => [q[0], q[1], rr.boden[k]])));
+      }
+    }
+    if (!deck.length) return CRS + 'GEOMETRYCOLLECTION Z EMPTY';
+    return CRS + `GEOMETRYCOLLECTION Z (MULTIPOLYGON Z (${deck.join(', ')}), MULTIPOLYGON Z (${unten.join(', ')}))`;
+  };
   return {
     azimut,
     streifen: (linie: string, flaeche: string, tiefe: number) => CRS + 'POLYGON (' + ringText(streifenRing(linie, flaeche, tiefe)) + ')',
@@ -560,6 +655,27 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       for (let i = 0; i < rr.oben.length; i++) { const d = rr.oben[i] - rr.boden[i]; if (d > 0) h += d; }
       return h * rr.zelle ** 2;
     },
+    // KNA.2: Volumen über dem Terrain nur über der Fläche, je Zelle mit dem Anteil
+    // der Zelle in der Fläche (10 × 10 Proben je Zelle, strikt innen wie shapely.contains_xy), statt ganzer Zellen
+    // DAR.9b: mit `toleranz` (Toleranz der Ebene, m) statt des Volumens der Körper
+    // desselben Volumens (koerper oben, nur Darstellung); ohne `toleranz` das Volumen wie bisher
+    volumenIn: (gc: string, terrain: string, zmin: number, zmax: number, nmax: number, flaeche: string, toleranz?: number) => {
+      if (toleranz !== undefined) return koerper(gc, terrain, zmin, zmax, nmax, flaeche, toleranz);
+      const rr = hoehenraster(alle(gc), U.bodenFn(terrain), zmin, zmax, nmax);
+      const P = flaechenVon(U.g(flaeche));
+      if (!rr || !P.length) return 0;
+      const S = VOLUMEN_IN_PROBEN, z = rr.zelle;
+      let h = 0;
+      for (let j = 0; j < rr.ny; j++) for (let i = 0; i < rr.nx; i++) {
+        const k = j * rr.nx + i, d = rr.oben[k] - rr.boden[k];
+        if (!(d > 0)) continue;
+        let n = 0;
+        for (let b = 0; b < S; b++) for (let a = 0; a < S; a++)
+          if (lageVieler([rr.e0 + (i + (a + 0.5) / S) * z, rr.n0 + (j + (b + 0.5) / S) * z], P) === 1) n++;
+        h += d * n / (S * S);
+      }
+      return h * z * z;
+    },
     rasterIn: (tin: string, schritt: number, rand: number) => {
       const u = projektion(tins(g(tin))[0].T, 1e-8);
       if (!u.length) return 'MULTIPOINT EMPTY';
@@ -575,18 +691,21 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       if (!out.length) { const q = innererPunkt([p])!; out.push(`(${r(q[0])} ${r(q[1])})`); }
       return CRS + 'MULTIPOINT (' + out.join(', ') + ')';
     },
-    hoehenlinie: (terrain: string, ort: string, puffer: number, minGefaelle: number, raster = 1) => {
+    hoehenlinie: (terrain: string, ort: string, puffer: number, minGefaelle: number, raster: number = MESSPARAMETER.MP_Hoehenlinie_Raster) => {
       const t = new TerrainTIN(tins(g(terrain))[0].T);
       const zone = E.puffer(g(ort), puffer);
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const p of zone) for (const q of p[0]) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
-      const pts: number[][] = [];
-      for (const x of arange(x0, x1 + 1e-9, raster)) for (const y of arange(y0, y1 + 1e-9, raster)) if (enthaeltPunkt(zone, [x, y])) pts.push([x, y]);
+      const pts: number[][] = [];   // x, y, z; Punkte ohne Terraindreieck fallen weg (TER.1b, D61)
+      for (const x of arange(x0, x1 + 1e-9, raster)) for (const y of arange(y0, y1 + 1e-9, raster)) if (enthaeltPunkt(zone, [x, y])) {
+        const z = t.hoeheOderNaN(x, y);
+        if (z === z) pts.push([x, y, z]);
+      }
       if (pts.length < 3) throw new Error('geo3d:hoehenlinie: zu wenig Terrainpunkte');
       // kleinste Quadrate z = a·(x−x0) + b·(y−y0) + c über die Normalgleichungen
       const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], v = [0, 0, 0];
-      for (const [x, y] of pts) {
-        const row = [x - x0, y - y0, 1], z = t.hoehe(x, y);
+      for (const [x, y, z] of pts) {
+        const row = [x - x0, y - y0, 1];
         for (let i = 0; i < 3; i++) { v[i] += row[i] * z; for (let j = 0; j < 3; j++) M[i][j] += row[i] * row[j]; }
       }
       const [a, b] = loese3(M, v);
@@ -622,15 +741,18 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       }
       return aus(alsGeom(E.vereinige(teile)));
     },
-    baulinienAbstand: (fl: string, linie: string, umriss?: string) => {
+    baulinienAbstand: (fl: string, linie: string, umriss?: string) => baulinie(g(fl), g(linie), umriss === undefined ? undefined : g(umriss)).d,
+    // DAR.1: die Linie, auf der baulinienAbstand misst (Punkt auf der Fläche, Punkt auf der Baulinie), Länge = Betrag;
+    // bei einer Überschreitung ab dem am weitesten eingedrungenen Punkt (gleich weit: kleinste Koordinaten)
+    baulinienLinie: (fl: string, linie: string, umriss?: string) => {
       const F = g(fl), L = g(linie);
-      if (umriss !== undefined && abstand(g(umriss), L) > 0) return abstand(F, L);
-      const ring = linksPuffer(linienVon(L)[0], 500); // nur die erste Linie (die Baulinien kommen als LINESTRING)
-      // Ecken von F ∩ Bereich; bei einer Fläche genügt ihr Rand (Ecken des Bereichs in F liegen auf L, Abstand 0)
-      const st = linienImRing(linienVon(F), ring), pts: number[][] = [];
-      for (let i = 0; i < st.length; i += 2) if (Math.hypot(st[i + 1][0] - st[i][0], st[i + 1][1] - st[i][1]) >= 1e-9) pts.push(st[i], st[i + 1]);
-      if (!pts.length) return abstand(F, L);
-      return -Math.max(0, ...pts.map((p) => abstandPunkt(L, p)));
+      if (istLeer(F) || istLeer(L)) throw new Error('geo3d:baulinienLinie: keine Linie');
+      const m = baulinie(F, L, umriss === undefined ? undefined : g(umriss));
+      const k = (x: number) => Number(x.toFixed(6));
+      const p0 = m.d < 0 ? m.pts.filter((p) => abstandPunkt(L, p) >= -m.d - 1e-6).reduce((a, b) => (k(b[0]) < k(a[0]) || (k(b[0]) === k(a[0]) && k(b[1]) < k(a[1])) ? b : a)) : undefined;
+      const [p, q] = naechstePunkte(p0 ? { t: 'Point', c: p0 } as Geom : F, L);
+      if (Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - Math.abs(m.d)) > 1e-6) throw new Error('geo3d:baulinienLinie: eine Geometrie liegt in der anderen');
+      return CRS + `LINESTRING (${r(p[0])} ${r(p[1])}, ${r(q[0])} ${r(q[1])})`;
     },
     anStrasse: (seite: string, umriss: string, parzelle: string, tiefe: number, angrenzend: number, spiel: number, strassen: string, linien: string) => {
       const L = g(seite), zug = L.t === 'MultiLineString' ? L.g[0].map(p2) : linienVon(L)[0];
@@ -1018,7 +1140,7 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
     },
     probenEntlang: (linie: string, abstand: number) => { const [a, b] = erstesLetztes(linie); return mpWkt(proben(a[0], a[1], b[0], b[1], abstand)); },
     // D7 (Projektteam 27.11., Lesart (a) Projektteam): eine Probe bis kante m neben einem Dreieck zählt als Treffer (Höhe der Ebene des Dreiecks); es gilt der höchste Treffer
-    lotrechtJePunkt: (pts: string, gc: string, kante = 1e-6) => { const S = oberseite(gc); return mpWkt(mp(pts).map(([e, n]) => [e, n, kante > 0 ? hoechsteNah(S, e, n, kante) : hoechste(S, e, n)])); },
+    lotrechtJePunkt: (pts: string, gc: string, kante: number = MESSPARAMETER.MP_Lotrecht_Kante) => { const S = oberseite(gc); return mpWkt(mp(pts).map(([e, n]) => [e, n, kante > 0 ? hoechsteNah(S, e, n, kante) : hoechste(S, e, n)])); },
     ersetzeLeer: (a: string, b: string) => { const A = mp(a), B = mp(b); return mpWkt(A.map(([e, n, z], i) => [e, n, z === z ? z : B[i][2]])); },
     maxJePunkt: (a: string, b: string) => {
       const A = mp(a), B = mp(b);
@@ -1053,6 +1175,26 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       const ax = P[0][0], ay = P[0][1], dx = P[P.length - 1][0] - ax, dy = P[P.length - 1][1] - ay, tot = Math.hypot(dx, dy) || 1;
       const Z = P.map((p) => p[2]);
       return Math.max(...liesPunkte(pts).map(([e, n, z]) => z - interp(((e - ax) * dx + (n - ay) * dy) / tot, L, Z)));
+    },
+    // LIN.1: lotrechte Linie Fuss -> Punkt; Fuss eine Höhe (höchster Punkt), eine Fassadenlinie (Punkt wie maxUeberLinie) oder ein
+    // Terrain-TIN (VEK.1, D73: grösste Höhe über dem Terrain lotrecht darunter; Punkte in keinem Dreieck zählen nicht, TER.1b)
+    lotlinie: (pts: string, fuss: string | number) => {
+      let hoehe = (_e: number, _n: number) => Number(fuss);
+      if (typeof fuss === 'string' && fuss.includes('TIN')) {
+        const t = terrain(fuss);
+        hoehe = (e, n) => t.hoeheOderNaN(e, n);
+      } else if (typeof fuss === 'string') {
+        const P = liesPunkte(fuss), L = [0];
+        for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+        const ax = P[0][0], ay = P[0][1], dx = P[P.length - 1][0] - ax, dy = P[P.length - 1][1] - ay, tot = Math.hypot(dx, dy) || 1;
+        const Z = P.map((p) => p[2]);
+        hoehe = (e, n) => interp(((e - ax) * dx + (n - ay) * dy) / tot, L, Z);
+      }
+      const l = liesPunkte(pts).map(([e, n, z]) => ({ e, n, z, f: hoehe(e, n) })).filter((p) => p.f === p.f);
+      if (!l.length) throw new Error('geo3d:lotlinie: keine Punkte');
+      const max = l.reduce((m, p) => Math.max(m, p.z - p.f), -Infinity), k = (x: number) => Number(x.toFixed(6));
+      const p = l.filter((x) => x.z - x.f >= max - 1e-6).reduce((a, b) => (k(b.e) < k(a.e) || (k(b.e) === k(a.e) && k(b.n) < k(a.n)) ? b : a));
+      return CRS + `LINESTRING Z (${r(p.e)} ${r(p.n)} ${r(p.f)}, ${r(p.e)} ${r(p.n)} ${r(p.z)})`;
     },
     trefferOben: (gc: string, pkt: string, zvon: number, zbis: number) => {
       const S = strahl(gc), out: string[] = [];
@@ -1239,6 +1381,27 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
     return f;
   };
 
+  /** H4: je Probe über dem gestalteten Terrain Lage, Höhe des gestalteten (z) und des massgebenden Terrains (h), Tiefe (nie unter 0) */
+  const tiefen = (umriss: string, abstand: number, puffer: number, massgebend: string, gestaltet: string) => {
+    // gerade Zwischenpunkte weg, sonst teilt die Probe die Kanten anders als im GEOS-Puffer
+    const V = E.gehrung(flaechenVon(g(umriss)), puffer).map((p) => p.map(ohneZwischenpunkte));
+    const T = alle(gestaltet), m = T.length / 9, M = new TerrainTIN(tins(g(massgebend))[0].T);
+    const out: { e: number; n: number; z: number; h: number; tief: number }[] = [];
+    for (const p of V) {
+      const k = p[0].slice(0, -1);
+      k.forEach((a, i) => {
+        const b = k[(i + 1) % k.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / abstand));
+        for (let j = 0; j < n; j++) {
+          const e = a[0] + (b[0] - a[0]) * j / n, nn = a[1] + (b[1] - a[1]) * j / n;
+          let z = -Infinity;
+          for (let t = 0; t < m; t++) { const h = baryEins(T, t, e, nn); if (!Number.isNaN(h) && h > z) z = h; }
+          if (z > -Infinity) { const h = M.hoehe(e, nn); out.push({ e, n: nn, z, h, tief: Math.max(0, h - z) }); }
+        }
+      });
+    }
+    if (!out.length) throw new Error('geo3d:abgrabung: kein gestaltetes Terrain an der Fassade');
+    return out;
+  };
   const polyText = (rr: number[][][]) => 'POLYGON (' + rr.map(ringText).join(', ') + ')';
   const ausgabe = (teile: number[][][][]) =>
     CRS + (teile.length === 1 ? polyText(teile[0]) : 'MULTIPOLYGON (' + teile.map((t) => '(' + t.map(ringText).join(', ') + ')').join(', ') + ')');
@@ -1258,25 +1421,15 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
     /** H4: grösste Tiefe des gestalteten unter dem massgebenden Terrain an der Fassade; Proben wie probenUmriss auf dem um
      *  puffer (Gehrung) versetzten Umriss, nur Proben über dem gestalteten Terrain; nie unter 0. Die Proben teilen jede Kante
      *  gleichmässig, Start und Richtung des Rings ändern sie nicht. */
-    abgrabung: (umriss: string, abstand: number, puffer: number, massgebend: string, gestaltet: string) => {
-      // gerade Zwischenpunkte weg, sonst teilt die Probe die Kanten anders als im GEOS-Puffer
-      const U = E.gehrung(flaechenVon(g(umriss)), puffer).map((p) => p.map(ohneZwischenpunkte));
-      const T = alle(gestaltet), m = T.length / 9, M = new TerrainTIN(tins(g(massgebend))[0].T);
-      let tief = -Infinity;
-      for (const p of U) {
-        const k = p[0].slice(0, -1);
-        k.forEach((a, i) => {
-          const b = k[(i + 1) % k.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / abstand));
-          for (let j = 0; j < n; j++) {
-            const e = a[0] + (b[0] - a[0]) * j / n, nn = a[1] + (b[1] - a[1]) * j / n;
-            let z = -Infinity;
-            for (let t = 0; t < m; t++) { const h = baryEins(T, t, e, nn); if (!Number.isNaN(h) && h > z) z = h; }
-            if (z > -Infinity) tief = Math.max(tief, Math.max(0, M.hoehe(e, nn) - z));
-          }
-        });
-      }
-      if (tief === -Infinity) throw new Error('geo3d:abgrabung: kein gestaltetes Terrain an der Fassade');
-      return tief;
+    abgrabung: (umriss: string, abstand: number, puffer: number, massgebend: string, gestaltet: string) =>
+      tiefen(umriss, abstand, puffer, massgebend, gestaltet).reduce((a, p) => Math.max(a, p.tief), 0),
+    // DAR.1: lotrechte Linie gestaltetes -> massgebendes Terrain an der tiefsten Probe (gleich tief bis 1e-6 m: kleinste Koordinaten); ohne Abgrabung Fehler
+    abgrabungLinie: (umriss: string, abstand: number, puffer: number, massgebend: string, gestaltet: string) => {
+      const P = tiefen(umriss, abstand, puffer, massgebend, gestaltet), max = P.reduce((a, p) => Math.max(a, p.tief), 0);
+      if (max <= 1e-6) throw new Error('geo3d:abgrabungLinie: keine Abgrabung');
+      const k = (x: number) => Number(x.toFixed(6));
+      const p = P.filter((x) => x.tief >= max - 1e-6).reduce((a, b) => (k(b.e) < k(a.e) || (k(b.e) === k(a.e) && k(b.n) < k(a.n)) ? b : a));
+      return CRS + `LINESTRING Z (${r(p.e)} ${r(p.n)} ${r(p.z)}, ${r(p.e)} ${r(p.n)} ${r(p.h)})`;
     },
     aussenRinge: (gc: string, s: number, v: number, m: number, b = 0) => sammlung(flucht(gc, s, v, m, b).aussen),
     innenRinge: (gc: string, s: number, v: number, m: number, b = 0) => sammlung(flucht(gc, s, v, m, b).innen),
@@ -1309,54 +1462,53 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
       return sammlung(out);
     },
 
-    /** bk.op_hoechste_linie_oberseite ohne Abzug, rand = True */
-    hoechsteLinie: (gc: string, abstand: number, kante = 0.02, flach = 5.0) => {
+    /** VEK.1 (D73): höchste Kanten, dazu Raster, Rand und Ecken (VEK.2) der ganzen Oberseite (bk.op_hoechste_linie_oberseite ohne Abzug, ganz = True) */
+    hoechsteLinie: (gc: string, abstand: number, kante: number = MESSPARAMETER.MP_First_Kantentoleranz) => {
       const leer = CRS + 'MULTIPOINT EMPTY';
       const T = alle(gc), m = T.length / 9;
       if (!m) return leer;
       const nz = nzVon(T), oben: number[] = [];
       for (let t = 0; t < m; t++) if (nz[t] >= 0.2) oben.push(t);
-      let pts: number[][] = [];
-      if (oben.every((t) => nz[t] >= Math.cos(flach * Math.PI / 180))) {
-        const ps: Poly[] = [];
-        for (const t of oben) {
-          const o = t * 9, rr = [[T[o], T[o + 1]], [T[o + 3], T[o + 4]], [T[o + 6], T[o + 7]], [T[o], T[o + 1]]];
-          if (Math.abs(ringFlaeche(rr)) > 1e-9) ps.push([rr]);
-        }
-        const fl = E.vereinige(ps, RASTER).map(wieGeos);
-        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        for (const p of fl) for (const q of p[0]) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
-        for (const y of arange(y0, y1 + abstand, abstand)) for (const x of arange(x0, x1 + abstand, abstand)) if (enthaeltPunkt(fl, [x, y])) pts.push([x, y]);
-        const ringe = fl.map((p) => p[0]), L = ringe.reduce((a, q) => a + linienLaenge(q), 0);
-        for (const s of arange(0, L, abstand)) { // interpolate, bei mehreren Ringen über die Teile hintereinander
-          let acc = 0;
-          for (const q of ringe) { const l = linienLaenge(q); if (s <= acc + l) { pts.push(entlang(q, s - acc)); break; } acc += l; }
-        }
-      } else {
-        let zmax = -Infinity;
-        for (const t of oben) for (const k of [2, 5, 8]) zmax = Math.max(zmax, T[t * 9 + k]);
-        const kanten = new Map<string, number[][]>();
-        for (const t of oben) {
-          const o = t * 9, P = [[T[o], T[o + 1], T[o + 2]], [T[o + 3], T[o + 4], T[o + 5]], [T[o + 6], T[o + 7], T[o + 8]]];
-          for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
-            const a = P[i], b = P[j];
-            if (a[2] >= zmax - kante && b[2] >= zmax - kante && Math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-6) {
-              const ra = [npRund(a[0], 6), npRund(a[1], 6)], rb = [npRund(b[0], 6), npRund(b[1], 6)];
-              const [p, q] = ra[0] < rb[0] || (ra[0] === rb[0] && ra[1] <= rb[1]) ? [ra, rb] : [rb, ra];
-              kanten.set(`${p}|${q}`, [p, q]);
-            }
+      const pts: number[][] = [];
+      if (!oben.length) return leer;
+      let zmax = -Infinity;
+      for (const t of oben) for (const k of [2, 5, 8]) zmax = Math.max(zmax, T[t * 9 + k]);
+      const kanten = new Map<string, number[][]>();
+      for (const t of oben) {
+        const o = t * 9, P = [[T[o], T[o + 1], T[o + 2]], [T[o + 3], T[o + 4], T[o + 5]], [T[o + 6], T[o + 7], T[o + 8]]];
+        for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
+          const a = P[i], b = P[j];
+          if (a[2] >= zmax - kante && b[2] >= zmax - kante && Math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-6) {
+            const ra = [npRund(a[0], 6), npRund(a[1], 6)], rb = [npRund(b[0], 6), npRund(b[1], 6)];
+            const [p, q] = ra[0] < rb[0] || (ra[0] === rb[0] && ra[1] <= rb[1]) ? [ra, rb] : [rb, ra];
+            kanten.set(`${p}|${q}`, [p, q]);
           }
         }
-        if (!kanten.size) {
-          let bi = oben[0] * 9;
-          for (const t of oben) for (const k of [0, 3, 6]) if (T[t * 9 + k + 2] > T[bi + 2]) bi = t * 9 + k;
-          pts = [[T[bi], T[bi + 1]]];
-        } else {
-          for (const [a, b] of knoteStrecken([...kanten.values()])) pts.push(...probenStrecke(a, b, abstand));
-        }
       }
+      if (!kanten.size) {
+        let bi = oben[0] * 9;
+        for (const t of oben) for (const k of [0, 3, 6]) if (T[t * 9 + k + 2] > T[bi + 2]) bi = t * 9 + k;
+        pts.push([T[bi], T[bi + 1]]);
+      } else {
+        for (const [a, b] of knoteStrecken([...kanten.values()])) pts.push(...probenStrecke(a, b, abstand));
+      }
+      const ps: Poly[] = [];
+      for (const t of oben) {
+        const o = t * 9, rr = [[T[o], T[o + 1]], [T[o + 3], T[o + 4]], [T[o + 6], T[o + 7]], [T[o], T[o + 1]]];
+        if (Math.abs(ringFlaeche(rr)) > 1e-9) ps.push([rr]);
+      }
+      const fl = E.vereinige(ps, RASTER).map(wieGeos);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of fl) for (const q of p[0]) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
+      for (const y of arange(y0, y1 + abstand, abstand)) for (const x of arange(x0, x1 + abstand, abstand)) if (enthaeltPunkt(fl, [x, y])) pts.push([x, y]);
+      const ringe = fl.map((p) => p[0]), L = ringe.reduce((a, q) => a + linienLaenge(q), 0);
+      for (const s of arange(0, L, abstand)) { // interpolate, bei mehreren Ringen über die Teile hintereinander
+        let acc = 0;
+        for (const q of ringe) { const l = linienLaenge(q); if (s <= acc + l) { pts.push(entlang(q, s - acc)); break; } acc += l; }
+      }
+      for (const t of oben) for (const k of [0, 3, 6]) pts.push([T[t * 9 + k], T[t * 9 + k + 1]]); // VEK.2: Ecken der Dachflächen
       const out: number[][] = [];
-      for (const [e, n] of pts) {
+      for (const [e, n] of new Map(pts.map((p) => [`${p}`, p])).values()) { // jeder Punkt einmal
         let hit = false;
         for (let t = 0; t < m && !hit; t++) if (nz[t] >= 0.2 && !Number.isNaN(baryEins(T, t, e, n))) hit = true;
         if (hit) out.push([e, n]);

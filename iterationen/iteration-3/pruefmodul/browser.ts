@@ -90,7 +90,7 @@ export interface BrowserWerkzeuge {
 /** Kontext als Daten (die Datei aus <lokal>/daten/tsk/kontext2, terrain als TIN-Text), dazu Ontologie und geo3d.ttl. */
 export type BrowserKontext = Omit<Kontext, 'ifclite' | 'rdf' | 'werkzeuge' | 'messen' | 'wasm' | 'terrain' | 'ontologie'> & {
   terrain?: string; quellen?: unknown;
-  /** ivhb.ttl, sia416.ttl, regeln.ttl, ivhb-zh.ttl, recht-zh.ttl in dieser Reihenfolge */
+  /** ivhb.ttl, messung.ttl, sia416.ttl, regeln.ttl, ivhb-zh.ttl, recht-zh.ttl, recht-gemeinden.ttl, kontext.ttl in dieser Reihenfolge */
   ontologie: Array<{ name: string; turtle: string }>;
   geo3dTtl: string;
   /** V1: Pythons ein.nt statt der Netze; fehlt es, V2 mit den Netzen von ifc-lite */

@@ -10,18 +10,19 @@
  * Faktengraphen (bot:hasStorey, bot:containsElement, ifc:elevation, rdfs:label); nur die Reihenfolge der IfcBuilding in der Datei
  * kommt als Eingabe (gebaeude). Ohne DOM, Netz und fs; Comunica, Store und Funktionen werden übergeben.
  */
+import { TERRAIN_DECKT_NICHT } from '../raster.ts';
 import { extensionFunctions, laufe, regelnAusOntologie, type Engine, type Fabrik, type Quad, type RegelErgebnis, type Store, type Term } from '../rezepte/laeufer.ts';
 import type { Wert } from '../geo3d.ts';
 
 /** geo3d-Funktion; darf ein Promise geben (z. B. Brücke zu Python im Test) */
 export type MessFunktion = (...a: any[]) => Wert | Promise<Wert>;
-import { ABFRAGEN, MASSE, ONTO_ABFRAGEN, PFX } from './abfragen.ts';
+import { ABFRAGEN, DARSTELLUNG_ABFRAGEN, MASSE, ONTO_ABFRAGEN, PFX } from './abfragen.ts';
 
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', RDFS = 'http://www.w3.org/2000/01/rdf-schema#';
 const XSD = 'http://www.w3.org/2001/XMLSchema#', GEO = 'http://www.opengis.net/ont/geosparql#', SHN = 'http://www.w3.org/ns/shacl#';
 const IVHB = 'http://example.org/ivhb#', IVHBA = 'http://example.org/ivhb-ableitung#', MS = 'http://example.org/messdienst#';
 const UNIT = 'http://qudt.org/vocab/unit/', PROV = 'http://www.w3.org/ns/prov#', BOT = 'https://w3id.org/bot#';
-const BEO = 'https://pi.pauwel.be/voc/buildingelement#', IFC = 'https://example.org/ifc#', G3 = 'https://w3id.org/ivhb/geo3d#';
+const IFC43 = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/', IFC = 'https://example.org/ifc#', G3 = 'https://w3id.org/ivhb/geo3d#';
 
 /** Comunica mit SELECT (queryBindings) und CONSTRUCT (queryQuads) */
 export interface MessEngine extends Engine {
@@ -43,7 +44,8 @@ export interface MessEingabe {
   /** Funktionen, die Python direkt ruft (mitte2D, maxZ, enthaelt2D für den Kniestock, buendigLaenge für die Attika); sonst funktionen */
   direkt?: Record<string, MessFunktion>;
   /** massgebendes Terrain (TIN Z mit CRS) um die Umrisse der Baukörper; ohne: das Terrain im Store bleibt */
-  terrain?: (umrisse: string[]) => Promise<string>;
+  /** GEO.1 Schritt 4: mit hoehenbezug (EPSG-IRI der Höhen) als ivhb:hoehenbezug am Terrainknoten */
+  terrain?: (umrisse: string[]) => Promise<string | { tin: string; hoehenbezug?: string[] }>;
   /** Nachbargebäude als Quads (ivhba:AVGebaeude) zu den Umrissen der Baukörper, nach dem Terrain in den Store (K1b) */
   nachbarn?: (umrisse: string[]) => Promise<Quad[]>;
   /** IRIs der IfcBuilding in der Reihenfolge der IFC-Datei (Python: f.by_type); ohne: nach IRI sortiert */
@@ -63,6 +65,8 @@ export interface Messgraph {
   abfragen: Record<string, Zeile[]>;
   /** Funktionen, die fehlten (Name -> Anzahl); die Werte dazu fehlen im Messgraphen */
   fehlt: Record<string, number>;
+  /** TER.1 (D55.2): Gebäude (IRI), die das Terrain nicht deckt; ihre terrainabhängigen Masse sind nicht prüfbar (pruefen/leer.ts) */
+  ohneTerrain: string[];
   ms: { regeln: number; abfragen: number; schreiben: number };
 }
 
@@ -89,6 +93,8 @@ export function dec(x: number): string {
 /** Zahl aus einem Literal wie Python float() (INF, -INF, NaN, 1.5E0) */
 const zahl = (s: string): number => (s === 'INF' || s === '+INF' ? Infinity : s === '-INF' ? -Infinity : s === 'NaN' ? NaN : Number(s));
 
+const DCT = 'http://purl.org/dc/terms/';   // GEO.1: dct:identifier der Parzelle (EGRID)
+
 export async function messe(e: MessEingabe): Promise<Messgraph> {
   const { df, store } = e;
   const N = (v: string) => df.namedNode(v);
@@ -96,7 +102,12 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   const fehlt: Record<string, number> = {};
   const praefixe = { ...e.praefixe, ...PFX };
   const PF = Object.entries(praefixe).map(([p, n]) => `PREFIX ${p}: <${n}>\n`).join('');
-  const ext = extensionFunctions(df, e.funktionen);
+  // TER.1: melden, wenn eine Funktion ausserhalb des Terrains misst (Fehler = kein Wert); die Höhenlinie lässt solche Punkte weg (D61)
+  let nichtGedeckt = false;
+  const funktionen = Object.fromEntries(Object.entries(e.funktionen).map(([k, f]) => [k, (...a: never[]) => {
+    try { return f(...a); } catch (x) { if ((x as Error).message === TERRAIN_DECKT_NICHT) nichtGedeckt = true; throw x; }
+  }])) as typeof e.funktionen;
+  const ext = extensionFunctions(df, funktionen);
   const objekte = (s: string | Term, p: string) => [...store.match(typeof s === 'string' ? N(s) : s, N(p), null)].map((q) => q.object);
   const subjekte = (p: string, o: Term) => [...store.match(null, N(p), o)].map((q) => q.subject);
   const eins = (s: string | Term, p: string) => objekte(s, p)[0];
@@ -113,7 +124,8 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     if (e.nachbarn) for (const q of await e.nachbarn(umr)) st.addQuad(q as never);
     if (!e.terrain) return;
     if (!umr.length) throw new Error('kein Terrain: kein Baukörper');
-    const tin = await e.terrain(umr);
+    const tr = await e.terrain(umr);
+    const tin = typeof tr === 'string' ? tr : tr.tin;
     for (const t of subjekte(RDF + 'type', N(IVHBA + 'Terrainquelle'))) {
       for (const g of objekte(t, GEO + 'hasGeometry')) for (const q of [...st.match(g, N(GEO + 'asWKT'), null)]) st.removeQuad(q);
     }
@@ -121,6 +133,9 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     st.addQuad(df.quad(t, N(RDF + 'type'), N(IVHBA + 'Terrainquelle')));
     st.addQuad(df.quad(t, N(GEO + 'hasGeometry'), gt));
     st.addQuad(df.quad(gt, N(GEO + 'asWKT'), L(tin, GEO + 'wktLiteral')));
+    // GEO.1 Schritt 4 (D22): das WKT bleibt EPSG 2056 (wkt.ts schreibt abgeleitete Geometrien mit 2056; ein zusammengesetztes CRS ginge
+    // dort verloren), der Höhenbezug steht als ivhb:hoehenbezug am Terrain, wenn bekannt (live: aus den Kacheln)
+    if (typeof tr !== 'string') for (const h of tr.hoehenbezug ?? []) st.addQuad(df.quad(t, N(IVHB + 'hoehenbezug'), N(h)));
   };
   const erg = await laufe({ engine: e.engine, store, df, regeln, funktionen: ext, haken });
   const t1 = performance.now();
@@ -135,6 +150,8 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     if (!q) throw new Error(`Ontologie ohne geo3d-Abfrage für ivhb:${mass}`);
     texte[k] = q.value;
   }
+  // DAR.9: nur Darstellung (TS)
+  for (const [k, v] of Object.entries(DARSTELLUNG_ABFRAGEN)) texte[k.toLowerCase()] = v;
   const R: Record<string, Zeile[]> = {};
   for (const [k, text] of Object.entries(texte)) {
     const auswahl = projektion(text);
@@ -176,9 +193,17 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       if (art === 'AVGebaeude' || art === 'Strassengebiet') for (const l of objekte(n, RDFS + 'label')) add(n, N(RDFS + 'label'), l);
     }
   }
-  for (const p of ['ohneWaldabstandslinie', 'ohneGewaesserabstandslinie']) {
-    for (const o of objekte('urn:parzelle:eigene', IVHBA + p)) add(N('urn:parzelle:eigene'), N(IVHBA + p), o);
+  // GEO.1: die Parzelle über ihre Klasse (IRI urn:egrid:<EGRID> oder ohne EGRID urn:parzelle:eigene); mit EGRID stehen Klasse und
+  // Kennung im Messgraphen, damit pruefEingang (za.ts) sie dort findet
+  for (const pz of subjekte(RDF + 'type', N(IVHBA + 'AVParzelle'))) {
+    if (pz.value !== 'urn:parzelle:eigene') {
+      add(pz, N(RDF + 'type'), N(IVHBA + 'AVParzelle'));
+      for (const k of objekte(pz, DCT + 'identifier')) add(pz, N(DCT + 'identifier'), k);
+    }
+    for (const p of ['ohneWaldabstandslinie', 'ohneGewaesserabstandslinie']) for (const o of objekte(pz, IVHBA + p)) add(pz, N(IVHBA + p), o);
   }
+  // GEO.1 Schritt 4: der Höhenbezug des Terrains (nur wenn bekannt) auch im Messgraphen
+  for (const t of subjekte(RDF + 'type', N(IVHBA + 'Terrainquelle'))) for (const h of objekte(t, IVHB + 'hoehenbezug')) add(t, N(IVHB + 'hoehenbezug'), h);
   add(lauf, N(PROV + 'endedAtTime'), L(new Date().toISOString().replace(/\.\d+Z$/, '+00:00'), XSD + 'dateTime'));
 
   type Extra = Record<string, Term | string | number | null | undefined | Array<Term | string | number | null | undefined>>;
@@ -231,6 +256,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   const knie = nachK(R.kniestock, (x) => x) as Map<string, Zeile>;
   const grundfl = nachK(R.grundfl, (x) => x.h), ueberragen = nachK(R.ueberragen, (x) => x.h), abgrabung = nachK(R.abgrabung, (x) => x.h);
   const anstrasse = new Map(R.anstrasse.map((x) => [s(x, 's')!, x.an === 'true']));
+  const vorbaulinie = new Set(R.vorbaulinie.filter((x) => x.an === 'true').map((x) => s(x, 's')!));   // AL.2 (D38): nur «wahr»
   const first = nachK(R.first, (x) => x) as Map<string, Zeile>;
   const absturz = new Map<string, Zeile[]>();
   for (const x of R.absturz) (absturz.get(s(x, 's')!) ?? absturz.set(s(x, 's')!, []).get(s(x, 's')!)!).push(x);
@@ -244,10 +270,10 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   for (const x of R.seiten) (seiten.get(s(x, 'k')!) ?? seiten.set(s(x, 'k')!, []).get(s(x, 'k')!)!).push(x);
 
   // Struktur aus dem Faktengraphen statt ifcopenshell
-  const klasse = (k: string) => subjekte(IFC + 'klasse', L(k)).map((t) => t.value);
-  const istGebaeude = new Set(klasse('IfcBuilding'));
+  const vomTyp = (t: string) => subjekte(RDF + 'type', N(t)).map((x) => x.value);   // CODE.1 M5: Begriff statt IFC-Klasse
+  const istGebaeude = new Set(vomTyp(BOT + 'Building'));
   const gebaeude = e.gebaeude ?? [...istGebaeude].sort();
-  const geschosse = klasse('IfcBuildingStorey');
+  const geschosse = vomTyp(BOT + 'Storey');
   const aggregat = (st: string) => { const b = subjekte(BOT + 'hasStorey', N(st)).map((t) => t.value); return b.find((x) => istGebaeude.has(x)) ?? b[0] ?? null; };
   const container = (el: string) => subjekte(BOT + 'containsElement', N(el)).map((t) => t.value)[0] ?? null;
   for (const b of gebaeude) for (const l of objekte(b, RDFS + 'label')) add(N(b), N(RDFS + 'label'), l);
@@ -271,6 +297,14 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     if (x.fl === 'true' && x.oben && stGeb.has(st) && oberstes.get(stGeb.get(st)!)![1] === st) (attika.get(stGeb.get(st)!) ?? attika.set(stGeb.get(st)!, []).get(stGeb.get(st)!)!).push(String(x.oben));
   }
   const tolAb = zahl(einsOnto(IVHBA + 'MP_Attika_Buendig', IVHB + 'wert')!.value);
+  // LIN.1: Linien-Eigenschaften aus der Ontologie (ivhba:linieVon -> Mass); je Mass die Spalte ?linie seiner Abfrage
+  const linienEigenschaften = [...e.onto.match(null, N(IVHBA + 'linieVon'), null)].map((q) => [q.subject.value, q.object.value] as const);
+  const linienNamen = [...new Set(linienEigenschaften.map(([p]) => p))];   // DAR.1: eine Linie kann zu zwei Massen gehören
+  const zuMass = (art: string, mass: string) => [...new Set([...e.onto.match(null, N(IVHBA + art), N(mass))].map((q) => q.subject.value))];   // DAR.1
+  // DAR.1 Teil 4: je Überschreitung (ivhb:ueberschreitungVon) ihr Seitenmass und dessen Linien
+  const ueberschreitungen = [...e.onto.match(null, N(IVHB + 'ueberschreitungVon'), null)].map((q) => [q.object.value, zuMass('linieVon', q.subject.value)] as const);
+  const linienJeMass = Object.entries(ONTO_ABFRAGEN).filter(([k]) => k !== 'kniestock').flatMap(([k, mass]) => linienEigenschaften.filter(([, m]) => m === IVHB + mass)
+    .map(([p]) => [p, new Map(R[k].filter((z) => z.linie !== null && z.linie !== undefined).map((z) => [String(z.k), String(z.linie)]))] as const));
   const direkt = e.direkt ?? e.funktionen;
   const ruf = async (name: string, ...a: unknown[]): Promise<Wert | undefined> => {
     const f = direkt[name];
@@ -279,6 +313,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   };
   const ifc = (gid: string) => N('urn:ifc:' + gid);
 
+  const gebaeudeVon: Array<[string, string]> = [];
   for (const [kiri, k] of [...koerper].sort((a, b) => a[1].nr - b[1].nr)) {
     let sk: Term, extra: Extra, bg: string | null;
     if (k.quelle === 'Dachprojektion') {
@@ -291,10 +326,13 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       sk = N(gebaeude[0]); extra = { umrissQuelle: 'Aussenwände' }; bg = null;
     } else { ohneSchluessel.push(k.nr); continue; }
     extra.baukoerper = String(k.nr);
+    gebaeudeVon.push([kiri, sk.value]);
     if (k.ab !== null) {
       if (k.ab === 'true') add(sk, N(RDF + 'type'), N(IVHB + 'Anbaute'));
       zz('Anbaute', k.ab === 'true');
     }
+    for (const [p, l] of linienJeMass) if (l.has(kiri)) add(sk, N(p), L(l.get(kiri)!, GEO + 'wktLiteral'));
+    if (k.dn !== null) for (const p of zuMass('elementVon', IVHB + 'dachNeigung')) for (const d of objekte(kiri, G3 + 'dach')) add(sk, N(p), d);   // DAR.1
     const w = (m: unknown) => m as number | null | undefined;
     zz('fassadenHoehe', wert(sk, IVHB + 'fassadenHoehe', w(fassade.get(kiri)), undefined, extra));
     zz('gesamtHoehe', wert(sk, IVHB + 'gesamtHoehe', w(gesamt.get(kiri)), undefined, extra));
@@ -323,15 +361,18 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     for (const x of seiten.get(kiri) ?? []) {
       const si = N(s(x, 's')!);
       const sx: Extra = { baukoerper: String(k.nr), seite: String(Math.trunc(Number(x.nr))) };
-      add(si, N(RDF + 'type'), N(IVHB + 'Gebaeudeseite'));
+      add(si, N(RDF + 'type'), N(IVHB + 'Fassadenabschnitt'));
       add(si, N(IVHB + 'seiteVon'), sk);
       add(si, N(IVHB + 'fassadenLaenge'), D(pyRound(Number(x.len), 2)));
       add(si, N(IVHB + 'azimut'), D(pyRound(Number(x.az), 1)));
       add(si, N(IVHB + 'giebelseite'), B(x.gs === 'true'));
       add(si, N(IVHB + 'anliegend'), B(x.an === 'true'));
       if (anstrasse.has(si.value)) { add(si, N(IVHB + 'grenzeAnStrasse'), B(anstrasse.get(si.value)!)); zz('grenzeAnStrasse', anstrasse.get(si.value)!); }
+      if (vorbaulinie.has(si.value)) { add(si, N(IVHB + 'baulinieVorSeite'), B(true)); zz('baulinieVorSeite', true); }   // AL.2
       zz('anliegend', x.an === 'true');
       add(si, N(GEO + 'asWKT'), L(String(x.sw), GEO + 'wktLiteral'));
+      for (const p of linienNamen) for (const o of objekte(si, p)) add(si, N(p), o);   // LIN.1
+      for (const p of zuMass('flaecheVon', IVHB + 'dachaufbautenAnteil')) for (const o of objekte(si, p)) add(si, N(p), o);   // DAR.1 Teil 4
       zz('fassadenHoeheSeite', wert(si, IVHB + 'fassadenHoehe', x.h, undefined, sx));
       for (const a of absturz.get(si.value) ?? []) {
         const ae = N(s(a, 'e')!);
@@ -350,7 +391,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
         }
       }
       zz('grenzAbstand', wert(si, IVHB + 'grenzAbstand', x.ga, undefined, sx));
-      zz('grenzAbstandLotrecht', wert(si, IVHB + 'grenzAbstandLotrecht', x.gl, undefined, sx));
+      zz('grenzAbstandLotrecht', wert(si, IVHBA + 'grenzAbstandLotrecht', x.gl, undefined, sx));   // D33 a: Messwert der Messart lotrecht
       zz('gebaeudeAbstand', wert(si, IVHB + 'gebaeudeAbstand', gabst.get(si.value), undefined, sx));
       zz('dachaufbautenAnteil', wert(si, IVHB + 'dachaufbautenAnteil', x.da, UNIT + 'UNITLESS', sx));
       zz('dachaufbautenBreite', wert(si, IVHBA + 'dachaufbautenBreite', x.db, undefined, sx));
@@ -362,6 +403,13 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       zz('gewaesserabstandslinienAbstand', wert(si, IVHB + 'gewaesserabstandslinienAbstand', x.gwl, undefined, sx));
       zz('waldAbstand', wert(si, IVHB + 'waldAbstand', x.wab, undefined, sx));
       if (gzu.has(si.value)) ziele.push([si, gzu.get(si.value)!]);
+    }
+    // DAR.1 Teil 4: am Gebäude die Linie der Seite mit dem kleinsten Abstand (dieselben Seiten wie R0bu: ohne anliegende)
+    for (const [m, namen] of ueberschreitungen) {
+      const werte = (seiten.get(kiri) ?? []).filter((x) => x.an !== 'true').flatMap((x) => objekte(s(x, 's')!, m).map((o) => [Number(o.value), s(x, 's')!] as const));
+      if (!werte.length) continue;
+      const [, naechste] = werte.reduce((a, b) => (b[0] < a[0] ? b : a));
+      for (const p of namen) for (const o of objekte(naechste, p)) add(sk, N(p), o);
     }
     schluessel.set(kiri, sk);
     if (knie.has(kiri)) {
@@ -378,14 +426,21 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       const gs = container('urn:ifc:' + p);
       if (gs === null) throw new Error(`Kniestock: Platte ${p} ohne Geschoss`);
       zz('kniestockHoehe', wert(N(gs), IVHB + 'kniestockHoehe', knie.get(kiri)!.h1mm, undefined, { platte: ifc(p), baukoerper: String(k.nr) }));
+      const li = knie.get(kiri)!.linie;
+      if (li) for (const lp of zuMass('linieVon', IVHB + 'kniestockHoehe')) add(N(gs), N(lp), L(String(li), GEO + 'wktLiteral'));   // DAR.1: am Geschoss wie der Wert
     }
   }
-  const eigenZiel = (n: string) => !n.startsWith('urn:avgebaeude:');
+  // GEO.1: AV-Gebäude über die Klasse statt über den Namen urn:avgebaeude:<i> (mit EGID heissen sie urn:egid:<EGID>)
+  const avZiele = new Set(subjekte(RDF + 'type', N(IVHBA + 'AVGebaeude')).map((t) => t.value));
+  const eigenZiel = (n: string) => !avZiele.has(n) && !n.startsWith('urn:avgebaeude:');
   for (const [si, n] of ziele) {
     if (eigenZiel(n) && !schluessel.has(n)) { ohneSchluessel.push(n); continue; }
     add(si, N(IVHB + 'gebaeudeAbstandZu'), eigenZiel(n) ? schluessel.get(n)! : N(n));
     zz(eigenZiel(n) ? 'abstandZuEigen' : 'abstandZuAV', 1);
   }
+  // GBA.3 (ABV § 22 Abs. 1): Abstand radial über die Gebäudeecke (ivhb:ueberEcke), Prüfung ueberEcke unten
+  const seitenWkt = new Map<string, string>();
+  for (const zs of seiten.values()) for (const x of zs) if (x.sw) seitenWkt.set(s(x, 's')!, String(x.sw));
   for (const x of R.gebaeudeabstand) {
     const n = s(x, 'n')!;
     if (eigenZiel(n) && !schluessel.has(n)) continue;
@@ -393,9 +448,15 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     add(a, N(RDF + 'type'), N(RDF + 'Statement')); add(a, N(RDF + 'subject'), N(s(x, 's')!));
     add(a, N(RDF + 'predicate'), N(IVHB + 'gebaeudeAbstandZu'));
     add(a, N(RDF + 'object'), eigenZiel(n) ? schluessel.get(n)! : N(n)); add(a, N(RDF + 'value'), D(Number(x.h)));
+    if (x.linie) for (const p of zuMass('linieVon', IVHB + 'gebaeudeAbstandGebaeude')) add(a, N(p), L(String(x.linie), GEO + 'wktLiteral'));   // DAR.1
+    if (String(x.vr ?? '') === '1') add(a, N(IVHB + 'ueberVerkehrsraum'), L('true', XSD + 'boolean'));   // GBA.1, § 272 PBG
+    if (x.linie && ueberEcke(String(x.linie), seitenWkt.get(s(x, 's')!))) add(a, N(IVHB + 'ueberEcke'), L('true', XSD + 'boolean'));   // GBA.3
     zz('abstandJeZiel', 1);
   }
-  for (const x of R.agbf) zz('anrechenbareGebaeudeflaeche', wert(N(s(x, 'b')!), IVHB + 'anrechenbareGebaeudeflaeche', x.h, UNIT + 'M2'));
+  for (const x of R.agbf) {
+    zz('anrechenbareGebaeudeflaeche', wert(N(s(x, 'b')!), IVHB + 'anrechenbareGebaeudeflaeche', x.h, UNIT + 'M2'));
+    if (x.flaeche) for (const p of zuMass('flaecheVon', IVHB + 'anrechenbareGebaeudeflaeche')) add(N(s(x, 'b')!), N(p), L(String(x.flaeche), GEO + 'wktLiteral'));   // DAR.1
+  }
   for (const x of R.ugausragung) {
     zz('ugAusragungMittel', wert(N(s(x, 'st')!), IVHB + 'ugAusragungMittel', x.h));
     zz('ugAusragungMaximum', wert(N(s(x, 'st')!), IVHB + 'ugAusragungMaximum', x.hmax));
@@ -405,44 +466,47 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     zz('geschossHoeheBisDach', wert(N(s(x, 'st')!), IVHB + 'geschossHoeheBisDach', x.hg));
     if (x.fl !== null && x.fl !== undefined) { add(N(s(x, 'st')!), N(IVHB + 'flachdachDarunter'), B(x.fl === 'true')); zz('flachdachDarunter', 1); }
   }
-  for (const x of R.anraum) { add(N(s(x, 'st')!), N(IVHB + 'hatAnrechenbareRaeume'), B(x.w === 'true')); zz('hatAnrechenbareRaeume', x.w === 'true'); }
   for (const x of R.raum) {
     const r = N(s(x, 'r')!);
     add(N(s(x, 'st')!), N(BOT + 'hasSpace'), r);
     zz('raumflaeche', wert(r, IVHBA + 'raumflaeche', x.f, UNIT + 'M2'));
     zz('raumOhneGeometrie', x.f === null || x.f === undefined);
     if (x.an !== null && x.an !== undefined) { add(r, N(IVHBA + 'azAnrechenbar'), B(x.an === 'true')); zz('azAnrechenbar', 1); }
-    let rt = x.rt;
-    const rk = x.rk;
-    if (rt !== null && rk !== null && String(rt).trim().toUpperCase() !== String(rk).trim().toUpperCase()) {
-      add(r, N(IVHBA + 'hinweis'), L(`SIA 416: Pset «${rt}» und Klassifikation «${rk}» weichen ab; es gilt das Pset (CustomPset_SIA416.Raumtyp)`));
-      zz('sia416Abweichung', 1);
-    }
-    if (rt === null && rk !== null) { rt = rk; zz('sia416Klassifikation', 1); }
-    for (const [v, p] of [[rt, IVHBA + 'raumtypSia416'], [x.nu, IVHBA + 'nutzungsangabe']] as const) {
+    // D45: der SIA-416-Raumtyp kommt nur aus der Klassifikation (das Pset SIA416 entfällt)
+    for (const [v, p] of [[x.rk, IVHBA + 'raumtypSia416'], [x.nu, IVHBA + 'nutzungsangabe']] as const) {
       if (v !== null && v !== undefined) { add(r, N(p), L(typeof v === 'number' ? pyStr(v) : String(v))); zz(p.split('#').pop()!, 1); }
     }
   }
   for (const x of R.az) zz('azGeschossflaeche', wert(N(s(x, 'st')!), IVHB + 'azGeschossflaeche', x.s, UNIT + 'M2',
     { raeume: x.fr as number | null, innenwaende: x.fw as number | null, deckel: x.de as number | null }));
-  for (const x of R.huelle) zz('huellvolumen', wert(N(s(x, 'b')!), IVHBA + 'huellvolumen', x.v, UNIT + 'M3'));
+  for (const x of R.huelle) {
+    zz('huellvolumen', wert(N(s(x, 'b')!), IVHBA + 'huellvolumen', x.v, UNIT + 'M3'));
+    if (x.vu !== null && x.vu !== undefined) zz('volumenUmriss', wert(N(s(x, 'b')!), IVHBA + 'volumenUmriss', x.vu, UNIT + 'M3'));   // KNA.2
+  }
+  // DAR.9: der Körper des Bauvolumens, nur Darstellung (kein Mass, kein Zähler)
+  for (const x of R.koerperdarstellung) if (x.kw !== null && x.kw !== undefined && !String(x.kw).includes('EMPTY')) add(N(s(x, 'b')!), N(IVHBA + 'volumenUmrissKoerper'), L(String(x.kw), GEO + 'wktLiteral'));
   for (const x of R.teile) {
     const t = N(s(x, 't')!);
     add(t, N(RDF + 'type'), N(IVHBA + 'UeberdeckterTeil')); add(t, N(IVHBA + 'teilVon'), N(s(x, 'b')!));
     for (const [p, k] of [['umgrenzungsanteil', 'a'], ['teilVolumen', 'vt'], ['teilFlaeche', 'ft']]) add(t, N(IVHBA + p), L(pyStr(Number(x[k])), XSD + 'decimal'));
     add(t, N(GEO + 'asWKT'), L(String(x.p), GEO + 'wktLiteral'));
+    for (const [p, k] of [['imUmriss', 'in'], ['abschlussAussen', 'aa']]) {   // KNA.2
+      const v = x[k];
+      if (v !== null && v !== undefined) add(t, N(IVHBA + p), L(String(v) === 'true' || Number(v) === 1 ? 'true' : 'false', XSD + 'boolean'));
+    }
     zz('ueberdeckteTeile', 1);
   }
   for (const x of R.gruen) {
     zz('anrechenbareGruenflaeche', wert(N(s(x, 'pz')!), IVHB + 'anrechenbareGruenflaeche', x.g, UNIT + 'M2'));
+    for (const p of zuMass('flaecheVon', IVHB + 'anrechenbareGruenflaeche')) for (const o of objekte(s(x, 'pz')!, p)) add(N(s(x, 'pz')!), N(p), o);   // DAR.1
     zz('unbebauteParzellenflaeche', wert(N(s(x, 'pz')!), IVHBA + 'unbebauteParzellenflaeche', x.u, UNIT + 'M2'));
   }
   z.avBodenflaechen = subjekte(RDF + 'type', N(IVHBA + 'Bodenflaeche')).length;
   const seitenDa = new Set([...seiten.values()].flat().map((x) => s(x, 's')!));
   for (const x of R.fenster) {
     const fi = N(s(x, 'f')!);
-    if (!hat(fi, N(RDF + 'type'), N(BEO + 'Window'))) {
-      add(fi, N(RDF + 'type'), N(BEO + 'Window'));
+    if (!hat(fi, N(RDF + 'type'), N(IFC43 + 'IfcWindow'))) {
+      add(fi, N(RDF + 'type'), N(IFC43 + 'IfcWindow'));
       zz('fensterflaeche', wert(fi, IVHB + 'fensterflaeche', x.a, UNIT + 'M2'));
     }
     if (x.s && seitenDa.has(String(x.s)) && !hat(fi, N(IVHB + 'anSeite'), N(String(x.s)))) { add(fi, N(IVHB + 'anSeite'), N(String(x.s))); zz('anSeite', 1); }
@@ -453,9 +517,30 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       if (x.rn) add(ri, N(IVHB + 'raumName'), L(String(x.rn)));
     }
   }
+  // GEW.3 (D69): Türen und Innenwände mit ihren Räumen (Aufteilung der anrechenbaren Geschossfläche in Wohnen und Gewerbe)
+  for (const x of R.tuer) {
+    const d = N(s(x, 'd')!);
+    add(d, N(RDF + 'type'), N(IVHBA + 'Tuer')); add(N(s(x, 'r')!), N(BOT + 'adjacentElement'), d); zz('raumTuer', 1);
+  }
+  for (const x of R.innenwand) {
+    const w = N(s(x, 'w')!);
+    if (!hat(w, N(RDF + 'type'), N(IVHB + 'Innenwand'))) {
+      add(w, N(RDF + 'type'), N(IVHB + 'Innenwand'));
+      zz('innenwandflaeche', wert(w, IVHB + 'wandGrundflaeche', x.f, UNIT + 'M2'));
+    }
+    add(N(s(x, 'r')!), N(BOT + 'adjacentElement'), w); zz('raumInnenwand', 1);
+  }
+  // TER.1: welche Gebäude betroffen sind, sagt ihr Umriss; liegt jeder Umriss im Terrain (nur ein Teil ausserhalb), sind es alle
+  const alleTerrains = subjekte(RDF + 'type', N(IVHBA + 'Terrainquelle')).flatMap((t) => objekte(t, GEO + 'hasGeometry')).flatMap((g) => objekte(g, GEO + 'asWKT'));
+  const gedeckt = (kiri: string) => alleTerrains.every((tw) => objekte(kiri, G3 + 'umriss').every((u) => {
+    const pts = [...u.value.replace(/^<[^>]*>/, '').matchAll(/(-?\d[\d.eE+-]*)\s+(-?\d[\d.eE+-]*)[^,()]*/g)].map((m) => `(${m[1]} ${m[2]})`);
+    try { e.funktionen.minZUnter(tw.value, `MULTIPOINT (${pts.join(', ')})`); return true; } catch { return false; }
+  }));
+  const betroffen = nichtGedeckt ? gebaeudeVon.filter(([kiri]) => !gedeckt(kiri)) : [];
+  const ohneTerrain = nichtGedeckt ? [...new Set((betroffen.length ? betroffen : gebaeudeVon).map(([, b]) => b))] : [];
   const t3 = performance.now();
   return {
-    quads, zaehler: { ...z, ohne_schluessel: ohneSchluessel.map(String), raeume: R.lichte.length }, regeln: erg, abfragen: R, fehlt,
+    quads, zaehler: { ...z, ohne_schluessel: ohneSchluessel.map(String), raeume: R.lichte.length }, regeln: erg, abfragen: R, fehlt, ohneTerrain,
     ms: { regeln: t1 - t0, abfragen: t2 - t1, schreiben: t3 - t2 },
   };
 }
@@ -481,4 +566,35 @@ function pyStr(x: number): string {
   if (Number.isInteger(x) && Math.abs(x) < 1e16) return x.toFixed(1);
   const r = String(x);
   return r.includes('e') ? r.replace(/e([+-])(\d)$/, 'e$10$2') : r;
+}
+
+// GBA.3 (ABV § 22 Abs. 1): Gebäudeabstand radial über die Gebäudeecke. Schwellen wie GBA.2. Näherung, [O]: Vorsprünge, gekrümmte
+//   Seiten und Linien knapp neben der Ecke sind nicht erfasst. Gleich in tools/dispatcher/messwerte_sparql.py (ECKE_*).
+/** Näherung, [O]: Anfang der Messlinie höchstens so weit (m) von einem Ende der Seite */
+export const ECKE_ABSTAND_M = 0.01;
+/** Näherung, [O]: Abweichung vom rechten Winkel zur Seite mehr als dies (Grad) */
+export const ECKE_WINKEL_GRAD = 1.0;
+
+/** Punkte (x, y) der ersten Klammer eines WKT */
+function wktPunkte(w: string): number[][] {
+  const m = w.match(/\(([^()]*)\)/);
+  return m ? m[1].split(',').map((p) => p.trim().split(/\s+/).slice(0, 2).map(Number)) : [];
+}
+
+/** Abstand des Linienanfangs zum nächsten Seitenende (m) und Abweichung vom rechten Winkel (Grad), oder null */
+export function eckenMass(linie: string, sw: string): { abstand: number; abweichung: number } | null {
+  const L = wktPunkte(linie), S = wktPunkte(sw);
+  if (L.length < 2 || S.length < 2) return null;
+  const [P, Q] = L, A = S[0], B = S[S.length - 1];
+  const d = [Q[0] - P[0], Q[1] - P[1]], e = [B[0] - A[0], B[1] - A[1]];
+  const nd = Math.hypot(d[0], d[1]), ne = Math.hypot(e[0], e[1]);
+  if (!(nd > 0 && ne > 0)) return null;
+  const abweichung = 90 - (Math.acos(Math.min(1, Math.abs(d[0] * e[0] + d[1] * e[1]) / (nd * ne))) * 180) / Math.PI;
+  return { abstand: Math.min(Math.hypot(P[0] - A[0], P[1] - A[1]), Math.hypot(P[0] - B[0], P[1] - B[1])), abweichung };
+}
+
+/** GBA.3: die Messlinie beginnt an einem Ende der Seite und weicht mehr als ECKE_WINKEL_GRAD vom rechten Winkel ab */
+export function ueberEcke(linie: string, sw: string | undefined): boolean {
+  const m = sw ? eckenMass(linie, sw) : null;
+  return m !== null && m.abstand <= ECKE_ABSTAND_M && m.abweichung > ECKE_WINKEL_GRAD;
 }

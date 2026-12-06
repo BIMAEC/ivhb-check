@@ -20,6 +20,7 @@ export const CADASTRAL_LAYER = 'ch.kantone.cadastralwebmap-farbe';
 export const CADASTRAL_NEIGHBOR_BUFFER_M = 30;
 
 import { pointSegmentDistance, ringToSegments, type Pt } from './geometrie2d.ts';
+import { MESSPARAMETER } from '../messparameter-vorgabe.ts';
 
 export interface RawCadastralParcel {
   egrid?: string;
@@ -48,12 +49,13 @@ function toRawParcel(feature: IdentifyResultFeature): RawCadastralParcel | null 
   return { egrid, label, geometry: { type: geometry.type, coordinates: geometry.coordinates } };
 }
 
-async function fetchIdentify(params: Record<string, string>): Promise<RawCadastralParcel[]> {
+/** GEO.1: `fetchImpl` (z. B. protokollFetch) für das Abrufprotokoll; ohne Angabe das globale fetch wie bisher. */
+async function fetchIdentify(params: Record<string, string>, fetchImpl: typeof fetch = (i, o) => fetch(i, o)): Promise<RawCadastralParcel[]> {
   const url = `${IDENTIFY_URL}?${new URLSearchParams({ ...params, layers: `all:${CADASTRAL_LAYER}`, geometryFormat: 'geojson', sr: '2056' })}`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
   try {
-    const resp = await fetch(url, { signal: controller.signal });
+    const resp = await fetchImpl(url, { signal: controller.signal });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     const results = Array.isArray(data?.results) ? data.results : [];
@@ -72,28 +74,28 @@ async function fetchIdentify(params: Record<string, string>): Promise<RawCadastr
  *  at that tolerance) — returns the ONE parcel containing the point, or
  *  `null` when there's no cadastral coverage there (a clean, empty
  *  `{"results": []}`, live-verified, not an error). */
-export async function queryParcelAtPoint(e: number, n: number): Promise<RawCadastralParcel | null> {
+export async function queryParcelAtPoint(e: number, n: number, fetchImpl?: typeof fetch): Promise<RawCadastralParcel | null> {
   const parcels = await fetchIdentify({
     geometryType: 'esriGeometryPoint',
     geometry: `${e},${n}`,
     tolerance: '0',
-  });
+  }, fetchImpl);
   return parcels[0] ?? null;
 }
 
 /** Envelope query around a fixed buffer centered on the point — returns the
  *  target parcel again (deduplicated by the caller) plus every neighbor
  *  whose polygon falls inside that buffered box. */
-export async function queryParcelsInEnvelope(e: number, n: number, bufferM: number): Promise<RawCadastralParcel[]> {
+export async function queryParcelsInEnvelope(e: number, n: number, bufferM: number, fetchImpl?: typeof fetch): Promise<RawCadastralParcel[]> {
   return fetchIdentify({
     geometryType: 'esriGeometryEnvelope',
     geometry: `${e - bufferM},${n - bufferM},${e + bufferM},${n + bufferM}`,
     tolerance: '0',
-  });
+  }, fetchImpl);
 }
 
 /** Distance (m) up to which two parcel outlines count as touching: the cadastral outlines of neighbours share their boundary, the tolerance only absorbs rounding. */
-export const ANGRENZEND_TOLERANZ_M = 0.5;
+export const ANGRENZEND_TOLERANZ_M: number = MESSPARAMETER.MP_Parzelle_Angrenzend_Toleranz;   // CODE.1 M3: aus der Ontologie (kontext.ttl)
 
 /** The outer rings of a Polygon / MultiPolygon geometry. */
 function aussenringe(geometry: { type: string; coordinates: unknown }): Pt[][] {
@@ -168,10 +170,10 @@ export function buildParcelGeoJsonText(target: RawCadastralParcel, neighbors: Ra
  * same convention `parseParcelGeoJson` already uses, which the dialog's
  * existing catch/toast handling can reuse unchanged.
  */
-export async function fetchParcelGeoJsonText(pointLv95: { e: number; n: number }): Promise<string> {
+export async function fetchParcelGeoJsonText(pointLv95: { e: number; n: number }, fetchImpl?: typeof fetch): Promise<string> {
   let target: RawCadastralParcel | null;
   try {
-    target = await queryParcelAtPoint(pointLv95.e, pointLv95.n);
+    target = await queryParcelAtPoint(pointLv95.e, pointLv95.n, fetchImpl);
   } catch (err) {
     throw new Error(`geo.admin.ch nicht erreichbar: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -183,7 +185,7 @@ export async function fetchParcelGeoJsonText(pointLv95: { e: number; n: number }
 
   let candidates: RawCadastralParcel[];
   try {
-    candidates = await queryParcelsInEnvelope(pointLv95.e, pointLv95.n, CADASTRAL_NEIGHBOR_BUFFER_M);
+    candidates = await queryParcelsInEnvelope(pointLv95.e, pointLv95.n, CADASTRAL_NEIGHBOR_BUFFER_M, fetchImpl);
   } catch (err) {
     throw new Error(`geo.admin.ch nicht erreichbar: ${err instanceof Error ? err.message : String(err)}`);
   }

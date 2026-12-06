@@ -17,6 +17,9 @@
  */
 
 import type { Geodienst, GeodienstSchluessel } from '../index.ts';
+import { datumIso, QUELLE } from './protokoll.ts';
+import { bfsVon } from './bodenbedeckung.ts';
+import { MESSPARAMETER } from '../messparameter-vorgabe.ts';
 
 type Pt = readonly [number, number];
 type Ring = readonly Pt[];
@@ -42,15 +45,24 @@ export interface WfsFeature { geometry?: { type?: string; coordinates?: unknown 
 /** Eine GetFeature-Abfrage einer Ebene im Kasten; für Tests ersetzbar. */
 export type WfsAbfrage = (ebene: Ebene, kasten: Box) => Promise<WfsFeature[]>;
 
-export const wfsAbfrage: WfsAbfrage = async (ebene, kasten) => {
+/** GEO.1: die Datensätze der Ebenen im Quellenregister (ontologie/extern/QUELLEN.ttl) */
+export const QUELLE_EBENE: Record<Ebene, string> = {
+  liegenschaften: QUELLE + 'giszh-ogd-0404', bodenbedeckung: QUELLE + 'giszh-ogd-0401', strassenachsen: QUELLE + 'giszh-ogd-0476',
+  verkehrsbaulinien: QUELLE + 'giszh-ogd-0158', waldabstandslinien: QUELLE + 'giszh-ogd-0152', gewaesserabstandslinien: QUELLE + 'giszh-ogd-0153',
+  waldgrenzen: QUELLE + 'giszh-ogd-0150',
+};
+
+/** GEO.1: wie wfsAbfrage, mit eigenem fetch je Ebene (protokollFetch). */
+export const wfsAbfrageMit = (fetchJe: (ebene: Ebene) => typeof fetch): WfsAbfrage => async (ebene, kasten) => {
   const p = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', SRSNAME: SRS,
     TYPENAMES: EBENEN[ebene], BBOX: `${kasten.join(',')},${SRS}` });
-  const r = await fetch(`${WFS_GISZH}?${p}`, { signal: AbortSignal.timeout(30000) });
+  const r = await fetchJe(ebene)(`${WFS_GISZH}?${p}`, { signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error(`WFS ${EBENEN[ebene]}: HTTP ${r.status}`);
   const d = (await r.json()) as { features?: unknown };
   if (!Array.isArray(d.features)) throw new Error(`WFS ${EBENEN[ebene]}: keine features`);
   return d.features as WfsFeature[];
 };
+export const wfsAbfrage: WfsAbfrage = wfsAbfrageMit(() => (i, o) => fetch(i, o));
 
 // ---------------------------------------------------------------------------------- Geometrie wie umgebung-wfs.js
 
@@ -114,21 +126,30 @@ const linestring = (pts: readonly (readonly number[])[]) => `${CRS}LINESTRING ($
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** Abstandslinien einer Ebene, gerichtet: «rechts» umgedreht, so liegt die wirksame Seite links (messwerte_sparql.py). */
-function gerichtet(features: readonly WfsFeature[], passt: (e: Record<string, unknown>) => boolean): string[] {
-  const out: string[] = [];
+function gerichtet(features: readonly WfsFeature[], passt: (e: Record<string, unknown>) => boolean): Geodienst[] {
+  const out: Geodienst[] = [];
   for (const f of features) {
     const e = f.properties ?? {};
     if (!passt(e) || (e.wirksamkeit !== 'links' && e.wirksamkeit !== 'rechts')) continue;
-    for (const teil of linien(f.geometry)) {
+    const datenstand = datumIso(e.publiziertab);   // GEO.1: Datenstand des Objekts
+    const teile = linien(f.geometry);
+    teile.forEach((teil, t) => {
       const pts = teil.map((q) => q.slice(0, 2));
-      if (pts.length < 2) continue;
-      out.push(linestring(e.wirksamkeit === 'rechts' ? pts.reverse() : pts));
-    }
+      if (pts.length < 2) return;
+      const objid = objidVon(e, t, teile.length);
+      const merkmale = { ...(objid ? { objid } : {}), ...(datenstand ? { datenstand } : {}) };
+      out.push({ wkt: linestring(e.wirksamkeit === 'rechts' ? pts.reverse() : pts), ...(Object.keys(merkmale).length ? { merkmale } : {}) });
+    });
   }
   return out;
 }
+/** GEO.2: Objekt-ID der Quelle (Feld objid, INTERLIS-OID); bei mehrteiligen Linien mit «-<Teil>» (0-basiert, Reihenfolge der Quelle). */
+function objidVon(e: Record<string, unknown>, teil: number, teile: number): string | undefined {
+  const o = typeof e.objid === 'string' || typeof e.objid === 'number' ? String(e.objid).trim() : '';
+  return o ? (teile > 1 ? `${o}-${teil}` : o) : undefined;
+}
 
-export interface Nachbar { bezeichnung?: string; umriss: readonly Pt[] }
+export interface Nachbar { bezeichnung?: string; umriss: readonly Pt[]; egid?: string; datenstand?: string; bfs?: string; adresse?: string }
 
 export interface Umgebung {
   geodienste: Partial<Record<GeodienstSchluessel, Geodienst[]>>;
@@ -172,7 +193,9 @@ const kastenVon = (ps: readonly Poly[], rand: number): Box => {
 export function avGebaeudeEintraege(nachbarn: readonly Nachbar[]): Geodienst[] {
   return nachbarn.filter((n) => n.umriss.length >= 3).map((n) => {
     const u = n.umriss, r = u[0][0] === u[u.length - 1][0] && u[0][1] === u[u.length - 1][1] ? u : [...u, u[0]];
-    return { wkt: `${CRS}POLYGON ((${r.map(xy).join(', ')}))`, ...(n.bezeichnung ? { merkmale: { label: n.bezeichnung } } : {}) };
+    const merkmale = { ...(n.bezeichnung ? { label: n.bezeichnung } : {}), ...(n.egid ? { egid: n.egid } : {}), ...(n.datenstand ? { datenstand: n.datenstand } : {}),
+      ...(n.bfs ? { bfs: n.bfs } : {}), ...(n.adresse ? { adresse: n.adresse } : {}) };   // GEO.1, GEO.3 (bfs, adresse)
+    return { wkt: `${CRS}POLYGON ((${r.map(xy).join(', ')}))`, ...(Object.keys(merkmale).length ? { merkmale } : {}) };
   });
 }
 
@@ -198,6 +221,9 @@ export async function umgebungHolen(parzelle: readonly Pt[], nachbarn?: readonly
     if (!fehler.length) fehler.push('Liegenschaften: keine Liegenschaft enthält die Parzelle');
     return { geodienste: g, fehler };
   }
+  // GEO.3: BFS-Nummer der eigenen Liegenschaft an die Parzelle (Verweis auf die Gemeinde)
+  const bfsEigen = bfsVon(eigen.properties?.bfsnr);
+  if (bfsEigen && g.parzelle?.[0]) g.parzelle[0] = { ...g.parzelle[0], merkmale: { ...g.parzelle[0].merkmale, bfs: bfsEigen } };
   const kasten = kastenVon(polys(eigen.geometry), RAND_M);
   const roh: Partial<Record<Ebene, WfsFeature[]>> = {};
   const start = Date.now();
@@ -220,7 +246,8 @@ export async function umgebungHolen(parzelle: readonly Pt[], nachbarn?: readonly
     g.bodenflaechen = roh.bodenbedeckung.flatMap((f) => {
       const t = [f.properties?.art, f.properties?.artzh].map(text).filter(Boolean).join(' ').trim();
       const w = multipolygon(polys(f.geometry));
-      return t && w ? [{ wkt: w, merkmale: { bodenArt: t, quelle: 'AV-Bodenbedeckung (WFS GIS-ZH, Bestand)' } }] : [];
+      const datenstand = datumIso(f.properties?.bearbeitungsdatum);   // GEO.1
+      return t && w ? [{ wkt: w, merkmale: { bodenArt: t, quelle: 'AV-Bodenbedeckung (WFS GIS-ZH, Bestand)', ...(datenstand ? { datenstand } : {}) } }] : [];
     });
   }
   if (roh.liegenschaften && roh.bodenbedeckung && roh.strassenachsen) {
@@ -234,27 +261,39 @@ export async function umgebungHolen(parzelle: readonly Pt[], nachbarn?: readonly
       if (istEigene(f)) return [];
       const ps = polys(f.geometry);
       const anteil = anteilStrasse(ps, strassenFlaechen);
-      if (anteil === null || anteil < 0.5) return [];
+      if (anteil === null || anteil < MESSPARAMETER.MP_Strassengebiet_Anteil_Min) return [];   // CODE.1 M3
       const namen = [...new Set(achsen.filter(({ pts }) => pts.some((p) => ps.some((poly) => imPoly(p, poly))))
         .map(({ a }) => `${a.properties?.art_txt}: ${a.properties?.text}`))].join('; ');
       const w = multipolygon(ps);
-      return w ? [{ wkt: w, ...(namen ? { merkmale: { strassenname: namen } } : {}) }] : [];
+      const egrid = typeof f.properties?.egris_egrid === 'string' && f.properties.egris_egrid ? f.properties.egris_egrid : undefined;   // GEO.1
+      const datenstand = datumIso(f.properties?.bearbeitungsdatum);
+      const bfs = bfsVon(f.properties?.bfsnr);   // GEO.3: für die Zuordnung zur Strasse im amtlichen Verzeichnis
+      const merkmale = { ...(namen ? { strassenname: namen } : {}), ...(egrid ? { egrid } : {}), ...(datenstand ? { datenstand } : {}), ...(bfs ? { bfs } : {}) };
+      return w ? [{ wkt: w, ...(Object.keys(merkmale).length ? { merkmale } : {}) }] : [];
     });
   } else fehler.push('strassengebiet: Liegenschaften, Bodenbedeckung oder Strassenachsen fehlen');
   if (roh.verkehrsbaulinien) {
-    g.verkehrsbaulinien = gerichtet(roh.verkehrsbaulinien, (e) => e.typ_txt === 'Baulinie.Verkehr').map((wkt) => ({ wkt, merkmale: { quelle: 'WFS GIS-ZH' } }));
+    g.verkehrsbaulinien = gerichtet(roh.verkehrsbaulinien, (e) => e.typ_txt === 'Baulinie.Verkehr').map((e) => ({ wkt: e.wkt, merkmale: { quelle: 'WFS GIS-ZH', ...e.merkmale } }));
   }
   let ohneWald: boolean | undefined, ohneGewaesser: boolean | undefined;
   if (roh.waldabstandslinien) {
-    g.waldabstandslinien = gerichtet(roh.waldabstandslinien, (e) => e.typ_txt === 'Waldabstandslinie' && e.rechtsstatus === 'inKraft').map((wkt) => ({ wkt }));
+    g.waldabstandslinien = gerichtet(roh.waldabstandslinien, (e) => e.typ_txt === 'Waldabstandslinie' && e.rechtsstatus === 'inKraft');
     ohneWald = g.waldabstandslinien.length === 0 && !!g.parzelle;
   }
   if (roh.gewaesserabstandslinien) {
-    g.gewaesserabstandslinien = gerichtet(roh.gewaesserabstandslinien, (e) => (e.rechtsstatus === undefined ? 'inKraft' : e.rechtsstatus) === 'inKraft').map((wkt) => ({ wkt }));   // wie e.get("rechtsstatus", "inKraft"): null zählt nicht
+    g.gewaesserabstandslinien = gerichtet(roh.gewaesserabstandslinien, (e) => (e.rechtsstatus === undefined ? 'inKraft' : e.rechtsstatus) === 'inKraft');   // wie e.get("rechtsstatus", "inKraft"): null zählt nicht
     ohneGewaesser = g.gewaesserabstandslinien.length === 0 && !!g.parzelle;
   }
   if (roh.waldgrenzen) {
-    g.waldgrenzen = roh.waldgrenzen.flatMap((f) => linien(f.geometry).map((t) => t.map((q) => q.slice(0, 2))).filter((p) => p.length >= 2).map((p) => ({ wkt: linestring(p) })));
+    g.waldgrenzen = roh.waldgrenzen.flatMap((f) => { const datenstand = datumIso(f.properties?.publiziertab);
+      const teile = linien(f.geometry);
+      return teile.flatMap((t, i) => {   // GEO.2: objid wie bei den Abstandslinien
+        const p = t.map((q) => q.slice(0, 2));
+        if (p.length < 2) return [];
+        const objid = objidVon(f.properties ?? {}, i, teile.length);
+        const merkmale = { ...(objid ? { objid } : {}), ...(datenstand ? { datenstand } : {}) };
+        return [{ wkt: linestring(p), ...(Object.keys(merkmale).length ? { merkmale } : {}) }];
+      }); });
   }
   return {
     geodienste: g, kasten, fehler,

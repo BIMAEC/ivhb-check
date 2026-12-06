@@ -8,8 +8,8 @@
 export interface Raster { oben: Float64Array; boden: Float64Array; e0: number; n0: number; zelle: number; nx: number; ny: number }
 export type BodenFn = (e: number, n: number) => number;
 
-/** Terrain wie geo3d._boden: linear im Dreieck, ausserhalb der nächste Punkt. Dreiecke T (k*9), Gitter zum Suchen. */
-export function boden(T: Float64Array, P: Float64Array): BodenFn {
+/** Terrain wie geo3d._boden: linear im Dreieck, ausserhalb kein Wert (TER.1b, D61). Dreiecke T (k*9), Gitter zum Suchen. */
+export function boden(T: Float64Array): BodenFn {
   const m = T.length / 9;
   let e0 = Infinity, n0 = Infinity, e1 = -Infinity, n1 = -Infinity;
   for (let i = 0; i < T.length; i += 3) { e0 = Math.min(e0, T[i]); e1 = Math.max(e1, T[i]); n0 = Math.min(n0, T[i + 1]); n1 = Math.max(n1, T[i + 1]); }
@@ -36,12 +36,7 @@ export function boden(T: Float64Array, P: Float64Array): BodenFn {
         if (l1 >= -1e-12 && l2 >= -1e-12 && l3 >= -1e-12) return l1 * T[o + 2] + l2 * T[o + 5] + l3 * T[o + 8];
       }
     }
-    let best = Infinity, z = 0; // ausserhalb: nächster Punkt (cKDTree in Python)
-    for (let k = 0; k < P.length; k += 3) {
-      const d = (P[k] - e) ** 2 + (P[k + 1] - n) ** 2;
-      if (d < best) { best = d; z = P[k + 2]; }
-    }
-    return z;
+    throw new Error(TERRAIN_DECKT_NICHT);
   };
 }
 
@@ -266,24 +261,22 @@ export class Suchgitter {
   }
 }
 
-/** geo3d._TerrainTIN: Höhe = erstes Dreieck des Literals, das der Strahl trifft (_baryz), sonst der nächste Eckpunkt. */
+/** TER.1b (D61, Projektteam 02.12.2026 «Ja, ohne Schwelle»): ein Punkt in keinem Dreieck hat keine Höhe; der Fehler lässt den Wert der
+ *  geo3d-Funktion ungebunden (wie in Python). */
+export const TERRAIN_DECKT_NICHT = 'geo3d: Terrain deckt den Punkt nicht';
+
+/** geo3d._TerrainTIN: Höhe = erstes Dreieck des Literals, das der Strahl trifft (_baryz), sonst keine. */
 export class TerrainTIN {
   readonly S: Suchgitter;
-  readonly P: Float64Array; // verschiedene Eckpunkte, sortiert wie np.unique
-  constructor(T: Float64Array) {
-    this.S = new Suchgitter(T);
-    const seen = new Map<string, number[]>();
-    for (let i = 0; i < T.length; i += 3) { const k = `${T[i]},${T[i + 1]},${T[i + 2]}`; if (!seen.has(k)) seen.set(k, [T[i], T[i + 1], T[i + 2]]); }
-    const L = [...seen.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-    this.P = Float64Array.from(L.flat());
+  constructor(T: Float64Array) { this.S = new Suchgitter(T); }
+  /** NaN in keinem Dreieck */
+  hoeheOderNaN(e: number, n: number): number {
+    for (const t of this.S.treffer(e, n)) { const z = baryEins(this.S.T, t, e, n); if (z === z) return z; }
+    return NaN;
   }
   hoehe(e: number, n: number): number {
-    for (const t of this.S.treffer(e, n)) { const z = baryEins(this.S.T, t, e, n); if (z === z) return z; }
-    let best = Infinity, z = 0; // cKDTree.query: nächster Punkt (bei Gleichstand der erste)
-    for (let k = 0; k < this.P.length; k += 3) {
-      const d = (this.P[k] - e) ** 2 + (this.P[k + 1] - n) ** 2;
-      if (d < best) { best = d; z = this.P[k + 2]; }
-    }
+    const z = this.hoeheOderNaN(e, n);
+    if (z !== z) throw new Error(TERRAIN_DECKT_NICHT);
     return z;
   }
 }

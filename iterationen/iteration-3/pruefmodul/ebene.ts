@@ -399,6 +399,39 @@ export function abstand(a: Geom, b: Geom): number {
   return m;
 }
 
+/**
+ * LIN.1: die zwei nächsten Punkte [auf a, auf b] im Grundriss; bei mehreren gleich nahen (1e-6 m, z. B. parallel) das Paar mit den
+ * kleinsten Koordinaten (Ea, Na, Eb, Nb, auf 1e-6 m gerundet), damit TS und Python dasselbe Paar wählen. Gleiche Regel: geo3d.py.
+ */
+export function naechstePunkte(a: Geom, b: Geom): [number[], number[]] {
+  const A = teile(a), B = teile(b), paare: Array<[number[], number[]]> = [];
+  const fuss = (p: number[], s: number[][]) => {
+    const dx = s[1][0] - s[0][0], dy = s[1][1] - s[0][1], L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.max(0, Math.min(1, ((p[0] - s[0][0]) * dx + (p[1] - s[0][1]) * dy) / L2)) : 0;
+    return [s[0][0] + t * dx, s[0][1] + t * dy];
+  };
+  const pa = [...A.punkte, ...A.strecken.flat()], pb = [...B.punkte, ...B.strecken.flat()];
+  for (const p of pa) for (const s of B.strecken) paare.push([p, fuss(p, s)]);
+  for (const q of pb) for (const s of A.strecken) paare.push([fuss(q, s), q]);
+  for (const p of A.punkte) for (const q of B.punkte) paare.push([p, q]);
+  for (const s of A.strecken) for (const t of B.strecken) {
+    const d1 = kreuz(t[0], t[1], s[0]), d2 = kreuz(t[0], t[1], s[1]);
+    if (!schneiden(s[0], s[1], t[0], t[1]) || d1 === d2) continue;
+    const u = d1 / (d1 - d2), x = [s[0][0] + u * (s[1][0] - s[0][0]), s[0][1] + u * (s[1][1] - s[0][1])];
+    paare.push([x, x]);
+  }
+  if (!paare.length) throw new Error('kuerzesteLinie: keine Geometrie');
+  const d = paare.map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1])), m = d.reduce((x, y) => Math.min(x, y), Infinity);
+  const schluessel = ([p, q]: [number[], number[]]) => [p[0], p[1], q[0], q[1]].map((x) => Number(x.toFixed(6)));
+  let best: [number[], number[]] | undefined, kb: number[] = [];
+  paare.forEach((x, i) => {
+    if (d[i] > m + 1e-6) return;
+    const k = schluessel(x), j = k.findIndex((v, n) => v !== kb[n]);
+    if (!best || (j >= 0 && k[j] < kb[j])) { best = x; kb = k; }
+  });
+  return best!;
+}
+
 /** Konvexe Hülle (Andrew), als Punkt, Strecke oder Polygon. */
 export function huelle(P: number[][]): Geom {
   const p = [...new Map(P.map((q) => [q[0] + ',' + q[1], q])).values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);

@@ -8,18 +8,38 @@
 // Bewusst weggelassen (offener Stufe-2-Punkt): Merkmale aus IfcPreDefinedPropertySet (Panel, Lining) und Werte «.U.»
 // (fakten.py schreibt «UNKNOWN»); ifc-lite liest beides nicht. Der Vergleich zählt sie getrennt.
 // Je Block steht die Zeile in fakten.py, die er nachbildet.
+// MAP.2b (D30): welche IFC-Klasse welcher Begriff wird und welche Angabe wohin kommt, steht als Erkennungsregel in
+// ontologie/zielbild/erkennung.ttl (Tabelle erkennung.ts); hier nur der Durchlauf und die Funktionen für ivhba:berechnetDurch.
 import type { Lite, Merkmal, Roh, Store } from './lite.ts';
+import { IFC43, IFC43_OBER } from './ifc43.ts';
+import { BEO_IFC43, mitOberklassen, psetName } from './beo-ifc43.ts';
+import { ERKENNUNG, ERKENNUNG_KONTEXT, ERKENNUNG_SCHREIBWEISEN, type ErkAbbildung, type ErkKontext } from './erkennung.ts';
 
-const BOT = 'https://w3id.org/bot#', BEO = 'https://pi.pauwel.be/voc/buildingelement#', IFC = 'https://example.org/ifc#';
+const BOT = 'https://w3id.org/bot#', IFC = 'https://example.org/ifc#';
 export const IFCP = 'https://w3id.org/ivhb/ifcp/';
 export const BSDDP = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
-const BEO_KLASSE: Record<string, string> = { IfcRoof: 'Roof', IfcSlab: 'Slab', IfcWall: 'Wall', IfcWallStandardCase: 'Wall',
-  IfcWindow: 'Window', IfcDoor: 'Door', IfcBeam: 'Beam', IfcColumn: 'Column', IfcCovering: 'Covering', IfcStair: 'Stair',
-  IfcRailing: 'Railing', IfcMember: 'Member', IfcPlate: 'Plate', IfcCurtainWall: 'CurtainWall' };             // fakten.py:30
-const BEO_TYP: Record<string, string[]> = { IfcSlab: ['FLOOR', 'ROOF', 'LANDING', 'BASESLAB'], IfcWall: ['PARAPET'],
-  IfcWallStandardCase: ['PARAPET'] };                                                                         // :38
+const SUBCLASS = 'http://www.w3.org/2000/01/rdf-schema#subClassOf';
+// MAP.1 (D24, Projektteam 30.11.): Bauteilklassen aus bSDD IFC 4.3 statt BEO v0.1.1 (fakten.py:30/:38 schreibt noch BEO, D26).
+// Typ = ifc43:<Klasse><PREDEFINEDTYPE>, wenn bSDD diesen Untertyp kennt, sonst ifc43:<Klasse>; USERDEFINED/NOTDEFINED -> Klasse;
+// IfcWallStandardCase -> IfcWall. Klassen, die IFC 4.3 nicht kennt (z. B. IfcSlabStandardCase), bleiben nur bot:Element, wie bisher
+// ohne BEO-Klasse. Jedes Element ist bot:Element (BOT bleibt). Der Klassenbaum der verwendeten Klassen steht als rdfs:subClassOf im
+// Graphen, und jedes Element trägt seine Klasse samt allen Oberklassen als rdf:type (RDFS-Abschluss), die Abfragen lesen «a ifc43:IfcSlab». Tabelle ifc43.ts, erzeugt aus ontologie/extern/bsdd-ifc43.ttl.
+// Schreibweise für ifc:klasse wie ifcopenshell is_a() (unverändert die Klassen der früheren BEO-Tabelle)
+// CODE.1 M6: aus der Gleichsetzungstabelle (BEO-Namen ohne Untertyp), statt einer zweiten Liste; dazu IfcWallStandardCase (IFC 2x3/4)
+const SCHREIBWEISE_KLASSEN = [...Object.entries(BEO_IFC43).filter(([b]) => !b.includes('-')).map(([, k]) => k), 'IfcWallStandardCase'];
+const IFC43_CODE = new Map(Object.keys(IFC43_OBER).map((k) => [k.toUpperCase(), k]));
+/** ifc43-Code eines Elements (Klasse in beliebiger Schreibweise, PredefinedType ohne Punkte) oder undefined. */
+export function ifc43Klasse(klasse: string, pt: string): string | undefined {
+  const basis = IFC43_CODE.get(klasse.toUpperCase() === 'IFCWALLSTANDARDCASE' ? 'IFCWALL' : klasse.toUpperCase());
+  if (!basis) return undefined;
+  if (pt && pt !== 'USERDEFINED' && pt !== 'NOTDEFINED') {
+    const u = IFC43_CODE.get((basis + pt).toUpperCase());
+    if (u && IFC43_OBER[u] === basis) return u;
+  }
+  return basis;
+}
 const QCOUNT = 3;   // QuantityType.Count (@ifc-lite/data types.d.ts)
 
 /** Python quote(safe="!*'()") wie encodeURIComponent; ifcp: zusätzlich «.» frei (fakten.py:45). */
@@ -60,6 +80,9 @@ export interface Fakten {
   laengenmassstab: number;
   /** Gab es eine IfcMapConversion, die nicht die Identität ist (wie baukasten._kartenumrechnung)? */
   kartenumrechnung: boolean;
+  /** TS.H2: VerticalDatum der ersten IfcProjectedCRS, roh und getrimmt ('' = leer); fehlt ohne IfcProjectedCRS. Fokus: das erste
+   *  IfcBuilding (wie die Hinweise der Regeln). */
+  hoehenbezug?: { vertikal: string; fokus: string };
 }
 
 /** Rohgraph eines geparsten Modells (IfcParser.parseColumnar). lite: Funktionen aus @ifc-lite/parser und @ifc-lite/data. */
@@ -85,7 +108,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
   const erstes = (id: number, typ: number) => R.getRelated(id, typ, 'inverse')[0];
 
   // ifcopenshell gibt is_a() in der Schreibweise des Schemas (IfcWallStandardCase); ifc-lite den Typnamen gross oder gemischt
-  const SCHREIBWEISE = new Map(Object.keys(BEO_KLASSE).concat(['IfcBuilding', 'IfcBuildingStorey', 'IfcSpace']).map((k) => [k.toUpperCase(), k]));
+  const SCHREIBWEISE = new Map(SCHREIBWEISE_KLASSEN.concat(['IfcBuilding', 'IfcBuildingStorey', 'IfcSpace']).map((k) => [k.toUpperCase(), k]));
   const normKlasse = (k: string) => SCHREIBWEISE.get(k.toUpperCase()) ?? k;
 
   // Psets und Qto, eigene und vom Typ geerbte (ue.get_psets, fakten.py:80). Listen und «id» fallen weg wie in Python.
@@ -94,26 +117,21 @@ export function fakten(lite: Lite, store: Store): Fakten {
     for (const ps of lite.mergeInheritedPropertySets(lite.extractPropertiesOnDemand(store, id), typ?.properties ?? []))
       for (const p of ps.properties) {
         if (p.name === 'id' || p.value === null || p.value === undefined || Array.isArray(p.value)) continue;
-        add(s, merkmal(ps.name, p.name), wertLit(p));
+        const m = merkmal(psetName(ps.name), p.name);   // D25: CustomPset_… -> Ivhb_…; ivhba:schreibweise wie bei den Mengen
+        add(s, ERKENNUNG_SCHREIBWEISEN[m] ?? m, wertLit(p));
       }
     const tq = lite.extractTypeQuantitiesOnDemand(store, id);
     for (const qs of lite.mergeInheritedPropertySets(lite.extractQuantitiesOnDemand(store, id), tq?.quantities ?? []))
       for (const q of qs.quantities) {
         if (q.value === null || q.value === undefined) continue;
-        add(s, merkmal(qs.name, q.name), Number.isInteger(q.value) && q.type === QCOUNT ? ganz(q.value) : dbl(q.value));
+        const p = merkmal(qs.name, q.name);   // ivhba:schreibweise (erkennung.ttl): z. B. IFC4X3 GrossFootPrintArea -> GrossFootprintArea
+        add(s, ERKENNUNG_SCHREIBWEISEN[p] ?? p, Number.isInteger(q.value) && q.type === QCOUNT ? ganz(q.value) : dbl(q.value));
       }
   }
 
-  function grund(id: number, s: string, a: Map<string, unknown>) {                                          // :87
-    const klasse = normKlasse(E.getTypeName(id));
-    add(s, IFC + 'klasse', text(klasse));
-    const name = E.getName(id);
-    if (name) add(s, LABEL, text(name));
-    const pt = String(a.get('PredefinedType') ?? '').replace(/\./g, '').trim();
-    if (pt && !istA(id, 'IfcElement')) add(s, IFCP + 'PredefinedType', text(pt));                        // Räume, Geschosse
-    else if (pt && (BEO_TYP[klasse] ?? []).includes(pt)) add(s, RDF_TYPE, iri(`${BEO}${BEO_KLASSE[klasse]}-${pt}`));
-    merkmale(id, s);
-    for (const k of lite.extractClassificationsOnDemand(store, id)) {                                       // :99
+  // :99 Klassifikationen: ifcp:Klassifikation.<System> = Identification, sonst Name
+  function klassifikationen(id: number, s: string) {
+    for (const k of lite.extractClassificationsOnDemand(store, id)) {
       const wert = k.identification ?? k.name;
       if (wert && k.system) add(s, merkmal('Klassifikation', k.system), text(String(wert)));
     }
@@ -128,13 +146,25 @@ export function fakten(lite: Lite, store: Store): Fakten {
     return eltern === undefined ? undefined : container(eltern, tiefe + 1);
   }
 
-  // baukasten._kartenumrechnung: erste IfcMapConversion, roh wie im IFC; die Identität zählt als keine.
+  // MAP.2b: Kontext-Regeln (erkennung.ttl, ohne Tripel): Entität und gelesene Attribute aus der Regel, die Rechnung hier.
+  // wert(r, id, Name) liest nur ein Attribut, das die Regel nennt (sonst Fehler); fehlt es im IFC ($), ist es undefined.
+  const kontextRegel = (f: string) => {
+    const r = ERKENNUNG_KONTEXT.find((x) => x.funktion === f);
+    if (!r) throw new Error(`fakten: keine Kontext-Regel mit ivhba:berechnetDurch «fakten.ts: ${f}» in erkennung.ttl`);
+    return r;
+  };
+  const wert = (r: ErkKontext, id: number, name: string) => {
+    if (!r.attribute.includes(name)) throw new Error(`fakten: ${r.id} nennt das Attribut ${name} nicht`);
+    return attrs(id).get(name);
+  };
+  // baukasten._kartenumrechnung: erste IfcMapConversion (erk_Kartenumrechnung), roh wie im IFC; die Identität zählt als keine.
+  const KARTE = kontextRegel('karte');
   const karte = (() => {
-    const mc = vom('IfcMapConversion')[0];
+    const mc = vom(KARTE.entitaet)[0];
     if (mc === undefined) return undefined;
-    const r = roh(mc);
-    const zahl = (i: number, d: number) => (typeof r[i] === 'number' ? (r[i] as number) : d);
-    const d = { e: zahl(2, 0), n: zahl(3, 0), oh: zahl(4, 0), xa: zahl(5, 1), xo: zahl(6, 0), m: zahl(7, 1) };
+    const zahl = (name: string, d: number) => { const v = wert(KARTE, mc, name); return typeof v === 'number' ? v : d; };
+    const d = { e: zahl('Eastings', 0), n: zahl('Northings', 0), oh: zahl('OrthogonalHeight', 0), xa: zahl('XAxisAbscissa', 1),
+      xo: zahl('XAxisOrdinate', 0), m: zahl('Scale', 1) };
     const ident = d.e === 0 && d.n === 0 && d.oh === 0 && Math.abs(d.xa - 1) < 1e-12 && Math.abs(d.xo) < 1e-12 && d.m === 1;
     return ident ? undefined : d;
   })();
@@ -163,44 +193,73 @@ export function fakten(lite: Lite, store: Store): Fakten {
     return [x[0], y[0], z[0], p[0], x[1], y[1], z[1], p[1], x[2], y[2], z[2], p[2], 0, 0, 0, 1];
   }
 
-  for (const b of vom('IfcBuilding')) {                                                                       // :113
-    const s = knoten(gid(b)); add(s, RDF_TYPE, iri(BOT + 'Building')); grund(b, s, attrs(b));
-    for (const st of R.getRelated(b, T.Aggregates, 'forward')) if (istA(st, 'IfcBuildingStorey')) add(s, BOT + 'hasStorey', iri(knoten(gid(st))));
-  }
+  // MAP.2b: die Klassen, Attribute und Beziehungen stehen als Erkennungsregeln in ontologie/zielbild/erkennung.ttl (Tabelle
+  // erkennung.ts). Je Regel (ivhba:reihe) jedes Objekt ihrer IFC-Klasse: rdf:type = ivhba:ziel, dann die Abbildungen nach ivhba:reihe.
+  // Was Code bleibt, nennt die Regel mit ivhba:berechnetDurch «fakten.ts: <Funktion>»; die Funktionen stehen in BERECHNET.
   const lscale = store.lengthUnitScale ?? 1;
-  for (const st of vom('IfcBuildingStorey')) {                                                                // :118
-    const a = attrs(st);
-    const s = knoten(gid(st)); add(s, RDF_TYPE, iri(BOT + 'Storey')); grund(st, s, a);
-    const el = a.get('Elevation');
-    if (el !== undefined && el !== null && el !== '') add(s, IFC + 'elevation', dbl(Number(el)));
-    const z = welthoehe(st);
-    if (z !== undefined) add(s, IFC + 'hoehe', dbl(z));
-  }
-  for (const sp of vom('IfcSpace')) {                                                                         // :124
-    const a = attrs(sp);
-    const s = knoten(gid(sp)); add(s, RDF_TYPE, iri(BOT + 'Space')); grund(sp, s, a);
-    const ln = a.get('LongName');
-    if (ln) add(s, IFC + 'longName', text(String(ln)));
-    const c = erstes(sp, T.Aggregates) ?? container(sp);                                                     // ue.get_aggregate or get_container
-    if (c !== undefined && istA(c, 'IfcBuildingStorey')) add(knoten(gid(c)), BOT + 'hasSpace', iri(s));
-  }
-  for (const id of vom('IfcElement')) {                                                                       // :131
-    const a = attrs(id);
-    const k = BEO_KLASSE[normKlasse(E.getTypeName(id))];
-    const s = knoten(gid(id));
-    add(s, RDF_TYPE, iri(k ? BEO + k : BOT + 'Element')); grund(id, s, a);
-    const c = container(id);
-    if (c !== undefined) add(knoten(gid(c)), BOT + 'containsElement', iri(s));
-    const agg = erstes(id, T.Aggregates);
-    if (agg !== undefined && istA(agg, 'IfcElement')) add(knoten(gid(agg)), BOT + 'hasSubElement', iri(s));
-    for (const o of R.getRelated(id, T.FillsElement, 'inverse'))                                              // :141 Öffnung -> Wand
-      for (const w of R.getRelated(o, T.VoidsElement, 'inverse')) add(knoten(gid(w)), BOT + 'hostsElement', iri(s));
-    if (istA(id, 'IfcWindow') || istA(id, 'IfcDoor')) for (const n of ['OverallWidth', 'OverallHeight']) {   // :144
-      const v = Number(a.get(n));
-      if (v) add(s, IFCP + n, dbl(v * lscale));
+  const verwendet = new Set<string>();
+  const BERECHNET: Record<string, (id: number, s: string, a: Map<string, unknown>, ab: ErkAbbildung) => void> = {
+    normKlasse: (id, s, _a, ab) => add(s, ab.praedikat![0], text(normKlasse(E.getTypeName(id)))),            // :87
+    merkmale: (id, s) => merkmale(id, s),                                                                        // :80
+    klassifikationen: (id, s) => klassifikationen(id, s),                                                        // :99
+    welthoehe: (id, s, _a, ab) => { const z = welthoehe(id); if (z !== undefined) add(s, ab.praedikat![0], dbl(z)); },   // :62
+    // ue.get_aggregate or ue.get_container (:127), nur wenn das Ganze von der Klasse der Abbildung ist
+    aggregatOderContainer: (id, s, _a, ab) => {
+      const c = erstes(id, T.Aggregates) ?? container(id);
+      if (c !== undefined && (ab.klasse ?? []).some((k) => istA(c, k))) for (const p of ab.praedikat!) add(knoten(gid(c)), p, iri(s));
+    },
+    // ue.get_container (:135): wie fakten.py ohne Prüfung der Klasse des Containers
+    container: (id, s, _a, ab) => { const c = container(id); if (c !== undefined) for (const p of ab.praedikat!) add(knoten(gid(c)), p, iri(s)); },
+    // :141 Öffnung -> Bauteil, das sie schneidet; Prädikate in der Reihenfolge der Abbildung (bot:hostsElement, bot:hasSubElement,
+    // ivhb:traegtOeffnung; ONT.BOT1: hostsElement ist in BOT 0.3.2 veraltet, bleibt für fakten.py; die Regeln lesen traegtOeffnung)
+    oeffnungWand: (id, s, _a, ab) => {
+      for (const o of R.getRelated(id, T.FillsElement, 'inverse'))
+        for (const w of R.getRelated(o, T.VoidsElement, 'inverse')) for (const p of ab.praedikat!) add(knoten(gid(w)), p, iri(s));
+    },
+    // MAP.1 (D24): ifc43:<Klasse[PT]> samt allen Oberklassen (RDFS-Abschluss, rdfs9: die Abfragen lesen «a ifc43:IfcSlab» ohne Pfad;
+    // mit rdf:type/rdfs:subClassOf* brauchte Comunica für M0 16.3 s statt 3.6 s). Klassenbaum am Schluss.
+    ifc43Klasse: (id, s, a) => {
+      const k = ifc43Klasse(E.getTypeName(id), String(a.get('PredefinedType') ?? '').replace(/\./g, '').trim());
+      if (k) { for (const o of mitOberklassen(k)) add(s, RDF_TYPE, iri(IFC43 + o)); verwendet.add(k); }
+    },
+  };
+  // Literal eines Attributs: text (leer = keins), zahl (xsd:double, × Längeneinheit), aufzaehlung (ohne Punkte, leer = keins)
+  const attributWert = (v: unknown, ab: ErkAbbildung): Objekt | undefined => {
+    if (v === undefined || v === null || v === '') return undefined;
+    if (ab.literal === 'zahl') {
+      const z = Number(v) * (ab.faktor === 'laengeneinheit' ? lscale : 1);
+      return Number.isNaN(z) ? undefined : dbl(z);
+    }
+    const t = ab.literal === 'aufzaehlung' ? String(v).replace(/\./g, '').trim() : String(v);
+    return t ? text(t) : undefined;
+  };
+  for (const regel of ERKENNUNG) for (const id of vom(regel.klasse)) {
+    const a = attrs(id), s = knoten(gid(id));
+    for (const z of regel.ziel) add(s, RDF_TYPE, iri(z));
+    for (const ab of regel.abbildungen) {
+      if (ab.nurFuer && !ab.nurFuer.some((k) => istA(id, k))) continue;
+      if (ab.funktion) {
+        const f = BERECHNET[ab.funktion];
+        if (!f) throw new Error(`fakten: ${ab.id} nennt ${ab.funktion}, die fakten.ts nicht kennt`);
+        f(id, s, a, ab);
+      } else if (ab.facette === 'attribute') {
+        const o = attributWert(ab.name === 'Name' ? E.getName(id) : a.get(ab.name!), ab);
+        if (o) for (const p of ab.praedikat!) add(s, p, o);
+      } else if (ab.facette === 'partOf' && ab.beziehung === 'IFCRELAGGREGATES') {        // das Ganze über IfcRelAggregates
+        const g = erstes(id, T.Aggregates);
+        if (g !== undefined && (ab.klasse ?? []).some((k) => istA(g, k))) for (const p of ab.praedikat!) add(knoten(gid(g)), p, iri(s));
+      } else throw new Error(`fakten: ${ab.id} kann fakten.ts nicht ausführen`);
     }
   }
-  return { tripel: zeilen, liste, schema, laengenmassstab: lscale, kartenumrechnung: karte !== undefined };
+  // MAP.1: Klassenbaum der verwendeten ifc43-Klassen bis zur Wurzel (aus der lokalen bSDD-Kopie)
+  for (const k0 of [...verwendet].sort()) for (let k: string | null = k0; k && IFC43_OBER[k]; k = IFC43_OBER[k])
+    add(IFC43 + k, SUBCLASS, iri(IFC43 + (IFC43_OBER[k] as string)));
+  // TS.H2 Höhenbezug (erk_Koordinatensystem): VerticalDatum der ersten IfcProjectedCRS
+  const CRS = kontextRegel('hoehenbezug');
+  const crs = vom(CRS.entitaet)[0];
+  const vd = crs === undefined ? undefined : wert(CRS, crs, 'VerticalDatum');
+  const hoehenbezug = crs === undefined ? undefined : { vertikal: typeof vd === 'string' ? vd.trim() : '', fokus: gid(vom('IfcBuilding')[0]) ?? '' };
+  return { tripel: zeilen, liste, schema, laengenmassstab: lscale, kartenumrechnung: karte !== undefined, ...(hoehenbezug ? { hoehenbezug } : {}) };
 }
 
 const EINS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];

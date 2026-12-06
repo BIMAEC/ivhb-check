@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+// HISTORISCH (TST.7, Entscheid Projektteam 04.12.2026, vorläufig): Iteration 2, alter M0-Satz ohne SIA 416 (it2), Referenz Python
+// (seit D67 nicht mehr gemessen). Nicht mehr Massstab; die Testgrundlage ist test/testmodelle.mjs (docs/tst7.md). Nicht umgestellt.
 // TS.I10: ein Befehl für die Merge-Prüfung. Er rechnet V1 und V2 auf allen Modellen gegen Python (python-referenz):
 // lauf.mjs (die CLI je Modell, V1 und V2 gleichzeitig), danach fokus.py (gekippt, fehlt, Hinweise; TS.MG8: gleich in der Schranke D12, Grenzfälle).
 // Ausgabe: eine Zeile (V1 | V2 | OK). Exit 1, sobald ein Urteil kippt oder ein Lauf scheitert. Dauer rund 4 bis 5 min.

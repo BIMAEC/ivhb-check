@@ -13,17 +13,20 @@
  *   5. Terrain (terrainStac) und Nachbargebäude (nachbarnAusUmrissen, K1b) als Rückrufe: der Kern ruft sie mit den Umrissen seiner
  *      Baukörper. Bis K1a suchte die CLI die Nachbarn um die konvexe Hülle der Netze (umrissDerNetze), der Viewer um seinen Umriss.
  * Netz: nur api3.geo.admin.ch, data.geo.admin.ch, maps.zh.ch. Ohne Atlas.
+ * GEO.1 Schritt 3: jeder Abruf steht mit Quelle, Adresse, Zeit und SHA-256 der Antwort in quellen.abrufe (protokoll.ts).
  */
 
 import type { Geodienst, GeodienstSchluessel } from '../index.ts';
 import { convexHull, type Pt } from './geometrie2d.ts';
 import { extractExteriorRing, fetchParcelGeoJsonText } from './parzelle.ts';
 import { fetchZonesForRing, type ParcelZones } from './nutzungsplanung.ts';
-import type { Nachbargebaeude } from './bodenbedeckung.ts';
+import { fetchBodenbedeckung, type Nachbargebaeude } from './bodenbedeckung.ts';
 import { nachbarnAusUmrissen, type NachbarAntwort } from './nachbarn.ts';
-import { umgebungHolen } from './umgebung.ts';
-import { terrainStac, type TerrainWerkzeuge } from './terrain.ts';
+import { QUELLE_EBENE, umgebungHolen, wfsAbfrageMit } from './umgebung.ts';
+import { protokollFetch, QUELLE, type Abruf } from './protokoll.ts';
+import { hoehenbezugDerKacheln, terrainStac, type TerrainAntwort, type TerrainWerkzeuge } from './terrain.ts';
 import { zonendateiFuer } from './zonendatei.ts';
+import { ADRESS_RAND_M, adressenJeEgid, kastenUm, mitAdressen, mitStrassen, strassenImKasten } from './verweise.ts';
 
 /** Ein Netz in LV95 (wie Netz aus netzeAusLite mit IfcMapConversion): Typ und Punkte x, y, z hintereinander. */
 export interface NetzLv95 { typ: string; V: ArrayLike<number> }
@@ -44,7 +47,8 @@ export interface LiveKontext {
   ohneGewaesserabstandslinie?: boolean;
   katasterFlaeche?: string;
   zonen?: string;
-  terrain?: (umrisse: string[]) => Promise<string>;
+  /** TIN als Text; mit `hinweise`, wenn eine Kachel nicht in LN02 vorlag (TS.H2, Kontext.terrain) */
+  terrain?: (umrisse: string[]) => Promise<string | TerrainAntwort>;
   /** Nachbargebäude zu den Umrissen der Baukörper (Kontext.nachbarn) */
   nachbarn: (umrisse: string[]) => Promise<NachbarAntwort>;
   /** Geodienste ohne Bodenbedeckung, je Schlüssel der Grund (Kontext.leer) */
@@ -59,6 +63,10 @@ export interface LiveKontext {
     umrisse?: string[];
     nachbarn?: Nachbargebaeude[];
     kasten?: readonly number[];
+    /** GEO.1: Abrufprotokoll (Quelle, Adresse, Zeit, Status, SHA-256); Terrain und Nachbarn kommen beim Rückruf dazu */
+    abrufe: Abruf[];
+    /** GEO.3: EGIDs mit mehreren Gebäudeadressen (darum ohne Verweis auf die Adresse) */
+    mehrdeutigeAdressen?: string[];
   };
   fehler: string[];
 }
@@ -94,32 +102,61 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
   if (!(anker.e > 2_480_000 && anker.e < 2_840_000 && anker.n > 1_070_000 && anker.n < 1_300_000)) {
     throw new Error(`Kontext live: Anker ausserhalb der Schweiz (LV95 E ${Math.round(anker.e)} / N ${Math.round(anker.n)}), Georeferenz fehlt?`);
   }
-  const fc = JSON.parse(await fetchParcelGeoJsonText(anker)) as { features: Array<{ properties: { is_target_parcel?: boolean; egrid?: string; label?: string }; geometry: unknown }> };
+  const abrufe: Abruf[] = [];
+  const pf = (q: string) => protokollFetch(abrufe, QUELLE + q);
+  const fc = JSON.parse(await fetchParcelGeoJsonText(anker, pf('geoadmin-cadastralwebmap'))) as { features: Array<{ properties: { is_target_parcel?: boolean; egrid?: string; label?: string }; geometry: unknown }> };
   const ziel = fc.features.find((f) => f.properties.is_target_parcel === true);
   const ring = ziel ? extractExteriorRing(ziel.geometry) : null;
   if (!ziel || !ring) throw new Error(`Kontext live: am Anker (LV95 E ${Math.round(anker.e)} / N ${Math.round(anker.n)}) keine Parzelle`);
-  const zonen = await fetchZonesForRing(ring, { noCache: true });
+  const zonen = await fetchZonesForRing(ring, { noCache: true, fetchImpl: pf('giszh-ogd-0156') });
   if (!zonen?.zonen.length) throw new Error('Kontext live: keine Zone (Nutzungsplanung GIS-ZH)');
   const z = zonen.zonen[0];
   const datei = o.zonendateien ? zonendateiFuer(o.zonendateien, z.gemeinde, z.code) : undefined;
   if (o.zonendateien && !datei) fehler.push(`zonen: keine Zonendatei für ${z.gemeinde} ${z.code}`);
-  const u = await umgebungHolen(ring);
+  const u = await umgebungHolen(ring, undefined, wfsAbfrageMit((e) => protokollFetch(abrufe, QUELLE_EBENE[e])));
   fehler.push(...u.fehler);
-  const quellen: LiveKontext['quellen'] = { anker, parzelle: { egrid: ziel.properties.egrid, label: ziel.properties.label, ring }, zonen,
+  // GEO.3 Schritt 4: Strassengebiet -> Strasse im amtlichen Verzeichnis (ESID), je Name nur eindeutig; Fehler nur in `fehler`
+  if (u.kasten && u.geodienste.strassengebiet?.length) {
+    try { u.geodienste.strassengebiet = mitStrassen(u.geodienste.strassengebiet, await strassenImKasten(u.kasten, pf('geoadmin-strassenverzeichnis'))); }
+    catch (e) { fehler.push(`strassenverzeichnis: ${String(e)}`); }
+  }
+  const quellen: LiveKontext['quellen'] = { anker, parzelle: { egrid: ziel.properties.egrid, label: ziel.properties.label, ring }, zonen, abrufe,
     ...(datei ? { zonendatei: { gemeinde: datei.gemeinde, code: datei.code } } : {}), ...(u.kasten ? { kasten: u.kasten } : {}) };
   const nachbarn = async (umrisse: string[]) => {
-    const r = await nachbarnAusUmrissen(umrisse, ring);
+    const r = await nachbarnAusUmrissen(umrisse, ring, (p, opt) => fetchBodenbedeckung(p, { ...opt, fetchImpl: pf('giszh-ogd-0401') }));
     quellen.umrisse = umrisse; quellen.nachbarn = r.nachbarn;
     fehler.push(...(r.fehler ?? []));
+    // GEO.3: Gebäudeadresse (EGAID) je AV-Gebäude mit EGID, nur bei genau einer Adresse; Fehler nur in `fehler`, nie Abbruch
+    const kasten = kastenUm((r.nachbarn ?? []).filter((n) => n.egid).flatMap((n) => n.umriss), ADRESS_RAND_M);
+    if (kasten && r.avGebaeude.length) {
+      try {
+        const m = mitAdressen(r.avGebaeude, await adressenJeEgid(kasten, pf('geoadmin-gebaeudeadressen')));
+        r.avGebaeude = m.gebaeude;
+        // auch an die Nachbarn: die CLI schreibt avGebaeude der Kontext-Datei aus quellen.nachbarn (avGebaeudeEintraege)
+        const adr = new Map(m.gebaeude.flatMap((g) => (g.merkmale?.egid && g.merkmale.adresse ? [[g.merkmale.egid, g.merkmale.adresse] as const] : [])));
+        r.nachbarn = r.nachbarn?.map((n) => (n.egid && adr.has(n.egid) ? { ...n, adresse: adr.get(n.egid) } : n));
+        quellen.nachbarn = r.nachbarn;
+        if (m.mehrdeutig.length) quellen.mehrdeutigeAdressen = m.mehrdeutig;
+      } catch (e) { fehler.push(`gebaeudeadressen: ${String(e)}`); }
+    }
     return r;
   };
+  // GEO.1: die Parzelle trägt ihre EGRID (api3 identify, egris_egrid) als feste Kennung (kontextAlsRdf: urn:egrid:<EGRID>)
+  const egrid = ziel.properties.egrid;
+  if (egrid && u.geodienste.parzelle?.[0]) u.geodienste.parzelle[0] = { ...u.geodienste.parzelle[0], merkmale: { ...u.geodienste.parzelle[0].merkmale, egrid } };
   return {
     geodienste: u.geodienste,
     ...(u.ohneWaldabstandslinie !== undefined ? { ohneWaldabstandslinie: u.ohneWaldabstandslinie } : {}),
     ...(u.ohneGewaesserabstandslinie !== undefined ? { ohneGewaesserabstandslinie: u.ohneGewaesserabstandslinie } : {}),
     katasterFlaeche: zonen.parzellenFlaecheM2.toFixed(2),
     ...(datei ? { zonen: datei.text.replace(/\r\n/g, '\n') } : {}),
-    ...(o.terrain ? { terrain: (umrisse: string[]) => terrainStac(umrisse, o.terrain as TerrainWerkzeuge) } : {}),
+    ...(o.terrain ? { terrain: async (umrisse: string[]) => {
+      const hinweise: string[] = [];                                               // TS.H2: Kacheln nicht in LN02
+      let hoehenbezug: string[] = [];                                              // GEO.1 Schritt 4: Höhensystem der Kacheln
+      const tin = await terrainStac(umrisse, { ...(o.terrain as TerrainWerkzeuge), protokoll: abrufe }, (h) => { if (!hinweise.includes(h)) hinweise.push(h); },
+        (k) => { hoehenbezug = hoehenbezugDerKacheln(k); });
+      return { tin, ...(hinweise.length ? { hinweise } : {}), ...(hoehenbezug.length ? { hoehenbezug } : {}) };
+    } } : {}),
     nachbarn,
     ...(u.leer ? { leer: u.leer } : {}),
     quellen,

@@ -76,7 +76,7 @@ export function sollAlsZonendatei(shapes: SollDataset, ist: SollDataset | undefi
     '@prefix rd: <http://example.org/regeldatei#> .',
     '@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .',
     '',
-    `${z} a ivhb:Bauzone ; ivhb:zonenCode ${textLit(code)} ; rd:gemeinde ${textLit(gemeinde)} ; ivhb:zonenQuelle "Baurechtsbot (Atlas)" .`,
+    `${z} a ivhb:Bauzone ; ivhb:zonenCode ${textLit(code)} ; rd:gemeinde ${textLit(gemeinde)} ; rd:quelle "Baurechtsbot (Atlas)" .`,   // CODE.1 M1: rd:quelle wie die Zonendateien (ivhb:zonenQuelle gab es nur in der alten Ontologie)
   ];
   const by = new Map<string, Array<{ p: string; o: Term }>>();
   for (const q of shapes) {
@@ -90,7 +90,7 @@ export function sollAlsZonendatei(shapes: SollDataset, ist: SollDataset | undefi
   let n = 0;
   const grenzwert = (art: 'vorlage' | 'fuerMass', ziel: string, wert: string, fundstelle: string) => {
     zeilen.push(`<urn:atlas:grenzwert${++n}> a ivhb:Grenzwert ; ivhb:${art} ivhb:${ziel} ; ivhb:ebene ivhb:Ebene_Zone ; ivhb:inZone ${z} ;`,
-      `  ivhb:wert "${wert}"^^xsd:decimal ; ivhb:fundstelle ${textLit(fundstelle)} .`);
+      `  ivhb:wert "${wert}"^^xsd:decimal ; ivhb:fundstelle ${textLit(fundstelle)} ; ivhb:begruendung ${textLit(fundstelle)}@de .`);   // REC.1: Atlas-Wert ohne Gesetzesstelle
   };
   for (const ts of by.values()) {
     const tc = ts.find((t) => t.p === SH + 'targetClass')?.o;
