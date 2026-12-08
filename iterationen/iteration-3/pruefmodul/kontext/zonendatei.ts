@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.K1 (D17): welche Zonendatei (Variante A, experiments/regeldateien/zonen-zielbild) zur Zone der Parzelle gehört. Der Schlüssel
+ * TS.K1 (D17): welche Zonendatei (Variante A, ontologie/zonen) zur Zone der Parzelle gehört. Der Schlüssel
  * ist der des Viewers (apps/viewer/src/lib/messweise/zonendatei.ts zonenSchluessel, zielbildPruefung.ts zielbildZonendatei):
  * Gemeinde und Zonencode ohne Akzente, klein, nur a-z, 0-9 und Punkt. Gemeinde und Code einer Datei stehen in ihr selbst
  * (rd:gemeinde, ivhb:zonenCode), so wie der Viewer sie in ZIELBILD_ZONEN führt.

@@ -50,9 +50,9 @@ export interface Regel { name: string; order: number; query: string }
 export interface Zeit { ms: number; tripel?: number; meldungen?: number }
 export type Zeiten = Record<string, Zeit>;
 
-const IVHB = 'http://example.org/ivhb#', SH = 'http://www.w3.org/ns/shacl#', RDFS = 'http://www.w3.org/2000/01/rdf-schema#';
-/** Wie regeln.mjs (QR.3, N1): die Präfixe aus regeln.ttl vor jeder Abfrage. */
-export const PRAEFIX = 'PREFIX ivhb: <http://example.org/ivhb#>\nPREFIX bot: <https://w3id.org/bot#>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n'
+const IVHB = 'https://w3id.org/ivhb#', SH = 'http://www.w3.org/ns/shacl#', RDFS = 'http://www.w3.org/2000/01/rdf-schema#';
+/** Wie regeln.mjs: die Präfixe aus regeln.ttl vor jeder Abfrage. */
+export const PRAEFIX = 'PREFIX ivhb: <https://w3id.org/ivhb#>\nPREFIX bot: <https://w3id.org/bot#>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n'
   + 'PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\n';
 
 const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
@@ -100,7 +100,7 @@ export async function wendeRegelnAn(w: Werkzeuge, graph: Store, regeln: Regel[])
 // ---- Zahlen wie Oxigraph (XSD 1.1) ----
 // Oxigraph (Referenz, regeln_py.py) liest xsd:decimal und xsd:integer als Wert und schreibt sie kanonisch nach XSD 1.1
 // («540», «5.77»); Comunica behält die Schreibweise der Quelle («5.770») und schreibt berechnete Dezimalzahlen nach XSD 1.0
-// («540.0»). Das ändert keine Zahl, aber Texte mit STR() (Hinweise, R3-Gründe) und Sollwerte im Spielfall (DT.1, DT.3).
+// («540.0»). Das ändert keine Zahl, aber Texte mit STR() (Hinweise, R3-Gründe) und Sollwerte im Spielfall.
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
 
 /** Kanonische Form nach XSD 1.1 für einen lexikalischen Wert von xsd:decimal oder xsd:integer, rein als Text (ohne Rundung). */

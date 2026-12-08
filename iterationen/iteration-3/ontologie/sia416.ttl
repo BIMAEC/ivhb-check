@@ -3,11 +3,11 @@
 @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos:   <http://www.w3.org/2004/02/skos/core#> .
 @prefix dct:    <http://purl.org/dc/terms/> .
-@prefix ivhb:   <http://example.org/ivhb#> .
-@prefix sia416: <http://example.org/sia416#> .
+@prefix ivhb:   <https://w3id.org/ivhb#> .
+@prefix sia416: <https://w3id.org/ivhb/sia416#> .
 
-<http://example.org/sia416> a owl:Ontology ;
-  owl:imports <http://example.org/ivhb> ;
+<https://w3id.org/ivhb/sia416> a owl:Ontology ;
+  owl:imports <https://w3id.org/ivhb> ;
   rdfs:label "SIA 416: Flächenarten"@de .
 
 # ============================================================================
@@ -20,7 +20,7 @@
 #
 # Nur Begriffe, keine Regeln, keine Logik: die Gliederung steht als Anmerkung
 # sia416:teilVon (wie die Herleitung in ivhb.ttl, Abschnitt 9). Die Texte sind
-# eigene Kurzbeschreibungen, kein Normtext. [O] Gegen SIA 416 (2003) prüfen.
+# eigene Kurzbeschreibungen, kein Normtext. Nicht Wort für Wort mit SIA 416 (2003) abgeglichen.
 # Vorbild: smartpermits-onto-ihvb-sia416.ttl (FHNW, 08_Fachgespraeche); Gliederung abgeglichen mit dem
 # Flächenbaum nach SIA d0165. Die Flächenart folgt der Nutzung des Raums.
 # Gelesen vom Prüfkern (pakete/baurecht/cli/umgebung.mjs, ONTO_DATEIEN), vom Viewer (lib/baurecht-kern/ontologie.ts) und vom Generator.
@@ -28,7 +28,6 @@
 
 sia416:teilVon a owl:AnnotationProperty ; rdfs:label "Teil von"@de ;
   rdfs:comment "Gliederung der Flächen nach SIA 416: die Fläche ist ein Teil der genannten Fläche. Die Teile einer Ebene überschneiden sich nicht und ergeben zusammen das Ganze. Die Summe der Masse (Werte) steht getrennt davon in ivhb:summeVon."@de ;
-    skos:editorialNote "ONT.1 F7; D74"@de ;
   dct:source "SIA 416"@de .
 
 sia416:flaechenart a owl:AnnotationProperty ; rdfs:label "Flächenart"@de ;
@@ -85,11 +84,6 @@ sia416:Nebennutzflaeche a owl:Class ; rdfs:subClassOf sia416:Flaechenart ;
   sia416:teilVon sia416:Nutzflaeche ;
   rdfs:comment "Teil der Nutzfläche, der die HNF ergänzt (z. B. Sanitärräume, Garderoben, Abstellräume, Fahrzeugabstellflächen, Schutzräume; nach SIA d0165)."@de .
 
-sia416:Sanitaerraum a owl:Class ; rdfs:subClassOf sia416:Flaechenart ;
-  rdfs:label "Sanitärraum"@de ; dct:source "SIA d0165, NNF 7.1"@de ;
-  sia416:teilVon sia416:Nebennutzflaeche ;
-  rdfs:comment "Bad, Dusche, WC. Teil der NNF; für die Zürcher AZ trotzdem anrechenbar (§ 255 Abs. 2 PBG)."@de .
-
 # ---- Grundstück ----
 sia416:Grundstuecksflaeche a owl:Class ; rdfs:subClassOf sia416:Flaechenart ;
   rdfs:label "Grundstücksfläche"@de ; skos:altLabel "GSF"@de ; dct:source "SIA 416"@de .
@@ -118,6 +112,6 @@ ivhb:verkehrsflaeche      sia416:flaechenart sia416:Verkehrsflaeche .
 ivhb:konstruktionsflaeche sia416:flaechenart sia416:Konstruktionsflaeche .
 ivhb:funktionsflaeche     sia416:flaechenart sia416:Funktionsflaeche .
 
-# Wände als Teil der Konstruktionsfläche (bis ONT.1 b an ivhb:Innenwand und ivhb:Aussenwand in ivhb-zh.ttl)
+# Wände als Teil der Konstruktionsfläche
 ivhb:Innenwand sia416:teilVon sia416:Konstruktionsflaeche .
 ivhb:Aussenwand sia416:teilVon sia416:Konstruktionsflaeche .

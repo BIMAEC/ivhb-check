@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// MAP.1 (D24/D26): Gleichsetzungstabelle BEO v0.1.1 -> IFC 4.3 (bSDD). Gebraucht, solange Graphen mit BEO-Klassen kommen:
-// Pythons ein.nt und Messgraph (fakten.py, D26: später) und G2 im Viewer (lib/graphvarianten/lbd.ts, nur für den Vergleich).
+// Gleichsetzungstabelle BEO v0.1.1 -> IFC 4.3 (bSDD). Gebraucht, solange Graphen mit BEO-Klassen kommen:
+// Pythons ein.nt und Messgraph (fakten.py, später) und G2 im Viewer (lib/graphvarianten/lbd.ts, nur für den Vergleich).
 // Ein Element mit beo:Slab und beo:Slab-ROOF wird ifc43:IfcSlabROOF mit allen Oberklassen als rdf:type (wie fakten.ts),
 // dazu bot:Element und der Klassenbaum (rdfs:subClassOf) der verwendeten Klassen aus der lokalen bSDD-Kopie.
 import { IFC43, IFC43_OBER } from './ifc43.ts';
@@ -18,12 +18,12 @@ export const BEO_IFC43: Record<string, string> = {
   'Slab-FLOOR': 'IfcSlabFLOOR', 'Slab-ROOF': 'IfcSlabROOF', 'Slab-LANDING': 'IfcSlabLANDING', 'Slab-BASESLAB': 'IfcSlabBASESLAB',
   'Wall-PARAPET': 'IfcWallPARAPET',
 };
-/** MAP.1 (D25, Projektteam 30.11.; HE S. 29–30 «Aaa_ScopeTopic»): eigene Psets heissen Ivhb_<Thema>. Alter Name -> neuer Name;
+/** HE S. 29–30 «Aaa_ScopeTopic»: eigene Psets heissen Ivhb_<Thema>. Alter Name -> neuer Name;
  *  die alten Namen werden weiter gelesen (Übergang) und im Graphen unter dem neuen Namen geschrieben. */
 export const PSET_UMBENENNUNG: Record<string, string> = {
   CustomPset_Geschosstyp: 'Ivhb_Geschosstyp',
-};   // D33 g (01.12.2026): CustomPset_Dach entfällt (LoadBearing im eigenen Pset liest die Prüfung nicht; es bleibt unter seinem Namen im Graphen).
-     // D45 (01.12.2026, RAUM.1): CustomPset_Ausnuetzung und CustomPset_SIA416 entfallen ebenso (die Prüfung liest sie nicht mehr).
+};   // CustomPset_Dach entfällt (LoadBearing im eigenen Pset liest die Prüfung nicht; es bleibt unter seinem Namen im Graphen).
+     // CustomPset_Ausnuetzung und CustomPset_SIA416 entfallen ebenso (die Prüfung liest sie nicht mehr).
 export const psetName = (pset: string): string => PSET_UMBENENNUNG[pset] ?? pset;
 const IFCP = 'https://w3id.org/ivhb/ifcp/';
 const IFCP_ALT = Object.keys(PSET_UMBENENNUNG).map((a) => [IFCP + a + '.', IFCP + PSET_UMBENENNUNG[a] + '.'] as const);
@@ -40,7 +40,7 @@ export function mitOberklassen(k: string): string[] {
 }
 
 /** Quads mit BEO-Typen -> dieselben Quads mit ifc43-Typen (je Element ein Typ, der spezifischste), bot:Element, Klassenbaum;
- *  Prädikate alter Pset-Namen (CustomPset_…) unter Ivhb_… (D25). */
+ *  Prädikate alter Pset-Namen (CustomPset_…) unter Ivhb_…. */
 export function beoNachIfc43(quads: Quad[], df: { namedNode(v: string): Term; quad(s: Term, p: Term, o: Term): Quad }): Quad[] {
   const istBeo = (q: Quad) => q.predicate.value === RDF_TYPE && q.object.termType === 'NamedNode' && q.object.value.startsWith(BEO_NS);
   const je = new Map<string, { s: Term; codes: string[] }>();
@@ -50,7 +50,7 @@ export function beoNachIfc43(quads: Quad[], df: { namedNode(v: string): Term; qu
     const e = je.get(q.subject.value) ?? { s: q.subject, codes: [] };
     e.codes.push(c); je.set(q.subject.value, e);
   }
-  // D25: Prädikate alter Pset-Namen auf Ivhb_
+  // Prädikate alter Pset-Namen auf Ivhb_
   const neuP = (q: Quad): Quad => {
     const a = IFCP_ALT.find(([alt]) => q.predicate.value.startsWith(alt));
     return a ? df.quad(q.subject, df.namedNode(a[1] + q.predicate.value.slice(a[0].length)), q.object) : q;

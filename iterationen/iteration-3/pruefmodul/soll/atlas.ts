@@ -7,8 +7,8 @@
  * fda7399dd), damit CLI, MCP und Viewer es gleich machen. Prüfkern und Regeln sind bei A und B gleich; nur kontext.zonen kommt
  * aus einer anderen Quelle: A die Zonendatei in Zielbild-Form, B der Soll-Graph von Atlas in dieselbe Form gebracht.
  *
- * Die flachen SHACL-Shapes des Soll-Graphen werden eine ivhb:Bauzone mit einem ivhb:Grenzwert je Grenze (Ebene Zone), in der Form
- * einer Zonendatei (experiments/regeldateien/zonen-zielbild). Kein Recht hier: welche Grenze ein Wert ist, sagt die Ontologie (das
+ * Die flachen SHACL-Shapes des Soll-Graphen werden eine ivhb:Bauzone mit einem ivhb:Grenzwert je Grenze (Bau- und Zonenordnung), in der Form
+ * einer Zonendatei (ontologie/zonen). Kein Recht hier: welche Grenze ein Wert ist, sagt die Ontologie (das
  * Mass ist eine ivhb:Pruefgroesse, Paket 4); nur die drei Grenzabstand-Shapes nennen eine Vorlage, weil die alten Shapes die Art in
  * der Zielklasse tragen. Zonenwerte der Nutzungsplanung (GIS-ZH, am Zonenknoten des Ist-Graphen) füllen, was Atlas offen lässt.
  *
@@ -26,13 +26,13 @@ export interface SollUmgebung {
   ontologie: Array<{ name: string; turtle: string }>;
 }
 
-const IVHB = 'http://example.org/ivhb#';
+const IVHB = 'https://w3id.org/ivhb#';
 const SH = 'http://www.w3.org/ns/shacl#';
 
 /** Zonenwert der Nutzungsplanung (GIS-ZH) am Zonenknoten des Ist-Graphen → Mass (Prüfgrösse). */
 const GIS: Record<string, string> = {
   zonenVollgeschosseMax: 'vollgeschossZahl', zonenDachgeschosseMax: 'dachgeschossZahl', zonenAttikageschosseMax: 'attikageschossZahl',
-  zonenUntergeschosseMax: 'untergeschossZahl', zonenAusnuetzungszifferMax: 'Ausnuetzungsziffer', zonenFassadenhoeheTraufseitigMax: 'fassadenHoehe',
+  zonenUntergeschosseMax: 'untergeschossZahl', zonenAusnuetzungszifferMax: 'ausnuetzungsziffer', zonenFassadenhoeheTraufseitigMax: 'fassadenHoehe',
 };
 
 const RDF_TYPE_PG = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
@@ -72,11 +72,11 @@ export function sollAlsZonendatei(shapes: SollDataset, ist: SollDataset | undefi
   const gemeinde = zone.gemeinde ?? '?', code = zone.code ?? '?';
   const z = '<urn:atlas:zone>';
   const zeilen = [
-    '@prefix ivhb: <http://example.org/ivhb#> .',
-    '@prefix rd: <http://example.org/regeldatei#> .',
+    '@prefix ivhb: <https://w3id.org/ivhb#> .',
+    '@prefix rd: <https://w3id.org/ivhb/regeldatei#> .',
     '@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .',
     '',
-    `${z} a ivhb:Bauzone ; ivhb:zonenCode ${textLit(code)} ; rd:gemeinde ${textLit(gemeinde)} ; rd:quelle "Baurechtsbot (Atlas)" .`,   // CODE.1 M1: rd:quelle wie die Zonendateien (ivhb:zonenQuelle gab es nur in der alten Ontologie)
+    `${z} a ivhb:Bauzone ; ivhb:zonenCode ${textLit(code)} ; rd:gemeinde ${textLit(gemeinde)} ; rd:quelle "Baurechtsbot (Atlas)" .`,   // rd:quelle wie die Zonendateien (ivhb:zonenQuelle gab es nur in der alten Ontologie)
   ];
   const by = new Map<string, Array<{ p: string; o: Term }>>();
   for (const q of shapes) {
@@ -89,8 +89,8 @@ export function sollAlsZonendatei(shapes: SollDataset, ist: SollDataset | undefi
   const pgs = pgVon(u);
   let n = 0;
   const grenzwert = (art: 'vorlage' | 'fuerMass', ziel: string, wert: string, fundstelle: string) => {
-    zeilen.push(`<urn:atlas:grenzwert${++n}> a ivhb:Grenzwert ; ivhb:${art} ivhb:${ziel} ; ivhb:ebene ivhb:Ebene_Zone ; ivhb:inZone ${z} ;`,
-      `  ivhb:wert "${wert}"^^xsd:decimal ; ivhb:fundstelle ${textLit(fundstelle)} ; ivhb:begruendung ${textLit(fundstelle)}@de .`);   // REC.1: Atlas-Wert ohne Gesetzesstelle
+    zeilen.push(`<urn:atlas:grenzwert${++n}> a ivhb:Grenzwert ; ivhb:${art} ivhb:${ziel} ; ivhb:festgelegtIn ivhb:BauUndZonenordnung ; ivhb:inZone ${z} ;`,
+      `  ivhb:wert "${wert}"^^xsd:decimal ; ivhb:fundstelle ${textLit(fundstelle)} ; ivhb:begruendung ${textLit(fundstelle)}@de .`);   // Atlas-Wert ohne Gesetzesstelle
   };
   for (const ts of by.values()) {
     const tc = ts.find((t) => t.p === SH + 'targetClass')?.o;

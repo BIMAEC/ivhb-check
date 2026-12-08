@@ -10,9 +10,9 @@
 @prefix ifcp:   <https://w3id.org/ivhb/ifcp/> .
 
 # ============================================================================
-# Merkmale aus dem IFC: Namen im Ist-Graphen (DECISIONS Nr. 53, Projektteam 22.11.2026)
+# Merkmale aus dem IFC: Namen im Ist-Graphen
 #
-# (a) Bauteilarten über die IFC-4.3-Klassen aus bSDD (MAP.1, D24 Projektteam 30.11.2026; statt BEO v0.1.1, das auf IFC4_ADD2 stand):
+# (a) Bauteilarten über die IFC-4.3-Klassen aus bSDD (nicht BEO v0.1.1, das auf IFC4_ADD2 steht):
 #     ifc43:<Klasse><PREDEFINEDTYPE>, z. B. Dachplatten ifc43:IfcSlabROOF (rdfs:subClassOf ifc43:IfcSlab, bSDD parentClassUri).
 #     Lokale Kopie: ontologie/extern/bsdd-ifc43.ttl (Quelle in ontologie/extern/QUELLEN.ttl). Hier stehen die Gleichsetzungen der
 #     BOT-Klassen mit ihrer IFC-Klasse.
@@ -20,17 +20,16 @@
 #     Nur für Psets der offiziellen IFC4X3_ADD2-PSD-Veröffentlichung.
 # (c) Eigene Psets, Quantity Sets und IFC-Attribute ohne Pset: ifcp:<Pset>.<Name> (Name prozentkodiert)
 #     unter der festen Projekt-IRI https://w3id.org/ivhb/ifcp/. Bei Qto skos:closeMatch auf bSDD.
-#     [O] w3id-Eintrag noch nicht registriert (Veröffentlichen: Entscheid Projektteam); der Name gilt schon.
+#     Der w3id-Eintrag ist noch nicht registriert; der Name gilt schon.
 #
-# Nur Anmerkungen und Namen, keine Regeln; R0–R3 lesen diese Datei nicht. Gelesen von fakten.py, vom Data Dictionary
+# Nur Anmerkungen und Namen, keine Regeln; die Regeln lesen diese Datei nicht. Gelesen von fakten.py, vom Data Dictionary
 # (tools/dd/dd-aus-ontologie.mjs) und von der IDS (pakete/baurecht/cli/ids.mjs).
 # Geschrieben werden die Namen von «IFC zu Graph»; gelesen von der Messweise (IFC) in ivhb.ttl, Abschnitt 9.M.
 # ============================================================================
 
 <https://w3id.org/ivhb/ifcp/> a owl:Ontology ;
-  owl:imports <http://example.org/ivhb> ;
-  rdfs:label "IVHB: Merkmale aus dem IFC (eigene Psets, Qto, Attribute)"@de ;
-  skos:editorialNote "DECISIONS Nr. 53"@de .
+  owl:imports <https://w3id.org/ivhb> ;
+  rdfs:label "IVHB: Merkmale aus dem IFC (eigene Psets, Qto, Attribute)"@de .
 
 ifcp:pset a owl:AnnotationProperty ; rdfs:label "aus Property Set"@de ;
   rdfs:comment "Name des Property Sets oder Quantity Sets im IFC, aus dem das Merkmal gelesen wird."@de .
@@ -47,16 +46,14 @@ bot:Space    skos:exactMatch ifc43:IfcSpace .
 bsddp:IsExternal a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "IsExternal"@de ;
   ifcp:pset "Pset_WallCommon" , "Pset_SlabCommon" , "Pset_SpaceCommon" , "Pset_CurtainWallCommon" ;
   rdfs:comment "Am Element: liegt aussen (Gebäudehülle). Was daraus folgt (ivhb:Aussenwand, ivhb:Innenwand an Wand und Vorhangfassade), steht nur an den Regeln ivhba:erk_Aussenwand und ivhba:erk_Innenwand (erkennung.ttl)."@de ;
-    skos:editorialNote "DECISIONS Nr. 51 a; CW.1/CW.2; MAP.2c"@de ;
   rdfs:isDefinedBy <https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3> .
 bsddp:LoadBearing a owl:DatatypeProperty ; rdfs:range xsd:boolean ; rdfs:label "LoadBearing"@de ;
   ifcp:pset "Pset_SlabCommon" , "Pset_WallCommon" ;
   rdfs:comment "Am Element: tragend. An Dachplatten nur aus Pset_SlabCommon (IDS IVHB-09); ein LoadBearing in einem eigenen Pset (früher CustomPset_Dach) liest die Prüfung nicht."@de ;
-    skos:editorialNote "D33 g; Wirkung: DECISIONS Nr. 47"@de ;
   rdfs:isDefinedBy <https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3> .
 
 # ---- (c) Quantity Sets: ifcp:, mit closeMatch auf bSDD --------------------------
-# [O] Ob bSDD die Qto-Merkmale unter …/prop/<Name> führt, ist nicht geprüft (die Seiten laden per JavaScript;
+# Nicht geprüft: ob bSDD die Qto-Merkmale unter …/prop/<Name> führt (die Seiten laden per JavaScript;
 # der Index von IFCtoLBD enthält keine Qto). Der closeMatch ist darum ein Vorschlag.
 ifcp:Qto_SpaceBaseQuantities.NetFloorArea a owl:DatatypeProperty ; rdfs:range xsd:decimal ;
   rdfs:label "Nettogrundfläche des Raums (Qto)"@de ; ifcp:pset "Qto_SpaceBaseQuantities" ; ifcp:ifcName "NetFloorArea" ;
@@ -75,20 +72,32 @@ ifcp:Qto_WallBaseQuantities.NetFootprintArea a owl:DatatypeProperty ; rdfs:range
   rdfs:label "Netto-Grundfläche der Wand (Qto)"@de ; ifcp:pset "Qto_WallBaseQuantities" ; ifcp:ifcName "NetFootprintArea" ;
   skos:closeMatch bsddp:NetFootprintArea .
 
-# ---- (c) eigene Psets des Projekts (IDS IVHB-05 entfallen, D44; Modellierungsrichtlinie) ----
-# D25 (Projektteam 30.11.2026; HE Data Dictionaries S. 29–30, Schema Aaa_ScopeTopic): eigene Psets heissen Ivhb_<Thema>.
-# Umbenannt (MAP.1): CustomPset_Geschosstyp -> Ivhb_Geschosstyp (CustomPset_Dach -> Ivhb_Dach entfiel mit D33 g, 01.12.2026).
+# ---- (c) eigene Psets des Projekts (IDS IVHB-05 entfallen; Modellierungsrichtlinie) ----
+# Eigene Psets heissen Ivhb_<Thema> (HE Data Dictionaries S. 29–30, Schema Aaa_ScopeTopic).
+# Umbenannt: CustomPset_Geschosstyp -> Ivhb_Geschosstyp (CustomPset_Dach -> Ivhb_Dach ist entfallen).
 # Übergang: «IFC zu Graph» liest den alten Namen weiter und schreibt ihn unter dem neuen (pakete/baurecht/src/fakten/beo-ifc43.ts,
-# PSET_UMBENENNUNG); dct:replaces nennt den alten. Entfallen mit D45 (Projektteam 01.12.2026, RAUM.1: «pset sia 416 entfernen.
-# ausnützungs-pset entfernnen»): CustomPset_/Ivhb_Ausnuetzung und CustomPset_/Ivhb_SIA416. Die Flächenart kommt nur noch aus der
+# PSET_UMBENENNUNG); dct:replaces nennt den alten. Entfallen sind die Psets CustomPset_/Ivhb_Ausnuetzung und
+# CustomPset_/Ivhb_SIA416: die Flächenart kommt nur noch aus der
 # Klassifikation «SIA 416» (IDS IVHB-10); die Psets werden weder gelesen noch umbenannt (bleiben als gewöhnliche Merkmale im Rohgraphen).
 ifcp:Ivhb_Geschosstyp.Geschosstyp a owl:DatatypeProperty ; dct:replaces ifcp:CustomPset_Geschosstyp.Geschosstyp ; rdfs:range xsd:string ;
   rdfs:label "Geschosstyp (Angabe des Planers)"@de ; ifcp:pset "Ivhb_Geschosstyp" ; ifcp:ifcName "Geschosstyp" ;
-  rdfs:comment "Am Geschossraum (IfcSpace GFA): Vollgeschoss, Dachgeschoss, Attikageschoss oder Untergeschoss (IDS IVHB-05 entfallen)."@de ;
-    skos:editorialNote "D44"@de .
+  rdfs:comment "Am Geschossraum (IfcSpace GFA): Vollgeschoss, Dachgeschoss, Attikageschoss oder Untergeschoss (IDS IVHB-05 entfallen)."@de .
+# Klassifikation «SIA 416» (IDS IVHB-10): «IFC zu Graph» schreibt je Klassifikation ifcp:Klassifikation.<System>
+# (pakete/baurecht/src/fakten/fakten.ts, klassifikationen()); das Leerzeichen im Systemnamen steht als %20 in der IRI.
+<https://w3id.org/ivhb/ifcp/Klassifikation.SIA%20416> a owl:DatatypeProperty ; rdfs:range xsd:string ;
+  rdfs:label "Flächenart nach SIA 416 (Klassifikation)"@de ;
+  rdfs:comment "Am Raum (IfcSpace): Identification der IfcClassificationReference im System «SIA 416», sonst ihr Name (HNF, NNF, VF, FF, KF)."@de .
 
 # ---- (c) IFC-Attribute ohne Pset ------------------------------------------------
+ifcp:ifcKlasse a owl:DatatypeProperty ; rdfs:range xsd:string ;
+  rdfs:label "IFC-Klasse (wie im Modell)"@de ;
+  rdfs:comment "Name der IFC-Entität, geschrieben wie ifcopenshell is_a() (z. B. IfcWallStandardCase); an Gebäude, Geschoss, Raum und Bauteil."@de .
+ifcp:ifcElevation a owl:DatatypeProperty ; rdfs:range xsd:double ;
+  rdfs:label "Elevation des Geschosses (IFC-Attribut)"@de ; ifcp:ifcName "Elevation" ;
+  rdfs:comment "Am Geschoss (IfcBuildingStorey): Attribut Elevation, roh wie im Modell."@de .
+ifcp:ifcLongName a owl:DatatypeProperty ; rdfs:range xsd:string ;
+  rdfs:label "LongName des Raums (IFC-Attribut)"@de ; ifcp:ifcName "LongName" ;
+  rdfs:comment "Am Raum (IfcSpace): Attribut LongName, roh wie im Modell."@de .
 ifcp:PredefinedType a owl:DatatypeProperty ; rdfs:range xsd:string ;
   rdfs:label "PredefinedType (IFC-Attribut)"@de ; ifcp:ifcName "PredefinedType" ;
-  rdfs:comment "Für Räume: \"GFA\" kennzeichnet den Geschossraum (IDS IVHB-05 entfallen). Bauteile tragen den Typ in der IFC-4.3-Klasse (ifc43:IfcSlabROOF)."@de ;
-    skos:editorialNote "D44"@de .
+  rdfs:comment "Für Räume: \"GFA\" kennzeichnet den Geschossraum (IDS IVHB-05 entfallen). Bauteile tragen den Typ in der IFC-4.3-Klasse (ifc43:IfcSlabROOF)."@de .

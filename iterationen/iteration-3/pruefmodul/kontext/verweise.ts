@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * GEO.3 (D34): Kennungen für die Verweise auf amtliche URIs (kontext.ttl ivhba:verweis). Nur Kennungen, keine Geometrie und
+ * Kennungen für die Verweise auf amtliche URIs (kontext.ttl ivhba:verweis). Nur Kennungen, keine Geometrie und
  * keine Werte daraus; die Regeln lesen sie nicht.
  *   - Gebäudeadresse: amtliches Gebäudeadressverzeichnis (geo.admin identify, Ebene ch.swisstopo.amtliches-gebaeudeadressverzeichnis),
  *     Felder bdg_egid (EGID) und adr_egaid (EGAID). Ein AV-Gebäude erhält die Adresse nur, wenn zu seiner EGID genau eine Adresse
- *     gefunden wird, sonst keine (Auftrag GEO.3: «nur bei eindeutiger Zuordnung»).
+ *     gefunden wird, sonst keine (Auftrag «nur bei eindeutiger Zuordnung»).
  * Erreicht die Antwort die Grenze `GRENZE`, kann sie abgeschnitten sein: dann kein Verweis und ein Eintrag in `fehler`.
  */
 import type { Geodienst } from '../index.ts';
@@ -67,7 +67,7 @@ export function mitAdressen(gebaeude: readonly Geodienst[], adressen: ReadonlyMa
   return { gebaeude: aus, mehrdeutig };
 }
 
-// ---------------------------------------------------------------------------------------------------------------- Strasse (GEO.3 Schritt 4)
+// ---------------------------------------------------------------------------------------------------------------- Strasse
 // Amtliches Strassenverzeichnis (Ebene ch.swisstopo.amtliches-strassenverzeichnis), Felder str_esid (ESID), stn_label (Name),
 // com_fosnr (BFS-Nummer). Ein Strassengebiet erhält je Name seiner Achsen (merkmale.strassenname, «Art: Name; ...») die ESID,
 // wenn im Kasten genau eine Strasse dieses Namens in derselben Gemeinde (merkmale.bfs) liegt.

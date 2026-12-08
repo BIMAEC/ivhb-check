@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.K1 (D17, Projektteam: «Muss bei cli auch abgefragt werden»): der Kontext live aus den Geodiensten, mit denselben Funktionen, die der
+ * Der Kontext live aus den Geodiensten, mit denselben Funktionen, die der
  * Viewer beim Einklick ruft (einKlick.ts vorlauf, useBaurechtCheck, KernPruefung.tsx):
  *   1. Anker: Mitte des Modells in LV95 (Kasten aller Netze; der Viewer nimmt die Mitte der Geometrie, resolveAnchorLv95);
  *   2. Parzelle: fetchParcelGeoJsonText (api3 identify am Anker, mit Nachbarparzellen), Ring der Zielparzelle (extractExteriorRing);
@@ -13,7 +13,7 @@
  *   5. Terrain (terrainStac) und Nachbargebäude (nachbarnAusUmrissen, K1b) als Rückrufe: der Kern ruft sie mit den Umrissen seiner
  *      Baukörper. Bis K1a suchte die CLI die Nachbarn um die konvexe Hülle der Netze (umrissDerNetze), der Viewer um seinen Umriss.
  * Netz: nur api3.geo.admin.ch, data.geo.admin.ch, maps.zh.ch. Ohne Atlas.
- * GEO.1 Schritt 3: jeder Abruf steht mit Quelle, Adresse, Zeit und SHA-256 der Antwort in quellen.abrufe (protokoll.ts).
+ * Jeder Abruf steht mit Quelle, Adresse, Zeit und SHA-256 der Antwort in quellen.abrufe (protokoll.ts).
  */
 
 import type { Geodienst, GeodienstSchluessel } from '../index.ts';
@@ -63,9 +63,9 @@ export interface LiveKontext {
     umrisse?: string[];
     nachbarn?: Nachbargebaeude[];
     kasten?: readonly number[];
-    /** GEO.1: Abrufprotokoll (Quelle, Adresse, Zeit, Status, SHA-256); Terrain und Nachbarn kommen beim Rückruf dazu */
+    /** Abrufprotokoll (Quelle, Adresse, Zeit, Status, SHA-256); Terrain und Nachbarn kommen beim Rückruf dazu */
     abrufe: Abruf[];
-    /** GEO.3: EGIDs mit mehreren Gebäudeadressen (darum ohne Verweis auf die Adresse) */
+    /** EGIDs mit mehreren Gebäudeadressen (darum ohne Verweis auf die Adresse) */
     mehrdeutigeAdressen?: string[];
   };
   fehler: string[];
@@ -115,7 +115,7 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
   if (o.zonendateien && !datei) fehler.push(`zonen: keine Zonendatei für ${z.gemeinde} ${z.code}`);
   const u = await umgebungHolen(ring, undefined, wfsAbfrageMit((e) => protokollFetch(abrufe, QUELLE_EBENE[e])));
   fehler.push(...u.fehler);
-  // GEO.3 Schritt 4: Strassengebiet -> Strasse im amtlichen Verzeichnis (ESID), je Name nur eindeutig; Fehler nur in `fehler`
+  // Strassengebiet -> Strasse im amtlichen Verzeichnis (ESID), je Name nur eindeutig; Fehler nur in `fehler`
   if (u.kasten && u.geodienste.strassengebiet?.length) {
     try { u.geodienste.strassengebiet = mitStrassen(u.geodienste.strassengebiet, await strassenImKasten(u.kasten, pf('geoadmin-strassenverzeichnis'))); }
     catch (e) { fehler.push(`strassenverzeichnis: ${String(e)}`); }
@@ -126,7 +126,7 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
     const r = await nachbarnAusUmrissen(umrisse, ring, (p, opt) => fetchBodenbedeckung(p, { ...opt, fetchImpl: pf('giszh-ogd-0401') }));
     quellen.umrisse = umrisse; quellen.nachbarn = r.nachbarn;
     fehler.push(...(r.fehler ?? []));
-    // GEO.3: Gebäudeadresse (EGAID) je AV-Gebäude mit EGID, nur bei genau einer Adresse; Fehler nur in `fehler`, nie Abbruch
+    // Gebäudeadresse (EGAID) je AV-Gebäude mit EGID, nur bei genau einer Adresse; Fehler nur in `fehler`, nie Abbruch
     const kasten = kastenUm((r.nachbarn ?? []).filter((n) => n.egid).flatMap((n) => n.umriss), ADRESS_RAND_M);
     if (kasten && r.avGebaeude.length) {
       try {
@@ -141,7 +141,7 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
     }
     return r;
   };
-  // GEO.1: die Parzelle trägt ihre EGRID (api3 identify, egris_egrid) als feste Kennung (kontextAlsRdf: urn:egrid:<EGRID>)
+  // Die Parzelle trägt ihre EGRID (api3 identify, egris_egrid) als feste Kennung (kontextAlsRdf: urn:egrid:<EGRID>)
   const egrid = ziel.properties.egrid;
   if (egrid && u.geodienste.parzelle?.[0]) u.geodienste.parzelle[0] = { ...u.geodienste.parzelle[0], merkmale: { ...u.geodienste.parzelle[0].merkmale, egrid } };
   return {
@@ -152,8 +152,11 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
     ...(datei ? { zonen: datei.text.replace(/\r\n/g, '\n') } : {}),
     ...(o.terrain ? { terrain: async (umrisse: string[]) => {
       const hinweise: string[] = [];                                               // TS.H2: Kacheln nicht in LN02
-      let hoehenbezug: string[] = [];                                              // GEO.1 Schritt 4: Höhensystem der Kacheln
-      const tin = await terrainStac(umrisse, { ...(o.terrain as TerrainWerkzeuge), protokoll: abrufe }, (h) => { if (!hinweise.includes(h)) hinweise.push(h); },
+      let hoehenbezug: string[] = [];                                              // Höhensystem der Kacheln
+      // Kasten um Parzelle und Baukörper, Rand wie bisher
+      // (RAND_M); für Hangneigung und Falllinie über das Grundstück (messen/hangneigung.ts). Raster und Diagonale bleiben landesweit gleich.
+      const parzelle = `POLYGON((${ring.map(([e, n]) => `${e} ${n}`).join(', ')}))`;
+      const tin = await terrainStac([...umrisse, parzelle], { ...(o.terrain as TerrainWerkzeuge), protokoll: abrufe }, (h) => { if (!hinweise.includes(h)) hinweise.push(h); },
         (k) => { hoehenbezug = hoehenbezugDerKacheln(k); });
       return { tin, ...(hinweise.length ? { hinweise } : {}), ...(hoehenbezug.length ? { hoehenbezug } : {}) };
     } } : {}),

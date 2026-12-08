@@ -8,12 +8,12 @@
  * Parzelle, AV-Gebäude, Verkehrsbaulinien, Wald- und Gewässerabstandslinien, Waldgrenzen, Strassengebiet, Bodenflächen,
  * je mit `geo:hasGeometry <iri:geometrie>` und `geo:asWKT`, dazu Label, Bodenart, Quelle und die
  * Flags ohneWald-/ohneGewaesserabstandslinie an der Parzelle. Ohne fs und Netz.
- * GEO.1 Schritt 1 (D29): feste Kennungen wie beim IFC (GlobalId). Die Parzelle heisst `urn:egrid:<EGRID>`, ein Strassengebiet
+ * Feste Kennungen wie beim IFC (GlobalId). Die Parzelle heisst `urn:egrid:<EGRID>`, ein Strassengebiet
  * (Liegenschaft) ebenso, ein AV-Gebäude `urn:egid:<EGID>`, jeweils mit `dct:identifier`. Ohne Kennung (gespeicherte
  * Kontext-Dateien, Gebäude ohne GWR-Eintrag) oder bei doppelter Kennung in einer Liste bleibt die bisherige IRI
  * (`urn:parzelle:eigene`, `urn:<art>:<i>`); dann ist die IRI nur innerhalb des Laufs eindeutig.
- * GEO.1 Schritt 2: Klasse, Stamm, Kennung und Reihenfolge je Liste kommen aus der Ontologie (kontext.ttl, zuordnung.ts).
- * GEO.1 Schritt 3: jedes Objekt nennt seinen Datensatz im Quellenregister (dct:source, ontologie/extern/QUELLEN.ttl) und, wo der
+ * Klasse, Stamm, Kennung und Reihenfolge je Liste kommen aus der Ontologie (kontext.ttl, zuordnung.ts).
+ * Jedes Objekt nennt seinen Datensatz im Quellenregister (dct:source, ontologie/extern/QUELLEN.ttl) und, wo der
  * Dienst ihn liefert, seinen Datenstand (dct:modified, xsd:date). Abrufzeit und Hash der Antworten stehen im Protokoll des Laufs.
  */
 
@@ -38,15 +38,15 @@ export interface KontextEingabe {
 }
 
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
-const GEO = 'http://www.opengis.net/ont/geosparql#', IVHBA = 'http://example.org/ivhb-ableitung#';
+const GEO = 'http://www.opengis.net/ont/geosparql#', IVHBA = 'https://w3id.org/ivhb/ableitung#';
 const XSD_BOOLEAN = 'http://www.w3.org/2001/XMLSchema#boolean', DCT = 'http://purl.org/dc/terms/', XSD_DATE = 'http://www.w3.org/2001/XMLSchema#date';
 
-/** IRI der eigenen Parzelle ohne EGRID (bis GEO.1 immer). */
+/** IRI der eigenen Parzelle ohne EGRID (früher immer). */
 export const PARZELLE_OHNE_EGRID = 'urn:parzelle:eigene';
 
 /**
- * GEO.1: die IRIs einer Liste: `urn:<kennung>:<wert>`, wo die Kennung da und in der Liste eindeutig ist, sonst `urn:<stamm>:<i>`.
- * GEO.2: Kennung `objid` (Objekt-ID der Quelle, nur innerhalb des Datensatzes eindeutig, darum mit Stamm):
+ * Die IRIs einer Liste: `urn:<kennung>:<wert>`, wo die Kennung da und in der Liste eindeutig ist, sonst `urn:<stamm>:<i>`.
+ * Kennung `objid` (Objekt-ID der Quelle, nur innerhalb des Datensatzes eindeutig, darum mit Stamm):
  * `urn:<stamm>:objid:<objid>` mit dct:identifier; fehlt sie (gespeicherte Kontext-Dateien), heisst das Objekt
  * `urn:<stamm>:geo:<sha256(Quelle + Zeilenumbruch + WKT), 16 Zeichen>`, ohne dct:identifier (keine Kennung der Quelle).
  * Doppelte Werte in der Liste: wie bisher `urn:<stamm>:<i>`.
@@ -65,10 +65,10 @@ export function kontextIris(ebene: Pick<Kontextebene, 'stamm' | 'kennung' | 'que
   return roh.map((r, i) => (r && zahl.get(r.iri) === 1 ? r : { iri: `urn:${stamm}:${i}` }));
 }
 
-/** GEO.2: Zahl der Objekte je Art der IRI in einer Liste (kontextIris). */
+/** Zahl der Objekte je Art der IRI in einer Liste (kontextIris). */
 export interface KennungsZahl { kennung: number; hash: number; indexDoppelt: number; indexOhne: number }
 /**
- * GEO.2: wie viele Objekte je Ebene eine feste Kennung, einen Hash oder den Rückfall `urn:<stamm>:<i>` bekommen
+ * Wie viele Objekte je Ebene eine feste Kennung, einen Hash oder den Rückfall `urn:<stamm>:<i>` bekommen
  * (indexDoppelt: Kennung oder Hash doppelt in der Liste; indexOhne: Ebene ohne objid-Rückfall und ohne Kennung, z. B. Gebäude ohne EGID).
  * Für das Protokoll eines Laufs (cli/pruefe.mjs), ändert den Graphen nicht. Nur Ebenen mit Kennung.
  */
@@ -91,7 +91,7 @@ export function kennungsArten(k: KontextEingabe, zuordnung: readonly Kontexteben
   return aus;
 }
 
-/** IRI der eigenen Parzelle im Kontext (GEO.1: über die EGRID, sonst PARZELLE_OHNE_EGRID). */
+/** IRI der eigenen Parzelle im Kontext (über die EGRID, sonst PARZELLE_OHNE_EGRID). */
 export function parzellenIri(k: KontextEingabe, zuordnung: readonly Kontextebene[] = ZUORDNUNG_VORGABE): string {
   const p = k.geodienste?.parzelle?.[0], z = zuordnung.find((e) => e.reihenfolge === 0);
   const r = p && z ? kontextIris(z, [p])[0] : undefined;
@@ -110,7 +110,7 @@ export function kontextAlsRdf(df: DataFactory, k: KontextEingabe, zuordnung: rea
     if (kennung) add(s, DCT + 'identifier', df.literal(kennung));
     if (ebene.quelle) add(s, DCT + 'source', N(ebene.quelle));
     if (e.merkmale?.datenstand) add(s, DCT + 'modified', df.literal(e.merkmale.datenstand, N(XSD_DATE)));
-    // GEO.3 (D34): Verweise auf amtliche URIs nach kontext.ttl ivhba:verweis; ohne Merkmal keiner
+    // Verweise auf amtliche URIs nach kontext.ttl ivhba:verweis; ohne Merkmal keiner
     for (const v of ebene.verweise ?? []) {
       const wert = (e.merkmale as Record<string, unknown> | undefined)?.[v.merkmal];
       if (typeof wert === 'string') for (const w of wert.split(/\s+/).filter(Boolean)) add(s, v.praedikat, N(v.stamm + encodeURIComponent(w)));
@@ -139,7 +139,7 @@ export function kontextAlsRdf(df: DataFactory, k: KontextEingabe, zuordnung: rea
       }
     });
   }
-  // WA.1 / AL.1: Ebene da, keine Linie in Kraft; nur mit Parzelle (wie schreibe_modell)
+  // Wald- oder Gewässerabstandslinien: Ebene da, keine Linie in Kraft; nur mit Parzelle (wie schreibe_modell)
   const wahr = () => df.literal('true', N(XSD_BOOLEAN));
   if (parzelle && k.ohneWaldabstandslinie) add(piri, IVHBA + 'ohneWaldabstandslinie', wahr());
   if (parzelle && k.ohneGewaesserabstandslinie) add(piri, IVHBA + 'ohneGewaesserabstandslinie', wahr());

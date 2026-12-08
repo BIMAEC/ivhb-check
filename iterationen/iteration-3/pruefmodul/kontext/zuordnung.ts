@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * GEO.1 Schritt 2 (D29): welche Liste des Kontexts (Ebene eines Geodienstes) als welcher Rohfakt in den Faktengraphen kommt.
- * Die Tabelle steht in der Ontologie (ontologie/zielbild/kontext.ttl, ivhba:Kontextebene); zuordnungAusQuads liest sie.
- * ZUORDNUNG_VORGABE ist dieselbe Tabelle für Aufrufer, die kontext.ttl (noch) nicht mitgeben (Viewer bis zur Übernahme), seit MAP.2c
+ * Welche Liste des Kontexts (Ebene eines Geodienstes) als welcher Rohfakt in den Faktengraphen kommt.
+ * Die Tabelle steht in der Ontologie (ontologie/kontext.ttl, ivhba:Kontextebene); zuordnungAusQuads liest sie.
+ * ZUORDNUNG_VORGABE ist dieselbe Tabelle für Aufrufer, die kontext.ttl (noch) nicht mitgeben (Viewer bis zur Übernahme), seither
  * aus kontext.ttl erzeugt (zuordnung-vorgabe.ts); test/kontext/geo1.test.mjs prüft weiter, dass beide gleich sind.
  */
 
@@ -23,19 +23,19 @@ export interface Kontextebene {
   ebene?: string;
   /** Begriff (volle IRI), nur Verweis */
   begriff?: string;
-  /** GEO.1 Schritt 3: Datensatz im Quellenregister (dct:source, ontologie/extern/QUELLEN.ttl) */
+  /** Datensatz im Quellenregister (dct:source, ontologie/extern/QUELLEN.ttl) */
   quelle?: string;
-  /** GEO.3 (D34): Verweise auf amtliche URIs (ivhba:verweis), nach Merkmal und Prädikat sortiert */
+  /** Verweise auf amtliche URIs (ivhba:verweis), nach Merkmal und Prädikat sortiert */
   verweise?: Verweis[];
 }
 
-/** GEO.3: <Objekt> <praedikat> <stamm + Wert von merkmale[merkmal]> */
+/** <Objekt> <praedikat> <stamm + Wert von merkmale[merkmal]> */
 export interface Verweis { merkmal: string; praedikat: string; stamm: string }
 
-const IVHBA = 'http://example.org/ivhb-ableitung#';
+const IVHBA = 'https://w3id.org/ivhb/ableitung#';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', DCT_SOURCE = 'http://purl.org/dc/terms/source';
 
-// MAP.2c (D31): die Tabelle für Aufrufer ohne kontext.ttl ist erzeugt (tools/zielbild/kontext-uebersetzen.mjs), keine Handkopie mehr
+// Die Tabelle für Aufrufer ohne kontext.ttl ist erzeugt (tools/zielbild/kontext-uebersetzen.mjs), keine Handkopie mehr
 export { ZUORDNUNG_VORGABE } from './zuordnung-vorgabe.ts';
 
 interface T { termType: string; value: string }
@@ -45,7 +45,7 @@ interface Q { subject: T; predicate: T; object: T }
 export function zuordnungAusQuads(quads: readonly Q[]): Kontextebene[] {
   const je = new Map<string, Map<string, string>>();
   const ebenen = new Set<string>();
-  const verweisVon = new Map<string, string[]>();   // GEO.3: ivhba:verweis hat mehrere Werte, die Map `je` hielte nur einen
+  const verweisVon = new Map<string, string[]>();   // ivhba:verweis hat mehrere Werte, die Map `je` hielte nur einen
   for (const q of quads) {
     if (q.predicate.value === RDF_TYPE && q.object.value === IVHBA + 'Kontextebene') ebenen.add(q.subject.value);
     if (q.predicate.value === IVHBA + 'verweis') verweisVon.set(q.subject.value, [...(verweisVon.get(q.subject.value) ?? []), q.object.value]);

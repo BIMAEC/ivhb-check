@@ -1,28 +1,27 @@
-# Kontext der Parzelle: welche Ebene eines Geodienstes welcher Begriff ist (GEO.1, D29: Geodaten wie IFC; vorläufig Projektteam 30.11.).
+# Kontext der Parzelle: welche Ebene eines Geodienstes welcher Begriff ist (Geodaten wie IFC).
 # Der Prüfkern liest diese Tabelle (pakete/baurecht/src/kontext/zuordnung.ts, zuordnungAusQuads) und schreibt danach den Kontext als RDF
 # (kontextAlsRdf): Klasse, IRI (feste Kennung oder Stamm), Reihenfolge. Die Abfrage der Dienste selbst (Adresse, Filter) steht im Code
 # (src/kontext/umgebung.ts EBENEN, nutzungsplanung.ts, parzelle.ts, terrain.ts); ein Test prüft, dass die Ebenen hier und dort gleich sind.
-# Keine neue fachliche Bedeutung: die Rohfakt-Klassen (ivhba:AVParzelle, ivhba:AVGebaeude, ...) gibt es seit ZA.2a/ZA.6/WA.1/AL.1;
+# Keine neue fachliche Bedeutung: die Rohfakt-Klassen (ivhba:AVParzelle, ivhba:AVGebaeude, ...) bestehen schon;
 # ivhba:begriff nennt nur den Begriff der IVHB/des PBG, für den der Rohfakt steht.
 @prefix owl:   <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
 @prefix dct:   <http://purl.org/dc/terms/> .
 @prefix bot:   <https://w3id.org/bot#> .
-@prefix ivhb:  <http://example.org/ivhb#> .
-@prefix ivhba: <http://example.org/ivhb-ableitung#> .
-@prefix q:     <https://w3id.org/ivhb/quelle/> .   # Quellenregister ontologie/extern/QUELLEN.ttl (GEO.1 Schritt 3), wie MAP.1
-@prefix schema: <http://schema.org/> .              # wie geo.ld.admin.ch (GEO.3)
+@prefix ivhb:  <https://w3id.org/ivhb#> .
+@prefix ivhba: <https://w3id.org/ivhb/ableitung#> .
+@prefix q:     <https://w3id.org/ivhb/quelle/> .   # Quellenregister ontologie/extern/QUELLEN.ttl
+@prefix schema: <http://schema.org/> .              # wie geo.ld.admin.ch
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-<http://example.org/kontext> a owl:Ontology ;
-  owl:imports <http://example.org/ivhb-zh> , <http://example.org/recht-zh> , <http://example.org/recht-gemeinden> ;
+<https://w3id.org/ivhb/kontext> a owl:Ontology ;
+  owl:imports <https://w3id.org/ivhb/zh> , <https://w3id.org/ivhb/recht-zh> , <https://w3id.org/ivhb/recht-gemeinden> ;
   rdfs:label "Kontext: Zuordnung Ebene → Rohfakt, Höhenbezug"@de .
 
 # ---------------------------------------------------------------------------------------------------------------- Vokabular der Tabelle
 ivhba:Kontextebene a owl:Class ; rdfs:label "Ebene eines Geodienstes im Kontext der Parzelle"@de ;
   rdfs:comment "Eine Ebene (Layer) eines Geodienstes, aus der der Prüfkern Rohfakten der Umgebung lädt. Laden, nicht Messen."@de ;
-    skos:editorialNote "GEO.1"@de ;
   dct:source "Prüfmodell"@de .
 ivhba:schluessel a owl:DatatypeProperty ; rdfs:domain ivhba:Kontextebene ; rdfs:range xsd:string ;
   rdfs:label "Schlüssel im Kontext"@de ; rdfs:comment "Name der Liste in Kontext.geodienste (src/index.ts GeodienstSchluessel)."@de ; dct:source "Prüfmodell"@de .
@@ -32,24 +31,21 @@ ivhba:begriff a owl:ObjectProperty ; rdfs:domain ivhba:Kontextebene ;
   rdfs:label "Begriff"@de ; rdfs:comment "Der Begriff der IVHB oder des PBG (ivhb:) oder von BOT, für den der Rohfakt steht. Nur Verweis, keine Ableitung."@de ; dct:source "Prüfmodell"@de .
 ivhba:iriStamm a owl:DatatypeProperty ; rdfs:domain ivhba:Kontextebene ; rdfs:range xsd:string ;
   rdfs:label "Stamm der IRI ohne Kennung"@de ; rdfs:comment "Ohne feste Kennung heisst das i-te Objekt der Liste urn:<Stamm>:<i> (die eigene Parzelle urn:parzelle:eigene). Nur im Lauf eindeutig."@de ;
-    skos:editorialNote "bis GEO.1 immer"@de ; dct:source "Prüfmodell"@de .
+    dct:source "Prüfmodell"@de .
 ivhba:kennung a owl:DatatypeProperty ; rdfs:domain ivhba:Kontextebene ; rdfs:range xsd:string ;
   rdfs:label "Art der festen Kennung"@de ;
   rdfs:comment "egrid: eidgenössischer Grundstücksidentifikator (Art. 18 GBV, amtliche Vermessung); egid: eidgenössischer Gebäudeidentifikator (GWR). Das Objekt heisst dann urn:<kennung>:<Wert> und trägt dct:identifier <Wert>. Schritt 1. objid: Objekt-ID der Quelle (INTERLIS-OID im Feld objid des WFS GIS-ZH), nur im Datensatz eindeutig: urn:<Stamm>:objid:<Wert> mit dct:identifier, bei mehrteiligen Linien <objid>-<Teil>; ohne objid urn:<Stamm>:geo:<16 Zeichen sha256 aus Quelle und WKT>, ohne dct:identifier."@de ;
-    skos:editorialNote "GEO.1; GEO.2"@de ; dct:source "Prüfmodell"@de ;
-    skos:editorialNote "Projektteam 30.11.2026; D29; GEO.2"@de .
+    dct:source "Prüfmodell"@de .
 ivhba:reihenfolge a owl:DatatypeProperty ; rdfs:domain ivhba:Kontextebene ; rdfs:range xsd:integer ;
   rdfs:label "Reihenfolge"@de ; rdfs:comment "Reihenfolge, in der kontextAlsRdf die Listen schreibt (wie messwerte_sparql.schreibe_modell, Tag python-referenz); 0 = die eigene Parzelle."@de ; dct:source "Prüfmodell"@de .
 ivhba:ebene a owl:DatatypeProperty ; rdfs:domain ivhba:Kontextebene ; rdfs:range xsd:string ;
   rdfs:label "Name der Ebene im Dienst"@de ; rdfs:comment "Name des Layers (WFS TYPENAMES, geo.admin layer id, STAC collection), wie im Dienst, unverändert."@de ; dct:source "Prüfmodell"@de .
 ivhba:auswahl a owl:DatatypeProperty ; rdfs:domain ivhba:Kontextebene ; rdfs:range xsd:string ;
   rdfs:label "Auswahl"@de ; rdfs:comment "Welche Objekte der Ebene genommen werden (Text; umgesetzt im Code)."@de ; dct:source "Prüfmodell"@de .
-# GEO.3 (D34): Verweise auf amtliche URIs. Nur Verweise, keine Geometrie und keine Werte daraus; die Regeln lesen sie nicht.
+# Verweise auf amtliche URIs. Nur Verweise, keine Geometrie und keine Werte daraus; die Regeln lesen sie nicht.
 ivhba:verweis a owl:ObjectProperty ; rdfs:domain ivhba:Kontextebene ;
   rdfs:label "Verweis auf eine amtliche URI"@de ;
-  rdfs:comment "Je Objekt der Ebene, das das Merkmal (ivhba:verweisMerkmal) hat, schreibt der Kern <Objekt> <ivhba:verweisPraedikat> <ivhba:uriStamm + Wert>. Mehrere Werte (durch Leerzeichen getrennt) geben mehrere Verweise. Fehlt das Merkmal, gibt es keinen Verweis."@de ;
-    skos:editorialNote "GEO.3"@de ;
-  skos:editorialNote "Projektteam 1.12.2026; vorläufig; D34; GEO.3"@de .
+  rdfs:comment "Je Objekt der Ebene, das das Merkmal (ivhba:verweisMerkmal) hat, schreibt der Kern <Objekt> <ivhba:verweisPraedikat> <ivhba:uriStamm + Wert>. Mehrere Werte (durch Leerzeichen getrennt) geben mehrere Verweise. Fehlt das Merkmal, gibt es keinen Verweis."@de .
 ivhba:verweisMerkmal a owl:DatatypeProperty ; rdfs:range xsd:string ;
   rdfs:label "Merkmal"@de ; rdfs:comment "Name des Merkmals am Eintrag des Geodienstes (src/index.ts Geodienst.merkmale), das die Kennung trägt."@de ; dct:source "Prüfmodell"@de .
 ivhba:verweisPraedikat a owl:ObjectProperty ;
@@ -71,13 +67,13 @@ ivhba:Kontext_verkehrsbaulinien a ivhba:Kontextebene ; ivhba:schluessel "verkehr
   ivhba:rohfakt ivhba:Verkehrsbaulinie ; ivhba:begriff ivhb:Baulinie ; ivhba:iriStamm "verkehrsbaulinie" ; ivhba:kennung "objid" ;
   ivhba:ebene "ms:ogd-0158_arv_basis_abstandslinie_baulinie_l" ; ivhba:auswahl "typ_txt Baulinie.Verkehr, wirksamkeit links oder rechts; rechts umgedreht"@de .
 ivhba:Kontext_waldabstandslinien a ivhba:Kontextebene ; ivhba:schluessel "waldabstandslinien" ; dct:source q:giszh-ogd-0152 ; ivhba:reihenfolge 3 ;
-  ivhba:rohfakt ivhba:Waldabstandslinie ; ivhba:begriff ivhb:Waldabstandslinie ; ivhba:iriStamm "waldabstandslinie" ; ivhba:kennung "objid" ;
+  ivhba:rohfakt ivhba:WaldabstandslinieGis ; ivhba:begriff ivhb:Waldabstandslinie ; ivhba:iriStamm "waldabstandslinie" ; ivhba:kennung "objid" ;
   ivhba:ebene "ms:ogd-0152_arv_basis_abstandslinie_wald_l" ; ivhba:auswahl "typ_txt Waldabstandslinie, rechtsstatus inKraft, wirksamkeit links oder rechts"@de .
 ivhba:Kontext_waldgrenzen a ivhba:Kontextebene ; ivhba:schluessel "waldgrenzen" ; dct:source q:giszh-ogd-0150 ; ivhba:reihenfolge 4 ;
   ivhba:rohfakt ivhba:Waldgrenze ; ivhba:iriStamm "waldgrenze" ; ivhba:kennung "objid" ;
   ivhba:ebene "ms:ogd-0150_arv_basis_abstandslinie_waldgrenze_l" ; ivhba:auswahl "alle Linien"@de .
 ivhba:Kontext_gewaesserabstandslinien a ivhba:Kontextebene ; ivhba:schluessel "gewaesserabstandslinien" ; dct:source q:giszh-ogd-0153 ; ivhba:reihenfolge 5 ;
-  ivhba:rohfakt ivhba:Gewaesserabstandslinie ; ivhba:begriff ivhb:Gewaesserabstandslinie ; ivhba:iriStamm "gewaesserabstandslinie" ; ivhba:kennung "objid" ;
+  ivhba:rohfakt ivhba:GewaesserabstandslinieGis ; ivhba:begriff ivhb:Gewaesserabstandslinie ; ivhba:iriStamm "gewaesserabstandslinie" ; ivhba:kennung "objid" ;
   ivhba:ebene "ms:ogd-0153_arv_basis_abstandslinie_gewaesser_l" ; ivhba:auswahl "rechtsstatus inKraft (fehlt er: inKraft), wirksamkeit links oder rechts"@de .
 ivhba:Kontext_strassengebiet a ivhba:Kontextebene ; ivhba:schluessel "strassengebiet" ; dct:source q:giszh-ogd-0404 ; ivhba:reihenfolge 6 ;
   ivhba:rohfakt ivhba:Strassengebiet ; ivhba:iriStamm "strassengebiet" ; ivhba:kennung "egrid" ;
@@ -86,7 +82,7 @@ ivhba:Kontext_strassengebiet a ivhba:Kontextebene ; ivhba:schluessel "strassenge
 ivhba:Kontext_bodenflaechen a ivhba:Kontextebene ; ivhba:schluessel "bodenflaechen" ; dct:source q:giszh-ogd-0401 ; ivhba:reihenfolge 7 ;
   ivhba:rohfakt ivhba:Bodenflaeche ; ivhba:iriStamm "bodenflaeche" ;
   ivhba:ebene "ms:ogd-0401_arv_basis_avzh_bodenbedeckung_f" ; ivhba:auswahl "alle Flächen im Kasten ± 60 m"@de .
-# dct:source: der Datensatz im Quellenregister (GEO.1 Schritt 3); der Kern schreibt ihn an jedes Objekt der Ebene.
+# dct:source: der Datensatz im Quellenregister; der Kern schreibt ihn an jedes Objekt der Ebene.
 # Ebenen ohne eigene Liste in Kontext.geodienste (Zone und Terrain gehen über eigene Felder; Hilfsebenen der Auswahl)
 ivhba:Kontext_zonen a ivhba:Kontextebene ; ivhba:schluessel "zonen" ; dct:source q:giszh-ogd-0156 ; ivhba:begriff ivhb:Bauzone ;
   ivhba:ebene "ms:ogd-0156_arv_basis_np_gn_zonenflaeche_f" ; ivhba:auswahl "die Grundnutzung mit dem grössten Anteil an der Parzelle; Variante A dazu die Zonendatei"@de .
@@ -94,12 +90,12 @@ ivhba:Kontext_terrain a ivhba:Kontextebene ; ivhba:schluessel "terrain" ; dct:so
   ivhba:ebene "ch.swisstopo.swissalti3d" ; ivhba:auswahl "Kacheln 0.5 m LV95, neueste Ausgabe je Kachel, bevorzugt LN02 (2056_5728)"@de .
 ivhba:Kontext_gebaeudeadressen a ivhba:Kontextebene ; ivhba:schluessel "gebaeudeadressen" ; dct:source q:geoadmin-gebaeudeadressen ;
   ivhba:ebene "ch.swisstopo.amtliches-gebaeudeadressverzeichnis" ;
-  ivhba:auswahl "nur live: Adressen im Kasten der AV-Gebäude mit EGID ± 5 m; je EGID (bdg_egid) die EGAID (adr_egaid), nur wenn genau eine; gibt merkmale.adresse (GEO.3)"@de .
+  ivhba:auswahl "nur live: Adressen im Kasten der AV-Gebäude mit EGID ± 5 m; je EGID (bdg_egid) die EGAID (adr_egaid), nur wenn genau eine; gibt merkmale.adresse"@de .
 ivhba:Kontext_strassenverzeichnis a ivhba:Kontextebene ; ivhba:schluessel "strassenverzeichnis" ; dct:source q:geoadmin-strassenverzeichnis ;
   ivhba:ebene "ch.swisstopo.amtliches-strassenverzeichnis" ;
-  ivhba:auswahl "nur live: Strassen im Kasten ± 60 m; je Name einer Achse des Strassengebiets und BFS-Nummer (stn_label, com_fosnr) die ESID (str_esid), nur wenn genau eine; gibt merkmale.strasse (GEO.3 Schritt 4)"@de .
+  ivhba:auswahl "nur live: Strassen im Kasten ± 60 m; je Name einer Achse des Strassengebiets und BFS-Nummer (stn_label, com_fosnr) die ESID (str_esid), nur wenn genau eine; gibt merkmale.strasse"@de .
 
-# ---------------------------------------------------------------------------------------------------------------- Höhenbezug (GEO.1 Schritt 4, D22)
+# ---------------------------------------------------------------------------------------------------------------- Höhenbezug
 # Geprüft (30.11.2026): ein WKT mit zusammengesetztem Bezugssystem, als OGC-IRI
 #   <http://www.opengis.net/def/crs-compound?1=http://www.opengis.net/def/crs/EPSG/0/2056&2=http://www.opengis.net/def/crs/EPSG/0/5728>,
 # liest der Kern (src/wkt.ts lies) gleich wie 2056; er schreibt aber jede abgeleitete Geometrie mit <…/EPSG/0/2056> (wkt.ts literal), und
@@ -107,12 +103,10 @@ ivhba:Kontext_strassenverzeichnis a ivhba:Kontextebene ; ivhba:schluessel "stras
 # Darum bleibt das WKT bei EPSG 2056 (Lage), und der Höhenbezug steht am Feature.
 ivhb:hoehenbezug a owl:ObjectProperty ;
   rdfs:label "Höhenbezug"@de ;
-  rdfs:comment "Das Höhensystem, in dem die Z-Werte der Geometrie (geo:asWKT) eines Features stehen, als IRI des vertikalen Bezugssystems im EPSG-Register des OGC: <http://www.opengis.net/def/crs/EPSG/0/5728> LN02, <http://www.opengis.net/def/crs/EPSG/0/5729> LHN95. Die Lage steht im WKT (EPSG 2056, LV95). Gesetzt am Terrain (ivhba:Terrainquelle), wenn die Kacheln von swissALTI3D bekannt sind (live); mehrere Werte, wenn Kacheln verschiedener Systeme zusammenkamen. Keine Umrechnung. Fehlt die Angabe (gespeicherte Kontext-Datei), ist der Höhenbezug unbekannt."@de ;
-    skos:editorialNote "D22"@de ;
-  skos:editorialNote "Projektteam 30.11.2026: «ln02 bleiben; D22 (wenn die Grundlage so ist»); GEO.1 Schritt 4"@de .
+  rdfs:comment "Das Höhensystem, in dem die Z-Werte der Geometrie (geo:asWKT) eines Features stehen, als IRI des vertikalen Bezugssystems im EPSG-Register des OGC: <http://www.opengis.net/def/crs/EPSG/0/5728> LN02, <http://www.opengis.net/def/crs/EPSG/0/5729> LHN95. Die Lage steht im WKT (EPSG 2056, LV95). Gesetzt am Terrain (ivhba:Terrainquelle), wenn die Kacheln von swissALTI3D bekannt sind (live); mehrere Werte, wenn Kacheln verschiedener Systeme zusammenkamen. Keine Umrechnung. Fehlt die Angabe (gespeicherte Kontext-Datei), ist der Höhenbezug unbekannt."@de .
 
 # ---------------------------------------------------------------------------------------------------------------- Messparameter des Kontexts
-# CODE.1 M3 (Prüfbericht 01.12.2026 Teil 2): zwei Schwellen, die bisher nur als Zahl im Code standen (Werte unverändert). Der Kern liest
+# Zwei Schwellen des Kontexts. Der Kern liest
 # sie über src/messparameter-vorgabe.ts (erzeugt von tools/zielbild/messparameter-uebersetzen.mjs).
 ivhba:MP_Strassengebiet_Anteil_Min a ivhb:Messparameter ; ivhb:wert 0.5 ;
   rdfs:label "Mindestanteil Strassenfläche einer Nachbarliegenschaft, damit sie Strassengebiet ist"@de ;
@@ -122,3 +116,26 @@ ivhba:MP_Parzelle_Angrenzend_Toleranz a ivhb:Messparameter ; ivhb:wert 0.5 ;
   rdfs:label "Abstand (m), bis zu dem zwei Parzellenumrisse als angrenzend gelten"@de ;
   rdfs:comment "Die Umrisse benachbarter Parzellen der amtlichen Vermessung teilen ihre Grenze; die Toleranz fängt nur Rundung auf (src/kontext/parzelle.ts ringeGrenzenAn)."@de ;
   dct:source "bisher Zahl ANGRENZEND_TOLERANZ_M in pakete/baurecht/src/kontext/parzelle.ts (TS.K)"@de .
+# Arten der AV-Bodenbedeckung (Teilwörter im Text von art und artzh, klein geschrieben). Der Kern ordnet eine Fläche in dieser
+#   Reihenfolge zu: unterirdisch, Gebäude, Strasse, befestigt, grün (ivhba:MP_Gruen_Bodenarten), sonst «andere» (src/kontext/bodenbedeckung.ts
+#   bodenArtVon). Zusammen sind die vier Listen genau ivhba:MP_Gruen_Ausschluss (Test test/kontext/messparameter.test.mjs).
+ivhba:MP_Boden_Unterirdisch a ivhb:Messparameter ; ivhb:parameter "unterirdisch" ;
+  rdfs:label "Bodenbedeckung, die unterirdisch ist (Teilwort im Text der AV)"@de ;
+  rdfs:comment "Unterirdische Gebäude der amtlichen Vermessung stehen nicht über dem Terrain; sie zählen weder als Nachbargebäude noch als Grünfläche."@de ;
+  dct:source "Bodenbedeckung der amtlichen Vermessung (GIS-ZH); IVHB 7.2 Gebäudeabstand zwischen projizierten Fassadenlinien"@de .
+ivhba:MP_Boden_Gebaeude a ivhb:Messparameter ; ivhb:parameter "gebäude", "gebaeude" ;
+  rdfs:label "Bodenbedeckung, die ein Gebäude ist (Teilwort im Text der AV)"@de ;
+  rdfs:comment "Gebäude der amtlichen Vermessung über dem Terrain; aus ihnen misst der Kern den Gebäudeabstand zu Nachbargebäuden."@de ;
+  dct:source "Bodenbedeckung der amtlichen Vermessung (GIS-ZH); IVHB 7.2"@de .
+ivhba:MP_Boden_Strasse a ivhb:Messparameter ; ivhb:parameter "strasse", "trottoir", "bahn", "verkehrsinsel", "flugplatz" ;
+  rdfs:label "Bodenbedeckung, die Verkehrsfläche ist (Teilwort im Text der AV)"@de ;
+  rdfs:comment "Verkehrsflächen der amtlichen Vermessung; aus ihrem Anteil folgt das Strassengebiet (ivhba:MP_Strassengebiet_Anteil_Min)."@de ;
+  dct:source "Bodenbedeckung der amtlichen Vermessung (GIS-ZH); IVHB 8.1 Hinweis auf Strassenflächen"@de .
+ivhba:MP_Boden_Befestigt a ivhb:Messparameter ; ivhb:parameter "befestigt", "wasserbecken" ;
+  rdfs:label "Bodenbedeckung, die befestigt ist (Teilwort im Text der AV)"@de ;
+  rdfs:comment "Versiegelte Flächen ohne Gebäude und Strassen; sie zählen nicht als Grünfläche."@de ;
+  dct:source "Bodenbedeckung der amtlichen Vermessung (GIS-ZH); IVHB 8.5 nicht versiegelt"@de .
+ivhba:MP_AVGebaeude_EigenerAnteil a ivhb:Messparameter ; ivhb:wert 0.3 ;
+  rdfs:label "Anteil der Überdeckung, ab dem ein Gebäude der AV das geprüfte Gebäude selbst ist"@de ;
+  rdfs:comment "Ein Gebäude der amtlichen Vermessung ist kein Nachbargebäude, sondern das Gebäude des Modells, wenn mehr als dieser Anteil seines Umrisses im Umriss des Modells liegt oder umgekehrt (src/kontext/bodenbedeckung.ts nachbargebaeude). Auslegung, nicht amtlich bestätigt: die Vermessung zeigt den Bestand, das Modell das Projekt; die Schwelle fängt Abweichungen der beiden Umrisse auf."@de ;
+  dct:source "IVHB 7.2 Gebäudeabstand zu anderen Gebäuden; Prüfmodell"@de .

@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// MAP.1 (D24): erzeugt mit tools/zielbild/bsdd-ifc43-holen.mjs aus ontologie/extern/bsdd-ifc43.ttl – nicht von Hand ändern.
+// Erzeugt mit tools/zielbild/bsdd-ifc43-holen.mjs aus ontologie/extern/bsdd-ifc43.ttl – nicht von Hand ändern.
 // Abruf 2026-11-30T17:03:40.769Z, sha256 der TTL 3a55b75ce6abb29de721264dcb010d6f645a2d1961f273c9964da9d7aa80ec1f.
 export const IFC43 = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/';
 export const IFC43_SHA256 = '3a55b75ce6abb29de721264dcb010d6f645a2d1961f273c9964da9d7aa80ec1f';

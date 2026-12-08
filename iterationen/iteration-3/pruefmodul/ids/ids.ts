@@ -2,13 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// IDS.1 (Konzept KON.1 Weg C, vorläufig): erzeugt eine IDS 1.0 aus der Ontologie. MAP.2b: Eingabe sind die Tripel von
-// ontologie/zielbild/erkennung.ttl (ivhba:IdsSpezifikation als Sicht auf eine ivhba:Erkennung; jede Anforderung zeigt auf eine
+// Erzeugt eine IDS 1.0 aus der Ontologie. Eingabe sind die Tripel von
+// ontologie/erkennung.ttl (ivhba:IdsSpezifikation als Sicht auf eine ivhba:Erkennung; jede Anforderung zeigt auf eine
 // ivhba:Abbildung, aus der Facette, Attribut, Merkmal, Pset, Beziehung und System kommen), merkmale.ttl (Pset- und Merkmalsnamen) und
-// ivhb-zh.ttl und recht-zh.ttl (Werte der Messparameter, ivhba:werteAus; ONT.1 b: MP_Nutzung_* in ivhb-zh.ttl).
+// Ivhb-zh.ttl und recht-zh.ttl (Werte der Messparameter, ivhba:werteAus; MP_Nutzung_* in ivhb-zh.ttl).
 // Dieselben Abbildungen führt fakten.ts aus (src/fakten/erkennung.ts). Klasse+PredefinedType kommen aus der lokalen bSDD-Kopie
 // (ifc43.ts). Reine Funktion: gleiche Tripel und Angaben = gleiche Datei (alles sortiert). Kein Einfluss auf Urteile.
-// Eigene Psets (D25): verlangt wird Ivhb_<Thema>; der alte Name (dct:replaces) ist im Übergang ebenfalls erlaubt (Aufzählung).
+// Eigene Psets: verlangt wird Ivhb_<Thema>; der alte Name (dct:replaces) ist im Übergang ebenfalls erlaubt (Aufzählung).
 import { IFC43, IFC43_OBER } from '../fakten/ifc43.ts';
 export { IFC43_SHA256 } from '../fakten/ifc43.ts';
 
@@ -18,8 +18,8 @@ export interface IdsQuad { subject: IdsTerm; predicate: IdsTerm; object: IdsTerm
 export interface IdsInfo { title: string; version: string; date: string; description?: string; purpose?: string; milestone?: string;
   /** IDS ifcVersion, Vorgabe «IFC4 IFC4X3_ADD2» (Konzept Frage 4 offen) */ ifcVersion?: string }
 
-const IV = 'http://example.org/ivhb-ableitung#', RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
-const IVHB = 'http://example.org/ivhb#', RDFS = 'http://www.w3.org/2000/01/rdf-schema#', DCT = 'http://purl.org/dc/terms/';
+const IV = 'https://w3id.org/ivhb/ableitung#', RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+const IVHB = 'https://w3id.org/ivhb#', RDFS = 'http://www.w3.org/2000/01/rdf-schema#', DCT = 'http://purl.org/dc/terms/';
 const IFCP = 'https://w3id.org/ivhb/ifcp/', BSDDP = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -75,21 +75,21 @@ export function erzeugeIds(quads: IdsQuad[], info: IdsInfo): { xml: string; anza
     return `<ids:entity>${wertXml(namen, undefined, 'name')}${wertXml(pts, undefined, 'predefinedType')}</ids:entity>`;
   };
   const card = (s: string) => `cardinality="${wahr(s) ? 'required' : 'optional'}"`;
-  // Bedingung einer Abbildung (D56.1): Klassifikation mit Wert in der Anwendbarkeit, z. B. nur Räume mit SIA 416 = HNF
+  // Bedingung einer Abbildung: Klassifikation mit Wert in der Anwendbarkeit, z. B. nur Räume mit SIA 416 = HNF
   const bedingungXml = (s: string) => werte(s, IV + 'bedingung').map((b) => {
     const k = eins(b, IV + 'abbildung') ?? '';
     if (eins(k, IV + 'facette') !== 'classification' || !werte(b, IV + 'wert').length) throw new Error(`IDS: Bedingung an ${s} ist keine Klassifikation mit Wert`);
     return `<ids:classification>${wertXml(werte(b, IV + 'wert'))}${wertXml(werte(k, IV + 'system'), undefined, 'system')}</ids:classification>`;
   }).join('');
   let anforderungen = 0;
-  // Anforderung a zeigt auf eine Abbildung b: an a nur die Pflicht;
+  // Anforderung a zeigt auf eine Abbildung b: an a nur die Pflicht (Spezifikation als dünne Gruppierung);
   // Facette, Attribut, Merkmal, Pset, Datentyp, Beziehung und erlaubte Werte stehen an der Abbildung b.
   const anforderung = (a: string): string => {
     anforderungen++;
     const b = eins(a, IV + 'abbildung');
     if (!b || !je.has(b)) throw new Error(`IDS: Anforderung ohne Abbildung (${a})`);
     const ab = (p: string) => eins(b, p), abs = (p: string) => werte(b, p);
-    // ivhba:werteAus (D56.1): Werte stehen an Messparametern (ivhb:parameter); Muster statt Aufzählung, Gross-/Kleinschreibung egal wie in R0wg
+    // ivhba:werteAus: Werte stehen an Messparametern (ivhb:parameter); Muster statt Aufzählung, Gross-/Kleinschreibung egal wie in R0wg
     const ausParametern = abs(IV + 'werteAus').map((p) => {
       const w = eins(p, IVHB + 'parameter');
       if (w === undefined) throw new Error(`IDS: ${p} ohne ivhb:parameter (ivhb-zh.ttl geladen?)`);
@@ -101,8 +101,11 @@ export function erzeugeIds(quads: IdsQuad[], info: IdsInfo): { xml: string; anza
     if (f === 'material') return `<ids:material ${card(a)}/>`;
     if (f === 'classification') return `<ids:classification ${card(a)}>${werteXml()}${wertXml(abs(IV + 'system'), undefined, 'system')}</ids:classification>`;
     if (f === 'partOf') {
-      const rel = ab(IV + 'beziehung');
-      return `<ids:partOf${rel ? ` relation="${esc(rel)}"` : ''} ${card(a)}>${entitaetXml(b)}</ids:partOf>`;
+      // Mehrere ivhba:beziehung sind Alternativen (Teil oder enthalten, über die Öffnung). IDS 1.0 kennt kein
+      // «oder» zweier Beziehungen; ohne relation gelten alle Beziehungen, rekursiv und gemischt (User Manual partOf). Darum: genau eine
+      // Beziehung -> relation, mehrere oder keine -> ohne relation.
+      const rels = abs(IV + 'beziehung');
+      return `<ids:partOf${rels.length === 1 ? ` relation="${esc(rels[0])}"` : ''} ${card(a)}>${entitaetXml(b)}</ids:partOf>`;
     }
     if (f === 'property') {
       const m = eins(b, IV + 'merkmal') as string;
@@ -114,7 +117,7 @@ export function erzeugeIds(quads: IdsQuad[], info: IdsInfo): { xml: string; anza
         const ps = eins(m, IFCP + 'pset'), n = eins(m, IFCP + 'ifcName');
         const roh = decodeURIComponent(m.slice(IFCP.length)), i = roh.indexOf('.');
         psets = [ps ?? roh.slice(0, i)]; name = n ?? roh.slice(i + 1);
-        // D25 Übergang: der alte Pset-Name (dct:replaces) ist ebenfalls erlaubt
+        // Übergang: der alte Pset-Name (dct:replaces) ist ebenfalls erlaubt
         for (const alt of werte(m, DCT + 'replaces')) { const r = decodeURIComponent(alt.slice(IFCP.length)); psets.push(r.slice(0, r.indexOf('.'))); }
         psets = [...new Set(psets)].sort();
       } else throw new Error(`IDS: Merkmal ${m} weder bsddp: noch ifcp:`);

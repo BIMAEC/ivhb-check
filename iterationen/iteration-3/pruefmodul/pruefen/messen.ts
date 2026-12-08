@@ -13,7 +13,7 @@ import { geo3d, vorbelege, leereZwischenspeicher } from '../geo3d.ts';
 import type { Wasm2D } from '../ebene.ts';
 import { messe, type MessEngine, type MessFabrik, type Messgraph } from '../messen/messe.ts';
 import type { Store as RezeptStore } from '../rezepte/laeufer.ts';
-import { materialisiere, rezeptElemente, gebaeudeIris, type Quad, type MusterStore } from '../geometrie/index.ts';
+import { materialisiere, rezeptElemente, gebaeudeIris, grundrissFlaechen, type Quad, type MusterStore } from '../geometrie/index.ts';
 import { netzeAusLite, schichtenAusLite, karteAusLite, type LiteNetz, type LiteKoordinaten, type Karte } from '../geometrie/lite.ts';
 import { oxigraphAuswahl, type OxAuswahlLib } from '../geometrie/auswahl.ts';
 import { kontextAlsRdf, type KontextEingabe, type KontextEintrag } from '../kontext/index.ts';
@@ -59,13 +59,49 @@ export interface MessAufruf {
   /** Nachbargebäude zu den Umrissen der Baukörper (Kontext.nachbarn, K1b); ersetzt kontext.geodienste.avGebaeude */
   nachbarn?: (umrisse: string[]) => Promise<{ avGebaeude: KontextEintrag[]; leer?: boolean; grund?: string }>;
   modell: string;
+  /** Zonendatei (Turtle, Kontext.zonen); aus ihr liest das Messen die Bezugsfläche der Hangneigung */
+  zonen?: string;
+}
+
+/** Nennt die Zone als Bezugsfläche der Hangneigung (Messparameter zu ivhb:Hangneigung_Messweise) nur den bebaubaren Bereich
+ *  (ivhb:kennung von ivhb:BF_BebaubarerBereich), dann gilt dessen Definition aus der Ontologie (messung.ttl): der Grundabstand ist der
+ *  Grenzwert der Zone mit der Vorlage ivhba:abstandNachVorlage, die Linien der Klasse ivhba:begrenztDurchLinie schneiden ab.
+ *  Sonst undefined: dann misst messe über die ganze Parzelle ohne ms:bezugsflaeche, und pruefEingang reicht den Wert bei
+ *  «bebaubarer Bereich» nicht weiter. q: Quads der Zone; o: Quads der Ontologie (ivhb.ttl, messung.ttl). */
+export function bebaubarerBereichAusZonen(q: readonly Quad[], o: readonly Quad[]): { grundabstand: number; linie: string } | undefined {
+  const BF = IVHB_NS + 'BF_BebaubarerBereich', IA = 'https://w3id.org/ivhb/ableitung#';
+  const von = (p: string) => o.find((x) => x.subject.value === BF && x.predicate.value === p)?.object.value;
+  const kennung = von(IVHB_NS + 'kennung'), vorlage = von(IA + 'abstandNachVorlage'), linie = von(IA + 'begrenztDurchLinie');
+  if (!kennung || !vorlage || !linie) return undefined;
+  const mp = new Set(q.filter((x) => x.predicate.value === IVHB_NS + 'fuerMessweise' && x.object.value === IVHB_NS + 'Hangneigung_Messweise').map((x) => x.subject.value));
+  const par = q.filter((x) => mp.has(x.subject.value) && x.predicate.value === IVHB_NS + 'parameter').map((x) => x.object.value);
+  if (!par.length || !par.every((p) => p === kennung)) return undefined;
+  const ga = new Set(q.filter((x) => x.predicate.value === IVHB_NS + 'vorlage' && x.object.value === vorlage).map((x) => x.subject.value));
+  const w = q.find((x) => ga.has(x.subject.value) && x.predicate.value === IVHB_NS + 'wert');
+  return w && Number.isFinite(Number(w.object.value)) ? { grundabstand: Number(w.object.value), linie } : undefined;
 }
 
 const STANDARD: Record<string, string> = {
   rdf: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', rdfs: 'http://www.w3.org/2000/01/rdf-schema#', xsd: 'http://www.w3.org/2001/XMLSchema#',
   owl: 'http://www.w3.org/2002/07/owl#', sh: 'http://www.w3.org/ns/shacl#', geo: 'http://www.opengis.net/ont/geosparql#',
 };
-const RDF_TYP = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', IVHB_NS = 'http://example.org/ivhb#';
+const RDF_TYP = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', IVHB_NS = 'https://w3id.org/ivhb#';
+/** Geometrie aus Teilen: Ganzes -> Teile über bot:hasSubElement, ohne Öffnungen (ivhb:traegtOeffnung, IfcWindow, IfcDoor).
+ *  Dach und Treppe behalten ihre Logik (Dachkonstruktion über ivhba:teilKlasse, Treppe/Geländer) und bekommen keine Geometrie aus Teilen. */
+const IFC43_NS = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/';
+function teileVon(f: MusterStore, df: { namedNode(v: string): { termType: string; value: string } }): Map<string, string[]> {
+  const N = (v: string) => df.namedNode(v);
+  const ist = (s: string, k: string) => f.getQuads(N(s), N(RDF_TYP), N(IFC43_NS + k), null).length > 0;
+  const oeff = new Set(f.getQuads(null, N(IVHB_NS + 'traegtOeffnung'), null, null).map((q) => q.subject.value + ' ' + q.object.value));
+  const gid = (iri: string) => iri.slice(iri.lastIndexOf(':') + 1);
+  const aus = new Map<string, string[]>();
+  for (const q of f.getQuads(null, N('https://w3id.org/bot#hasSubElement'), null, null)) {
+    const g = q.subject.value, t = q.object.value;
+    if (oeff.has(g + ' ' + t) || ist(g, 'IfcRoof') || ist(g, 'IfcStair') || ist(t, 'IfcWindow') || ist(t, 'IfcDoor')) continue;
+    aus.set(gid(g), [...(aus.get(gid(g)) ?? []), gid(t)]);
+  }
+  return aus;
+}
 const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
 
 /** Messgraph eines Modells; schritte: Zeit je Teil in ms */
@@ -78,14 +114,14 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
   let t = jetzt();
   const lap = (k: string) => { const n = jetzt(); schritte[k] = n - t; t = n; };
   const text = (name: string) => a.ontologie.find((o) => o.name === name)?.turtle ?? '';
-  // ONT.1 b (Schichtung): gemessen wird mit den Schichten 1–3 ohne Regeln: Begriffe (ivhb.ttl), Rezepte (messung.ttl), Zürcher Masse und
+  // Schichtung: gemessen wird mit den Schichten 1–3 ohne Regeln: Begriffe (ivhb.ttl), Rezepte (messung.ttl), Zürcher Masse und
   // ihre Rezepte (ivhb-zh.ttl). Ontologie der Rezepte: diese + geo3d.ttl, mit ihren Präfixen (wie geo3d._ableitung_lesen)
   const mess = ['ivhb.ttl', 'messung.ttl', 'ivhb-zh.ttl'].map(text);
   const praefixe: Record<string, string> = { ...STANDARD };
   const ontoQ: Quad[] = [];
   for (const t2 of [...mess, w.geo3dTtl]) ontoQ.push(...new n3.Parser().parse(t2, null, (p, n) => { praefixe[p] = n.value; }));
   const onto = new n3.Store(ontoQ);
-  // GEO.1 Schritt 2: die Zuordnung Ebene -> Rohfakt aus kontext.ttl; ohne die Datei (Viewer bis zur Übernahme) die gleiche Vorgabe
+  // Die Zuordnung Ebene -> Rohfakt aus kontext.ttl; ohne die Datei (Viewer bis zur Übernahme) die gleiche Vorgabe
   const kt = text('kontext.ttl');
   const zuordnung = kt ? zuordnungAusQuads(new n3.Parser().parse(kt)) : ZUORDNUNG_VORGABE;
   lap('ontologie_rezepte');
@@ -96,33 +132,34 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
     // TS.MG7: Messparameter (ivhb:Messparameter) aus der Ontologie dieses Stands, nicht aus der Aufnahme. Pythons ein.nt trägt
     // die Ontologie von python-referenz; ein neuer Parameter (D4 MP_Schnitt_Flaeche_Min, D7 MP_Lotrecht_Kante) fehlt dort, und
     // jedes Rezept, das ihn liest, liefert in V1 keine Zeile. Alle Tripel dieser Parameter kommen darum aus den Messdateien und recht-zh.ttl.
-    // MAP.1: Pythons ein.nt trägt BEO-Klassen (D26); über die Gleichsetzungstabelle auf ifc43
+    // Pythons ein.nt trägt BEO-Klassen; über die Gleichsetzungstabelle auf ifc43
     const roh = beoNachIfc43(new n3.Parser({ format: 'N-Triples' }).parse(w.eingang), df);
     const oq = [...mess, text('recht-zh.ttl')].flatMap((x) => new n3.Parser().parse(x));
     const mp = new Set(oq.filter((q) => q.predicate.value === RDF_TYP && q.object.value === IVHB_NS + 'Messparameter').map((q) => q.subject.value));
     const istMp = (q: Quad) => q.subject.termType === 'NamedNode' && mp.has(q.subject.value);
-    // MAP.3: ebenso die Einstellungen der Rezepte (ivhba:aufloesung) aus dieser Ontologie; die Rezepte lesen sie
-    // aus dem Eingang, und seit D33 a hängt die Auflösung des lotrechten Grenzabstands an ivhba:grenzAbstandLotrecht (Aufnahme: ivhb:)
-    const AUFL = 'http://example.org/ivhb-ableitung#aufloesung';
+    // Ebenso die Einstellungen der Rezepte (ivhba:aufloesung) aus dieser Ontologie; die Rezepte lesen sie
+    // aus dem Eingang, und heute hängt die Auflösung des lotrechten Grenzabstands an ivhba:grenzAbstandLotrecht (Aufnahme: ivhb:)
+    const AUFL = 'https://w3id.org/ivhb/ableitung#aufloesung';
     const istAufl = (q: Quad) => q.predicate.value === AUFL;
-    // MAP.2c (D31): Begriffe der Erkennung als rdf:type (src/fakten/begriffe.ts)
+    // Begriffe der Erkennung als rdf:type (src/fakten/begriffe.ts)
     eingang = [...roh.filter((q) => !istMp(q) && !istAufl(q)), ...begriffe(roh, df as never) as Quad[], ...oq.filter((q) => istMp(q) || istAufl(q))];
     lap('eingang_v1');
   } else {
     if (!w.netze) throw new Error('messen: weder netze (V2) noch eingang (V1)');
-    // MAP.2c (D31): Begriffe der Erkennung als rdf:type, vor der Auswahl (die Auswahlen fragen nach den Begriffen)
+    // Begriffe der Erkennung als rdf:type, vor der Auswahl (die Auswahlen fragen nach den Begriffen)
     const fakten = [...a.fakten, ...begriffe(a.fakten, df as never) as Quad[]];
     const fstore = new n3.Store(fakten);
     const praefix = Object.entries(praefixe).map(([p, n]) => `PREFIX ${p}: <${n}>\n`).join('');
-    const auswahl = oxigraphAuswahl(w.ox, new n3.Writer({ format: 'N-Triples' }).quadsToString(fakten));
+    const r = await w.netze();
+    // ifc-lite wendet IfcMapConversion nicht an (TS.I6, K1/K2): hier wie baukasten.lade_netze
+    const netze = netzeAusLite(r.netze, r.koordinaten, (id) => a.store.entities.getGlobalId(id), r.karte ?? karteAusLite(a.lite, a.store));
+    lap('netze');
+    // Die Auswahl sieht je Element die Grundrissfläche (ivhba:grundrissFlaeche), nur hier, nicht im Messeingang
+    const auswahl = oxigraphAuswahl(w.ox, new n3.Writer({ format: 'N-Triples' }).quadsToString([...fakten, ...grundrissFlaechen(df, netze)]));
     const { gids, gruppen } = await rezeptElemente(df, onto, praefix, gebaeudeIris(fstore, df), auswahl);
     auswahl.freigeben();
     lap('auswahl');
-    const r = await w.netze();
-    lap('netze');
-    // ifc-lite wendet IfcMapConversion nicht an (TS.I6, K1/K2): hier wie baukasten.lade_netze
-    const netze = netzeAusLite(r.netze, r.koordinaten, (id) => a.store.entities.getGlobalId(id), r.karte ?? karteAusLite(a.lite, a.store));
-    const m = materialisiere(df, { netze, gids, gruppen, schichten: schichtenAusLite(a.lite, a.store),
+    const m = materialisiere(df, { netze, gids, gruppen, teile: teileVon(fstore, df), schichten: schichtenAusLite(a.lite, a.store),
       vorbelegen: (s, x) => vorbelege(F, s, x, w.vorbelegenPruefen ?? false) });
     lap('materialisiere');
     const k = kontextAlsRdf(df, a.nachbarn ? { ...a.kontext, geodienste: { ...a.kontext.geodienste, avGebaeude: [] } } : a.kontext, zuordnung);
@@ -145,7 +182,9 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
     return kontextAlsRdf(df, { geodienste: { avGebaeude: r.avGebaeude } }, zuordnung) as never[];   // n3-Quads (df.quad mit Standardgraph)
   });
   try {
-    messgraph = await messe({ engine: w.engine, store, df, onto, praefixe, funktionen: F, direkt, terrain: a.terrain, nachbarn, gebaeude, modell: a.modell });
+    const bebaubarerBereich = a.zonen ? bebaubarerBereichAusZonen(new n3.Parser().parse(a.zonen), ontoQ) : undefined;
+    messgraph = await messe({ engine: w.engine, store, df, onto, praefixe, funktionen: F, direkt, terrain: a.terrain, nachbarn, gebaeude, modell: a.modell,
+      ...(bebaubarerBereich ? { bebaubarerBereich } : {}) });
   } finally { leereZwischenspeicher(F); }
   lap('messe');
   return { messgraph, eingang: store.size, schritte, weg, ...(nachbarnLeer ? { nachbarnLeer } : {}) };

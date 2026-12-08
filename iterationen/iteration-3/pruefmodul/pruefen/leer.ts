@@ -3,29 +3,30 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.K1b/K1c: lieferte ein Geodienst nichts (Bodenbedeckung leer, nicht erreichbar, kein Umriss für die
+ * Lieferte ein Geodienst nichts (Bodenbedeckung leer, nicht erreichbar, kein Umriss für die
  * Nachbarsuche), fehlen die Urteile, die davon abhängen, nicht still: je Gebäude und betroffenes Mass ein R3 mit dem Grund.
  * Ein Gebäude ist betroffen, wenn ein Grenzwert für das Mass gilt und keine seiner Seiten ein Urteil dieses Masses hat; beim
- * Strassenabstand nur, wenn eine Seite keine Verkehrsbaulinie hat (ZA.6: sonst gilt die Baulinie). Keine neue Bedeutung.
+ * Strassenabstand nur, wenn eine Seite keine Verkehrsbaulinie hat (sonst gilt die Baulinie). Keine neue Bedeutung.
  */
 
 import type { GeodienstSchluessel } from '../index.ts';
 import type { Fabrik, MusterStore, R3, Urteil } from './za.ts';
 
-const IVHB = 'http://example.org/ivhb#', RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type',
+const IVHB = 'https://w3id.org/ivhb#', RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type',
   RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 
-/** Masse, deren Eingang aus dem Geodienst kommt. Die Bodenflächen (Grünflächenziffer U.4m) tragen heute kein Urteil
+/** Masse, deren Eingang aus dem Geodienst kommt. Die Bodenflächen (Grünflächenziffer) tragen heute kein Urteil
  *  (0 in vergleich-30 und den 6 M0), darum nicht hier. */
 export const MASSE_AUS_GEODIENST: ReadonlyArray<[GeodienstSchluessel, string]> = [
   ['avGebaeude', 'gebaeudeAbstandGebaeude'], ['strassengebiet', 'strassenAbstand'],
 ];
 
-/** TER.1 (D55.2): Masse, deren Wert vom Terrain abhängt, direkt oder weil der Messgraph die Seite nur mit Fassadenhöhe führt (Abfrage
+/** Masse, deren Wert vom Terrain abhängt, direkt oder weil der Messgraph die Seite nur mit Fassadenhöhe führt (Abfrage
  *  SEITEN) oder die Geschosse nach dem Terrain einstuft (Untergeschoss, Vollgeschoss). Geprüft gegen die Ontologie in
  *  test/kontext/terrain-deckung.test.mjs. */
 export const MASSE_AUS_TERRAIN: readonly string[] = [
-  'fassadenHoehe', 'gesamtHoehe', 'abgrabungTiefe', 'baumassenziffer', 'vollgeschossZahl', 'untergeschossZahl', 'dachaufbautenAnteil',
+  'fassadenHoehe', 'gesamtHoehe', 'baumassenziffer', 'vollgeschossZahl', 'untergeschossZahl', 'dachaufbautenAnteil',
+  'flachdachAufbautenAnteil',   // Seite (Abfrage SEITEN)
   'grenzAbstand', 'gebaeudeAbstandGebaeude', 'gebaeudeAbstandKleinbaute', 'strassenAbstand', 'baulinienUeberschreitung',
 ];
 /** dazu die Masse zu einer Linie, nur gemeldet, wenn der Kontext eine solche Linie trägt (sonst gäbe es ohnehin kein Urteil) */
@@ -58,7 +59,7 @@ export function r3OhneGeodienst(df: Fabrik, g: MusterStore, urteile: readonly Ur
   return aus;
 }
 
-/** TER.1: an den Gebäuden `ohne` (IRI), die das Terrain nicht deckt, kein Urteil eines Masses aus dem Terrain (auch kein falsches, z. B.
+/** An den Gebäuden `ohne` (IRI), die das Terrain nicht deckt, kein Urteil eines Masses aus dem Terrain (auch kein falsches, z. B.
  *  zählt ohne Terrain das Untergeschoss als Vollgeschoss), sondern je Gebäude und geregeltem Mass ein R3. «Istwert fehlt» der Regeln (R3)
  *  zu diesen Massen entfällt, der Grund ist bekannt. Die Baumassenziffer steht an der Parzelle, sie fällt für alle Gebäude. */
 export function r3OhneTerrain(df: Fabrik, g: MusterStore, urteile: readonly Urteil[], r3: readonly R3[], ohne: readonly string[],
@@ -75,4 +76,16 @@ export function r3OhneTerrain(df: Fabrik, g: MusterStore, urteile: readonly Urte
     r3: [...r3.filter((x) => !(fehlt.has(x.grund) && weg(fehlt.get(x.grund)!, x.fokus))),
       ...ohne.flatMap((b) => geregelt.map((mass) => ({ fokus: kurz(b), grund: GRUND_TERRAIN, mass })))],
   };
+}
+
+/** An Gebäuden ohne geschlossenen Umriss aus Aussenwänden (Wände ohne IsExternal, messen/messe.ts) gibt es keinen Baukörper, also
+ *  keine Urteile der Seiten- und Gebäudemasse. Statt «Istwert fehlt» der Regeln ein R3 «Daten fehlen» mit den Wänden, und je Gebäude eines
+ *  für die Masse ohne eigenes R3 (Grenz- und Gebäudeabstände, Fassadenhöhe, Gebäudelänge). */
+export function r3OhneIsExternal(r3: readonly R3[], ohne: ReadonlyArray<readonly [string, readonly string[]]>): R3[] {
+  const grund = (w: readonly string[]) => `Daten fehlen: Umriss aus Aussenwänden nicht geschlossen, IsExternal fehlt an ${w.length} ${w.length === 1 ? 'Wand' : 'Wänden'}: `
+    + `${w.slice(0, 6).join(', ')}${w.length > 6 ? ', …' : ''} (Pset_WallCommon.IsExternal)`;
+  const je = new Map(ohne.map(([b, w]) => [kurz(b), grund(w)]));
+  const aus = r3.map((x) => (je.has(x.fokus) && x.grund.endsWith(': Istwert fehlt') ? { ...x, grund: `${x.grund.slice(0, -': Istwert fehlt'.length)}: ${je.get(x.fokus)!}` } : x));
+  for (const [f, g] of je) aus.push({ fokus: f, grund: `Grenz- und Gebäudeabstände, Fassadenhöhe, Gebäudelänge: ${g}` });
+  return aus;
 }

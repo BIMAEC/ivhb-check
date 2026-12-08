@@ -3,10 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * @pruefung/baurecht (BT.1, Gerüst nach reports/drafts/zielarchitektur-ts.md Abschnitt 1): `pruefe(ifcBytes, kontext) → Prüfpaket`,
+ * @pruefung/baurecht (Gerüst nach reports/drafts/zielarchitektur-ts.md Abschnitt 1): `pruefe(ifcBytes, kontext) → Prüfpaket`,
  * ohne DOM, ohne Netz und ohne fs. Terrain, Geodienst-Antworten, Sollwerte und Ontologie kommen im Kontext, die Bibliotheken
  * (ifc-lite, n3, Regelmotor, shacl-engine) werden übergeben. Integrator: TS.K, ab TS.I ts-regeln.
- * Regelmotor R0–R1: oxigraph 0.5.13 (oxigraphMotor, TS.G; Projektteam 26.11.: «Ja, oxigraph laden»), Rückfall Comunica
+ * Regelmotor R0–R1: oxigraph 0.5.13 (oxigraphMotor), Rückfall Comunica
  * (cli/umgebung.mjs, PRUEF_MOTOR=comunica). SHACL immer shacl-engine.
  * Kette: Fakten (TS.F) → Messen → Prüfeingang (za-messwerte.mjs) → Regeln R0–R1 → SHACL R2/R3 → Prüfpaket.
  * Messen (TS.I Schritt 3): mit `kontext.messen` misst die Kette selbst (src/pruefen/messen.ts: materialisiere, kontextAlsRdf, messe von
@@ -34,11 +34,12 @@ export { doubleWieOxigraph, comunicaDoubleWieOxigraph, comunicaDoubleRechnen } f
 export { messeModell, type MessWerkzeuge } from './pruefen/messen.ts';
 export { kontextAlsRdf, kontextIris, kennungsArten, parzellenIri, PARZELLE_OHNE_EGRID, type KennungsZahl } from './kontext/index.ts';
 export { ZUORDNUNG_VORGABE, zuordnungAusQuads, type Kontextebene } from './kontext/zuordnung.ts';
-// TS.K1 (D17): Live-Kontext, gleich für Viewer und CLI (Terrain, WFS-Umgebung, Parzelle api3, Zone GIS-ZH, Nachbargebäude)
+// Live-Kontext, gleich für Viewer und CLI (Terrain, WFS-Umgebung, Parzelle api3, Zone GIS-ZH, Nachbargebäude)
 export * from './kontext/geometrie2d.ts';
 export * from './kontext/terrain.ts';
 export * from './kontext/umgebung.ts';
-// UMG.7: das Abrufprotokoll (GEO.1), damit auch die Abfragen der Anzeige im Viewer protokolliert werden
+export { ALTE_NAMENSRAEUME, alteNamensraeume, ALTE_NAMEN, alteNamen } from './kontext/altnamen.ts';
+// Das Abrufprotokoll, damit auch die Abfragen der Anzeige im Viewer protokolliert werden
 export { protokollFetch, type Abruf } from './kontext/protokoll.ts';
 export * from './kontext/parzelle.ts';
 export * from './kontext/nutzungsplanung.ts';
@@ -56,7 +57,7 @@ export { leseCheckAntwort, normalisiereWert, zoneTtl, rendernPlatzhalter, zonend
 // TS.I13: Einstieg Browser/Viewer, Comunica mit allen Angleichungen an einer Stelle (auch cli/umgebung.mjs)
 export { comunicaMitAngleichungen, pruefeImBrowser, type ComunicaTeile, type BrowserWerkzeuge, type BrowserKontext } from './browser.ts';
 export { r3OhneGeodienst, MASSE_AUS_GEODIENST, r3OhneTerrain, MASSE_AUS_TERRAIN, GRUND_TERRAIN } from './pruefen/leer.ts';
-import { r3OhneGeodienst, r3OhneTerrain } from './pruefen/leer.ts';
+import { r3OhneGeodienst, r3OhneTerrain, r3OhneIsExternal } from './pruefen/leer.ts';
 export { hoehenbezugHinweis, HOEHENBEZUG_LEER, HOEHENBEZUG_LHN95 } from './pruefen/hoehenbezug.ts';
 import { hoehenbezugHinweis } from './pruefen/hoehenbezug.ts';
 import type { TerrainAntwort } from './kontext/terrain.ts';
@@ -76,9 +77,9 @@ export type GeodienstSchluessel = 'parzelle' | 'avGebaeude' | 'verkehrsbaulinien
 /** Ein Eintrag eines Geodienstes: Geometrie (WKT, EPSG:2056) und Merkmale. */
 export interface Geodienst {
   wkt: string;
-  /** GEO.1: egrid (Parzelle, Strassengebiet) und egid (AV-Gebäude) geben die feste Kennung (src/kontext/index.ts kontextIris);
+  /** egrid (Parzelle, Strassengebiet) und egid (AV-Gebäude) geben die feste Kennung (src/kontext/index.ts kontextIris);
    *  datenstand (xsd:date) ist der Stand des Objekts im Dienst (AV bearbeitungsdatum, Abstandslinien publiziertab).
-   *  GEO.3: bfs (BFS-Nummer der Gemeinde), adresse (EGAID, nur bei genau einer Adresse des Gebäudes), strasse (ESID, durch
+   *  bfs (BFS-Nummer der Gemeinde), adresse (EGAID, nur bei genau einer Adresse des Gebäudes), strasse (ESID, durch
    *  Leerzeichen getrennt) geben die Verweise auf die amtlichen URIs (kontext.ttl ivhba:verweis); die Regeln lesen sie nicht */
   merkmale?: { label?: string; bodenArt?: string; quelle?: string; strassenname?: string; egrid?: string; egid?: string; objid?: string; datenstand?: string;
     bfs?: string; adresse?: string; strasse?: string };
@@ -94,7 +95,7 @@ export interface Kontext {
   werkzeuge?: Werkzeuge;
   /** Ontologie als Text, in der Reihenfolge ivhb.ttl, messung.ttl, sia416.ttl, regeln.ttl, ivhb-zh.ttl, recht-zh.ttl, recht-gemeinden.ttl, kontext.ttl; die Hülle lädt die Dateien */
   ontologie?: Array<{ name: string; turtle: string }>;
-  /** REC.1: ontologie/zielbild/erlasse.ttl als Text (Gesetzesstellen mit Label, Link, Stand). Nicht im Regelgraphen, kann kein Urteil ändern;
+  /** Ontologie/erlasse.ttl als Text (Gesetzesstellen mit Label, Link, Stand). Nicht im Regelgraphen, kann kein Urteil ändern;
    *  der Kern liest daraus nur label, link und stand für Urteil.rechtsgrundlage. Ohne: label = lokaler Name der Stelle. */
   erlasse?: string;
   /** Massgebendes Terrain als TIN Z (EPSG:2056) um die Umrisse der Baukörper; der Kern ruft es nach dem Messen der Umrisse auf.
@@ -108,7 +109,7 @@ export interface Kontext {
   /** Geodienste, die leer blieben, je Schlüssel der Grund (umgebungHolen.leer, z. B. «Geodienst lieferte keine Bodenbedeckung»,
    *  «Geodienst nicht erreichbar»); die betroffenen Urteile stehen dann in r3 mit diesem Grund (pruefen/leer.ts) */
   leer?: Partial<Record<GeodienstSchluessel, string>>;
-  /** WA.1 / AL.1: Ebene da, keine Linie in Kraft */
+  /** Wald- oder Gewässerabstandslinien: Ebene da, keine Linie in Kraft */
   ohneWaldabstandslinie?: boolean;
   ohneGewaesserabstandslinie?: boolean;
   /** Grundstücksfläche (ivhb:katasterFlaeche) und Grünfläche der Parzelle als Dezimaltext */
@@ -145,11 +146,11 @@ export interface Pruefpaket {
   graph?: { fakten: FaktenStore; regeln?: RegelStore; messen?: unknown[] };
 }
 
-const IVHBA_ANZEIGE = ['linieVon', 'flaecheVon', 'elementVon'].map((x) => 'http://example.org/ivhb-ableitung#' + x);   // LIN.1, DAR.1
+const IVHBA_ANZEIGE = ['linieVon', 'flaecheVon', 'elementVon'].map((x) => 'https://w3id.org/ivhb/ableitung#' + x);
 const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
 
 const ontologieMerken = new WeakMap<object, Ontologie>();
-const erlasseMerken = new Map<string, MusterStore>();   // REC.1: erlasse.ttl einmal parsen je Text (nur der letzte)
+const erlasseMerken = new Map<string, MusterStore>();   // erlasse.ttl einmal parsen je Text (nur der letzte)
 
 /** Prüfung eines Modells aus den IFC-Bytes: lesen mit ifc-lite, dann pruefeStore. */
 export async function pruefe(ifc: Uint8Array, kontext: Kontext, optionen: Optionen = {}): Promise<Pruefpaket> {
@@ -178,7 +179,7 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     const r = await kt(umrisse);
     if (typeof r === 'string') return r;
     for (const h of r.hinweise ?? []) if (!terrainHinweise.includes(h)) terrainHinweise.push(h);
-    return r.hoehenbezug?.length ? { tin: r.tin, hoehenbezug: r.hoehenbezug } : r.tin;   // GEO.1 Schritt 4: ivhb:hoehenbezug am Terrain
+    return r.hoehenbezug?.length ? { tin: r.tin, hoehenbezug: r.hoehenbezug } : r.tin;   // ivhb:hoehenbezug am Terrain
   });
   const faktenGraph = new kontext.rdf.Store(alsQuads(kontext.rdf.fabrik, f.liste));
   schritt('fakten', f.tripel.size);
@@ -189,17 +190,19 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
   let messQuads: unknown[] | undefined;
   const leer: Partial<Record<GeodienstSchluessel, string>> = { ...kontext.leer };
   let ohneTerrain: string[] = [];
+  let ohneIsExternal: Array<[string, string[]]> = [];
   if (kontext.messwerte !== undefined && w) {
-    // MAP.1: Pythons Messgraph trägt BEO-Klassen (D26); über die Gleichsetzungstabelle auf ifc43
+    // Pythons Messgraph trägt BEO-Klassen; über die Gleichsetzungstabelle auf ifc43
     mess = new w.n3.Store(beoNachIfc43(liesSkolemisiert(w.n3, kontext.messwerte, 'mess') as never, w.n3.DataFactory as never) as never) as unknown as MusterStore;
     messgraph = 'python';
     schritt('messgraph_lesen', (mess as unknown as { size: number }).size);
   } else if (kontext.messen && w && kontext.wasm && kontext.ontologie) {
     const n3 = w.n3 as unknown as N3Messen;
     const r = await messeModell({ n3, lite: kontext.ifclite, store, fakten: alsQuads(kontext.rdf.fabrik, f.liste) as never, kontext,
-      ontologie: kontext.ontologie, werkzeuge: kontext.messen, wasm: kontext.wasm, terrain, nachbarn: kontext.nachbarn, modell: kontext.modell ?? 'modell' });
+      ontologie: kontext.ontologie, werkzeuge: kontext.messen, wasm: kontext.wasm, terrain, nachbarn: kontext.nachbarn, modell: kontext.modell ?? 'modell', zonen: kontext.zonen });
     if (r.nachbarnLeer) leer.avGebaeude = r.nachbarnLeer;
     ohneTerrain = r.messgraph.ohneTerrain;
+    ohneIsExternal = r.messgraph.ohneIsExternal ?? [];
     for (const [k, ms] of Object.entries(r.schritte)) schritte['messen_' + k] = { ms };
     schritte['messen_regeln'] = { ms: r.messgraph.ms.regeln }; schritte['messen_abfragen'] = { ms: r.messgraph.ms.abfragen };
     schritte['messen_schreiben'] = { ms: r.messgraph.ms.schreiben };
@@ -249,7 +252,8 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     Object.assign(paket, e, { shacl: { conforms: p.conforms, meldungen: p.ergebnisse.length } });
     if (erlasseHinweis) paket.hinweise = [...paket.hinweise, erlasseHinweis];
     if (Object.keys(leer).length) paket.r3 = [...paket.r3, ...r3OhneGeodienst(df, p.graph as unknown as MusterStore, e.urteile, leer)];
-    if (ohneTerrain.length) Object.assign(paket, r3OhneTerrain(df, p.graph as unknown as MusterStore, paket.urteile, paket.r3, ohneTerrain, kontext.geodienste));   // TER.1
+    if (ohneTerrain.length) Object.assign(paket, r3OhneTerrain(df, p.graph as unknown as MusterStore, paket.urteile, paket.r3, ohneTerrain, kontext.geodienste));
+    if (ohneIsExternal.length) paket.r3 = r3OhneIsExternal(paket.r3, ohneIsExternal);
     schritt('paket_lesen');
     if (optionen.mitGraph) paket.graph = { fakten: faktenGraph, regeln: p.graph, messen: messQuads };
   }
@@ -265,5 +269,5 @@ export async function pruefGraph(ifc: Uint8Array, kontext: Pick<Kontext, 'ifclit
   const { faktenGraph } = await import('./fakten/graph.ts');
   return faktenGraph(kontext.ifclite, kontext.rdf, ifc);
 }
-// IDS.1, MAP.2b: IDS 1.0 aus der Ontologie (erkennung.ttl, merkmale.ttl)
+// IDS 1.0 aus der Ontologie (erkennung.ttl, merkmale.ttl)
 export { erzeugeIds, idsEntitaet, type IdsInfo, type IdsQuad, type IdsTerm } from './ids/ids.ts';

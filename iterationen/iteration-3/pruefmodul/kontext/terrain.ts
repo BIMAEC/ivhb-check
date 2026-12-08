@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.K1 (D17): Terrain für den Rückruf kontext.terrain(umrisse), aus apps/viewer/src/lib/baurecht-kern/kontext.ts (TB.1, TS.V4,
- * TS.V11c) in den Kern verschoben, gleich für Viewer und CLI. swissALTI3D 0.5 m über STAC und geotiff.js, Kasten um die Umrisse
+ * Terrain für den Rückruf kontext.terrain(umrisse), aus apps/viewer/src/lib/baurecht-kern/kontext.ts
+ * in den Kern verschoben, gleich für Viewer und CLI. swissALTI3D 0.5 m über STAC und geotiff.js, Kasten um die Umrisse
  * plus 6 m, Rasterpunkte wie alti05_gelaende (Python), Dreiecke je Rasterzelle an derselben Diagonale.
  * Anders als im Viewer: proj4 (LV95 -> WGS84) und geotiff kommen als Werkzeuge herein (der Kern bindet keine Bibliothek);
  * das Netz ist das globale fetch (Browser und Node), nur data.geo.admin.ch.
@@ -28,7 +28,7 @@ export interface TerrainWerkzeuge {
   /** LV95 (E, N) -> WGS84 [lon, lat], z. B. (e, n) => proj4(LV95_PROJ4, 'WGS84', [e, n]) */
   nachWgs84: (e: number, n: number) => number[];
   geotiff: GeotiffModul;
-  /** GEO.1 Schritt 3: Abrufprotokoll (STAC-Seiten mit Hash, Kacheln mit file:checksum) */
+  /** Abrufprotokoll (STAC-Seiten mit Hash, Kacheln mit file:checksum) */
   protokoll?: Abruf[];
 }
 
@@ -139,11 +139,11 @@ export function hrefJeKachel(features: ReadonlyArray<StacItem>, ek: number, nk: 
 }
 
 /** TS.H2: Antwort eines Terrain-Rückrufs mit Hinweisen (z. B. «Terrain nicht in LN02 (…)»); ein reiner Text ist nur das TIN. */
-/** GEO.1 Schritt 4: hoehenbezug = Höhensystem(e) der genommenen Kacheln als EPSG-IRI (5728 LN02, 5729 LHN95); geht als ivhb:hoehenbezug
+/** Hoehenbezug = Höhensystem der genommenen Kacheln als EPSG-IRI (5728 LN02, 5729 LHN95); geht als ivhb:hoehenbezug
  *  an den Terrainknoten (messe.ts). */
 export interface TerrainAntwort { tin: string; hinweise?: string[]; hoehenbezug?: string[] }
 
-/** GEO.1 Schritt 4: Höhensysteme (EPSG-IRI) der Kacheln aus dem Dateinamen …_0.5_2056_<vertikal>.tif, ohne Wiederholung. */
+/** Höhensysteme (EPSG-IRI) der Kacheln aus dem Dateinamen …_0.5_2056_<vertikal>.tif, ohne Wiederholung. */
 export function hoehenbezugDerKacheln(hrefs: readonly string[]): string[] {
   const aus: string[] = [];
   for (const h of hrefs) {
@@ -173,7 +173,7 @@ export function aufZentimeter(z: ArrayLike<number>): number[] {
  *  Python (geo3d.terrain_tin) nimmt Delaunay, dort ist die Diagonale je Zelle frei (M0: Baumassenziffer 1.242879 statt 1.242847). */
 export async function terrainStac(umrisse: string[], w: TerrainWerkzeuge, hinweis?: (text: string) => void, kacheln?: (hrefs: string[]) => void): Promise<string> {
   const r = await terrainRasterStac(kastenUm(umrisse), w, hinweis);
-  kacheln?.(r.kacheln);   // GEO.1: für den Höhenbezug
+  kacheln?.(r.kacheln);   // für den Höhenbezug
   return rasterAlsTin(r.e0, r.n1, r.breite, r.hoehe, r.z);
 }
 
@@ -216,7 +216,7 @@ export async function terrainRasterStac(kasten: readonly [number, number, number
     if (!href) throw new Error(`kein Terrain: keine Kachel 0.5 m für ${ek}-${nk}`);
     if (!erlaubteKachel(href)) throw new Error(`kein Terrain: Kachel nicht von data.geo.admin.ch (${href})`);
     kacheln.push(href);
-    if (w.protokoll) {   // GEO.1: die Kachel mit der Prüfsumme aus STAC (geotiff liest sie in Stücken)
+    if (w.protokoll) {   // die Kachel mit der Prüfsumme aus STAC (geotiff liest sie in Stücken)
       const pruefsumme = items.flatMap((it) => Object.values(it.assets)).find((a) => a.href === href)?.['file:checksum'];
       w.protokoll.push({ quelle: QUELLE + 'swissalti3d', url: href, zeit: new Date().toISOString(), ...(pruefsumme ? { pruefsumme } : {}) });
     }

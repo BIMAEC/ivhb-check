@@ -3,10 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.B51: Variante B nach der Checkliste (Standard P2-v051, drei Teile je Parzelle), an EINER
+ * Variante B nach der Checkliste (Standard P2-v051, drei Teile je Parzelle), an EINER
  * Stelle für die Auswertung (test/soll/b-v045.mjs, serie.mjs) und den Viewer («Prüfen B»). Hierher verschoben, unverändert im Verhalten:
  *   - leseCheckAntwort, normalisiereWert   aus tools/report/phase1-bestaendigkeit.mjs (dort wieder ausgeführt)
- *   - zoneTtl                              aus tools/runner/grenzwerte-zielbild.mjs (Umwandler, ivhb:bedingung ab Checkliste v13; dort wieder ausgeführt)
+ *   - zoneTtl                              aus tools/runner/grenzwerte-zielbild.mjs (Umwandler, ivhb:auswahl (früher ivhb:bedingung) ab Checkliste v13; dort wieder ausgeführt)
  *   - rendernPlatzhalter                   aus tools/runner/render.mjs (Vorlagen mit {ADRESSE}, {PARZELLENZEILEN}, {NACHFRAGE})
  *   - zonendateiAusTeilen                  aus test/soll/b-v045.mjs (Teile einer Zone und Wiederholung zu einer Zonendatei, Zuteilung TEILE)
  * Ohne Dateien und ohne Netz: Checkliste, Testfelder und Antworten gibt der Aufrufer hinein.
@@ -73,7 +73,7 @@ export function zoneTtl({ gemeinde, zone, testfall_id }: { gemeinde: string; zon
     const k = knotenName(e);
     if (!knoten.has(k)) knoten.set(k, { e, felder: [], punkte: [], fundstellen: new Set() });
     const n = knoten.get(k)!;
-    // TS.I21 (D14, Projektteam 27.11.): Messparameter wie in kontext2.zonen: ivhb:parameter (Wörter) bzw. ivhb:wert (Zahl)
+    // Messparameter wie in kontext2.zonen: ivhb:parameter (Wörter) bzw. ivhb:wert (Zahl)
     if (e.art === 'Messparameter' && e.typ !== 'zahl') {
       const w = (Array.isArray(m.wertRoh) ? m.wertRoh : [m.wertRoh ?? String(m.wert).replace(/^.*m:/, '')]).map(String).filter(Boolean);
       if (!w.length) continue;
@@ -88,7 +88,7 @@ export function zoneTtl({ gemeinde, zone, testfall_id }: { gemeinde: string; zon
     n.punkte.push(z.punkt);
     if (m.fundstelle) n.fundstellen.add(m.fundstelle);
   }
-  // PG.D19: Bedingung aus einem Ja/Nein-Punkt der Checkliste (e.bedingung_aus, ab Checkliste v13), nicht aus dem Zitat.
+  // Bedingung aus einem Ja/Nein-Punkt der Checkliste (e.bedingung_aus, ab Checkliste v13), nicht aus dem Zitat.
   // Der Ja/Nein-Punkt selbst (nurBedingung) gibt keinen eigenen Knoten; ohne Mehrheit «wert» = e.bedingung_aus.wenn keine Bedingung.
   for (const [, n] of knoten) {
     const b = n.e.bedingung_aus;
@@ -96,17 +96,17 @@ export function zoneTtl({ gemeinde, zone, testfall_id }: { gemeinde: string; zon
     const m = zellen.find((z) => z.punkt === b.punkt)?.mehrheit;
     const w = m?.ergebnis === 'wert' ? String(m.wertRoh ?? String(m.wert).replace(/^.*m:/, '')).trim().toLowerCase() : null;
     if (w !== b.wenn) continue;
-    n.felder.unshift(`ivhb:bedingung [ ivhb:art ${b.art} ; ivhb:mass ${b.mass} ; ivhb:schwelle ${b.schwelle} ]`);
+    n.felder.unshift(`ivhb:auswahl [ ivhb:art ${b.art} ; ivhb:mass ${b.mass} ; ivhb:schwelle ${b.schwelle} ]`);
     n.punkte.push(b.punkt);
   }
   const zeilen = [
-    '@prefix ivhb: <http://example.org/ivhb#> .', '@prefix rd: <http://example.org/regeldatei#> .', '@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .', '',
+    '@prefix ivhb: <https://w3id.org/ivhb#> .', '@prefix rd: <https://w3id.org/ivhb/regeldatei#> .', '@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .', '',
     `# ${gemeinde} ${zone} (${testfall_id}): Grenzwerte aus der Mehrheit der Atlas-Läufe, Form Paket 4. Nicht validiert. Erzeugt von tools/runner/grenzwerte-zielbild.mjs.`, '',
     `${zid} a ivhb:Bauzone ; ivhb:zonenCode ${q(zone)} ; rd:gemeinde ${q(gemeinde)} .`, '',
   ];
   for (const [k, n] of knoten) {
     const { e } = n;
-    const kopf = [`${zid}__${k} a ivhb:${e.art}`, 'ivhb:ebene ivhb:Ebene_Zone', `ivhb:inZone ${zid}`,
+    const kopf = [`${zid}__${k} a ivhb:${e.art}`, 'ivhb:festgelegtIn ivhb:BauUndZonenordnung', `ivhb:inZone ${zid}`,
       ...(e.art === 'Messparameter' ? [...(e.vorlage ? [`ivhb:vorlage ${e.vorlage}`] : []), `ivhb:fuerMessweise ${e.messweise}`]
         : [e.vorlage ? `ivhb:vorlage ${e.vorlage}` : `ivhb:fuerMass ${e.mass}`])];
     if (e.art === 'Grenzwert' && e.operator) kopf.push(`ivhb:operator ${e.operator}`);
@@ -117,7 +117,7 @@ export function zoneTtl({ gemeinde, zone, testfall_id }: { gemeinde: string; zon
 
 // ------------------------------------------------------------------------------------------------ Prompt füllen (render.mjs)
 
-/** Felder einer Parzelle wie in den Testfällen (experiments/testcases/checkliste-v13-teile3-zonen-6.json). */
+/** Felder einer Parzelle wie in den Testfällen (pakete/baurecht/daten/checkliste-v13-teile3-zonen-6.json). */
 export interface PromptParzelle {
   adresse: string; nummer: string | number; egrid: string; e: number | string; n: number | string; gemeinde: string; zone?: string; bez?: string;
   testfall_id?: string; nachfrage?: string; [k: string]: unknown;

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.K1 (D17): aus apps/viewer/src/lib/geo/av-bodenbedeckung.ts in den Kern verschoben, unverändert (CODE.1: Grünarten aus der Ontologie).
+ * Aus apps/viewer/src/lib/geo/av-bodenbedeckung.ts in den Kern verschoben, unverändert (Grünarten aus der Ontologie).
  * Bodenbedeckung der amtlichen Vermessung (GIS-ZH, WFS `ogd-0401`): Gebäude, befestigte und humusierte Flächen,
  * Strassen. Zwei Prüfungen brauchen sie:
  *  - Gebäudeabstand (IVHB 7.2): die Entfernung zwischen den projizierten Fassadenlinien zweier Gebäude, hier zu den
@@ -34,18 +34,18 @@ export interface BodenFlaeche {
   bezeichnung: string;
   /** The polygons of the feature, each as its rings (outer first, then holes), LV95. */
   polygone: Pt[][][];
-  /** GEO.1: eidgenössischer Gebäudeidentifikator (Feld `gwr_egid` der AV-Bodenbedeckung GIS-ZH), nur bei Gebäuden mit Eintrag. */
+  /** Eidgenössischer Gebäudeidentifikator (Feld `gwr_egid` der AV-Bodenbedeckung GIS-ZH), nur bei Gebäuden mit Eintrag. */
   egid?: string;
-  /** GEO.1: Datenstand (bearbeitungsdatum der AV) als xsd:date */
+  /** Datenstand (bearbeitungsdatum der AV) als xsd:date */
   datenstand?: string;
-  /** GEO.3: BFS-Nummer der Gemeinde (Feld `bfsnr` der AV GIS-ZH), als Text */
+  /** BFS-Nummer der Gemeinde (Feld `bfsnr` der AV GIS-ZH), als Text */
   bfs?: string;
 }
 
-/** GEO.3: BFS-Nummer als Text (WFS liefert eine Zahl), nur ganze positive Zahlen, sonst undefined. */
+/** BFS-Nummer als Text (WFS liefert eine Zahl), nur ganze positive Zahlen, sonst undefined. */
 export const bfsVon = (v: unknown): string | undefined => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? String(v) : typeof v === 'string' && /^[1-9]\d*$/.test(v.trim()) ? v.trim() : undefined);
 
-/** GEO.1: EGID als Text (WFS liefert eine Zahl), sonst undefined. */
+/** EGID als Text (WFS liefert eine Zahl), sonst undefined. */
 export function egidVon(v: unknown): string | undefined {
   return typeof v === 'number' && Number.isInteger(v) && v > 0 ? String(v) : typeof v === 'string' && /^[1-9]\d*$/.test(v.trim()) ? v.trim() : undefined;
 }
@@ -58,13 +58,14 @@ const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
  */
 export function bodenArtVon(art: string, artzh: string): BodenArt {
   const a = `${art} ${artzh}`.toLowerCase();
-  if (/unterirdisch/.test(a)) return 'unterirdisch';
-  if (/geb(ä|ae)ude/.test(a)) return 'gebaeude';
-  if (/strasse|trottoir|bahn|verkehrsinsel|flugplatz/.test(a)) return 'strasse';
-  if (/befestigt|wasserbecken/.test(a)) return 'befestigt';
-  // CODE.1 K6: die grünen Arten aus der Ontologie (ivhba:MP_Gruen_Bodenarten); MP_Gruen_Ausschluss deckt die Zeilen darüber
-  // (test/kontext/messparameter.test.mjs prüft das)
-  if (MESSPARAMETER.MP_Gruen_Bodenarten.some((w) => a.includes(w))) return 'gruen';
+  // Die Arten aus der Ontologie (ivhba:MP_Boden_…, kontext.ttl; ivhba:MP_Gruen_Bodenarten, messung.ttl), in dieser Reihenfolge;
+  // MP_Gruen_Ausschluss ist genau die Vereinigung der vier Listen vor «grün» (test/kontext/messparameter.test.mjs prüft das)
+  const hat = (liste: readonly string[]) => liste.some((w) => a.includes(w));
+  if (hat(MESSPARAMETER.MP_Boden_Unterirdisch)) return 'unterirdisch';
+  if (hat(MESSPARAMETER.MP_Boden_Gebaeude)) return 'gebaeude';
+  if (hat(MESSPARAMETER.MP_Boden_Strasse)) return 'strasse';
+  if (hat(MESSPARAMETER.MP_Boden_Befestigt)) return 'befestigt';
+  if (hat(MESSPARAMETER.MP_Gruen_Bodenarten)) return 'gruen';
   return 'andere';
 }
 
@@ -161,12 +162,12 @@ export interface Nachbargebaeude {
   umriss: Pt[];
   /** Distance to the building examined, m. */
   abstand: number;
-  /** GEO.1: EGID des Gebäudes der Vermessung, wenn vorhanden. */
+  /** EGID des Gebäudes der Vermessung, wenn vorhanden. */
   egid?: string;
   datenstand?: string;
-  /** GEO.3: BFS-Nummer der Gemeinde */
+  /** BFS-Nummer der Gemeinde */
   bfs?: string;
-  /** GEO.3: EGAID der Gebäudeadresse, nur bei genau einer (live.ts, verweise.ts) */
+  /** EGAID der Gebäudeadresse, nur bei genau einer (live.ts, verweise.ts) */
   adresse?: string;
 }
 
@@ -182,7 +183,7 @@ export function nachbargebaeude(flaechen: readonly BodenFlaeche[], eigener: read
     for (const polygon of f.polygone) {
       const umriss = polygon[0];
       const eigenerAnteil = Math.max(anteilIn(umriss, [...eigener]), anteilIn([...eigener], umriss));
-      if (eigenerAnteil > 0.3) continue; // the same building
+      if (eigenerAnteil > MESSPARAMETER.MP_AVGebaeude_EigenerAnteil) continue; // dasselbe Gebäude (Messparameter der Ontologie)
       const abstand = abstandZwischenUmrissen(eigener, umriss);
       if (abstand <= suchradiusM) out.push({ bezeichnung: f.bezeichnung, umriss, abstand, ...(f.egid ? { egid: f.egid } : {}), ...(f.datenstand ? { datenstand: f.datenstand } : {}), ...(f.bfs ? { bfs: f.bfs } : {}) });
     }

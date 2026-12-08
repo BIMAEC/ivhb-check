@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * GEO.2: SHA-256 synchron (FIPS 180-4), für die Ersatzkennung einer Linie ohne Objekt-ID der Quelle (kontextIris).
+ * SHA-256 synchron (FIPS 180-4), für die Ersatzkennung einer Linie ohne Objekt-ID der Quelle (kontextIris).
  * crypto.subtle ist asynchron, die IRI-Vergabe nicht; ohne fs und Netz, gleich in Node und im Browser.
  * Test: test/kontext/geo2.test.mjs vergleicht mit node:crypto.
  */

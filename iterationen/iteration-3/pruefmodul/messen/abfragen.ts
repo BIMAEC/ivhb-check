@@ -9,14 +9,14 @@
  */
 
 /** Masse, deren Regeln laufen (messwerte_sparql.MASSE) */
-export const MASSE: readonly string[] = ["lichteHoehe","lichteHoeheHalbeFlaeche","gesamtHoehe","fassadenHoehe","kniestockHoehe","gebaeudeLaenge","gebaeudeBreite","anrechenbareGebaeudeflaeche","anliegend","Anbaute","grenzAbstand","gebaeudeAbstand","baulinienAbstand","waldabstandslinienAbstand","gewaesserabstandslinienAbstand","waldAbstand","strassenAbstand","ugAusragungMittel","ruecksprungTraufseiten","dachNeigung","azGeschossflaeche","bauvolumenUeberTerrain","gruenflaechenziffer","Hauptwohnseite","grundflaeche","terrainUeberragen","abgrabungTiefe","grenzeAnStrasse","baulinieVorSeite","dachaufbautenAnteil","gewerbeanteilGeschossflaeche"];
+export const MASSE: readonly string[] = ["flachdachAufbautenAnteil","lichteHoehe","lichteHoeheHalbeFlaeche","gesamtHoehe","fassadenHoehe","kniestockHoehe","gebaeudeLaenge","gebaeudeBreite","anrechenbareGebaeudeflaeche","anliegend","Anbaute","grenzAbstand","gebaeudeAbstand","baulinienAbstand","waldabstandslinienAbstand","gewaesserabstandslinienAbstand","waldAbstand","strassenAbstand","ugAusragungMittel","ruecksprungTraufseiten","dachNeigung","azGeschossflaeche","bauvolumenUeberTerrain","gruenflaechenziffer","Hauptwohnseite","grundflaeche","terrainUeberragen","grenzeAnStrasse","baulinieVorSeite","dachaufbautenAnteil","gewerbeanteilGeschossflaeche"];
 
 /** geo3d.PFX: Präfixe, die vor denen der Ontologie gelten */
 export const PFX: Record<string, string> = {
-  bot: 'https://w3id.org/bot#', ifc43: 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/', ifc: 'https://example.org/ifc#',
+  bot: 'https://w3id.org/bot#', ifc43: 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/',
   ifcp: 'https://w3id.org/ivhb/ifcp/', bsddp: 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/',
   ifcm: 'https://w3id.org/ivhb/ifcm#', geo: 'http://www.opengis.net/ont/geosparql#', geo3d: 'https://w3id.org/ivhb/geo3d#',
-  ivhb: 'http://example.org/ivhb#', ivhba: 'http://example.org/ivhb-ableitung#',
+  ivhb: 'https://w3id.org/ivhb#', ivhba: 'https://w3id.org/ivhb/ableitung#',
 };
 
 /** Abfragen ohne PREFIX-Zeilen davor (Namen wie in messwerte_sparql.py) */
@@ -31,16 +31,17 @@ SELECT ?k ?nr ?quelle ?d ?zb ?ab ?sd ?dn WHERE { ?k a g3:Baukoerper ; g3:nr ?nr 
   OPTIONAL { ?k g3:umrissQuelle ?quelle } OPTIONAL { ?k g3:dachElement ?d } BIND(EXISTS { ?k a ivhb:Anbaute } AS ?ab)
   OPTIONAL { ?k ivhb:schraegdach ?sd } OPTIONAL { ?k ivhb:dachNeigung ?dn } }`,
   SEITEN: `PREFIX g3: <https://w3id.org/ivhb/geo3d#>
-SELECT ?k ?s ?nr ?h ?len ?az ?gs ?sw ?an ?ga ?gl ?vor ?vbr ?bl ?wal ?gwl ?wab ?sa ?da ?db WHERE { ?k a g3:Baukoerper ; g3:seite ?s . ?s a ivhb:Fassadenabschnitt ; g3:nr ?nr ;
+SELECT ?k ?s ?nr ?h ?len ?az ?gs ?sw ?an ?ga ?gl ?vor ?vbr ?bl ?wal ?gwl ?wab ?sa ?da ?db ?fa ?fb WHERE { ?k a g3:Baukoerper ; g3:seite ?s . ?s a ivhb:Fassadenabschnitt ; g3:nr ?nr ;
   ivhb:fassadenHoehe ?h ; ivhb:fassadenLaenge ?len ; ivhb:azimut ?az ; ivhb:giebelseite ?gs ; geo:asWKT ?sw .
   OPTIONAL { ?s ivhb:anliegend ?an } OPTIONAL { ?s ivhb:grenzAbstand ?ga }
   OPTIONAL { ?s ivhba:grenzAbstandLotrecht ?gl } OPTIONAL { ?s ivhba:vorsprung ?vor } OPTIONAL { ?s ivhba:vorsprungBreite ?vbr }
   OPTIONAL { ?s ivhb:baulinienAbstand ?bl } OPTIONAL { ?s ivhb:waldabstandslinienAbstand ?wal }
   OPTIONAL { ?s ivhb:gewaesserabstandslinienAbstand ?gwl } OPTIONAL { ?s ivhb:waldAbstand ?wab } OPTIONAL { ?s ivhb:strassenAbstand ?sa }
-  OPTIONAL { ?s ivhb:dachaufbautenAnteil ?da ; ivhba:dachaufbautenBreite ?db } } ORDER BY ?k ?nr`,
+  OPTIONAL { ?s ivhb:dachaufbautenAnteil ?da ; ivhba:dachaufbautenBreite ?db }
+  OPTIONAL { ?s ivhb:flachdachAufbautenAnteil ?fa ; ivhba:flachdachAufbautenBreite ?fb } } ORDER BY ?k ?nr`,
   AZ: `SELECT ?st ?s ?fr ?fw ?de WHERE { ?st ivhb:azGeschossflaeche ?s .
   OPTIONAL { SELECT ?st (SUM(?f) AS ?fr) WHERE { ?st bot:hasSpace ?r . ?r ivhba:azAnrechenbar true ; ivhba:raumflaeche ?f } GROUP BY ?st }
-  OPTIONAL { SELECT ?st (SUM(?f2) AS ?fw) WHERE { { SELECT DISTINCT ?st ?w ?f2 WHERE { ?st bot:containsElement ?w . ?w a ivhba:Wand .  # CW.3; CODE.1 K4: Begriff aus erkennung.ttl (Wall und CurtainWall)
+  OPTIONAL { SELECT ?st (SUM(?f2) AS ?fw) WHERE { { SELECT DISTINCT ?st ?w ?f2 WHERE { ?st bot:containsElement ?w . ?w a ivhba:Wand .  # Begriff aus erkennung.ttl (Wall und CurtainWall)
       ?w ivhb:istAussenwand false ; ivhb:wandGrundflaeche ?f2 . { ?w ivhba:wandBegrenztRaum ?r2 . ?r2 ivhba:azAnrechenbar true }
       UNION { FILTER NOT EXISTS { ?st bot:containsElement ?x . ?x ivhba:wandBegrenztRaum ?y } } } } } GROUP BY ?st }
   OPTIONAL { ?st ivhba:flaecheInnerhalbAussenwaende ?de } } ORDER BY ?st`,
@@ -74,7 +75,7 @@ SELECT ?k ?fd ?la ?wg ?wl ?ws ?w0 ?w90 ?wh WHERE {
   ivhba:teilVolumen ?vt ; ivhba:teilFlaeche ?ft ; geo:asWKT ?p .
   OPTIONAL { ?t ivhba:imUmriss ?in } OPTIONAL { ?t ivhba:abschlussAussen ?aa } } ORDER BY ?t`,
   FENSTER: `SELECT ?f ?a ?s ?r ?rl ?rn WHERE { ?f a ivhba:Fenster . OPTIONAL { ?f ivhb:fensterflaeche ?a } OPTIONAL { ?f ivhb:anSeite ?s }
-  OPTIONAL { ?f ivhba:fensterBegrenztRaum ?r . OPTIONAL { ?r rdfs:label ?rl } OPTIONAL { ?r <https://example.org/ifc#longName> ?rn } } } ORDER BY ?f ?s ?r`,
+  OPTIONAL { ?f ivhba:fensterBegrenztRaum ?r . OPTIONAL { ?r rdfs:label ?rl } OPTIONAL { ?r <https://w3id.org/ivhb/ifcp/ifcLongName> ?rn } } } ORDER BY ?f ?s ?r`,
   RAUM: `SELECT ?st ?r ?f ?an ?rk ?nu WHERE { ?st a bot:Storey ; bot:hasSpace ?r . ?r a ivhba:Nutzungsraum .
   OPTIONAL { ?r ivhba:raumflaeche ?f } OPTIONAL { ?r ivhba:azAnrechenbar ?an }
   OPTIONAL { ?r ifcp:Klassifikation.SIA%20416 ?rk } OPTIONAL { ?r bsddp:OccupancyType ?nu } } ORDER BY ?st ?r`,
@@ -96,12 +97,16 @@ export const ONTO_ABFRAGEN: Record<string, string> = {
   ugausragung: 'ugAusragungMittel',
   ruecksprung: 'ruecksprungTraufseiten',
   ueberragen: 'terrainUeberragen',
-  abgrabung: 'abgrabungTiefe',
   anstrasse: 'grenzeAnStrasse',
-  vorbaulinie: 'baulinieVorSeite',   // AL.2 (D38)
+  vorbaulinie: 'baulinieVorSeite',
 };
 
-/** DAR.9: nur Darstellung, nur in TS (nicht in messwerte_sparql.py): der Körper des Bauvolumens je Gebäude. */
+/** Masse nur in TS (nicht in messwerte_sparql.py, der Python-Referenz): die Gesamtlänge zusammengebauter Hauptgebäude.
+ *  Ihre Regeln laufen wie die von MASSE, ihr SELECT kommt wie bei ONTO_ABFRAGEN aus der Ontologie. */
+export const MASSE_TS: readonly string[] = ['gesamtLaenge'];
+export const ONTO_ABFRAGEN_TS: Record<string, string> = { gesamtlaenge: 'gesamtLaenge' };
+
+/** Nur Darstellung, nur in TS (nicht in messwerte_sparql.py): der Körper des Bauvolumens je Gebäude. */
 export const DARSTELLUNG_ABFRAGEN = {
   KOERPERDARSTELLUNG: `SELECT ?b ?kw WHERE { ?b ivhba:volumenUmrissKoerper ?kw } ORDER BY ?b`,
 };

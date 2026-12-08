@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Geometrie im Grundriss (BT.1): Mengenoperationen über die 2D-Booleans der ifc-lite-WASM (Rust i_overlay; `union2d`,
+ * Geometrie im Grundriss: Mengenoperationen über die 2D-Booleans der ifc-lite-WASM (Rust i_overlay; `union2d`,
  * `difference2d`, `intersection2d`, `resolve2d`), dazu eigener Code für Abstand, Enthaltensein, Linien schneiden und Puffer.
  * Vorbild ist jeweils die GEOS-Funktion, die geo3d.py über shapely ruft; die Gegenprobe steht in test/.
  */
@@ -139,7 +139,7 @@ export class Ebene {
     return Number.isFinite(x) ? [Math.floor(x), Math.floor(y)] : [0, 0];
   }
 
-  /** Vereinigung vieler Polygone, gestaffelt (Stücke zu `stueck`, dann paarweise; TS.1: ein einziges resolve2d hängt). */
+  /** Vereinigung vieler Polygone, gestaffelt (Stücke zu `stueck`, dann paarweise; ein einziges resolve2d hängt). */
   /** raster > 0: Ecken vorher auf das Raster setzen wie GEOS union_all(grid_size), schliesst Haarrisse zwischen Dreiecken. */
   vereinige(ps: Poly[], raster = 0, stueck = 32): Poly[] {
     if (!ps.length) return [];
@@ -400,7 +400,7 @@ export function abstand(a: Geom, b: Geom): number {
 }
 
 /**
- * LIN.1: die zwei nächsten Punkte [auf a, auf b] im Grundriss; bei mehreren gleich nahen (1e-6 m, z. B. parallel) das Paar mit den
+ * Die zwei nächsten Punkte [auf a, auf b] im Grundriss; bei mehreren gleich nahen (1e-6 m, z. B. parallel) das Paar mit den
  * kleinsten Koordinaten (Ea, Na, Eb, Nb, auf 1e-6 m gerundet), damit TS und Python dasselbe Paar wählen. Gleiche Regel: geo3d.py.
  */
 export function naechstePunkte(a: Geom, b: Geom): [number[], number[]] {

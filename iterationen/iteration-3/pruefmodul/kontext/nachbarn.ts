@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.K1b (D17, Projektteam 27.11.): die Nachbargebäude aus den Umrissen der Baukörper, die der Kern misst (dieselben, die an
+ * Die Nachbargebäude aus den Umrissen der Baukörper, die der Kern misst (dieselben, die an
  * terrain(umrisse) gehen), für Viewer und CLI gleich. Gemessen auf den 6 M0: dieselben Nachbarn wie die Kontext-Datei, 0 Urteile anders.
  *   - fetchBodenbedeckung (maps.zh.ch) um Parzelle und Umrisse; leer oder ohne Antwort: einmal wiederholen (K1a: HTTP 200 mit
  *     0 Flächen kam vor). Bleibt sie leer, ist `leer` gesetzt; der Kern meldet dann die Urteile als nicht prüfbar.

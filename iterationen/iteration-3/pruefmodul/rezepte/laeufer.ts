@@ -4,7 +4,7 @@
 
 /**
  * TS.R: Rezept-Läufer. Die Messrezepte (CONSTRUCT-Regeln an ivhba:geo3d/ivhba:regel/sh:construct) kommen unverändert aus der
- * Ontologie und laufen auf Comunica (`extensionFunctions`, TS.2 Weg 2); die geo3d-Funktionen werden als Erweiterungsfunktionen
+ * Ontologie und laufen auf Comunica (`extensionFunctions`); die geo3d-Funktionen werden als Erweiterungsfunktionen
  * registriert. Gleicher Ablauf wie tools/dispatcher/geo3d.py `_oxigraph_lauf` und `onto_regeln` (Python bleibt die Referenz):
  *   1. Regeln ohne Terrain (in der Reihenfolge von ivhba:benoetigt), jedes Ergebnis kommt in den Store;
  *   2. ein Haken (z. B. das massgebende Terrain um die Baukörper, die erst die Regeln schreiben), aus dem Kontext;
@@ -32,8 +32,8 @@ export interface Engine {
   queryQuads(q: string, ctx: Record<string, unknown>): Promise<{ toArray(): Promise<Quad[]> }>;
 }
 
-export const IVHB = 'http://example.org/ivhb#';
-export const IVHBA = 'http://example.org/ivhb-ableitung#';
+export const IVHB = 'https://w3id.org/ivhb#';
+export const IVHBA = 'https://w3id.org/ivhb/ableitung#';
 export const SH = 'http://www.w3.org/ns/shacl#';
 export const G3 = 'https://w3id.org/ivhb/geo3d#';
 export const XSD = 'http://www.w3.org/2001/XMLSchema#';
@@ -42,7 +42,7 @@ const ZAHL = new Set(['double', 'decimal', 'integer', 'float'].map((t) => XSD + 
 
 // ---------------------------------------------------------------------------------------------------- Rezepte laden
 export interface Regel {
-  /** das Mass oder der Knoten mit ivhba:geo3d (z. B. http://example.org/ivhb#giebelseite) */
+  /** das Mass oder der Knoten mit ivhba:geo3d (z. B. https://w3id.org/ivhb#giebelseite) */
   knoten: string;
   /** true: braucht über ivhba:benoetigt das massgebende Terrain (läuft nach dem Haken) */
   terrain: boolean;

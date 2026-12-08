@@ -3,31 +3,31 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // TS.F: Faktenschicht IFC -> Rohgraph wie tools/dispatcher/fakten.py (python-referenz f2675e1), gleiche IRIs und Literale.
-// Grundlage: Probe FL.1 (reports/drafts/fl1/fakten-ifclite.mjs). Dazu: der indirekte Container wie ue.get_container und
+// Grundlage: Probe reports/drafts/fl1/fakten-ifclite.mjs. Dazu: der indirekte Container wie ue.get_container und
 // die Höhe in Weltkoordinaten wie fakten._welthoehe mit baukasten._kartenumrechnung.
 // Bewusst weggelassen (offener Stufe-2-Punkt): Merkmale aus IfcPreDefinedPropertySet (Panel, Lining) und Werte «.U.»
 // (fakten.py schreibt «UNKNOWN»); ifc-lite liest beides nicht. Der Vergleich zählt sie getrennt.
 // Je Block steht die Zeile in fakten.py, die er nachbildet.
-// MAP.2b (D30): welche IFC-Klasse welcher Begriff wird und welche Angabe wohin kommt, steht als Erkennungsregel in
-// ontologie/zielbild/erkennung.ttl (Tabelle erkennung.ts); hier nur der Durchlauf und die Funktionen für ivhba:berechnetDurch.
+// Welche IFC-Klasse welcher Begriff wird und welche Angabe wohin kommt, steht als Erkennungsregel in
+// ontologie/erkennung.ttl (Tabelle erkennung.ts); hier nur der Durchlauf und die Funktionen für ivhba:berechnetDurch.
 import type { Lite, Merkmal, Roh, Store } from './lite.ts';
 import { IFC43, IFC43_OBER } from './ifc43.ts';
 import { BEO_IFC43, mitOberklassen, psetName } from './beo-ifc43.ts';
 import { ERKENNUNG, ERKENNUNG_KONTEXT, ERKENNUNG_SCHREIBWEISEN, type ErkAbbildung, type ErkKontext } from './erkennung.ts';
 
-const BOT = 'https://w3id.org/bot#', IFC = 'https://example.org/ifc#';
+const BOT = 'https://w3id.org/bot#';
 export const IFCP = 'https://w3id.org/ivhb/ifcp/';
 export const BSDDP = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
 const SUBCLASS = 'http://www.w3.org/2000/01/rdf-schema#subClassOf';
-// MAP.1 (D24, Projektteam 30.11.): Bauteilklassen aus bSDD IFC 4.3 statt BEO v0.1.1 (fakten.py:30/:38 schreibt noch BEO, D26).
+// Bauteilklassen aus bSDD IFC 4.3 statt BEO v0.1.1 (fakten.py:30/:38 schreibt noch BEO).
 // Typ = ifc43:<Klasse><PREDEFINEDTYPE>, wenn bSDD diesen Untertyp kennt, sonst ifc43:<Klasse>; USERDEFINED/NOTDEFINED -> Klasse;
 // IfcWallStandardCase -> IfcWall. Klassen, die IFC 4.3 nicht kennt (z. B. IfcSlabStandardCase), bleiben nur bot:Element, wie bisher
 // ohne BEO-Klasse. Jedes Element ist bot:Element (BOT bleibt). Der Klassenbaum der verwendeten Klassen steht als rdfs:subClassOf im
 // Graphen, und jedes Element trägt seine Klasse samt allen Oberklassen als rdf:type (RDFS-Abschluss), die Abfragen lesen «a ifc43:IfcSlab». Tabelle ifc43.ts, erzeugt aus ontologie/extern/bsdd-ifc43.ttl.
-// Schreibweise für ifc:klasse wie ifcopenshell is_a() (unverändert die Klassen der früheren BEO-Tabelle)
-// CODE.1 M6: aus der Gleichsetzungstabelle (BEO-Namen ohne Untertyp), statt einer zweiten Liste; dazu IfcWallStandardCase (IFC 2x3/4)
+// Schreibweise für ifcp:ifcKlasse wie ifcopenshell is_a() (unverändert die Klassen der früheren BEO-Tabelle)
+// Aus der Gleichsetzungstabelle (BEO-Namen ohne Untertyp), statt einer zweiten Liste; dazu IfcWallStandardCase (IFC 2x3/4)
 const SCHREIBWEISE_KLASSEN = [...Object.entries(BEO_IFC43).filter(([b]) => !b.includes('-')).map(([, k]) => k), 'IfcWallStandardCase'];
 const IFC43_CODE = new Map(Object.keys(IFC43_OBER).map((k) => [k.toUpperCase(), k]));
 /** ifc43-Code eines Elements (Klasse in beliebiger Schreibweise, PredefinedType ohne Punkte) oder undefined. */
@@ -117,7 +117,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
     for (const ps of lite.mergeInheritedPropertySets(lite.extractPropertiesOnDemand(store, id), typ?.properties ?? []))
       for (const p of ps.properties) {
         if (p.name === 'id' || p.value === null || p.value === undefined || Array.isArray(p.value)) continue;
-        const m = merkmal(psetName(ps.name), p.name);   // D25: CustomPset_… -> Ivhb_…; ivhba:schreibweise wie bei den Mengen
+        const m = merkmal(psetName(ps.name), p.name);   // CustomPset_… -> Ivhb_…; ivhba:schreibweise wie bei den Mengen
         add(s, ERKENNUNG_SCHREIBWEISEN[m] ?? m, wertLit(p));
       }
     const tq = lite.extractTypeQuantitiesOnDemand(store, id);
@@ -146,7 +146,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
     return eltern === undefined ? undefined : container(eltern, tiefe + 1);
   }
 
-  // MAP.2b: Kontext-Regeln (erkennung.ttl, ohne Tripel): Entität und gelesene Attribute aus der Regel, die Rechnung hier.
+  // Kontext-Regeln (erkennung.ttl, ohne Tripel): Entität und gelesene Attribute aus der Regel, die Rechnung hier.
   // wert(r, id, Name) liest nur ein Attribut, das die Regel nennt (sonst Fehler); fehlt es im IFC ($), ist es undefined.
   const kontextRegel = (f: string) => {
     const r = ERKENNUNG_KONTEXT.find((x) => x.funktion === f);
@@ -193,7 +193,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
     return [x[0], y[0], z[0], p[0], x[1], y[1], z[1], p[1], x[2], y[2], z[2], p[2], 0, 0, 0, 1];
   }
 
-  // MAP.2b: die Klassen, Attribute und Beziehungen stehen als Erkennungsregeln in ontologie/zielbild/erkennung.ttl (Tabelle
+  // Die Klassen, Attribute und Beziehungen stehen als Erkennungsregeln in ontologie/erkennung.ttl (Tabelle
   // erkennung.ts). Je Regel (ivhba:reihe) jedes Objekt ihrer IFC-Klasse: rdf:type = ivhba:ziel, dann die Abbildungen nach ivhba:reihe.
   // Was Code bleibt, nennt die Regel mit ivhba:berechnetDurch «fakten.ts: <Funktion>»; die Funktionen stehen in BERECHNET.
   const lscale = store.lengthUnitScale ?? 1;
@@ -216,7 +216,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
       for (const o of R.getRelated(id, T.FillsElement, 'inverse'))
         for (const w of R.getRelated(o, T.VoidsElement, 'inverse')) for (const p of ab.praedikat!) add(knoten(gid(w)), p, iri(s));
     },
-    // MAP.1 (D24): ifc43:<Klasse[PT]> samt allen Oberklassen (RDFS-Abschluss, rdfs9: die Abfragen lesen «a ifc43:IfcSlab» ohne Pfad;
+    // Ifc43:<Klasse[PT]> samt allen Oberklassen (RDFS-Abschluss, rdfs9: die Abfragen lesen «a ifc43:IfcSlab» ohne Pfad;
     // mit rdf:type/rdfs:subClassOf* brauchte Comunica für M0 16.3 s statt 3.6 s). Klassenbaum am Schluss.
     ifc43Klasse: (id, s, a) => {
       const k = ifc43Klasse(E.getTypeName(id), String(a.get('PredefinedType') ?? '').replace(/\./g, '').trim());
@@ -251,7 +251,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
       } else throw new Error(`fakten: ${ab.id} kann fakten.ts nicht ausführen`);
     }
   }
-  // MAP.1: Klassenbaum der verwendeten ifc43-Klassen bis zur Wurzel (aus der lokalen bSDD-Kopie)
+  // Klassenbaum der verwendeten ifc43-Klassen bis zur Wurzel (aus der lokalen bSDD-Kopie)
   for (const k0 of [...verwendet].sort()) for (let k: string | null = k0; k && IFC43_OBER[k]; k = IFC43_OBER[k])
     add(IFC43 + k, SUBCLASS, iri(IFC43 + (IFC43_OBER[k] as string)));
   // TS.H2 Höhenbezug (erk_Koordinatensystem): VerticalDatum der ersten IfcProjectedCRS

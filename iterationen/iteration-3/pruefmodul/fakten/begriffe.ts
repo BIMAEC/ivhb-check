@@ -1,5 +1,5 @@
 /**
- * MAP.2c (D31, Projektteam 30.11.2026: «alle doppelspurigkeiten finden und entfernen»): Begriffe der Erkennung als rdf:type.
+ * Begriffe der Erkennung als rdf:type.
  * Jede Regel mit ivhba:schreibtTyp (erkennung.ttl, Tabelle ERKENNUNG_BEGRIFFE vom Übersetzer) gibt jedem Objekt mit einer ihrer
  * Klassen, das alle Bedingungen erfüllt, ihren Typ. Abfragen, Rezepte und Regeln fragen danach nur noch nach dem Begriff
  * (z. B. ivhb:Aussenwand), nicht mehr nach IFC-Klasse, IsExternal oder PredefinedType. Läuft in V1 (Python-Eingang) und V2 (Fakten).

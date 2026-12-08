@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * WKT lesen und schreiben, wie geo3d.py es braucht (BT.1): POINT, LINESTRING, POLYGON, MULTI*, GEOMETRYCOLLECTION, je mit
+ * WKT lesen und schreiben, wie geo3d.py es braucht: POINT, LINESTRING, POLYGON, MULTI*, GEOMETRYCOLLECTION, je mit
  * oder ohne Z, dazu TIN Z / TIN ZM (GeoSPARQL-Literal mit vorangestelltem CRS `<…2056> `). Koordinaten bleiben, wie sie stehen
  * (z bleibt erhalten); die 2D-Funktionen lesen nur x und y.
  */

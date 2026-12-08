@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.K1 (D17): Parzelle am Punkt (api3.geo.admin.ch identify, ch.kantone.cadastralwebmap-farbe) und ihre angrenzenden Parzellen,
+ * Parzelle am Punkt (api3.geo.admin.ch identify, ch.kantone.cadastralwebmap-farbe) und ihre angrenzenden Parzellen,
  * aus apps/viewer/src/lib/geo/cadastral-fetch.ts in den Kern verschoben, unverändert (ohne die EGRID-Teile, die bleiben im Viewer);
  * dazu extractExteriorRing aus apps/viewer/src/lib/geo/parcel-geojson.ts (der Ring, mit dem der Viewer prüft).
  */
@@ -49,7 +49,7 @@ function toRawParcel(feature: IdentifyResultFeature): RawCadastralParcel | null 
   return { egrid, label, geometry: { type: geometry.type, coordinates: geometry.coordinates } };
 }
 
-/** GEO.1: `fetchImpl` (z. B. protokollFetch) für das Abrufprotokoll; ohne Angabe das globale fetch wie bisher. */
+/** `fetchImpl` (z. B. protokollFetch) für das Abrufprotokoll; ohne Angabe das globale fetch wie bisher. */
 async function fetchIdentify(params: Record<string, string>, fetchImpl: typeof fetch = (i, o) => fetch(i, o)): Promise<RawCadastralParcel[]> {
   const url = `${IDENTIFY_URL}?${new URLSearchParams({ ...params, layers: `all:${CADASTRAL_LAYER}`, geometryFormat: 'geojson', sr: '2056' })}`;
   const controller = new AbortController();
@@ -95,7 +95,7 @@ export async function queryParcelsInEnvelope(e: number, n: number, bufferM: numb
 }
 
 /** Distance (m) up to which two parcel outlines count as touching: the cadastral outlines of neighbours share their boundary, the tolerance only absorbs rounding. */
-export const ANGRENZEND_TOLERANZ_M: number = MESSPARAMETER.MP_Parzelle_Angrenzend_Toleranz;   // CODE.1 M3: aus der Ontologie (kontext.ttl)
+export const ANGRENZEND_TOLERANZ_M: number = MESSPARAMETER.MP_Parzelle_Angrenzend_Toleranz;   // aus der Ontologie (kontext.ttl)
 
 /** The outer rings of a Polygon / MultiPolygon geometry. */
 function aussenringe(geometry: { type: string; coordinates: unknown }): Pt[][] {

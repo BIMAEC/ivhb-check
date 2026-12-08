@@ -5,7 +5,7 @@
 /**
  * TS.H2 (Vorschlag A aus docs/vorschlaege/H1-hoehenbezug.md): Hinweis zum Höhenbezug. Das Terrain (swissALTI3D) ist LV95/LN02
  * (EPSG 2056/5728); das Modell nennt seinen Höhenbezug in IfcProjectedCRS.VerticalDatum oder gar nicht. Nur ein Hinweis, keine
- * Umrechnung (die wäre Vorschlag A2 und wartet auf Projektteam): die Urteile bleiben gleich. LHN95 − LN02 an den 6 M0: −7.7 bis −13.3 cm.
+ * Umrechnung (nicht umgesetzt): die Urteile bleiben gleich. LHN95 − LN02 an den 6 M0: −7.7 bis −13.3 cm.
  */
 import type { Hinweis } from './za.ts';
 

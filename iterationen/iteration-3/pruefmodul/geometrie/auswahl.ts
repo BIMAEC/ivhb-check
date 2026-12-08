@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.I Schritt 3a: die SELECT-Abfragen der Auswahl (rezept_elemente) in oxigraph, wie Python (DT.3: ein Motor, Oxigraph).
+ * Die SELECT-Abfragen der Auswahl (rezept_elemente) in oxigraph, wie Python (ein Motor, Oxigraph).
  * Der Faktengraph kommt als N-Triples-Text; oxigraph wird übergeben (dieselbe Bibliothek wie für die Regeln).
  */
 import type { Auswahl } from './index.ts';

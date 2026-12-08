@@ -2,11 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// ERZEUGT von tools/zielbild/messparameter-uebersetzen.mjs aus ontologie/zielbild/*.ttl (ivhb:Messparameter). Nicht von Hand ändern (CODE.1).
-// Inhalt sha256: 0746de5d95a82349fcba12229ba90d4f02c5d56ff4f78ad399aeb011058fdb7a
+// ERZEUGT von tools/zielbild/messparameter-uebersetzen.mjs aus ontologie/*.ttl (ivhb:Messparameter). Nicht von Hand ändern.
+// Inhalt sha256: 2988ce089f72fbd324e80a99cf5881d4ba0121c0a6626adb598cd8c1aa8862d8
 
 /** Messparameter der Ontologie: Name -> ivhb:wert (Zahl) oder ivhb:parameter (Texte, sortiert). */
 export const MESSPARAMETER = {
+  Daemmstoffkuerzel: ["eps","pir","pur","xps"],
+  Dampfsperrschichten: ["dampfbremse","dampfsperre"],
   Eindeckungsschichten: ["abdichtung","begruenung","begrünung","bitumen","blech","dachbahn","dachhaut","eternit","faserzement","flies","hinterlueftung","hinterlüftung","kies","lattung","luftschicht","schiefer","substrat","vlies","ziegel"],
   LH_BodenOben: 0.3,
   LH_BodenUnten: 0.5,
@@ -15,23 +17,30 @@ export const MESSPARAMETER = {
   LH_Rand: 0.05,
   LH_Raster: 0.25,
   LH_Spalt: 0.01,
-  MP_Abgrabung_Puffer: 0.5,
   MP_Absturzsicherung_Aussen: 0.2,
   MP_Absturzsicherung_UnterOberkante: 0.5,
   MP_Anliegend_Abstand: 0.3,
   MP_Anliegend_Anteil: 0.9,
   MP_Anliegend_Winkel: 5,
   MP_Attika_Buendig: 0.1,
+  MP_Attika_Rueckversetzung: 0.5,
+  MP_AVGebaeude_EigenerAnteil: 0.3,
   MP_Baukoerper_Mindestflaeche: 5,
   MP_Baukoerper_Zone: 3,
   MP_Bauvolumen_Zelle_Max: 1,
   MP_Bauvolumen_Zelle_Min: 0.1,
   MP_Bauvolumen_Zellen_Max: 1024,
+  MP_Boden_Befestigt: ["befestigt","wasserbecken"],
+  MP_Boden_Gebaeude: ["gebaeude","gebäude"],
+  MP_Boden_Strasse: ["bahn","flugplatz","strasse","trottoir","verkehrsinsel"],
+  MP_Boden_Unterirdisch: ["unterirdisch"],
   MP_Dach_Neigung_Max: 80,
   MP_Dach_Neigung_Min: 10,
   MP_Dach_UeberGeschoss_Puffer: 0.3,
   MP_Dachaufbau_Ausnahme: ["cheminee","chimney","kamin","photovolt","schornstein","solar"],
   MP_Dachaufbau_Ueber: 0.3,
+  MP_Ecke_Abstand: 0.01,
+  MP_Ecke_Winkel: 1,
   MP_Fassadenflucht_Beruehrung: 0.01,
   MP_Fassadenflucht_Schliessen: 0.05,
   MP_Fassadenflucht_Vereinfachen: 0.05,
@@ -51,7 +60,7 @@ export const MESSPARAMETER = {
   MP_Hoehenlinie_Raster: 1,
   MP_Kniestock_Mindestabstand: 0.3,
   MP_Kniestock_ZoneBoden: 0.5,
-  MP_Krone_Innen: 0.05,
+  MP_Krone_Fang: 0.005,
   MP_Lotrecht_Kante: 0.000001,
   MP_Nebenbau_Haus_Abstand: 0.1,
   MP_Nebenbau_Krone_Toleranz: 0.05,
@@ -81,6 +90,8 @@ export const MESSPARAMETER = {
   MP_Vorsprung_Anteil: 0.5,
   MP_Vorsprung_Tiefe: 2,
   MP_Vorsprung_Zuschlag: 0,
+  Tragschichten: ["balken","beton","brettsperrholz","brettstapel","holzbalken","massivholz","ortbeton","sparren","stahlbeton","tragwerk"],
+  Waermedaemmschichten: ["daemmstoff","daemmung","dämmstoff","dämmung","glaswolle","holzfaser","isolation","mineralwolle","schaumglas","steinwolle","zellulose"],
   ZH_MP_Bruestung_Rueckversatz: 1,
   ZH_MP_Gebaeudelaenge_OhneKleinbauten: ["Kleinbauten und Anbauten zählen nicht zur Gebäudelänge"],
   ZH_MP_Grenzbau_Toleranz: 0.1,

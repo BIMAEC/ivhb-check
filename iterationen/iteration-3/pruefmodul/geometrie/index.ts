@@ -33,7 +33,7 @@ export interface Schichten { gid: string; schichten: Array<{ name: string; dicke
 export type Auswahl = (abfrage: string) => Promise<string[]>;
 
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
-const GEO = 'http://www.opengis.net/ont/geosparql#', IVHBA = 'http://example.org/ivhb-ableitung#';
+const GEO = 'http://www.opengis.net/ont/geosparql#', IVHBA = 'https://w3id.org/ivhb/ableitung#';
 const IFCM = 'https://w3id.org/ivhb/ifcm#', BOT = 'https://w3id.org/bot#', XSD = 'http://www.w3.org/2001/XMLSchema#';
 export const CRS = '<http://www.opengis.net/def/crs/EPSG/0/2056> ';
 export const knoten = (gid: string) => 'urn:ifc:' + gid;
@@ -103,6 +103,8 @@ export interface MaterialEingabe {
   /** Auswahl aus rezeptElemente; ohne: alle Netze */
   gids?: Set<string>;
   gruppen?: Quad[];
+  /** Ganzes -> Teile (bot:hasSubElement ohne Öffnungen); ein Ganzes ohne eigenes Netz bekommt das Netz seiner Teile */
+  teile?: Map<string, string[]>;
   schichten?: Schichten[];
   /** je geschriebenes asWKT-Literal (mit CRS-Vorsatz) die Geometrie dazu, etwa für geo3d vorbelege (TS.I7) */
   vorbelegen?: (text: string, geom: { t: 'Tin'; T: Float64Array; M: null }) => void;
@@ -123,7 +125,12 @@ export function materialisiere(df: DataFactory, e: MaterialEingabe): Materialisi
   const quads: Quad[] = [...(e.gruppen ?? [])];
   const t = jetzt();
   let elemente = 0, dreiecke = 0;
-  for (const nz of e.netze) {
+  const zusammen = netzeAusTeilen(e.netze, e.teile);
+  for (const nz of zusammen) {
+    if (e.gids && !e.gids.has(nz.gid)) continue;
+    quads.push(df.quad(N(knoten(nz.gid)), N(IVHBA + 'geometrieAusTeilen'), df.literal('true', N(XSD + 'boolean'))));
+  }
+  for (const nz of [...e.netze, ...zusammen]) {
     if ((e.gids && !e.gids.has(nz.gid)) || nz.F.length < 3 || ohneGeometrie(nz.typ)) continue;
     const g = df.blankNode(), text = tinWkt(nz.V, nz.F);
     quads.push(df.quad(N(knoten(nz.gid)), N(GEO + 'hasGeometry'), g),
@@ -145,7 +152,45 @@ export function materialisiere(df: DataFactory, e: MaterialEingabe): Materialisi
   return { quads, elemente, dreiecke, ms: { wkt: ms } };
 }
 
+/** Je Ganzes ohne eigenes Netz (nur Netze mit Dreiecken zählen) ein Netz aus den Netzen seiner Teile (V hintereinander,
+ *  F mit Versatz). Welche Teile zählen (ohne Öffnungen, ohne Dach und Treppe), entscheidet der Aufrufer über teile. */
+export function netzeAusTeilen(netze: Netz[], teile?: Map<string, string[]>): Netz[] {
+  if (!teile?.size) return [];
+  const von = new Map(netze.filter((n) => n.F.length >= 3 && !ohneGeometrie(n.typ)).map((n) => [n.gid, n]));
+  const aus: Netz[] = [];
+  for (const [g, ts] of teile) {
+    if (von.has(g)) continue;
+    const nz = ts.map((t) => von.get(t)).filter((n): n is Netz => !!n);
+    if (!nz.length) continue;
+    const V: number[] = [], F: number[] = [];
+    for (const n of nz) {
+      const v0 = V.length / 3;
+      for (let i = 0; i < n.V.length; i++) V.push(Number(n.V[i]));
+      for (let i = 0; i < n.F.length; i++) F.push(Number(n.F[i]) + v0);
+    }
+    aus.push({ gid: g, typ: 'TEILE', V, F });
+  }
+  return aus;
+}
+
 /** Gebäude im Faktengraphen (bot:Building) */
+/** Grundrissfläche je Element (m², Summe der Dreiecke mit Normale nach oben, lotrecht projiziert), nur für die Auswahl
+ *  (ivhba:elemente kennt noch keine Geometrie): ivhb:Dachkonstruktion vergleicht damit die Flächen der Dachelemente. */
+export function grundrissFlaechen(df: DataFactory, netze: Netz[]): Quad[] {
+  const N = (v: string) => df.namedNode(v), out: Quad[] = [];
+  for (const nz of netze) {
+    const { V, F } = nz;
+    let a = 0;
+    for (let i = 0; i + 2 < F.length; i += 3) {
+      const p = F[i] * 3, q = F[i + 1] * 3, r = F[i + 2] * 3;
+      const z = (V[q] - V[p]) * (V[r + 1] - V[p + 1]) - (V[q + 1] - V[p + 1]) * (V[r] - V[p]);
+      if (z > 0) a += z / 2;
+    }
+    out.push(df.quad(N('urn:ifc:' + nz.gid), N(IVHBA + 'grundrissFlaeche'), df.literal(String(Math.round(a * 1e6) / 1e6), N('http://www.w3.org/2001/XMLSchema#double'))));
+  }
+  return out;
+}
+
 export function gebaeudeIris(fakten: MusterStore, df: DataFactory): string[] {
   return fakten.getQuads(null, df.namedNode(RDF_TYPE), df.namedNode(BOT + 'Building'), null).map((q) => q.subject.value);
 }

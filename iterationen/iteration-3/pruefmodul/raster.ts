@@ -2,13 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// BT.1: Höhenraster und überdeckte Teile, übernommen aus TS.1 (reports/drafts/ts1/ueberdeckt.ts, dort Bit für Bit gegen
+// Höhenraster und überdeckte Teile, übernommen aus einem Prototyp (reports/drafts/ts1/ueberdeckt.ts, dort Bit für Bit gegen
 // baukasten.op_hoehenraster, _rastere, op_rastermaske, op_ueberdeckte_teile geprüft). Neu: zellenPolygone (Ringe zu Polygonen).
 
 export interface Raster { oben: Float64Array; boden: Float64Array; e0: number; n0: number; zelle: number; nx: number; ny: number }
 export type BodenFn = (e: number, n: number) => number;
 
-/** Terrain wie geo3d._boden: linear im Dreieck, ausserhalb kein Wert (TER.1b, D61). Dreiecke T (k*9), Gitter zum Suchen. */
+/** Terrain wie geo3d._boden: linear im Dreieck, ausserhalb kein Wert. Dreiecke T (k*9), Gitter zum Suchen. */
 export function boden(T: Float64Array): BodenFn {
   const m = T.length / 9;
   let e0 = Infinity, n0 = Infinity, e1 = -Infinity, n1 = -Infinity;
@@ -261,7 +261,7 @@ export class Suchgitter {
   }
 }
 
-/** TER.1b (D61, Projektteam 02.12.2026 «Ja, ohne Schwelle»): ein Punkt in keinem Dreieck hat keine Höhe; der Fehler lässt den Wert der
+/** Ein Punkt in keinem Dreieck hat keine Höhe; der Fehler lässt den Wert der
  *  geo3d-Funktion ungebunden (wie in Python). */
 export const TERRAIN_DECKT_NICHT = 'geo3d: Terrain deckt den Punkt nicht';
 

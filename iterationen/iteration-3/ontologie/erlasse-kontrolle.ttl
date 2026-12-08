@@ -1,17 +1,17 @@
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
-@prefix ivhb: <http://example.org/ivhb#> .
-@prefix erl: <http://example.org/erlasse#> .
+@prefix ivhb: <https://w3id.org/ivhb#> .
+@prefix erl: <https://w3id.org/ivhb/erlasse#> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-<http://example.org/erlasse-kontrolle> a owl:Ontology ;
-  owl:imports <http://example.org/ivhb-zh> , <http://example.org/recht-zh> , <http://example.org/recht-gemeinden> ;
+<https://w3id.org/ivhb/erlasse-kontrolle> a owl:Ontology ;
+  owl:imports <https://w3id.org/ivhb/zh> , <https://w3id.org/ivhb/recht-zh> , <https://w3id.org/ivhb/recht-gemeinden> ;
   rdfs:label "Kontrolle der Gesetzesstellen"@de .
 
-# REC.1: Kontrolle der Rechtsgrundlagen. Läuft nur im Test (pakete/baurecht/test/ontologie/erlasse.test.mjs) über die Ontologie,
+# Kontrolle der Rechtsgrundlagen. Läuft nur im Test (pakete/baurecht/test/ontologie/erlasse.test.mjs) über die Ontologie,
 # die Zonendateien und erlasse.ttl, NICHT in der Prüfung (sonst wären Grenzwerte Fokus von SHACL-Ergebnissen).
 
 # Jeder Grenzwert, Zuschlag und jede Vorlage zeigt auf mindestens eine Gesetzesstelle oder trägt eine Begründung (höchstens eine).

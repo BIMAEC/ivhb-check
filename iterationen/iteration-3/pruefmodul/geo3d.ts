@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * geo3d-Funktionen in TypeScript (BT.1, Schritt 1 aus reports/drafts/zielarchitektur-ts.md): die ersten 10 Gruppen, gleiche
+ * geo3d-Funktionen in TypeScript (Schritt 1 aus reports/drafts/zielarchitektur-ts.md): die ersten 10 Gruppen, gleiche
  * Namen und Argumente wie tools/dispatcher/geo3d.py (Python bleibt die Referenz). Argumente und Ergebnisse sind WKT-Literale
  * (mit CRS) oder Zahlen; ein Fehler heisst «ungebunden» wie in Python.
  */
-// CODE.1 M2: Rückfallwerte der Funktionen (nur ohne Argument aus der Abfrage) aus der Ontologie (ivhba:MP_*), nicht als Zahl im Code
+// Rückfallwerte der Funktionen (nur ohne Argument aus der Abfrage) aus der Ontologie (ivhba:MP_*), nicht als Zahl im Code
 import { MESSPARAMETER } from './messparameter-vorgabe.ts';
 import { CRS, type Geom, gleicheGeom, istLeer, lies, literal, ohneCrs, punkte, rundGleich, tins, zahlText as r } from './wkt.ts';
 import { abstand, alsGeom, Ebene, entlang, flaeche, flaechenVon, gemeinsamerRand, huelle, innererPunkt, lage, lageVieler, linieInFlaechen, naechstePunkte,
@@ -268,7 +268,7 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
       if (istLeer(A) || istLeer(B)) throw new Error('geof:distance: leere Geometrie');
       return abstand(A, B);
     },
-    // LIN.1: die Linie, auf der geof:distance misst (Punkt auf a, Punkt auf b)
+    // Die Linie, auf der geof:distance misst (Punkt auf a, Punkt auf b)
     kuerzesteLinie: (a: string, b: string) => {
       const A = g(a), B = g(b);
       if (istLeer(A) || istLeer(B)) throw new Error('geo3d:kuerzesteLinie: leere Geometrie');
@@ -366,7 +366,7 @@ const r2 = r;
 const enthaeltPunkt = (fl: Poly[], p: number[]) => fl.some((q) => lage(p, q) === 1);
 
 const abstandPunkt = (x: Geom, p: number[]) => abstand(x, { t: 'Point', c: p });
-/** ZA.6: Wert von geo3d:baulinienAbstand und die Ecken links der Linie, an denen die Eindringtiefe gemessen ist (leer: kürzester Abstand) */
+/** Wert von geo3d:baulinienAbstand und die Ecken links der Linie, an denen die Eindringtiefe gemessen ist (leer: kürzester Abstand) */
 function baulinie(F: Geom, L: Geom, U?: Geom): { d: number; pts: number[][] } {
   if (U !== undefined && abstand(U, L) > 0) return { d: abstand(F, L), pts: [] };
   const ring = linksPuffer(linienVon(L)[0], 500); // nur die erste Linie (die Baulinien kommen als LINESTRING)
@@ -377,7 +377,14 @@ function baulinie(F: Geom, L: Geom, U?: Geom): { d: number; pts: number[][] } {
   return { d: -Math.max(0, ...pts.map((p) => abstandPunkt(L, p))), pts };
 }
 
-/** KNA.2: Proben je Zellseite für geo3d:volumenIn (wie VOLUMEN_IN_PROBEN in geo3d.py) */
+/** Die Seite einer Baulinie, auf der nicht gebaut werden darf, als Test je Punkt (x, y). Derselbe Bereich wie in
+ *  baulinie() (links der gerichteten Linie, 500 m), damit bebaubarer Bereich und baulinienAbstand dieselbe Seite meinen. */
+export function jenseitsBaulinie(linie: string): (p: number[]) => boolean {
+  const ring = linksPuffer(linienVon(lies(linie))[0], 500);
+  return (p) => umlauf(p, ring) > 0;
+}
+
+/** Proben je Zellseite für geo3d:volumenIn (wie VOLUMEN_IN_PROBEN in geo3d.py) */
 export const VOLUMEN_IN_PROBEN = 10;
 
 function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
@@ -417,7 +424,7 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
   /** Punkt-zu-Geometrie-Abstand (GEOS distance) */
   const groesste = (ps: Poly[]) => ps.reduce((m, p) => (polyFlaeche(p) > polyFlaeche(m) ? p : m), ps[0]);
 
-  // DAR.9: nur Darstellung, kein Urteil. Der Körper, dessen Volumen
+  // Nur Darstellung, kein Urteil. Der Körper, dessen Volumen
   // volumenIn misst: dasselbe Höhenraster, dieselben Zellen (Anteil im Umriss > 0). Deckfläche (Oberkante) und Terrainschnitt
   // (Unterkante) je als MULTIPOLYGON Z. Volle Zellen, deren Höhe in einem Rechteck eben verläuft (Abweichung von der Ebene höchstens
   // `toleranz` m), werden zu einem Rechteck mit vier Eckhöhen zusammengefasst: eine Dachfläche wird so ein Rechteck. Randzellen genau
@@ -655,9 +662,9 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       for (let i = 0; i < rr.oben.length; i++) { const d = rr.oben[i] - rr.boden[i]; if (d > 0) h += d; }
       return h * rr.zelle ** 2;
     },
-    // KNA.2: Volumen über dem Terrain nur über der Fläche, je Zelle mit dem Anteil
+    // Volumen über dem Terrain nur über der Fläche, je Zelle mit dem Anteil
     // der Zelle in der Fläche (10 × 10 Proben je Zelle, strikt innen wie shapely.contains_xy), statt ganzer Zellen
-    // DAR.9b: mit `toleranz` (Toleranz der Ebene, m) statt des Volumens der Körper
+    // Mit `toleranz` (Toleranz der Ebene, m) statt des Volumens der Körper
     // desselben Volumens (koerper oben, nur Darstellung); ohne `toleranz` das Volumen wie bisher
     volumenIn: (gc: string, terrain: string, zmin: number, zmax: number, nmax: number, flaeche: string, toleranz?: number) => {
       if (toleranz !== undefined) return koerper(gc, terrain, zmin, zmax, nmax, flaeche, toleranz);
@@ -696,7 +703,7 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       const zone = E.puffer(g(ort), puffer);
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const p of zone) for (const q of p[0]) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
-      const pts: number[][] = [];   // x, y, z; Punkte ohne Terraindreieck fallen weg (TER.1b, D61)
+      const pts: number[][] = [];   // x, y, z; Punkte ohne Terraindreieck fallen weg
       for (const x of arange(x0, x1 + 1e-9, raster)) for (const y of arange(y0, y1 + 1e-9, raster)) if (enthaeltPunkt(zone, [x, y])) {
         const z = t.hoeheOderNaN(x, y);
         if (z === z) pts.push([x, y, z]);
@@ -742,7 +749,7 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       return aus(alsGeom(E.vereinige(teile)));
     },
     baulinienAbstand: (fl: string, linie: string, umriss?: string) => baulinie(g(fl), g(linie), umriss === undefined ? undefined : g(umriss)).d,
-    // DAR.1: die Linie, auf der baulinienAbstand misst (Punkt auf der Fläche, Punkt auf der Baulinie), Länge = Betrag;
+    // Die Linie, auf der baulinienAbstand misst (Punkt auf der Fläche, Punkt auf der Baulinie), Länge = Betrag;
     // bei einer Überschreitung ab dem am weitesten eingedrungenen Punkt (gleich weit: kleinste Koordinaten)
     baulinienLinie: (fl: string, linie: string, umriss?: string) => {
       const F = g(fl), L = g(linie);
@@ -1001,15 +1008,15 @@ export function proben(x0: number, y0: number, x1: number, y1: number, abstand: 
   const k = Math.max(2, Math.trunc(Math.ceil(rund(L, 3) / abstand)) + 1);
   return linspace(k).map((t) => [x0 + t * (x1 - x0), y0 + t * (y1 - y0)]);
 }
-/** Neigung je Dreieck wie geneigtAnteil (nur |n| > 1e-9): Winkel in Grad, Fläche, waagrechte Normale */
-function neigungen(T: Float64Array, je: (w: number, a: number, nx: number, ny: number) => void) {
+/** Neigung je Dreieck wie geneigtAnteil (nur |n| > 1e-9): Winkel in Grad, Fläche, waagrechte Normale (und ihr z) */
+function neigungen(T: Float64Array, je: (w: number, a: number, nx: number, ny: number, nz: number) => void) {
   for (let o = 0; o < T.length; o += 9) {
     const ux = T[o + 3] - T[o], uy = T[o + 4] - T[o + 1], uz = T[o + 5] - T[o + 2];
     const vx = T[o + 6] - T[o], vy = T[o + 7] - T[o + 1], vz = T[o + 8] - T[o + 2];
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const L = Math.sqrt(nx * nx + ny * ny + nz * nz);
     if (!(L > 1e-9)) continue;
-    je(Math.acos(Math.min(1, Math.max(0, Math.abs(nz) / L))) * (180 / Math.PI), L / 2, nx, ny);
+    je(Math.acos(Math.min(1, Math.max(0, Math.abs(nz) / L))) * (180 / Math.PI), L / 2, nx, ny, nz);
   }
 }
 /** Python x % m (Vorzeichen von m) */
@@ -1139,7 +1146,7 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       return rund(modPy(Math.atan2(s, c) / 2 * (180 / Math.PI) + 90, 180), 6);
     },
     probenEntlang: (linie: string, abstand: number) => { const [a, b] = erstesLetztes(linie); return mpWkt(proben(a[0], a[1], b[0], b[1], abstand)); },
-    // D7 (Projektteam 27.11., Lesart (a) Projektteam): eine Probe bis kante m neben einem Dreieck zählt als Treffer (Höhe der Ebene des Dreiecks); es gilt der höchste Treffer
+    // Auslegung, nicht amtlich bestätigt: eine Probe bis kante m neben einem Dreieck zählt als Treffer (Höhe der Ebene des Dreiecks); es gilt der höchste Treffer
     lotrechtJePunkt: (pts: string, gc: string, kante: number = MESSPARAMETER.MP_Lotrecht_Kante) => { const S = oberseite(gc); return mpWkt(mp(pts).map(([e, n]) => [e, n, kante > 0 ? hoechsteNah(S, e, n, kante) : hoechste(S, e, n)])); },
     ersetzeLeer: (a: string, b: string) => { const A = mp(a), B = mp(b); return mpWkt(A.map(([e, n, z], i) => [e, n, z === z ? z : B[i][2]])); },
     maxJePunkt: (a: string, b: string) => {
@@ -1176,8 +1183,8 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       const Z = P.map((p) => p[2]);
       return Math.max(...liesPunkte(pts).map(([e, n, z]) => z - interp(((e - ax) * dx + (n - ay) * dy) / tot, L, Z)));
     },
-    // LIN.1: lotrechte Linie Fuss -> Punkt; Fuss eine Höhe (höchster Punkt), eine Fassadenlinie (Punkt wie maxUeberLinie) oder ein
-    // Terrain-TIN (VEK.1, D73: grösste Höhe über dem Terrain lotrecht darunter; Punkte in keinem Dreieck zählen nicht, TER.1b)
+    // Lotrechte Linie Fuss -> Punkt; Fuss eine Höhe (höchster Punkt), eine Fassadenlinie (Punkt wie maxUeberLinie) oder ein
+    // Terrain-TIN (grösste Höhe über dem Terrain lotrecht darunter; Punkte in keinem Dreieck zählen nicht)
     lotlinie: (pts: string, fuss: string | number) => {
       let hoehe = (_e: number, _n: number) => Number(fuss);
       if (typeof fuss === 'string' && fuss.includes('TIN')) {
@@ -1381,27 +1388,6 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
     return f;
   };
 
-  /** H4: je Probe über dem gestalteten Terrain Lage, Höhe des gestalteten (z) und des massgebenden Terrains (h), Tiefe (nie unter 0) */
-  const tiefen = (umriss: string, abstand: number, puffer: number, massgebend: string, gestaltet: string) => {
-    // gerade Zwischenpunkte weg, sonst teilt die Probe die Kanten anders als im GEOS-Puffer
-    const V = E.gehrung(flaechenVon(g(umriss)), puffer).map((p) => p.map(ohneZwischenpunkte));
-    const T = alle(gestaltet), m = T.length / 9, M = new TerrainTIN(tins(g(massgebend))[0].T);
-    const out: { e: number; n: number; z: number; h: number; tief: number }[] = [];
-    for (const p of V) {
-      const k = p[0].slice(0, -1);
-      k.forEach((a, i) => {
-        const b = k[(i + 1) % k.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / abstand));
-        for (let j = 0; j < n; j++) {
-          const e = a[0] + (b[0] - a[0]) * j / n, nn = a[1] + (b[1] - a[1]) * j / n;
-          let z = -Infinity;
-          for (let t = 0; t < m; t++) { const h = baryEins(T, t, e, nn); if (!Number.isNaN(h) && h > z) z = h; }
-          if (z > -Infinity) { const h = M.hoehe(e, nn); out.push({ e, n: nn, z, h, tief: Math.max(0, h - z) }); }
-        }
-      });
-    }
-    if (!out.length) throw new Error('geo3d:abgrabung: kein gestaltetes Terrain an der Fassade');
-    return out;
-  };
   const polyText = (rr: number[][][]) => 'POLYGON (' + rr.map(ringText).join(', ') + ')';
   const ausgabe = (teile: number[][][][]) =>
     CRS + (teile.length === 1 ? polyText(teile[0]) : 'MULTIPOLYGON (' + teile.map((t) => '(' + t.map(ringText).join(', ') + ')').join(', ') + ')');
@@ -1417,19 +1403,6 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
       if (!rand.length) return 0;
       const band = E.puffer({ t: 'MultiLineString', g: rand } as Geom, tol);
       return linieInFlaechen(linienVon(g(seite)).map((l) => l.map(p2)), band).reduce((a, l) => a + linienLaenge(l), 0);
-    },
-    /** H4: grösste Tiefe des gestalteten unter dem massgebenden Terrain an der Fassade; Proben wie probenUmriss auf dem um
-     *  puffer (Gehrung) versetzten Umriss, nur Proben über dem gestalteten Terrain; nie unter 0. Die Proben teilen jede Kante
-     *  gleichmässig, Start und Richtung des Rings ändern sie nicht. */
-    abgrabung: (umriss: string, abstand: number, puffer: number, massgebend: string, gestaltet: string) =>
-      tiefen(umriss, abstand, puffer, massgebend, gestaltet).reduce((a, p) => Math.max(a, p.tief), 0),
-    // DAR.1: lotrechte Linie gestaltetes -> massgebendes Terrain an der tiefsten Probe (gleich tief bis 1e-6 m: kleinste Koordinaten); ohne Abgrabung Fehler
-    abgrabungLinie: (umriss: string, abstand: number, puffer: number, massgebend: string, gestaltet: string) => {
-      const P = tiefen(umriss, abstand, puffer, massgebend, gestaltet), max = P.reduce((a, p) => Math.max(a, p.tief), 0);
-      if (max <= 1e-6) throw new Error('geo3d:abgrabungLinie: keine Abgrabung');
-      const k = (x: number) => Number(x.toFixed(6));
-      const p = P.filter((x) => x.tief >= max - 1e-6).reduce((a, b) => (k(b.e) < k(a.e) || (k(b.e) === k(a.e) && k(b.n) < k(a.n)) ? b : a));
-      return CRS + `LINESTRING Z (${r(p.e)} ${r(p.n)} ${r(p.z)}, ${r(p.e)} ${r(p.n)} ${r(p.h)})`;
     },
     aussenRinge: (gc: string, s: number, v: number, m: number, b = 0) => sammlung(flucht(gc, s, v, m, b).aussen),
     innenRinge: (gc: string, s: number, v: number, m: number, b = 0) => sammlung(flucht(gc, s, v, m, b).innen),
@@ -1462,7 +1435,7 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
       return sammlung(out);
     },
 
-    /** VEK.1 (D73): höchste Kanten, dazu Raster, Rand und Ecken (VEK.2) der ganzen Oberseite (bk.op_hoechste_linie_oberseite ohne Abzug, ganz = True) */
+    /** Höchste Kanten, dazu Raster, Rand und Ecken der ganzen Oberseite (bk.op_hoechste_linie_oberseite ohne Abzug, ganz = True) */
     hoechsteLinie: (gc: string, abstand: number, kante: number = MESSPARAMETER.MP_First_Kantentoleranz) => {
       const leer = CRS + 'MULTIPOINT EMPTY';
       const T = alle(gc), m = T.length / 9;
@@ -1506,7 +1479,7 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
         let acc = 0;
         for (const q of ringe) { const l = linienLaenge(q); if (s <= acc + l) { pts.push(entlang(q, s - acc)); break; } acc += l; }
       }
-      for (const t of oben) for (const k of [0, 3, 6]) pts.push([T[t * 9 + k], T[t * 9 + k + 1]]); // VEK.2: Ecken der Dachflächen
+      for (const t of oben) for (const k of [0, 3, 6]) pts.push([T[t * 9 + k], T[t * 9 + k + 1]]); // Ecken der Dachflächen
       const out: number[][] = [];
       for (const [e, n] of new Map(pts.map((p) => [`${p}`, p])).values()) { // jeder Punkt einmal
         let hit = false;

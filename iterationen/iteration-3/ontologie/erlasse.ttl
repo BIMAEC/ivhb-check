@@ -1,16 +1,16 @@
-@prefix ivhb: <http://example.org/ivhb#> .
-@prefix erl: <http://example.org/erlasse#> .
+@prefix ivhb: <https://w3id.org/ivhb#> .
+@prefix erl: <https://w3id.org/ivhb/erlasse#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 
-<http://example.org/erlasse> a owl:Ontology ;
-  owl:imports <http://example.org/ivhb> ;
+<https://w3id.org/ivhb/erlasse> a owl:Ontology ;
+  owl:imports <https://w3id.org/ivhb> ;
   rdfs:label "Erlasse und Gesetzesstellen"@de .
 
-# REC.1: Gesetzesstellen, auf die Grenzwerte, Vorlagen, Zuschläge und weitere Regelknoten zeigen (ivhb:rechtsgrundlage).
+# Gesetzesstellen, auf die Grenzwerte, Vorlagen, Zuschläge und weitere Regelknoten zeigen (ivhb:rechtsgrundlage).
 # Diese Datei wird NICHT in den Regelgraphen geladen (umgebung.mjs ONTO_DATEIEN); sie kann kein Urteil ändern. Gelesen von Kern (Label, Link, Stand) und Anzeige (Wortlaut).
 # Wortlaut nur aus amtlichem Text, wörtlich, mit ivhb:wortlautStand: PBG und ABV aus dem ZH-Lex-Druck, BZO aus den PDF der Gemeinden in 01_Literatur
 # (Tabellen ohne Wortlaut). BZO-Links aus vorhandenen Atlas-Antworten (ÖREB-Dokumentensammlung zur Zone). Zuordnung: tools/zielbild/rechtsgrundlagen.mjs, Liste docs/rec1.md.
@@ -119,6 +119,12 @@ erl:ABV_29 a ivhb:Gesetzesstelle ; rdfs:label "ABV § 29"@de ; dct:isPartOf erl:
   dct:date "2019-07-01"^^xsd:date ;
   ivhb:wortlaut "Das mittlere Mass, um welches Untergeschosse über die Fassadenlinie hinausragen dürfen, wird berechnet aus der Summe der Fassadenflächen über der Fassadenlinie, geteilt durch die Länge der projizierten Fassadenlinie."@de ;
   ivhb:wortlautStand "2019-07-01"^^xsd:date .
+erl:BZO_Bassersdorf_Art28 a ivhb:Gesetzesstelle ; rdfs:label "BZO Bassersdorf Art. 28"@de ; dct:isPartOf erl:BZO_Bassersdorf ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14883,2283,2284,2285,2286,2287,2288,2293,5390> ;
+  dct:date "2022-06-20"^^xsd:date ;
+  ivhb:wortlaut "Die geschlossene Überbauung ist bis zur Gesamtlänge der zonengemässen Gebäudelänge gestattet."@de ;
+  ivhb:wortlautStand "2022-06-20"^^xsd:date ;
+  skos:editorialNote "Gesamtlänge der geschlossenen Bauweise; Wortlaut maschinell aus dem PDF-Text gelesen, nicht am Original bestätigt"@de .
 erl:BZO_Bassersdorf_Art26 a ivhb:Gesetzesstelle ; rdfs:label "BZO Bassersdorf Art. 26"@de ; dct:isPartOf erl:BZO_Bassersdorf ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14883,2283,2284,2285,2286,2287,2288,2293,5390> ;
   dct:date "2022-06-20"^^xsd:date ;
@@ -153,15 +159,37 @@ erl:BZO_Bassersdorf_Art63 a ivhb:Gesetzesstelle ; rdfs:label "BZO Bassersdorf Ar
   dct:date "2022-06-20"^^xsd:date ;
   ivhb:wortlaut "Es werden keine Mehrlängen- und keine Mehrhöhenzuschläge angewendet."@de ;
   ivhb:wortlautStand "2022-06-20"^^xsd:date .
+erl:BZO_Bassersdorf_Art64 a ivhb:Gesetzesstelle ; rdfs:label "BZO Bassersdorf Art. 64"@de ; dct:isPartOf erl:BZO_Bassersdorf ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14883,2283,2284,2285,2286,2287,2288,2293,5390> ;
+  dct:date "2022-06-20"^^xsd:date ;
+  ivhb:wortlaut "Bei fehlenden Baulinien gegenüber öffentlichen und privaten Strassen und Plätzen sowie gegenüber öffentlichen Wegen haben unterirdische Bauten und Unterniveaubauten einen Abstand von 2.0 m einzuhalten. Bei unbedeutenden Strassen, Plätzen und Wegen kann die zuständige Gemeindebehörde auch kleinere Abstände gewähren."@de ;
+  ivhb:wortlautStand "2022-06-20"^^xsd:date ;
+  skos:editorialNote "Wortlaut maschinell aus dem PDF-Text gelesen (PDF S. 43), nicht am Original bestätigt"@de .
 erl:BZO_Bassersdorf_Art65_Abs2 a ivhb:Gesetzesstelle ; rdfs:label "BZO Bassersdorf Art. 65 Abs. 2"@de ; dct:isPartOf erl:BZO_Bassersdorf ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14883,2283,2284,2285,2286,2287,2288,2293,5390> ;
   dct:date "2022-06-20"^^xsd:date ;
   ivhb:wortlaut "Klein- und Anbauten müssen einen Grundabstand von 3.5 m einhalten."@de ;
   ivhb:wortlautStand "2022-06-20"^^xsd:date .
+erl:BZO_Bassersdorf_Art69_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Bassersdorf Art. 69 Abs. 1"@de ; dct:isPartOf erl:BZO_Bassersdorf ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14883,2283,2284,2285,2286,2287,2288,2293,5390> ;
+  dct:date "2022-06-20"^^xsd:date ;
+  ivhb:wortlaut "In den Zonen W1/1.1, W2L/1.5, W2D/1.9 und W3/2.5 ist an Hanglagen gemäss Abs. 2 zusätzlich ein natürlich anfallendes Untergeschoss gestattet."@de ;
+  ivhb:wortlautStand "2022-06-20"^^xsd:date .
+erl:BZO_Bassersdorf_Art69_Abs2 a ivhb:Gesetzesstelle ; rdfs:label "BZO Bassersdorf Art. 69 Abs. 2"@de ; dct:isPartOf erl:BZO_Bassersdorf ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14883,2283,2284,2285,2286,2287,2288,2293,5390> ;
+  dct:date "2022-06-20"^^xsd:date ;
+  ivhb:wortlaut "Als Hanglagen gelten Grundstücke mit einem durchschnittlichen Gefälle in Falllinie gemessen von mehr als 15% innerhalb des bebaubaren Bereiches."@de ;
+  ivhb:wortlautStand "2022-06-20"^^xsd:date .
 erl:BZO_Duernten_Z3.1_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Dürnten Ziffer 3.1 Abs. 1"@de ; dct:isPartOf erl:BZO_Duernten ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=12412,2283,2284,2285,2286,2287,2288,2293,6387> ;
   dct:date "2021-06-03"^^xsd:date ;
   rdfs:comment "Im Druck eine Tabelle (Ziffer 3.1 Abs. 1: Masstabelle); kein Wortlaut übernommen, Werte stehen an den Grenzwerten."@de .
+erl:BZO_Duernten_Z3.5_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Dürnten Ziffer 3.5 Abs. 1"@de ; dct:isPartOf erl:BZO_Duernten ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=12412,2283,2284,2285,2286,2287,2288,2293,6387> ;
+  dct:date "2021-06-03"^^xsd:date ;
+  ivhb:wortlaut "In den Wohnzonen W/2.3, W/2.9 und W/3.2 ist die geschlossene Überbauung bis zur jeweiligen zonengemässen Gebäudelänge gestattet, wenn an ein bestehendes Gebäude angebaut wird oder der Nachbar schriftlich zustimmt."@de ;
+  ivhb:wortlautStand "2021-06-03"^^xsd:date ;
+  skos:editorialNote "Gesamtlänge der geschlossenen Bauweise; Wortlaut maschinell aus dem PDF-Text gelesen, nicht am Original bestätigt"@de .
 erl:BZO_Duernten_Z3.1_Abs2 a ivhb:Gesetzesstelle ; rdfs:label "BZO Dürnten Ziffer 3.1 Abs. 2"@de ; dct:isPartOf erl:BZO_Duernten ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=12412,2283,2284,2285,2286,2287,2288,2293,6387> ;
   dct:date "2021-06-03"^^xsd:date ;
@@ -198,10 +226,22 @@ erl:BZO_Duernten_Z8.1_Abs2 a ivhb:Gesetzesstelle ; rdfs:label "BZO Dürnten Ziff
   dct:date "2021-06-03"^^xsd:date ;
   ivhb:wortlaut "Für Klein- und Anbauten gemäss § 2a ABV gilt allseitig ein Grenzabstand von min. 3.5 m."@de ;
   ivhb:wortlautStand "2021-06-03"^^xsd:date .
+erl:BZO_Duernten_Z8.1_Abs3 a ivhb:Gesetzesstelle ; rdfs:label "BZO Dürnten Ziffer 8.1 Abs. 3"@de ; dct:isPartOf erl:BZO_Duernten ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=12412,2283,2284,2285,2286,2287,2288,2293,6387> ;
+  dct:date "2021-06-03"^^xsd:date ;
+  ivhb:wortlaut "Für unterirdische Bauten gemäss § 2b ABV und Unterniveaubauten gemäss § 2c ABV gelten gegenüber öffentlichen und privaten Strassen, Wegen und Plätzen sowie öffentlichen Wegen ein Strassenabstand von min. 2.0 m."@de ;
+  ivhb:wortlautStand "2022-03-21"^^xsd:date ;
+  skos:editorialNote "Wortlaut maschinell aus dem PDF-Text gelesen (PDF S. 18; im Druck «Unternieveaubauten»), nicht am Original bestätigt"@de .
 erl:BZO_Elgg_Art47 a ivhb:Gesetzesstelle ; rdfs:label "BZO Elgg Art. 47"@de ; dct:isPartOf erl:BZO_Elgg ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14980,2283,2284,2285,2286,2287,2288,2293,12419> ;
   dct:date "2022-05-19"^^xsd:date ;
   rdfs:comment "Im Druck eine Tabelle (Art. 47 Grundmasse: Tabelle der Grundmasse je Zone); kein Wortlaut übernommen, Werte stehen an den Grenzwerten."@de .
+erl:BZO_Elgg_Art64 a ivhb:Gesetzesstelle ; rdfs:label "BZO Elgg Art. 64"@de ; dct:isPartOf erl:BZO_Elgg ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14980,2283,2284,2285,2286,2287,2288,2293,12419> ;
+  dct:date "2022-05-19"^^xsd:date ;
+  ivhb:wortlaut "In allen Zonen ist der Grenzbau bzw. die geschlossene Bauweise erlaubt, sofern in den Zonenvorschriften nichts anderes festgelegt ist, wenn: an ein bestehendes Gebäude angebaut wird oder die an eine gemeinsame Grenze anstossenden Gebäude gleichzeitig erstellt werden und dabei die zulässige Gebäudelänge nicht überschritten wird."@de ;
+  ivhb:wortlautStand "2022-05-19"^^xsd:date ;
+  skos:editorialNote "Gesamtlänge der geschlossenen Bauweise; Wortlaut maschinell aus dem PDF-Text gelesen, nicht am Original bestätigt"@de .
 erl:BZO_Elgg_Art48 a ivhb:Gesetzesstelle ; rdfs:label "BZO Elgg Art. 48"@de ; dct:isPartOf erl:BZO_Elgg ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14980,2283,2284,2285,2286,2287,2288,2293,12419> ;
   dct:date "2022-05-19"^^xsd:date ;
@@ -211,6 +251,11 @@ erl:BZO_Elgg_Art49 a ivhb:Gesetzesstelle ; rdfs:label "BZO Elgg Art. 49"@de ; dc
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14980,2283,2284,2285,2286,2287,2288,2293,12419> ;
   dct:date "2022-05-19"^^xsd:date ;
   ivhb:wortlaut "Neben Wohnungen sind in gemischt genutzten Gebäuden Büros und andere Dienstleistungsbetriebe zulässig, sofern sie nicht störender Art sind und soweit die beanspruchte Gesamtfläche 1/4 der realisierten, anrechenbaren Geschossflächen nicht überschreitet."@de ;
+  ivhb:wortlautStand "2023-06-23"^^xsd:date .
+erl:BZO_Elgg_Art62_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Elgg Art. 62 Abs. 1"@de ; dct:isPartOf erl:BZO_Elgg ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14980,2283,2284,2285,2286,2287,2288,2293,12419> ;
+  dct:date "2022-05-19"^^xsd:date ;
+  ivhb:wortlaut "Fehlen Baulinien für Gemeindestrassen und private Strassen, sowie für Wege der Gemeinde, so haben unter Vorbehalt der Verkehrssicherheit: oberirdische Gebäude einen Abstand von 6.0 m gegenüber Strassen und Plätzen und von 3.5 m gegenüber Wegen, unterirdische Bauten und Unterniveaubauten gemäss §269 PBG, einen Abstand von 3.5 m, Gartenhäuser und Schöpfe gemäss §18 BBV II einen Abstand von 2.0 m einzuhalten. In den Kernzonen gelten diese Vorschriften auch gegenüber Staatsstrassen."@de ;
   ivhb:wortlautStand "2023-06-23"^^xsd:date .
 erl:BZO_Elgg_Art63_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Elgg Art. 63 Abs. 1"@de ; dct:isPartOf erl:BZO_Elgg ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14980,2283,2284,2285,2286,2287,2288,2293,12419> ;
@@ -246,6 +291,12 @@ erl:BZO_Embrach_Art45_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Embrach Art. 
   dct:date "2021-12-13"^^xsd:date ;
   ivhb:wortlaut "Für Kleinbauten und Anbauten im Sinne der ABV gilt allseitig ein Grenzabstand von 3.50 m."@de ;
   ivhb:wortlautStand "2021-12-13"^^xsd:date .
+erl:BZO_Embrach_Art45_Abs2 a ivhb:Gesetzesstelle ; rdfs:label "BZO Embrach Art. 45 Abs. 2"@de ; dct:isPartOf erl:BZO_Embrach ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14440,2283,2284,2285,2286,2287,2288,2293,15556,6884> ;
+  dct:date "2021-12-13"^^xsd:date ;
+  ivhb:wortlaut "Der Grenzabstand von Kleinbauten und Anbauten kann auf 2.00 m reduziert werden, sofern die Fassadenlängen nicht mehr als 6.00 m betragen. Bei Kleinbauten und Anbauten wird die massgebliche Fassadenlänge zusammengerechnet, wenn diese den gegenseitigen Abstand von 4.00 m unterschreiten."@de ;
+  ivhb:wortlautStand "2021-12-13"^^xsd:date ;
+  skos:editorialNote "Wortlaut maschinell aus dem PDF-Text gelesen (PDF S. 18), nicht am Original bestätigt"@de .
 erl:BZO_Embrach_Art47_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Embrach Art. 47 Abs. 1"@de ; dct:isPartOf erl:BZO_Embrach ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14440,2283,2284,2285,2286,2287,2288,2293,15556,6884> ;
   dct:date "2021-12-13"^^xsd:date ;
@@ -267,6 +318,12 @@ erl:BZO_Embrach_Art47_Abs4 a ivhb:Gesetzesstelle ; rdfs:label "BZO Embrach Art. 
   ivhb:wortlaut "Bei der Berechnung der für den Mehrlängenzuschlag massgeblichen Fassadenlänge werden die Fassadenlängen von Hauptgebäuden, deren Gebäudeabstand 7.00 m unterschreitet, zusammengerechnet"@de ;
   ivhb:wortlautStand "2021-12-13"^^xsd:date ;
   rdfs:comment "Im Druck ohne Schlusspunkt."@de .
+erl:BZO_Embrach_Art48 a ivhb:Gesetzesstelle ; rdfs:label "BZO Embrach Art. 48"@de ; dct:isPartOf erl:BZO_Embrach ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=14440,2283,2284,2285,2286,2287,2288,2293,15556,6884> ;
+  dct:date "2021-12-13"^^xsd:date ;
+  ivhb:wortlaut "Wo keine Baulinien festgelegt sind, haben unterirdische Bauten und Unterniveaubauten einen Abstand von 3.50 m gegenüber kommunalen Strassen, Plätzen und öffentlichen Wegen einzuhalten."@de ;
+  ivhb:wortlautStand "2021-12-13"^^xsd:date ;
+  skos:editorialNote "Wortlaut maschinell aus dem PDF-Text gelesen (PDF S. 18), nicht am Original bestätigt"@de .
 erl:BZO_Neftenbach_Art12_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Neftenbach Art. 12 Abs. 1"@de ; dct:isPartOf erl:BZO_Neftenbach ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=7376,2283,2284,2285,2286,2287,2288,2293,8249> ;
   dct:date "2020-06-28"^^xsd:date ;
@@ -307,10 +364,27 @@ erl:BZO_Neftenbach_Art37_Abs2 a ivhb:Gesetzesstelle ; rdfs:label "BZO Neftenbach
   dct:date "2020-06-28"^^xsd:date ;
   ivhb:wortlaut "Bei der Berechnung der Gebäudelänge und der Fassadenmehrlänge sind Kleinbauten und Anbauten bis zu einer Grundfläche von höchstens 50 m² nicht zu berücksichtigen."@de ;
   ivhb:wortlautStand "2020-06-28"^^xsd:date .
+erl:BZO_Neftenbach_Art39 a ivhb:Gesetzesstelle ; rdfs:label "BZO Neftenbach Art. 39"@de ; dct:isPartOf erl:BZO_Neftenbach ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=7376,2283,2284,2285,2286,2287,2288,2293,8249> ;
+  dct:date "2020-06-28"^^xsd:date ;
+  ivhb:wortlaut "Wo Baulinien entlang von Gemeindestrassen fehlen, ist für oberirdische Gebäude ein Strassenabstand von 6.00 m und ein Abstand zu öffentlichen und privaten Wegen von 3.50 m zu beachten. Unterirdische Bauten und Unterniveaubauten haben allgemein einen Abstand von 3.00 m einzuhalten."@de ;
+  ivhb:wortlautStand "2020-06-28"^^xsd:date .
 erl:BZO_Richterswil_Art3_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Richterswil Art. 3 Abs. 1"@de ; dct:isPartOf erl:BZO_Richterswil ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=15093,2283,2284,2285,2286,2287,2288,2293,5515> ;
   dct:date "2022-09-08"^^xsd:date ;
   rdfs:comment "Im Druck eine Tabelle (Art. 3 Abs. 1: Tabelle der Massvorschriften je Zone, mit Fussnoten 1) und 2)); kein Wortlaut übernommen, Werte stehen an den Grenzwerten."@de .
+erl:BZO_Richterswil_Art3_Fn2 a ivhb:Gesetzesstelle ; rdfs:label "BZO Richterswil Art. 3 Abs. 1 Fussnote 2"@de ; dct:isPartOf erl:BZO_Richterswil ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=15093,2283,2284,2285,2286,2287,2288,2293,5515> ;
+  dct:date "2022-09-08"^^xsd:date ;
+  ivhb:wortlaut "Beträgt die durchschnittliche Hangneigung des Grundstücks in Richtung der Falllinie gemessen mehr als 15 %, ist in den Zonen W2/30 und WG2/30 eine traufseitige Fassadenhöhe von max. 8.1 m talseits und in den Zonen W3/50 und WG3/60 eine traufseitige Fassadenhöhe von max. 11.4 m talseits zulässig (Grundmass). Dabei ist kein Mehrhöhenzuschlag zu beachten."@de ;
+  ivhb:wortlautStand "2022-09-08"^^xsd:date ;
+  skos:editorialNote "Wortlaut maschinell aus dem PDF-Text gelesen (PDF S. 5), nicht am Original bestätigt"@de .
+erl:BZO_Richterswil_Art8_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Richterswil Art. 8 Abs. 1"@de ; dct:isPartOf erl:BZO_Richterswil ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=15093,2283,2284,2285,2286,2287,2288,2293,5515> ;
+  dct:date "2022-09-08"^^xsd:date ;
+  ivhb:wortlaut "Die geschlossene Bauweise ist zulässig. Die Gesamtlänge darf die in der jeweiligen Zone zulässige Gebäudelänge nicht überschreiten."@de ;
+  ivhb:wortlautStand "2022-09-08"^^xsd:date ;
+  skos:editorialNote "Gesamtlänge der geschlossenen Bauweise; Wortlaut maschinell aus dem PDF-Text gelesen, nicht am Original bestätigt"@de .
 erl:BZO_Richterswil_Art3_Abs2 a ivhb:Gesetzesstelle ; rdfs:label "BZO Richterswil Art. 3 Abs. 2"@de ; dct:isPartOf erl:BZO_Richterswil ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=15093,2283,2284,2285,2286,2287,2288,2293,5515> ;
   dct:date "2022-09-08"^^xsd:date ;
@@ -336,11 +410,22 @@ erl:BZO_Richterswil_Art6_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Richterswi
   dct:date "2022-09-08"^^xsd:date ;
   ivhb:wortlaut "In den Wohnzonen sind Gewerbebetriebe bis zu zwei Dritteln der zonengemäss zulässigen anrechenbaren Geschossfläche gestattet, sofern damit keine den Wohnwert des Quartiers herabsetzenden Immissionen, insbesondere durch Rauch, Russ, lästige Dünste, Lärm oder Erschütterungen verbunden sind und die bauliche Gestaltung den Charakter des Quartiers nicht beeinträchtigt."@de ;
   ivhb:wortlautStand "2022-09-08"^^xsd:date .
+erl:BZO_Richterswil_Art9_Abs2 a ivhb:Gesetzesstelle ; rdfs:label "BZO Richterswil Art. 9 Abs. 2"@de ; dct:isPartOf erl:BZO_Richterswil ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=15093,2283,2284,2285,2286,2287,2288,2293,5515> ;
+  dct:date "2022-09-08"^^xsd:date ;
+  ivhb:wortlaut "Bei Attikageschossen dürfen Dachaufbauten das vorgeschriebene Mass der Rückversetzung auf maximal einem Drittel der betreffenden Fassadenlänge unterschreiten. Geländer, Brüstungen, Dachvorsprünge sowie Konstruktionen für Sonnenschutzelemente sind von dieser Regelung ausgenommen und unter Vorbehalt der Vorschriften zur Fassadenhöhe auf der gesamten Fassadenlänge zulässig."@de ;
+  ivhb:wortlautStand "2022-09-08"^^xsd:date .
 erl:BZO_Richterswil_Art9_Abs1 a ivhb:Gesetzesstelle ; rdfs:label "BZO Richterswil Art. 9 Abs. 1"@de ; dct:isPartOf erl:BZO_Richterswil ;
   rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=15093,2283,2284,2285,2286,2287,2288,2293,5515> ;
   dct:date "2022-09-08"^^xsd:date ;
   ivhb:wortlaut "Bei Schrägdächern sind Dachaufbauten und Dacheinschnitte nur im 1. Dachgeschoss auf maximal einem Drittel der betreffenden Fassadenlänge zulässig."@de ;
   ivhb:wortlautStand "2022-09-08"^^xsd:date .
+erl:BZO_Richterswil_Art37 a ivhb:Gesetzesstelle ; rdfs:label "BZO Richterswil Art. 37"@de ; dct:isPartOf erl:BZO_Richterswil ;
+  rdfs:seeAlso <https://oerebdocs.zh.ch/documents?docid=15093,2283,2284,2285,2286,2287,2288,2293,5515> ;
+  dct:date "2022-09-08"^^xsd:date ;
+  ivhb:wortlaut "Gegenüber Strassen und Wegen ohne Baulinien ist für unterirdische Bauten und Unterniveaubauten unter Vorbehalt von Art. 18 Abs. 2 BZO ein Abstand von mindestens 2 m einzuhalten."@de ;
+  ivhb:wortlautStand "2022-09-08"^^xsd:date ;
+  skos:editorialNote "Wortlaut maschinell aus dem PDF-Text gelesen (PDF S. 22), nicht am Original bestätigt"@de .
 erl:IVHB_A1_Z2.4 a ivhb:Gesetzesstelle ; rdfs:label "IVHB Anhang 1 Ziffer 2.4"@de ; dct:isPartOf erl:IVHB ;
   rdfs:seeAlso <https://www.bpuk.ch/fileadmin/Dokumente/bpuk/public/de/konkordate/ivhb/Interkantonale_Vereinbarung_ueber_die_Harmonisierung_der_Baubegriffe.pdf> ;
   dct:date "2015-05-01"^^xsd:date .
@@ -477,6 +562,11 @@ erl:PBG_280_Abs2 a ivhb:Gesetzesstelle ; rdfs:label "PBG § 280 Abs. 2"@de ; dct
   rdfs:seeAlso <http://www.zhlex.zh.ch/Erlass.html?Open&Ordnr=700.1> ;
   dct:date "2020-01-01"^^xsd:date ;
   ivhb:wortlaut "Bei Attikageschossen erhöht sich die Fassadenhöhe auf den fassadenbündigen Seiten um 3,3 m, sofern die Bau- und Zonenordnung nichts anderes bestimmt."@de ;
+  ivhb:wortlautStand "2020-01-01"^^xsd:date .
+erl:PBG_280_Abs4 a ivhb:Gesetzesstelle ; rdfs:label "PBG § 280 Abs. 4"@de ; dct:isPartOf erl:PBG ;
+  rdfs:seeAlso <http://www.zhlex.zh.ch/Erlass.html?Open&Ordnr=700.1> ;
+  dct:date "2020-01-01"^^xsd:date ;
+  ivhb:wortlaut "Wird die Konstruktionsstärke der Wärmedämmung grösser als 20 cm, so darf die zulässige Fassadenhöhe im entsprechenden Umfang, jedoch höchstens um 25 cm, überschritten werden."@de ;
   ivhb:wortlautStand "2020-01-01"^^xsd:date .
 erl:PBG_292 a ivhb:Gesetzesstelle ; rdfs:label "PBG § 292"@de ; dct:isPartOf erl:PBG ;
   rdfs:seeAlso <http://www.zhlex.zh.ch/Erlass.html?Open&Ordnr=700.1> ;

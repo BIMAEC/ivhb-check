@@ -3,13 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * GEO.1 Schritt 3 (D29: externe Daten live, aber nachvollziehbar, wie der Atlas-Runner): Protokoll der Abrufe des Live-Kontexts.
+ * Externe Daten live, aber nachvollziehbar: Protokoll der Abrufe des Live-Kontexts.
  * Je Antwort Quelle (IRI im Quellenregister ontologie/extern/QUELLEN.ttl), Adresse unverändert, Zeit, HTTP-Status, Bytes und
  * SHA-256 des Antworttexts. Kacheln von swissALTI3D liest geotiff stückweise (Range); für sie steht statt des Hashs die Prüfsumme
  * aus dem STAC-Item (file:checksum, Multihash), sofern geliefert. Browser und Node (crypto.subtle).
  */
 
-/** Quellen im Register (q: = https://w3id.org/ivhb/quelle/, wie MAP.1) */
+/** Quellen im Register (q: = https://w3id.org/ivhb/quelle/) */
 export const QUELLE = 'https://w3id.org/ivhb/quelle/';
 
 export interface Abruf {
@@ -50,7 +50,7 @@ export function protokollFetch(abrufe: Abruf[], quelle: string, basis: typeof fe
   };
 }
 
-/** GEO.1: Datenstand eines Objekts als xsd:date (AV «bearbeitungsdatum» TT.MM.JJJJ, Abstandslinien «publiziertab» ISO); sonst undefined. */
+/** Datenstand eines Objekts als xsd:date (AV «bearbeitungsdatum» TT.MM.JJJJ, Abstandslinien «publiziertab» ISO); sonst undefined. */
 export function datumIso(v: unknown): string | undefined {
   if (typeof v !== 'string') return undefined;
   const ch = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v.trim());

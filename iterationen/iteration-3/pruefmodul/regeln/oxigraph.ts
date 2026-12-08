@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * TS.G Etappe 2: oxigraph-JS (npm `oxigraph` 0.5.13, WASM, gleicher Rust-Kern wie pyoxigraph in regeln_py.py; Projektteam 26.11.:
- * «Ja, oxigraph laden») als SparqlMotor für die Regeln R0–R1. Das Modul wird übergeben (`oxigraphMotor(ox, n3)`), das Paket lädt
+ * oxigraph-JS (npm `oxigraph` 0.5.13, WASM, gleicher Rust-Kern wie pyoxigraph in regeln_py.py)
+ * als SparqlMotor für die Regeln R0–R1. Das Modul wird übergeben (`oxigraphMotor(ox, n3)`), das Paket lädt
  * nichts. Comunica liest den N3.Store bei jeder Abfrage direkt; Oxigraph hat einen eigenen Store. Der Adapter spiegelt den N3.Store
  * beim ersten Mal ganz und danach nur, was wendeRegelnAn hinzufügt (`hinzu`); stimmt die Grösse nicht mehr, spiegelt er neu.
  * Graph und Ergebnisse gehen als N-Triples-Text über die Grenze (load, results_format): so entstehen auf der JS-Seite keine
