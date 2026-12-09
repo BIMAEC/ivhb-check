@@ -12,10 +12,12 @@
  */
 
 import type { Herkunft } from './grenzwertHerkunft';
+import { massTitel } from './massTitel';
 import type { Urteil } from '@/lib/rdf/klartext';
 import type { HoehenschemaDaten } from '@/lib/geo/hoehenSchemaSvg';
 import type { GrenzabstandPlanDaten } from '@/lib/geo/grenzabstandPlanSvg';
 import type { KernDarstellung, KernFlaeche, KernOrt, LinienPunkt } from '@/lib/baurecht-kern/darstellung';
+import { ohneFundstelle, rechtsgrundlagenAus, ZUSTAND_GRUND, type PaketRechtsgrundlage } from '@/lib/pruefergebnis/pruefergebnis';
 
 /** Elements of the model to show in 3D, by IFC GlobalId. */
 export interface Bauteilziel {
@@ -39,7 +41,7 @@ export type MasslinieArt = 'laenge' | 'breite' | 'gesamthoehe' | 'fassadenhoehe'
   | 'messlinie' | 'flaeche' | 'bauteil' | 'seite' | 'raeume';
 
 /** A line of the kern with the Urteil it belongs to: value, limit and whether it is kept (LV95; heights LN02). */
-export interface PunktMesslinie { fokus: string; von: LinienPunkt; nach: LinienPunkt; laenge: number; soll?: number; ok: boolean; text?: string }
+export interface PunktMesslinie { fokus: string; von: LinienPunkt; nach: LinienPunkt; laenge: number; soll?: number; ok: boolean; text?: string; /** DAR.8: no Urteil (grey), e.g. «nicht geregelt» */ zustand?: string }
 
 export interface IvhbPunkt {
   /** IVHB number, e.g. «5.2». */
@@ -68,8 +70,14 @@ export interface IvhbPunkt {
   messlinien?: PunktMesslinie[];
   /** DAR.1: the areas of the kern (Ziffern), the elements measured on, and the Seiten of the Urteile without a line (only the place). */
   flaechen?: Array<KernFlaeche & { ok: boolean }>;
-  bauteile?: Array<{ guid: string; ok: boolean }>;
-  orte?: Array<KernOrt & { ok: boolean; text: string }>;
+  bauteile?: Array<{ guid: string; ok: boolean; zustand?: string }>;
+  /** DAR.7: `zustand`: a Seite without Urteil (e.g. «nicht anwendbar»), drawn grey with the Zustand as its label. */
+  orte?: Array<KernOrt & { ok: boolean; text: string; zustand?: string }>;
+  /**
+   * DAR.7: the point has no Urteil, only Zustände or R3 of the Prüfpaket (this text, e.g. «nicht geregelt»): its 3D view is
+   * grey and says the Zustand; no Istwert is shown.
+   */
+  zustand?: string;
   /** The measured value of a height in metres (the vertical line is drawn this long, as the check measured it). */
   masslinieWert?: number;
   /** GlobalId of the room that decides the lichte Höhe (5.4): the view starts in it. */
@@ -80,10 +88,12 @@ export interface IvhbPunkt {
   herkunft?: Herkunft;
   /** UI.2: the Fundstellen of the limits of this point's Urteile, each once, as the Prüfpaket has them (ivhb:fundstelle). */
   fundstellen?: string[];
+  /** REC.1: the Rechtsgrundlagen of these limits (Stelle with label and link, or reason), each once in the order of the Urteile. */
+  rechtsgrundlagen?: PaketRechtsgrundlage[];
   /** Geschosszahlen (6.1 to 6.3 and the others): the storeys with their kind, whether they count, the reason and their height (to sort them). */
   vgGeschosse?: Array<{ guid: string; name: string; art: string; zaehlt: boolean; grund: string; hoehe: number }>;
   /** All rooms with a measured lichte Höhe (5.4), the deciding one first: each gets its own line. */
-  masslinieRaeume?: Array<{ guid: string; name: string; hoeheM: number; ok: boolean }>;
+  masslinieRaeume?: Array<{ guid: string; name: string; hoeheM: number; ok: boolean; zustand?: string; zusatz?: string }>;
 }
 
 export interface IvhbKapitel {
@@ -119,10 +129,8 @@ export interface PruefpaketAz {
   ist: number;
   grenze?: number;
   verletzt: boolean;
-  /** Sum of ivhb:azGeschossflaecheAngerechnet over the storeys, m² (from the rule graph of the run) */
+  /** DAR.9: the Geschossfläche R1n2 divides (ivhb:anrechenbareGeschossflaeche of the rule graph of the run), m²; not summed here */
   flaecheM2?: number;
-  /** The part of ivhb:azGeschossflaeche that does not count (Normalgeschossfläche, § 255 Abs. 3 PBG), m² */
-  gekuerztM2?: number;
   /** ivhb:anrechenbareGrundstuecksflaeche, m² */
   grundstueckM2?: number;
 }
@@ -133,22 +141,16 @@ export interface PruefpaketAz {
  */
 export function azAusPruefpaket(
   urteile: ReadonlyArray<{ mass?: unknown; ist?: unknown; grenze?: unknown; verletzt?: unknown }> | undefined,
-  darstellung?: { grundstueckM2?: number; geschosse: ReadonlyArray<{ flaecheM2?: number; angerechnetM2?: number }> },
+  darstellung?: { grundstueckM2?: number; azFlaecheM2?: number },
 ): PruefpaketAz | undefined {
   const az = (urteile ?? []).filter((u) => u.mass === 'Ausnuetzungsziffer' && Number.isFinite(Number(u.ist)));
   if (az.length === 0) return undefined;
   const u = az.find((x) => x.verletzt === true) ?? az[0];
-  const mit = (darstellung?.geschosse ?? []).filter((g) => g.angerechnetM2 !== undefined);
   return {
     ist: Number(u.ist),
     grenze: Number.isFinite(Number(u.grenze)) ? Number(u.grenze) : undefined,
     verletzt: u.verletzt === true,
-    ...(mit.length > 0
-      ? {
-          flaecheM2: mit.reduce((s, g) => s + (g.angerechnetM2 ?? 0), 0),
-          gekuerztM2: mit.reduce((s, g) => s + Math.max(0, (g.flaecheM2 ?? 0) - (g.angerechnetM2 ?? 0)), 0),
-        }
-      : {}),
+    ...(darstellung?.azFlaecheM2 !== undefined ? { flaecheM2: darstellung.azFlaecheM2 } : {}),
     ...(darstellung?.grundstueckM2 !== undefined ? { grundstueckM2: darstellung.grundstueckM2 } : {}),
   };
 }
@@ -162,6 +164,8 @@ export interface PaketUrteil {
   verletzt: boolean;
   /** UI.2: ivhb:fundstelle of the limit the Urteil stands on, as the Prüfpaket has it. */
   fundstelle?: string;
+  /** REC.1: Urteil.rechtsgrundlage of the Prüfpaket (only well-formed entries). */
+  rechtsgrundlage?: PaketRechtsgrundlage[];
 }
 
 /**
@@ -171,14 +175,50 @@ export interface PaketUrteil {
 export interface PaketWerte {
   urteile: PaketUrteil[];
   darstellung?: KernDarstellung;
+  /** DAR.7: the Zustände and the R3 of the Prüfpaket that are shown (grey, no Urteil); see `ohneUrteilAus`. */
+  ohneUrteil?: PaketOhneUrteil[];
 }
 
-/** The Urteile of a Prüfpaket with a numeric `ist`, for `baueIvhbGliederung`. */
+/** DAR.7: a Mass at a fokus without Urteil, as the Prüfpaket says it: its Zustand, or an R3 (not prüfbar), as text. */
+export interface PaketOhneUrteil { mass: string; fokus: string; zustand: string; grund?: string }
+
+/** DAR.7: the texts of the Zustände of the Prüfpaket (as `lib/pruefergebnis`). */
+const ZUSTAND_TEXT: Record<string, string> = { nichtGeregelt: 'nicht geregelt', nichtAnwendbar: 'nicht anwendbar', keineLinie: 'keine Linie vorhanden' };
+/** DAR.7: R3 carry no Mass; the one shown is found by the start of its reason (as DAR.2 abdeckung.cjs). */
+const R3_MASS: ReadonlyArray<[RegExp, string]> = [
+  [/^Zahl der anrechenbaren Untergeschosse/, 'untergeschossZahl'],
+  // DAR.8: at the building; shown on its Seiten (ivhb:seiteVon)
+  [/^Hauptwohnseite:/, 'grenzAbstand'],
+  [/^Kleinbaute:/, 'gebaeudeAbstandKleinbaute'],
+];
+export const R3_TEXT = 'nicht prüfbar (R3)';
+
+/** DAR.7: the Zustände and the R3 of a Prüfpaket, with the Mass they are about; R3 without a known Mass are left out. */
+export function ohneUrteilAus(
+  zustaende: ReadonlyArray<{ mass?: unknown; fokus?: unknown; zustand?: unknown; grund?: unknown }> | undefined,
+  r3: ReadonlyArray<{ mass?: unknown; fokus?: unknown; grund?: unknown }> | undefined,
+): PaketOhneUrteil[] {
+  const grundVon = (g: unknown) => (typeof g === 'string' && g.trim() ? { grund: g.trim() } : {});
+  return [
+    ...(zustaende ?? []).flatMap((z) => (typeof z.mass === 'string' && typeof z.zustand === 'string' && ZUSTAND_TEXT[z.zustand]
+      ? [{ mass: z.mass, fokus: String(z.fokus ?? ''), zustand: ZUSTAND_TEXT[z.zustand], ...grundVon(z.grund) }] : [])),
+    ...(r3 ?? []).flatMap((r) => {
+      const grund = typeof r.grund === 'string' ? r.grund : '';
+      const mass = typeof r.mass === 'string' ? r.mass : R3_MASS.find(([re]) => re.test(grund))?.[1];
+      return mass ? [{ mass, fokus: String(r.fokus ?? ''), zustand: R3_TEXT, ...grundVon(grund) }] : [];
+    }),
+  ];
+}
+
+/** The Urteile of a Prüfpaket with a numeric `ist`, for `baueIvhbGliederung`; DAR.7: with its Zustände and R3 (`ohneUrteilAus`). */
 export function paketWerteAus(
-  urteile: ReadonlyArray<{ mass?: unknown; fokus?: unknown; ist?: unknown; grenze?: unknown; verletzt?: unknown; fundstelle?: unknown }> | undefined,
+  urteile: ReadonlyArray<{ mass?: unknown; fokus?: unknown; ist?: unknown; grenze?: unknown; verletzt?: unknown; fundstelle?: unknown; rechtsgrundlage?: unknown }> | undefined,
   darstellung?: KernDarstellung,
+  ohne?: { zustaende?: Parameters<typeof ohneUrteilAus>[0]; r3?: Parameters<typeof ohneUrteilAus>[1] },
 ): PaketWerte {
+  const ohneUrteil = ohne ? ohneUrteilAus(ohne.zustaende, ohne.r3) : [];
   return {
+    ...(ohneUrteil.length > 0 ? { ohneUrteil } : {}),
     urteile: (urteile ?? [])
       .filter((u) => typeof u.mass === 'string' && Number.isFinite(Number(u.ist)))
       .map((u) => ({
@@ -188,6 +228,7 @@ export function paketWerteAus(
         ...(Number.isFinite(Number(u.grenze)) && u.grenze !== undefined && u.grenze !== null ? { grenze: Number(u.grenze) } : {}),
         verletzt: u.verletzt === true,
         ...(typeof u.fundstelle === 'string' && u.fundstelle.trim() ? { fundstelle: u.fundstelle.trim() } : {}),
+        ...((r) => (r.length ? { rechtsgrundlage: r } : {}))(rechtsgrundlagenAus(u.rechtsgrundlage)),
       })),
     ...(darstellung ? { darstellung } : {}),
   };
@@ -209,9 +250,16 @@ function massgebend(us: readonly PaketUrteil[], obergrenze: boolean): PaketUrtei
 }
 
 /** UI.2: the Fundstellen of the Urteile, each once in the order of the Urteile (none: no field). Nothing is added or guessed. */
-export const fundstellenVon = (us: readonly PaketUrteil[]): { fundstellen?: string[] } => {
+export const fundstellenVon = (us: readonly PaketUrteil[]): { fundstellen?: string[]; rechtsgrundlagen?: PaketRechtsgrundlage[] } => {
   const f = [...new Set(us.flatMap((u) => (u.fundstelle ? [u.fundstelle] : [])))];
-  return f.length > 0 ? { fundstellen: f } : {};
+  // REC.1: each Stelle (by IRI) and each reason (by text) once, in the order of the Urteile
+  const gesehen = new Set<string>();
+  // a reason equal to one of the Fundstellen shown above it is not repeated (ohneFundstelle)
+  const rg = ohneFundstelle(us.flatMap((u) => u.rechtsgrundlage ?? []), f).filter((r) => {
+    const k = r.art === 'stelle' ? 's:' + r.stelle : 'b:' + r.text;
+    return !gesehen.has(k) && !!gesehen.add(k);
+  });
+  return { ...(f.length > 0 ? { fundstellen: f } : {}), ...(rg.length > 0 ? { rechtsgrundlagen: rg } : {}) };
 };
 
 const urteilAus = (us: readonly PaketUrteil[]): Urteil => (us.length === 0 ? 'offen' : us.some((u) => u.verletzt) ? 'verletzt' : 'ok');
@@ -245,6 +293,38 @@ function kapitelAusPaket(
   const alle = (...m: string[]) => paket.urteile.filter((u) => m.includes(u.mass));
   const d = paket.darstellung;
   const seiten = d?.seiten ?? [];
+  /** DAR.7: the Zustände and R3 of these Masse (no Urteil). */
+  const ohne = (...m: string[]) => (paket.ohneUrteil ?? []).filter((z) => m.includes(z.mass));
+  /** DAR.7: their texts, each once («nicht geregelt, nicht prüfbar (R3)»). */
+  const zustandText = (zs: readonly PaketOhneUrteil[]) => [...new Set(zs.map((z) => z.zustand))].join(', ');
+  /** Projektteam 04.12.: every Zustand says why (the reason of the Prüfpaket, each once; without one the definition of the Zustand), as sentences. */
+  const gruendeVon = (zs: readonly PaketOhneUrteil[]): string[] => [...new Set(zs.map((z) => (z.grund ?? (z.zustand === R3_TEXT ? '' : (ZUSTAND_GRUND as Record<string, string>)[z.zustand] ?? '')).replace(/\.$/, '')).filter(Boolean))].map((g) => `${g}.`);
+  /** DAR.7: the Seiten of Zustände (e.g. Grenzabstand «nicht anwendbar»), grey, with the Zustand as label; only Seiten with a line. */
+  const zustandOrte = (zs: readonly PaketOhneUrteil[]): NonNullable<IvhbPunkt['orte']> =>
+    zs.flatMap((z) => {
+      const s = seiten.find((x) => x.fokus === z.fokus);
+      return s?.von && s.nach ? [{ mass: z.mass, fokus: z.fokus, seite: z.fokus, von: s.von, nach: s.nach, ok: true, text: z.zustand, zustand: z.zustand }] : [];
+    });
+  /** DAR.7: «Seite 2, Seite 3: nicht anwendbar.» */
+  const zustandSeitenText = (zs: readonly PaketOhneUrteil[]) =>
+    [...new Set(zs.map((z) => z.zustand))].map((t) => `${[...new Set(zs.filter((z) => z.zustand === t).map((z) => (seiteVon(z.fokus) !== undefined ? `Seite ${seiteVon(z.fokus)}` : z.fokus)))].join(', ')}: ${t}.`).join(' ');
+  /** DAR.8: an R3 at a building (Hauptwohnseite, Kleinbaute) as one per Seite of the building (ivhb:seiteVon), with its reason. */
+  const r3Seiten = (m: string): PaketOhneUrteil[] =>
+    ohne(m).filter((z) => z.zustand === R3_TEXT).flatMap((z) => seiten.filter((s) => s.gebaeude === z.fokus).map((s) => ({ ...z, fokus: s.fokus })));
+  /** DAR.7: a point of Urteile with the grey Seiten of the Zustände of its Mass added; without Urteile a point of its own. */
+  const mitZustandSeiten = (k7: IvhbPunkt[], nr: string, titel: string, zs: readonly PaketOhneUrteil[]) => {
+    const zo = zustandOrte(zs);
+    if (zo.length === 0) return;
+    // DAR.8: the reasons of the R3, each once
+    const gruende = gruendeVon(zs).map((g) => ` ${g}`).join('');
+    const i = k7.findIndex((p) => p.nr === nr);
+    if (i < 0) {
+      k7.push({ nr, titel, urteil: 'offen', zustand: zustandText(zs), ist: zustandText(zs), text: `${zustandSeitenText(zs)}${gruende} ${AUS_PAKET}`, masslinie: 'seite', orte: zo });
+      return;
+    }
+    const { masslinieFehlt: _fehlt, ...p } = k7[i];
+    k7[i] = { ...p, text: `${zustandSeitenText(zs)}${gruende} ${p.text ?? ''}`.trim(), orte: [...(p.orte ?? []), ...zo], masslinie: p.masslinie ?? 'seite' };
+  };
   // LIN.1: the lines of the Urteile come only from the Prüfpaket; nothing is placed or measured here (D42).
   const linien = (us: readonly PaketUrteil[]): PunktMesslinie[] =>
     us.flatMap((u): PunktMesslinie[] => {
@@ -258,8 +338,10 @@ function kapitelAusPaket(
   const orte = (us: readonly PaketUrteil[]): IvhbPunkt['orte'] =>
     us.flatMap((u) => {
       if (d?.messlinien?.some((x) => x.mass === u.mass && x.fokus === u.fokus)) return [];
+      // DAR.7: Dachaufbauten with Ist 0: there are none, so there is nothing to measure at the Seite; the label says so
+      const keine = u.mass === 'dachaufbautenAnteil' && u.ist === 0;
       return (d?.orte ?? []).filter((x) => x.mass === u.mass && x.fokus === u.fokus)
-        .map((x) => ({ ...x, ok: !u.verletzt, text: `${zahl(u.ist)}${u.grenze !== undefined ? ` (Grenze ${zahl(u.grenze)})` : ''}` }));
+        .map((x) => ({ ...x, ok: !u.verletzt, text: `${keine ? 'keine Dachaufbauten' : zahl(u.ist)}${u.grenze !== undefined ? ` (Grenze ${zahl(u.grenze)})` : ''}` }));
     });
   /** The lines whose length is not the Istwert (darstellung.ts): not drawn, with the reason. */
   const verworfenText = (us: readonly PaketUrteil[]): string | undefined => {
@@ -308,8 +390,45 @@ function kapitelAusPaket(
       }),
     };
   };
+  /** DAR.7: a point of Geschosse without Urteil: its Zustand (with the reason of an R3), the storeys grey; no number shown. */
+  const zustandGeschosse = (nr: string, titel: string, zs: readonly PaketOhneUrteil[], ziele: Bauteilziel[], g: Partial<IvhbPunkt>): IvhbPunkt => {
+    const gruende = gruendeVon(zs);
+    return {
+      nr, titel, urteil: 'offen', zustand: zustandText(zs), ist: zustandText(zs),
+      text: `${titel}: ${zustandText(zs)}.${gruende.length > 0 ? ` ${gruende.join(' ')}` : ''} Im 3D grau: die Geschosse, die das Mass zählt (dunkel), und die übrigen (hell). ${AUS_PAKET}`,
+      ziele, ...g,
+    };
+  };
   const nichtDa = (nr: string, titel: string, kap: string, extra: Partial<IvhbPunkt> = {}) =>
     k(kap).push({ nr, titel, urteil: 'offen', ist: NICHT_IM_PAKET, text: `${titel}: ${NICHT_IM_PAKET}.`, ...extra });
+  /**
+   * DAR.8: a Mass «nicht geregelt» without Urteil, with the Istwert the kern wrote at its fokus (darstellung.ts):
+   * taken as Urteile without Grenzwert only to find its geometry here; they never go into the Prüfpaket or an Urteil.
+   */
+  const NG = ZUSTAND_TEXT.nichtGeregelt;
+  const ngAls = (m: string): PaketUrteil[] =>
+    paket.urteile.some((u) => u.mass === m) || !ohne(m).some((z) => z.zustand === NG) ? []
+      : (d?.nichtGeregelt ?? []).filter((x) => x.mass === m && ohne(m).some((z) => z.fokus === x.fokus && z.zustand === NG)).map((x) => ({ mass: x.mass, fokus: x.fokus, ist: x.ist, verletzt: false }));
+  /** DAR.8: its point: grey, the Zustand and the Istwert in the label («nicht geregelt, Ist 10,47 m»), no Grenzwert; undefined without geometry. */
+  const ngPunkt = (nr: string, titel: string, m: string, einheit: string, bild: (us: readonly PaketUrteil[]) => Partial<IvhbPunkt>, extra: Partial<IvhbPunkt> = {}): IvhbPunkt | undefined => {
+    const us = ngAls(m);
+    if (us.length === 0) return undefined;
+    const g = bild(us);
+    if (!g.masslinie) return undefined;
+    const ist = (v: number, e = einheit) => `${NG}, Ist ${mass(v, e) ?? zahl(v)}`;
+    const werte = [...new Set([...us].sort((a, b) => b.ist - a.ist).map((u) => mass(u.ist, einheit) ?? zahl(u.ist)))];
+    return {
+      nr, titel, urteil: 'offen', zustand: NG,
+      ist: `${NG}, Ist ${werte.join('; ')}`,
+      text: `${titel}: ${NG} (kein Grenzwert, kein Urteil). Im 3D grau, mit dem Istwert des Kerns. ${AUS_PAKET}`,
+      ...extra,
+      ...g,
+      ...(g.messlinien ? { messlinien: g.messlinien.map((l) => ({ ...l, ok: true, zustand: NG, text: ist(l.laenge, 'm') })) } : {}),
+      ...(g.flaechen ? { flaechen: g.flaechen.map((f) => ({ ...f, ok: true })) } : {}),
+      ...(g.bauteile ? { bauteile: g.bauteile.map((b) => ({ ...b, ok: true, zustand: NG })) } : {}),
+      ...(g.orte ? { orte: g.orte.map((o) => ({ ...o, ok: true, zustand: NG, text: `${NG}, Ist ${o.text}` })) } : {}),
+    };
+  };
 
   // 4 Längenmasse: Länge and Breite where the Prüfpaket has them, else «nicht im Prüfpaket».
   const laengen = [
@@ -320,7 +439,9 @@ function kapitelAusPaket(
   for (const [nr, titel, was, us, art] of laengen) {
     const m = massgebend(us, true);
     if (!m) {
-      if (laengeDa) nichtDa(nr, titel, '4', { ziele: gebaeudeZiele });
+      const p = ngPunkt(nr, titel, art === 'laenge' ? 'gebaeudeLaenge' : 'gebaeudeBreite', 'm', (x) => mitLinie(art, x), { ziele: gebaeudeZiele }); // DAR.8
+      if (p) k('4').push(p);
+      else if (laengeDa) nichtDa(nr, titel, '4', { ziele: gebaeudeZiele });
       continue;
     }
     k('4').push({
@@ -351,6 +472,9 @@ function kapitelAusPaket(
       ...mitLinie('gesamthoehe', gh),
       masslinieWert: mgh.ist,
     });
+  } else {
+    const p = ngPunkt('5.1', 'Gesamthöhe', 'gesamtHoehe', 'm', (x) => mitLinie('gesamthoehe', x), { ziele: gebaeudeZiele }); // DAR.8
+    if (p) k('5').push(p);
   }
   const fh = alle('fassadenHoehe');
   if (fh.length > 0) {
@@ -378,15 +502,39 @@ function kapitelAusPaket(
     }
   }
   const lh = alle('lichteHoehe', 'lichteHoeheHalbeFlaeche');
+  // DAR.7: the rooms where the lichte Höhe is «nicht anwendbar» (no Urteil), each once and only if it has no Urteil: grey
+  const lhOhne = ohne('lichteHoehe', 'lichteHoeheHalbeFlaeche').filter((z) => z.zustand === ZUSTAND_TEXT.nichtAnwendbar && !lh.some((u) => u.fokus === z.fokus));
+  const nameVon = new Map<string, string>([
+    ...(d?.raeume ?? []).filter((x) => x.name).map((x) => [x.guid, x.name!] as [string, string]),
+  ]);
+  const graueRaeume = [...new Map(lhOhne.map((z) => [z.fokus, { guid: z.fokus, name: nameVon.get(z.fokus) ?? z.fokus, hoeheM: 0, ok: true, zustand: z.zustand }])).values()];
+  if (lh.length === 0 && graueRaeume.length > 0) {
+    k('5').push({
+      nr: '5.4',
+      titel: 'Lichte Höhe',
+      urteil: 'offen',
+      zustand: ZUSTAND_TEXT.nichtAnwendbar,
+      ist: `${graueRaeume.length} Räume: ${ZUSTAND_TEXT.nichtAnwendbar}`,
+      text: `Lichte Höhe in ${graueRaeume.length} Räumen ${ZUSTAND_TEXT.nichtAnwendbar} (im 3D grau). ${AUS_PAKET}`,
+      ziele: graueRaeume.map((x) => ({ guid: x.guid, typ: 'IfcSpace' as const, label: x.name, urteil: 'offen' as const })),
+      masslinie: 'lichteHoehe',
+      masslinieRaum: graueRaeume[0].guid,
+      masslinieRaeume: graueRaeume,
+    });
+  }
+  const zusatzVon = (u: { mass: string; fokus: string }): { zusatz?: string } => {
+    const anderes = u.mass === 'lichteHoehe' ? 'lichteHoeheHalbeFlaeche' : 'lichteHoehe';
+    const z = ohne(anderes).find((x) => x.fokus === u.fokus && x.zustand === ZUSTAND_TEXT.nichtAnwendbar);
+    return z ? { zusatz: `${anderes === 'lichteHoehe' ? 'lichte Höhe' : 'halbe Fläche'}: ${z.zustand}` } : {};
+  };
   if (lh.length > 0) {
-    const nameVon = new Map<string, string>([
-      ...(d?.raeume ?? []).filter((x) => x.name).map((x) => [x.guid, x.name!] as [string, string]),
-    ]);
     const raeume = lh.map((u) => ({
       guid: u.fokus,
       name: `${nameVon.get(u.fokus) ?? u.fokus}${u.mass === 'lichteHoeheHalbeFlaeche' ? ' (über der halben Fläche)' : ''}`,
       hoeheM: u.ist,
       ok: !u.verletzt,
+      // DAR.7: the other lichte-Höhe Mass of the same room «nicht anwendbar»: said in the label of the line (display only)
+      ...zusatzVon(u),
     }));
     const zuTief = lh.filter((u) => u.verletzt).length;
     const mindest = lh.find((u) => u.grenze !== undefined)?.grenze;
@@ -397,13 +545,14 @@ function kapitelAusPaket(
       urteil: urteilAus(lh), ...fundstellenVon(lh),
       ist: `${lh.length - zuTief} von ${lh.length} Räumen ≥ Mindestmass`,
       soll: grenzenText(lh, 'm'),
-      text: `${zuTief} Räume zu niedrig. Urteile aus dem Prüfpaket.`,
+      text: `${zuTief} Räume zu niedrig.${graueRaeume.length > 0 ? ` In ${graueRaeume.length} Räumen ${ZUSTAND_TEXT.nichtAnwendbar} (im 3D grau).` : ''} Urteile aus dem Prüfpaket.`,
       ...(mindest !== undefined ? { kontrolle: { art: 'raumhoehen' as const, mindest, raeume: raeume.map((x) => ({ name: x.name, hoeheM: x.hoeheM, ok: x.ok })) } } : {}),
       ziele: raeume.map((x) => ({ guid: x.guid, typ: 'IfcSpace' as const, label: x.name, urteil: x.ok ? ('ok' as const) : ('verletzt' as const) })),
       masslinie: 'lichteHoehe',
       masslinieWert: sortiert[0].hoeheM,
       masslinieRaum: sortiert[0].guid,
-      masslinieRaeume: sortiert,
+      // DAR.7: the rooms «nicht anwendbar» after those with an Urteil
+      masslinieRaeume: [...sortiert, ...graueRaeume],
     });
   }
 
@@ -421,7 +570,11 @@ function kapitelAusPaket(
     const us = alle(m);
     const u = massgebend(us, true);
     if (!u) {
-      if (nr === '6.1') nichtDa(nr, titel, '6');
+      // DAR.7: no Urteil, but a Zustand or an R3: the storeys grey, the Zustand said
+      const zs = ohne(m).filter((z) => z.zustand !== ZUSTAND_TEXT.keineLinie);
+      const g = zs.length > 0 ? mitGeschossen(m) : {};
+      if (g.masslinie) k('6').push(zustandGeschosse(nr, titel, zs, geschossZiele(art), g));
+      else if (nr === '6.1') nichtDa(nr, titel, '6');
       continue;
     }
     k('6').push({
@@ -456,6 +609,9 @@ function kapitelAusPaket(
       ...mitLinie('grenzabstand', ga),
     });
   }
+  // DAR.7: the Seiten where the Grenzabstand is «nicht anwendbar», grey
+  // DAR.8: and the Seiten of a building whose Hauptwohnseite is not determinable (R3)
+  mitZustandSeiten(k('7'), '7.1', 'Grenzabstand', [...ohne('grenzAbstand').filter((z) => z.zustand === ZUSTAND_TEXT.nichtAnwendbar), ...r3Seiten('grenzAbstand')]);
   const gab = alle('gebaeudeAbstandGebaeude');
   const mgab = massgebend(gab, false);
   if (mgab) {
@@ -472,6 +628,7 @@ function kapitelAusPaket(
       ...mitBild(gab),
     });
   }
+  mitZustandSeiten(k('7'), '7.2', 'Gebäudeabstand', ohne('gebaeudeAbstandGebaeude').filter((z) => z.zustand === ZUSTAND_TEXT.nichtAnwendbar));
   // 7.3: baulinienAbstand is no Prüfgrösse (its point never showed); the Urteil is the Überschreitung (DAR.1)
   const bl = alle('baulinienUeberschreitung');
   const mbl = massgebend(bl, true);
@@ -508,7 +665,7 @@ function kapitelAusPaket(
       urteil: az.verletzt ? 'verletzt' : 'ok', ...fundstellenVon(alle('Ausnuetzungsziffer')),
       ist: zahl(az.ist),
       soll: az.grenze !== undefined ? zahl(az.grenze) : undefined,
-      text: `${flaeche !== undefined ? `Anrechenbare Geschossfläche ${mass(flaeche, 'm²', 1)}` : `Anrechenbare Geschossfläche (${NICHT_IM_PAKET})`} geteilt durch die Grundstücksfläche${grundstueck !== undefined ? ` ${mass(grundstueck, 'm²', 2)}` : ''}.${az.gekuerztM2 ? ` ${mass(az.gekuerztM2, 'm²', 1)} zählen nicht (Normalgeschossfläche).` : ''} ${AUS_PAKET}`,
+      text: `${flaeche !== undefined ? `Anrechenbare Geschossfläche ${mass(flaeche, 'm²', 1)}` : `Anrechenbare Geschossfläche (${NICHT_IM_PAKET})`} geteilt durch die Grundstücksfläche${grundstueck !== undefined ? ` ${mass(grundstueck, 'm²', 2)}` : ''}. ${AUS_PAKET}`,
       kontrolle: {
         art: 'ziffer', name: 'Ausnützungsziffer', ist: az.ist, soll: az.grenze, einheit: '',
         erklaerung: flaeche !== undefined && grundstueck !== undefined ? `${zahl(flaeche, 1)} m² ÷ ${zahl(grundstueck, 2)} m²` : NICHT_IM_PAKET,
@@ -519,6 +676,15 @@ function kapitelAusPaket(
       azGeschosse: kernGeschosse.map((g) => ({ guid: g.guid, name: g.name ?? g.guid, art: g.art! })),
     });
   }
+  // DAR.7: no Urteil of the Ausnützungsziffer, but «nicht geregelt»: the rooms of the Prüfpaket grey, no value
+  const azOhne = ohne('Ausnuetzungsziffer').filter((z) => z.zustand === ZUSTAND_TEXT.nichtGeregelt);
+  if (!az && azOhne.length > 0 && (d?.raeume.length ?? 0) > 0) {
+    k('8').push({
+      nr: '8.2', titel: 'Ausnützungs-/Geschossflächenziffer', urteil: 'offen', zustand: zustandText(azOhne), ist: zustandText(azOhne),
+      text: `Ausnützungsziffer: ${zustandText(azOhne)}. ${gruendeVon(azOhne).join(' ')} Im 3D grau: die Räume des Prüfpakets. ${AUS_PAKET}`,
+      masslinie: 'ausnuetzung', azGeschosse: kernGeschosse.map((g) => ({ guid: g.guid, name: g.name ?? g.guid, art: g.art! })),
+    });
+  }
   const mb = massgebend(bmz, true);
   if (mb) {
     k('8').push({
@@ -527,11 +693,16 @@ function kapitelAusPaket(
       urteil: urteilAus(bmz), ...fundstellenVon(bmz),
       ist: `${zahl(mb.ist)} m³/m²`,
       soll: grenzenText(bmz, 'm³/m²'),
-      text: `Baumasse über dem Terrain: ${NICHT_IM_PAKET}.${bmz.length > 1 ? ` ${bmz.length} Grenzwerte im Prüfpaket, ${bmz.filter((u) => u.verletzt).length} verletzt.` : ''} ${AUS_PAKET}`,
-      kontrolle: { art: 'ziffer', name: 'Baumassenziffer', ist: mb.ist, soll: mb.grenze, einheit: 'm³/m²', erklaerung: NICHT_IM_PAKET },
+      // DAR.9: the Baumasse R1n4 divides, as the kern gives it (ivhb:bauvolumenUeberTerrainGrundstueck); nothing summed here
+      text: `${d?.baumasseM3 !== undefined ? `Baumasse über dem Terrain ${mass(d.baumasseM3, 'm³', 1)}` : `Baumasse über dem Terrain (${NICHT_IM_PAKET})`} geteilt durch die Grundstücksfläche${d?.grundstueckM2 !== undefined ? ` ${mass(d.grundstueckM2, 'm²', 2)}` : ''}.${bmz.length > 1 ? ` ${bmz.length} Grenzwerte im Prüfpaket, ${bmz.filter((u) => u.verletzt).length} verletzt.` : ''} ${AUS_PAKET}`,
+      kontrolle: { art: 'ziffer', name: 'Baumassenziffer', ist: mb.ist, soll: mb.grenze, einheit: 'm³/m²',
+        erklaerung: d?.baumasseM3 !== undefined && d?.grundstueckM2 !== undefined ? `${zahl(d.baumasseM3, 1)} m³ ÷ ${zahl(d.grundstueckM2, 2)} m²` : NICHT_IM_PAKET },
       ziele: gebaeudeZiele,
       ...mitBild(bmz),
     });
+  } else {
+    const p = ngPunkt('8.3', 'Baumassenziffer', 'baumassenziffer', 'm³/m²', mitBild, { ziele: gebaeudeZiele }); // DAR.8
+    if (p) k('8').push(p);
   }
 
   // 9 every other Urteil of the Prüfpaket, with what the kern gives to show it (DAR.1)
@@ -542,13 +713,38 @@ function kapitelAusPaket(
     const g = massgebend(us, true);
     k('9').push({
       nr: `9.${++i}`,
-      titel: m,
+      titel: massTitel(m),
       urteil: urteilAus(us), ...fundstellenVon(us),
       ist: g ? zahl(g.ist) : undefined,
       soll: grenzenText(us, ''),
       text: `${us.length > 1 ? `${us.length} Urteile, ${us.filter((u) => u.verletzt).length} verletzt. ` : ''}${AUS_PAKET}`,
       ...(RAUM_MASSE.has(m) ? { masslinie: 'raeume' as const } : d?.zaehlt?.[m] ? mitGeschossen(m) : mitBild(us)),
     });
+  }
+  // DAR.7: the other Masse without Urteil whose view needs no value: the Geschosszahlen (storeys) and the shares (rooms), grey
+  const ohneUrteil = new Map<string, PaketOhneUrteil[]>();
+  for (const z of paket.ohneUrteil ?? []) {
+    if (IVHB_MASSE.has(z.mass) || weitere.has(z.mass) || z.zustand === ZUSTAND_TEXT.keineLinie) continue;
+    if (!RAUM_MASSE.has(z.mass) && !d?.zaehlt?.[z.mass]) continue;
+    ohneUrteil.set(z.mass, [...(ohneUrteil.get(z.mass) ?? []), z]);
+  }
+  for (const [m, zs] of ohneUrteil) {
+    if (RAUM_MASSE.has(m)) {
+      if ((d?.raeume.length ?? 0) === 0) continue;
+      k('9').push({ nr: `9.${++i}`, titel: massTitel(m), urteil: 'offen', zustand: zustandText(zs), ist: zustandText(zs), text: `${massTitel(m)}: ${zustandText(zs)}. ${gruendeVon(zs).join(' ')} Im 3D grau: die Räume des Prüfpakets. ${AUS_PAKET}`, masslinie: 'raeume' });
+      continue;
+    }
+    const g = mitGeschossen(m);
+    if (g.masslinie) k('9').push(zustandGeschosse(`9.${++i}`, massTitel(m), zs, [], g));
+  }
+  // DAR.8: the Kleinbaute whose use is not checkable (R3): its Seiten grey, at the point of its Gebäudeabstand or a point of its own
+  const kb = 'gebaeudeAbstandKleinbaute';
+  if (zustandOrte(r3Seiten(kb)).length > 0) mitZustandSeiten(k('9'), k('9').find((p) => p.titel === massTitel(kb))?.nr ?? `9.${++i}`, massTitel(kb), r3Seiten(kb));
+  // DAR.8: the other Masse «nicht geregelt» with an Istwert and geometry (Überbauungsziffer, Kniestock, Dachneigung …), grey
+  for (const m of new Set((d?.nichtGeregelt ?? []).map((x) => x.mass))) {
+    if (IVHB_MASSE.has(m) || weitere.has(m) || ohneUrteil.has(m) || RAUM_MASSE.has(m) || d?.zaehlt?.[m]) continue;
+    const p = ngPunkt(`9.${i + 1}`, massTitel(m), m, '', mitBild);
+    if (p) { k('9').push(p); i++; }
   }
 }
 

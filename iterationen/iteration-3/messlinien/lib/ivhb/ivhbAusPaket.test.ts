@@ -29,7 +29,7 @@ describe('baueIvhbAusPaket', () => {
     assert.deepEqual(kapitel.find((c) => c.nr === '7')!.punkte.map((p) => [p.nr, p.titel, p.urteil, p.ist, p.soll]).at(-1), ['7.3', 'Baulinien (Überschreitung)', 'verletzt', '1,96 m', '0,00 m']);
     const neun = kapitel.find((c) => c.nr === '9')!;
     assert.deepEqual(neun.punkte.map((p) => [p.nr, p.titel, p.urteil, p.ist]), [
-      ['9.1', 'dachaufbautenAnteil', 'ok', '0,20'],
+      ['9.1', 'Anteil der Dachaufbauten an der Fassadenlänge', 'ok', '0,20'],
     ]);
     assert.match(neun.punkte[0].text ?? '', /2 Urteile, 0 verletzt/);
   });
@@ -73,5 +73,42 @@ describe('UI.2: Fundstelle je Punkt aus dem Prüfpaket', () => {
   it('paketWerteAus nimmt nur Text, leer zählt nicht', () => {
     const w = paketWerteAus([{ mass: 'm', fokus: 'f', ist: '1', verletzt: false, fundstelle: '  ' }, { mass: 'm', fokus: 'g', ist: '1', verletzt: false, fundstelle: 7 }]);
     assert.deepEqual(w.urteile.map((u) => u.fundstelle), [undefined, undefined]);
+  });
+});
+
+describe('REC.1: Rechtsgrundlage je Punkt aus dem Prüfpaket', () => {
+  const ERL = 'http://example.org/erlasse#';
+  const s47 = { art: 'stelle', stelle: ERL + 'BZO_Elgg_Art47', label: 'BZO Elgg Art. 47', link: 'https://oerebdocs.zh.ch/documents?docid=1', stand: '2022-05-19' };
+  const s63 = { art: 'stelle', stelle: ERL + 'BZO_Elgg_Art63_Abs1', label: 'BZO Elgg Art. 63 Abs. 1' };
+  const mit = [
+    { mass: 'grenzAbstand', fokus: 'x/seite:1', ist: '3.2', grenze: '3.5', verletzt: true, rechtsgrundlage: [s47, { art: 'begruendung', text: 'Entscheid Projektteam (D45)' }] },
+    { mass: 'grenzAbstand', fokus: 'x/seite:2', ist: '6.0', grenze: '3.5', verletzt: false, rechtsgrundlage: [s63, s47] },
+    { mass: 'grenzAbstand', fokus: 'x/seite:3', ist: '6.1', grenze: '3.5', verletzt: false, rechtsgrundlage: [{ art: 'stelle', stelle: 'x', label: ' ' }, { art: 'begruendung' }, 'kaputt'] },
+    { mass: 'vollgeschossZahl', fokus: 'G1', ist: '2', grenze: '2', verletzt: false },
+  ];
+  const punkte = baueIvhbAusPaket(paketWerteAus(mit)).flatMap((c) => c.punkte);
+  const von = (nr: string) => punkte.find((p) => p.nr === nr)!;
+
+  it('jede Stelle und jede Begründung einmal, in der Reihenfolge der Urteile; Label, Link und Stand wie im Paket', () => {
+    assert.deepEqual(von('7.1').rechtsgrundlagen, [s47, { art: 'begruendung', text: 'Entscheid Projektteam (D45)' }, s63]);
+  });
+
+  it('ohne Feld oder nur kaputte Einträge: kein Feld', () => {
+    assert.equal(von('6.1').rechtsgrundlagen, undefined);
+    const w = paketWerteAus([mit[2]]);
+    assert.equal(w.urteile[0].rechtsgrundlage, undefined);
+  });
+
+  it('Variante B: eine Begründung gleich der Fundstelle steht nicht doppelt (Leerraum egal), eine andere bleibt', () => {
+    const fs = 'Baurechtsbot (Atlas), BZO Elgg Art. 47';
+    const b = [
+      { mass: 'grenzAbstand', fokus: 'x/seite:1', ist: '3.2', grenze: '3.5', verletzt: true, fundstelle: fs, rechtsgrundlage: [{ art: 'begruendung', text: ' Baurechtsbot (Atlas),  BZO Elgg Art. 47' }] },
+      { mass: 'grenzAbstand', fokus: 'x/seite:2', ist: '6.0', grenze: '3.5', verletzt: false, fundstelle: fs, rechtsgrundlage: [{ art: 'begruendung', text: 'Entscheid Projektteam (D45)' }] },
+    ];
+    const p = baueIvhbAusPaket(paketWerteAus(b)).flatMap((c) => c.punkte).find((x) => x.nr === '7.1')!;
+    assert.deepEqual(p.fundstellen, [fs]);
+    assert.deepEqual(p.rechtsgrundlagen, [{ art: 'begruendung', text: 'Entscheid Projektteam (D45)' }]);
+    const nurGleich = baueIvhbAusPaket(paketWerteAus([b[0]])).flatMap((c) => c.punkte).find((x) => x.nr === '7.1')!;
+    assert.equal(nurGleich.rechtsgrundlagen, undefined);
   });
 });

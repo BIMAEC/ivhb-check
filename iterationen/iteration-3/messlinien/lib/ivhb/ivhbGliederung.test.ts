@@ -35,6 +35,8 @@ describe('8.2 aus dem Prüfpaket (TS.V10: der Kern führt)', () => {
   });
   const darstellung = {
     grundstueckM2: 699.95,
+    azFlaecheM2: 93.643, // DAR.9: the sum as the kern gives it (ivhb:anrechenbareGeschossflaeche)
+    baumasseM3: 769.945, // DAR.9b: ivhb:bauvolumenUeberTerrainGrundstueck
     geschosse: [
       { guid: 'G1', name: 'EG', art: 'Vollgeschoss', flaecheM2: 73.643, angerechnetM2: 73.643 },
       { guid: 'G2', name: 'OG', art: 'Vollgeschoss', flaecheM2: 120, angerechnetM2: 20 },
@@ -44,8 +46,17 @@ describe('8.2 aus dem Prüfpaket (TS.V10: der Kern führt)', () => {
     seiten: [],
     messlinien: [],
   };
-  it('liest Flächen und Grundstücksfläche aus dem Regelgraphen dazu', () => {
-    assert.deepEqual(azAusPruefpaket(urteile, darstellung), { ist: 0.3101, grenze: 0.3, verletzt: true, flaecheM2: 93.643, gekuerztM2: 100, grundstueckM2: 699.95 });
+  it('liest Flächen und Grundstücksfläche aus dem Regelgraphen dazu; DAR.9: die Summe des Kerns, nicht über die Geschosse summiert', () => {
+    assert.deepEqual(azAusPruefpaket(urteile, darstellung), { ist: 0.3101, grenze: 0.3, verletzt: true, flaecheM2: 93.643, grundstueckM2: 699.95 });
+    assert.deepEqual(azAusPruefpaket(urteile, { ...darstellung, azFlaecheM2: undefined }), { ist: 0.3101, grenze: 0.3, verletzt: true, grundstueckM2: 699.95 });
+  });
+  it('DAR.9: 8.3 Baumasse und Grundstücksfläche aus dem Regelgraphen, ohne Summe «nicht im Prüfpaket»', () => {
+    const p = baueIvhbAusPaket(paketWerteAus(urteile, darstellung)).flatMap((c) => c.punkte).find((x) => x.nr === '8.3');
+    assert.match(p?.text ?? '', /^Baumasse über dem Terrain 769,9 m³ geteilt durch die Grundstücksfläche 699,95 m²\./);
+    assert.equal(p?.kontrolle?.art === 'ziffer' ? p.kontrolle.erklaerung : undefined, '769,9 m³ ÷ 699,95 m²');
+    const ohne = baueIvhbAusPaket(paketWerteAus(urteile, { ...darstellung, baumasseM3: undefined })).flatMap((c) => c.punkte).find((x) => x.nr === '8.3');
+    assert.match(ohne?.text ?? '', /Baumasse über dem Terrain \(nicht im Prüfpaket\)/);
+    assert.equal(ohne?.kontrolle?.art === 'ziffer' ? ohne.kontrolle.erklaerung : undefined, 'nicht im Prüfpaket');
   });
   it('zeigt Wert, Urteil und Flächen des Prüfpakets, nicht die der Anzeige', () => {
     const punkte = baueIvhbAusPaket(paketWerteAus(urteile, darstellung)).flatMap((c) => c.punkte);
@@ -53,7 +64,8 @@ describe('8.2 aus dem Prüfpaket (TS.V10: der Kern führt)', () => {
     assert.equal(p?.ist, '0,31');
     assert.equal(p?.soll, '0,30');
     assert.equal(p?.urteil, 'verletzt');
-    assert.match(p?.text ?? '', /93,6 m² geteilt durch die Grundstücksfläche 699,95 m²\. 100,0 m² zählen nicht .*Werte aus dem Prüfpaket/);
+    assert.match(p?.text ?? '', /93,6 m² geteilt durch die Grundstücksfläche 699,95 m²\. Werte aus dem Prüfpaket/);
+    assert.doesNotMatch(p?.text ?? '', /zählen nicht/); // DAR.9: the Normalgeschossfläche is not shown (no value of the kern)
     assert.doesNotMatch(p?.text ?? '', /150/);
     assert.equal(p?.kontrolle?.art === 'ziffer' ? p.kontrolle.erklaerung : undefined, '93,6 m² ÷ 699,95 m²');
     assert.equal(p?.kontrolle?.art === 'ziffer' ? p.kontrolle.ist : undefined, 0.3101);
@@ -229,19 +241,19 @@ describe('Prüferpunkte TS.V10b: nur Werte des Prüfpakets, keine eigene Zuordnu
     assert.deepEqual([linie.nr, linie.masslinie, linie.messlinien], ['7.3', 'messlinie', [{ fokus: 'HAUS', von, nach, laenge: 5, ok: true, text: 'Überschreitung 0, Abstand 5,00 m' }]]);
     const ga = alle.find((x) => x.nr === '7.2')!;
     assert.deepEqual([ga.masslinie, ga.messlinien?.[0].ok], ['messlinie', false]);
-    assert.deepEqual([p('ueberbauungsziffer').masslinie, p('ueberbauungsziffer').flaechen], ['flaeche', [{ mass: 'ueberbauungsziffer', fokus: 'P', ringe, wert: 0.5, einheit: 'm²', ok: false }]]);
+    assert.deepEqual([p('Überbauungsziffer').masslinie, p('Überbauungsziffer').flaechen], ['flaeche', [{ mass: 'ueberbauungsziffer', fokus: 'P', ringe, wert: 0.5, einheit: 'm²', ok: false }]]);
     const bm = alle.find((x) => x.nr === '8.3')!;
     assert.deepEqual([bm.masslinie, bm.flaechen?.[0].einheit, bm.flaechen?.[0].ok], ['flaeche', 'm³', false]);
-    assert.deepEqual([p('dachNeigung').masslinie, p('dachNeigung').bauteile], ['bauteil', [{ guid: 'D1', ok: false }, { guid: 'D2', ok: false }]]);
-    assert.deepEqual([p('dachaufbautenAnteil').masslinie, p('dachaufbautenAnteil').orte?.[0].text], ['seite', '0,20 (Grenze 1,00)']);
-    assert.equal(p('wohnanteil').masslinie, 'raeume');
-    assert.deepEqual(p('dachgeschossZahl').vgGeschosse?.map((g) => [g.guid, g.zaehlt]), [['UG', false], ['DG', true]]);
+    assert.deepEqual([p('Dachneigung').masslinie, p('Dachneigung').bauteile], ['bauteil', [{ guid: 'D1', ok: false }, { guid: 'D2', ok: false }]]);
+    assert.deepEqual([p('Anteil der Dachaufbauten an der Fassadenlänge').masslinie, p('Anteil der Dachaufbauten an der Fassadenlänge').orte?.[0].text], ['seite', '0,20 (Grenze 1,00)']);
+    assert.equal(p('Wohnanteil').masslinie, 'raeume');
+    assert.deepEqual(p('Zahl der Dachgeschosse').vgGeschosse?.map((g) => [g.guid, g.zaehlt]), [['UG', false], ['DG', true]]);
     assert.deepEqual(alle.find((x) => x.nr === '6.2')!.vgGeschosse?.map((g) => [g.guid, g.zaehlt]), [['UG', true], ['DG', false]]);
     const ohneRaum = baueIvhbAusPaket(paketWerteAus([u('untergeschossZahl', 'HAUS', 0)], { geschosse: [{ guid: 'UG', art: 'Untergeschoss' }], raeume: [], seiten: [], messlinien: [], zaehlt: { untergeschossZahl: ['Untergeschoss'] }, zaehltNurMit: { untergeschossZahl: [] } }));
     assert.deepEqual(ohneRaum.flatMap((c) => c.punkte).find((x) => x.nr === '6.2')!.vgGeschosse?.map((g) => [g.zaehlt, g.grund]), [[false, 'Untergeschoss ohne anrechenbaren Raum (Prüfpaket)']]);
     const fh = p('Fassadenhöhe');
     assert.deepEqual([fh.masslinie, fh.masslinieVerworfen], ['seite', 'Massgebend ist eine Absturzsicherung, dafür liefert der Kern keine Linie']);
-    assert.match(p('strassenAbstand').masslinieFehlt ?? '', /nicht im Prüfpaket/);
+    assert.match(p('Strassenabstand').masslinieFehlt ?? '', /nicht im Prüfpaket/);
   });
   it('ist eine Absturzsicherung massgebend, sagt der Knopf das; ohne Linie sonst «nicht im Prüfpaket»', () => {
     const b = { ...darstellung, seiten: [{ fokus: '1:seite:1', giebelseite: false, bruestung: true }, { fokus: '1:seite:2', giebelseite: true }, { fokus: '1:seite:5' }] };
