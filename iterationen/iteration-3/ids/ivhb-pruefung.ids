@@ -1,123 +1,308 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--Created with ids-editor.com-->
 <ids:ids xmlns:ids="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
   <ids:info>
     <ids:title>IVHB-Prüfung: Eingaben aus dem IFC (erzeugt aus der Ontologie)</ids:title>
-    <ids:version>raum1 (D45)</ids:version>
-    <ids:description>Erzeugt aus ontologie/zielbild/erkennung.ttl (ivhba:IdsSpezifikation) und merkmale.ttl, Stand raum1 (D45); Klassen aus bSDD IFC 4.3 (lokale Kopie, sha256 3a55b75ce6abb29de721264dcb010d6f645a2d1961f273c9964da9d7aa80ec1f). Grenzwerte kommen aus der Zonendatei und werden hier nicht geprüft. Eigene Psets heissen Ivhb_&lt;Thema&gt; (D25); der alte Name CustomPset_&lt;Thema&gt; ist im Übergang ebenfalls erlaubt. Pflicht oder optional: Projektteam 24.11.; «(optional)» = minOccurs 0.</ids:description>
-    <ids:date>2026-12-01</ids:date>
+    <ids:version>2026-12-09</ids:version>
+    <ids:description>Erzeugt aus der Ontologie, Stand 2026-12-09.</ids:description>
+    <ids:date>2026-12-09</ids:date>
     <ids:purpose>Eingabevertrag für die automatisierte Baurechtsprüfung nach IVHB und PBG Zürich</ids:purpose>
     <ids:milestone>Baugesuch</ids:milestone>
   </ids:info>
   <ids:specifications>
-    <ids:specification name="IVHB-01 Georeferenz (Kartenumrechnung)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-01" description="Lage in LV95: Parzelle, Zone, Nachbarn, Terrain (swissALTI3D), alle Geometrie des SPARQL-Wegs in Landeskoordinaten und die Höhe der Geschosse (ifc:hoehe). Leser: baukasten.py (_kartenumrechnung), fakten.py (_welthoehe); Viewer lib/geo/effective-georef.ts." instructions="Genau eine IfcMapConversion mit Eastings, Northings und OrthogonalHeight.">
-      <ids:applicability minOccurs="1" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCMAPCONVERSION</ids:simpleValue></ids:name></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="01 Georeferenz (Kartenumrechnung)" identifier="01" description="Lage in Landeskoordinaten (LV95): Parzelle, Zone, Nachbarn, Terrain und alle Geometrie werden darin verglichen; die Höhen der Geschosse werden in Landeshöhe umgerechnet." instructions="Genau eine IfcMapConversion mit Eastings, Northings und OrthogonalHeight.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <ids:simpleValue>IFCMAPCONVERSION</ids:simpleValue>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>Eastings</ids:simpleValue></ids:name></ids:attribute>
-        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>Northings</ids:simpleValue></ids:name></ids:attribute>
-        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>OrthogonalHeight</ids:simpleValue></ids:name></ids:attribute>
+        <ids:attribute cardinality="required">
+          <ids:name>
+            <ids:simpleValue>Northings</ids:simpleValue>
+          </ids:name>
+        </ids:attribute>
+        <ids:attribute cardinality="required">
+          <ids:name>
+            <ids:simpleValue>OrthogonalHeight</ids:simpleValue>
+          </ids:name>
+        </ids:attribute>
+        <ids:attribute cardinality="required">
+          <ids:name>
+            <ids:simpleValue>Eastings</ids:simpleValue>
+          </ids:name>
+        </ids:attribute>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-02 Koordinatensystem LV95" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-02" description="Das Zielsystem ist LV95; der SPARQL-Weg schreibt alle WKT in EPSG:2056 und vergleicht sie mit Parzelle und Nachbarumrissen der amtlichen Vermessung. Leser: baukasten.py; Viewer lib/geo/reproject.ts." instructions="IfcProjectedCRS mit Name «EPSG:2056».">
-      <ids:applicability minOccurs="1" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCPROJECTEDCRS</ids:simpleValue></ids:name></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="02 Koordinatensystem LV95" identifier="02" description="Zielsystem ist LV95 (EPSG:2056); alle Geometrie wird darin mit Parzelle und Nachbarumrissen der amtlichen Vermessung verglichen." instructions="IfcProjectedCRS mit Name «EPSG:2056».">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <ids:simpleValue>IFCPROJECTEDCRS</ids:simpleValue>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>Name</ids:simpleValue></ids:name><ids:value><ids:simpleValue>EPSG:2056</ids:simpleValue></ids:value></ids:attribute>
+        <ids:attribute cardinality="required">
+          <ids:name>
+            <ids:simpleValue>Name</ids:simpleValue>
+          </ids:name>
+          <ids:value>
+            <ids:simpleValue>EPSG:2056</ids:simpleValue>
+          </ids:value>
+        </ids:attribute>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-16 Höhenbezug LN02 (optional)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-16" description="Das Terrain (swissALTI3D) ist LV95/LN02 (EPSG 2056/5728); alle Höhen über Terrain (Fassadenhöhe, Baumassenziffer) setzen voraus, dass das Modell ebenfalls in LN02 liegt. LHN95 − LN02 an den 6 M0: −7.7 bis −13.3 cm (docs/vorschlaege/H1-hoehenbezug.md). Fehlt VerticalDatum, besteht das Modell diese Spezifikation; der Kern gibt den Hinweis «Höhenbezug angenommen LN02 (IFC nennt keinen)». Steht LHN95 (EPSG:5729) oder ein anderer Bezug, fällt sie durch; der Kern gibt den Hinweis «Modell in LHN95, Terrain LN02: Höhen 8–13 cm unsicher». Leser: pakete/baurecht/src/fakten/fakten.ts (hoehenbezug), src/pruefen/hoehenbezug.ts." instructions="IfcProjectedCRS.VerticalDatum mit «EPSG:5728» (LN02) setzen. Ohne Angabe nimmt die Prüfung LN02 an.">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCPROJECTEDCRS</ids:simpleValue></ids:name></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="03 Gebäude" identifier="03" description="Jedes IfcBuilding ist ein Gebäude; alle Bauteile werden über seine Geschosse gefunden. Ein freistehender Nebenbau (Kleinbaute) ist ein eigenes IfcBuilding; ein Anbau darf im Hauptgebäude liegen." instructions="Je Gebäude ein IfcBuilding mit Namen, z.B. Haupthaus, Garage. Freistehende Nebenbauten als eigenes IfcBuilding.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <ids:simpleValue>IFCBUILDING</ids:simpleValue>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:attribute cardinality="optional"><ids:name><ids:simpleValue>VerticalDatum</ids:simpleValue></ids:name><ids:value><xs:restriction base="xs:string"><xs:pattern value="(EPSG:)?5728|LN ?02"/></xs:restriction></ids:value></ids:attribute>
+        <ids:attribute cardinality="required">
+          <ids:name>
+            <ids:simpleValue>Name</ids:simpleValue>
+          </ids:name>
+        </ids:attribute>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-03 Gebäude" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-03" description="Jedes IfcBuilding ist ein bot:Building; alle Elementgruppen der Regeln laufen über seine Geschosse (bot:hasStorey/bot:containsElement). Ein freistehender Nebenbau (Kleinbaute) ist ein eigenes IfcBuilding; ein Anbau darf im Hauptgebäude liegen, seinen Baukörper findet die Dachprojektion (U.4g, U.4o). Leser: fakten.py; Viewer hooks/baurechtBuildings.ts." instructions="Je Gebäude ein IfcBuilding mit Namen, z.B. Haupthaus, Garage. Freistehende Nebenbauten als eigenes IfcBuilding.">
-      <ids:applicability minOccurs="1" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCBUILDING</ids:simpleValue></ids:name></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="04 Geschosse" identifier="04" description="Geschosse im Gebäude. Die Geschossart folgt aus der Geometrie (Ausragung, Dach, Rücksprung), die Höhe aus der Platzierung; der Name gibt nur einen Hinweis." instructions="IfcBuildingStorey mit Elevation (Oberkante Rohboden) im Gebäude.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>Name</ids:simpleValue></ids:name></ids:attribute>
+        <ids:partOf relation="IFCRELAGGREGATES">
+          <ids:entity>
+            <ids:name>
+              <ids:simpleValue>IFCBUILDING</ids:simpleValue>
+            </ids:name>
+          </ids:entity>
+        </ids:partOf>
+        <ids:attribute cardinality="required">
+          <ids:name>
+            <ids:simpleValue>Elevation</ids:simpleValue>
+          </ids:name>
+        </ids:attribute>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-04 Geschosse" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-04" description="Geschosse im Gebäude (bot:hasStorey). Die Geschossart leitet R0d aus der Geometrie ab (Ausragung, Dach, Rücksprung; U.4i), die Höhe des Geschosses aus seiner Platzierung (ifc:hoehe); der Name gibt nur einen Hinweis (R0d3). Elevation liest der Viewer (lib/rdf/geschoss.ts). Leser: fakten.py; ivhb.ttl; regeln.ttl." instructions="IfcBuildingStorey mit Name und Elevation (Oberkante Rohboden) im Gebäude.">
-      <ids:applicability minOccurs="1" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue></ids:name></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="05 Räume im Geschoss" identifier="05" description="Jeder Raum gehört zu seinem Geschoss (Ausnützungsziffer je Geschoss, anrechenbare Räume im Untergeschoss). Die Flächenart nach SIA 416 ist die einzige Quelle der Flächenart: sie bestimmt die anrechenbaren Räume, Wohn- und Gewerbeanteil und die Hauptwohnräume. Dazu die Höhe bis Unterkante fertige Decke." instructions="Jeder Raum (IfcSpace) dem Geschoss untergeordnet, mit einer IfcClassificationReference HNF, NNF, VF oder FF im System «SIA 416» und mit Qto_SpaceBaseQuantities.FinishCeilingHeight.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <ids:simpleValue>IFCSPACE</ids:simpleValue>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:partOf relation="IFCRELAGGREGATES" cardinality="required"><ids:entity><ids:name><ids:simpleValue>IFCBUILDING</ids:simpleValue></ids:name></ids:entity></ids:partOf>
-        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>Name</ids:simpleValue></ids:name></ids:attribute>
-        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>Elevation</ids:simpleValue></ids:name></ids:attribute>
+        <ids:partOf relation="IFCRELAGGREGATES">
+          <ids:entity>
+            <ids:name>
+              <ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue>
+            </ids:name>
+          </ids:entity>
+        </ids:partOf>
+        <ids:classification>
+          <ids:value>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="HNF"/>
+              <xs:enumeration value="NNF"/>
+              <xs:enumeration value="VF"/>
+              <xs:enumeration value="FF"/>
+            </xs:restriction>
+          </ids:value>
+          <ids:system>
+            <ids:simpleValue>SIA 416</ids:simpleValue>
+          </ids:system>
+        </ids:classification>
+        <ids:property dataType="IFCLENGTHMEASURE">
+          <ids:propertySet>
+            <ids:simpleValue>Qto_SpaceBaseQuantities</ids:simpleValue>
+          </ids:propertySet>
+          <ids:baseName>
+            <ids:simpleValue>FinishCeilingHeight</ids:simpleValue>
+          </ids:baseName>
+        </ids:property>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-05 Geschossraum mit Geschosstyp (optional)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-05" description="Seit U.4i stuft R0d die Geschosse über die Geometrie ein; der SPARQL-Weg liest CustomPset_Geschosstyp nicht mehr (nur Kommentar ivhb.ttl). Der Viewer nutzt Geschossraum und Geschosstyp noch, um Geschossräume aus der Ausnützung zu lassen (lib/rdf/raumGraph.ts). Optional. Wenn gesetzt, muss der Wert einer der vier Arten sein; der Geschossraum muss im Geschoss liegen." instructions="Wenn vorhanden: je Geschoss ein IfcSpace GFA, dem Geschoss untergeordnet, mit CustomPset_Geschosstyp.Geschosstyp: Vollgeschoss, Dachgeschoss, Attikageschoss oder Untergeschoss.">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCSPACE</ids:simpleValue></ids:name><ids:predefinedType><ids:simpleValue>GFA</ids:simpleValue></ids:predefinedType></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="06 Nutzungsangabe je HNF-Raum (optional)" identifier="06" description="Nutzung (Wohnen oder Gewerbe) der Räume mit Hauptnutzfläche, für Wohn- und Gewerbeanteil. Andere Werte zählen wie ein fehlender Wert; fehlt die Angabe und verlangt die Zone einen Anteil, ist er nicht prüfbar." instructions="Je Raum mit Flächenart HNF Pset_SpaceOccupancyRequirements.OccupancyType mit der Nutzung Wohnen oder Gewerbe (erlaubte Werte: siehe Anforderung; Gross- und Kleinschreibung egal).">
+      <ids:applicability minOccurs="0" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <ids:simpleValue>IFCSPACE</ids:simpleValue>
+          </ids:name>
+          <ids:predefinedType>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="USERDEFINED"/>
+            </xs:restriction>
+          </ids:predefinedType>
+        </ids:entity>
+        <ids:classification>
+          <ids:value>
+            <ids:simpleValue>HNF</ids:simpleValue>
+          </ids:value>
+          <ids:system>
+            <ids:simpleValue>SIA 416</ids:simpleValue>
+          </ids:system>
+        </ids:classification>
+      </ids:applicability>
       <ids:requirements>
-        <ids:partOf relation="IFCRELAGGREGATES" cardinality="required"><ids:entity><ids:name><ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue></ids:name></ids:entity></ids:partOf>
-        <ids:property dataType="IFCLABEL" cardinality="optional"><ids:propertySet><xs:restriction base="xs:string"><xs:enumeration value="CustomPset_Geschosstyp"/><xs:enumeration value="Ivhb_Geschosstyp"/></xs:restriction></ids:propertySet><ids:baseName><ids:simpleValue>Geschosstyp</ids:simpleValue></ids:baseName><ids:value><xs:restriction base="xs:string"><xs:enumeration value="Attikageschoss"/><xs:enumeration value="Dachgeschoss"/><xs:enumeration value="Untergeschoss"/><xs:enumeration value="Vollgeschoss"/></xs:restriction></ids:value></ids:property>
+        <ids:property dataType="IFCLABEL" uri="https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/OccupancyType" cardinality="optional">
+          <ids:propertySet>
+            <ids:simpleValue>Pset_SpaceOccupancyRequirements</ids:simpleValue>
+          </ids:propertySet>
+          <ids:baseName>
+            <ids:simpleValue>OccupancyType</ids:simpleValue>
+          </ids:baseName>
+          <ids:value>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="WOHNEN"/>
+              <xs:enumeration value="GEWERBE"/>
+            </xs:restriction>
+          </ids:value>
+        </ids:property>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-06 Räume im Geschoss" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-06" description="Der Raum gehört zu seinem Geschoss (bot:hasSpace: AZ je Geschoss, U.4k anrechenbare Räume im Untergeschoss, lichte Höhe). D45: ivhba:azAnrechenbar und der Hauptwohnraum kommen nur aus der Flächenart nach SIA 416 (Klassifikation, IVHB-10; ivhba:azAnrechenbar_G3, ivhb:ZH_Einstufung_Hauptwohnraum); das Ausnützungs-Pset und das Pset SIA416 entfallen, Name und LongName stufen nichts mehr ein. LongName liest nur noch R0g (energiesparender Gebäudeteil, nur ein Hinweis): darum optional. Leser: fakten.py; messwerte_sparql.py." instructions="Jeder Raum (IfcSpace ausser GFA) dem Geschoss untergeordnet; wenn möglich mit LongName (Nutzung, z.B. Wohnen, Wintergarten).">
-      <ids:applicability minOccurs="1" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCSPACE</ids:simpleValue></ids:name><ids:predefinedType><xs:restriction base="xs:string"><xs:enumeration value="EXTERNAL"/><xs:enumeration value="INTERNAL"/><xs:enumeration value="NOTDEFINED"/><xs:enumeration value="PARKING"/><xs:enumeration value="SPACE"/><xs:enumeration value="USERDEFINED"/></xs:restriction></ids:predefinedType></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="07 Aussenwände gekennzeichnet" identifier="07" description="Fassadenflucht und Fassadenlinie entstehen nur aus Wänden mit IsExternal = wahr; dieselbe Angabe trennt für die Ausnützungsziffer Aussen- und Innenwände. Ohne sie gibt es keine Fassade." instructions="Pset_WallCommon.IsExternal an jeder Wand: wahr für Aussenwände, falsch für Innenwände.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <ids:simpleValue>IFCWALL</ids:simpleValue>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:partOf relation="IFCRELAGGREGATES" cardinality="required"><ids:entity><ids:name><ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue></ids:name></ids:entity></ids:partOf>
-        <ids:attribute cardinality="optional"><ids:name><ids:simpleValue>LongName</ids:simpleValue></ids:name></ids:attribute>
+        <ids:property dataType="IFCBOOLEAN" uri="https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/IsExternal" cardinality="required">
+          <ids:propertySet>
+            <ids:simpleValue>Pset_WallCommon</ids:simpleValue>
+          </ids:propertySet>
+          <ids:baseName>
+            <ids:simpleValue>IsExternal</ids:simpleValue>
+          </ids:baseName>
+        </ids:property>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-07 Aussenwände gekennzeichnet" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-07" description="Fassadenflucht und Fassadenlinie nur aus Wänden mit IsExternal = wahr (ivhba:Aussenwaende in ivhba:Fassadenflucht_Rezept; DECISIONS Nr. 51 a), ivhb:istAussenwand für die AZ (ivhba:istAussenwandRezept, ivhb:azGeschossflaeche). Ohne die Angabe keine Fassade und keine AZ-Innenwände. Pflicht. Leser: fakten.py (bsddp:IsExternal); Viewer lib/geo/innenwaende.ts." instructions="Pset_WallCommon.IsExternal an jeder Wand: wahr für Aussenwände, falsch für Innenwände.">
-      <ids:applicability minOccurs="1" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCWALL</ids:simpleValue></ids:name></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="08 Vorhangfassade als Aussenwand gekennzeichnet (optional)" identifier="08" description="Eine Vorhangfassade mit IsExternal = wahr gehört wie eine Aussenwand zur Fassadenflucht und zählt für die Ausnützungsziffer; sie schliesst auch offene Gebäudeteile ab (Baumassenziffer). Nur bei Modellen mit Vorhangfassaden." instructions="Pset_CurtainWallCommon.IsExternal an jeder Vorhangfassade.">
+      <ids:applicability minOccurs="0" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <ids:simpleValue>IFCCURTAINWALL</ids:simpleValue>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:property dataType="IFCBOOLEAN" uri="https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/IsExternal" cardinality="required"><ids:propertySet><ids:simpleValue>Pset_WallCommon</ids:simpleValue></ids:propertySet><ids:baseName><ids:simpleValue>IsExternal</ids:simpleValue></ids:baseName></ids:property>
+        <ids:property dataType="IFCBOOLEAN" uri="https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/IsExternal" cardinality="required">
+          <ids:propertySet>
+            <ids:simpleValue>Pset_CurtainWallCommon</ids:simpleValue>
+          </ids:propertySet>
+          <ids:baseName>
+            <ids:simpleValue>IsExternal</ids:simpleValue>
+          </ids:baseName>
+        </ids:property>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-08 Dach mit Schichtaufbau" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-08" description="Gesamthöhe, Fassadenhöhe und Kniestock bis Oberkante Dachkonstruktion ohne Eindeckung. Die Eindeckung sind die äussersten Schichten mit einem Namen aus ivhba:Eindeckungsschichten (ivhb.ttl). Leser: geo3d.py (ifcm:schicht, Name, Dicke, Reihenfolge nach DirectionSense)." instructions="Dach als IfcSlab mit PredefinedType ROOF (allein oder in einem IfcRoof). Material als IfcMaterialLayerSetUsage; jede Schicht mit sprechendem Schicht- oder Materialnamen und Dicke, die Eindeckung aussen.">
-      <ids:applicability minOccurs="1" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCSLAB</ids:simpleValue></ids:name><ids:predefinedType><ids:simpleValue>ROOF</ids:simpleValue></ids:predefinedType></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="09 Dachkonstruktion tragend gekennzeichnet" identifier="09" description="Zur Dachkonstruktion zählen die höchsten tragenden Elemente (LoadBearing = wahr), für die Gesamthöhe und je Fassade. Das Dach ist als tragendes und nicht tragendes Element oder als einzelne Sparren modelliert. Trägt kein Dachelement die Angabe, zählen alle, mit Hinweis." instructions="LoadBearing (wahr/falsch) an jeder Platte (Pset_SlabCommon) und jedem Träger (Pset_BeamCommon).">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="IFCSLAB"/>
+              <xs:enumeration value="IFCBEAM"/>
+            </xs:restriction>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:material cardinality="required"/>
+        <ids:property dataType="IFCBOOLEAN" uri="https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/LoadBearing" cardinality="required">
+          <ids:propertySet>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="Pset_SlabCommon"/>
+              <xs:enumeration value="Pset_BeamCommon"/>
+            </xs:restriction>
+          </ids:propertySet>
+          <ids:baseName>
+            <ids:simpleValue>LoadBearing</ids:simpleValue>
+          </ids:baseName>
+        </ids:property>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-09 Dachkonstruktion tragend gekennzeichnet (optional)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-09" description="LoadBearing trennt die Dachkonstruktion von Dachelementen, die nicht dazu gehören. Seit DECISIONS Nr. 47 liest es der SPARQL-Weg (ivhb.ttl): eine Platte mit LoadBearing = falsch fällt nur weg, wenn das Gebäude noch ein tragendes Dach hat; sonst Hinweis (ivhb.ttl). Optional, nur im Standard-Pset." instructions="Wenn möglich Pset_SlabCommon.LoadBearing (wahr/falsch) an jeder IfcSlab ROOF.">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCSLAB</ids:simpleValue></ids:name><ids:predefinedType><ids:simpleValue>ROOF</ids:simpleValue></ids:predefinedType></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="10 Fenster: Wand, Breite, Höhe (optional)" identifier="10" description="Hauptwohnseite nach Fenstern: die Fensterfläche aus Breite und Höhe, die Seite über die Wand, die das Fenster trägt, der Raum über das Geschoss. Nur bei Modellen mit Fenstern." instructions="Jedes IfcWindow füllt eine Öffnung in seiner Wand, Vorhangfassade, Dachplatte oder seinem Dach, liegt im Geschoss und hat OverallWidth und OverallHeight.">
+      <ids:applicability minOccurs="0" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <ids:simpleValue>IFCWINDOW</ids:simpleValue>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:property dataType="IFCBOOLEAN" uri="https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/LoadBearing" cardinality="optional"><ids:propertySet><ids:simpleValue>Pset_SlabCommon</ids:simpleValue></ids:propertySet><ids:baseName><ids:simpleValue>LoadBearing</ids:simpleValue></ids:baseName></ids:property>
+        <ids:partOf relation="IFCRELVOIDSELEMENT IFCRELFILLSELEMENT">
+          <ids:entity>
+            <ids:name>
+              <xs:restriction base="xs:string">
+                <xs:enumeration value="IFCCURTAINWALL"/>
+                <xs:enumeration value="IFCROOF"/>
+                <xs:enumeration value="IFCSLAB"/>
+                <xs:enumeration value="IFCWALL"/>
+              </xs:restriction>
+            </ids:name>
+          </ids:entity>
+        </ids:partOf>
+        <ids:partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE">
+          <ids:entity>
+            <ids:name>
+              <ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue>
+            </ids:name>
+          </ids:entity>
+        </ids:partOf>
+        <ids:attribute cardinality="required">
+          <ids:name>
+            <ids:simpleValue>OverallWidth</ids:simpleValue>
+          </ids:name>
+        </ids:attribute>
+        <ids:attribute cardinality="required">
+          <ids:name>
+            <ids:simpleValue>OverallHeight</ids:simpleValue>
+          </ids:name>
+        </ids:attribute>
       </ids:requirements>
     </ids:specification>
-    <ids:specification name="IVHB-10 Flächenart je Raum nach SIA 416, Klassifikation (optional)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-10" description="Flächenart des Raums als Klassifikation nach SIA 416 (Projektteam 20.11.2026; SIA.1, Projektteam 26.11.: «Klassifikation ist Absicht»). Wofür: anrechenbare Räume der AZ (ivhba:azAnrechenbar_G3), Untergeschosse mit anrechenbaren Räumen, HNF für Wohn- und Gewerbeanteil (R0wg), Hauptwohnraum = HNF mit Fenster (Hauptwohnseite nach Fenstern). D45: einzige Quelle der Flächenart (Pset SIA416, IVHB-15, und Ausnützungs-Pset entfallen). Optional, weil nur Modelle mit Räumen sie brauchen; fehlt sie, meldet die Prüfung einen Hinweis am Gebäude und R3 bei AZ und Untergeschossen. Leser: fakten.py (klassifikationen, ifcp:Klassifikation.SIA%20416); messwerte_sparql.py (RAUM)." instructions="Je Raum eine IfcClassificationReference mit Identification HNF, NNF, VF, FF oder KF, die auf eine IfcClassification mit Name «SIA 416» verweist.">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCSPACE</ids:simpleValue></ids:name><ids:predefinedType><xs:restriction base="xs:string"><xs:enumeration value="EXTERNAL"/><xs:enumeration value="INTERNAL"/><xs:enumeration value="NOTDEFINED"/><xs:enumeration value="PARKING"/><xs:enumeration value="SPACE"/><xs:enumeration value="USERDEFINED"/></xs:restriction></ids:predefinedType></ids:entity></ids:applicability>
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="11 Bauteile im Geschoss" identifier="11" description="Alle Elementgruppen der Messungen laufen über die Geschosse; ein Bauteil, das in keinem Geschoss liegt, fehlt in jeder Messung." instructions="Jedes Bauteil liegt in einem IfcBuildingStorey (IfcRelContainedInSpatialStructure), direkt.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity>
+          <ids:name>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="IFCBEAM"/>
+              <xs:enumeration value="IFCCOLUMN"/>
+              <xs:enumeration value="IFCCOVERING"/>
+              <xs:enumeration value="IFCCURTAINWALL"/>
+              <xs:enumeration value="IFCDOOR"/>
+              <xs:enumeration value="IFCMEMBER"/>
+              <xs:enumeration value="IFCPLATE"/>
+              <xs:enumeration value="IFCROOF"/>
+              <xs:enumeration value="IFCSLAB"/>
+              <xs:enumeration value="IFCSTAIR"/>
+              <xs:enumeration value="IFCWALL"/>
+              <xs:enumeration value="IFCWINDOW"/>
+            </xs:restriction>
+          </ids:name>
+        </ids:entity>
+      </ids:applicability>
       <ids:requirements>
-        <ids:classification cardinality="optional"><ids:value><xs:restriction base="xs:string"><xs:enumeration value="FF"/><xs:enumeration value="HNF"/><xs:enumeration value="KF"/><xs:enumeration value="NNF"/><xs:enumeration value="VF"/></xs:restriction></ids:value><ids:system><ids:simpleValue>SIA 416</ids:simpleValue></ids:system></ids:classification>
-      </ids:requirements>
-    </ids:specification>
-    <ids:specification name="IVHB-11 Lichte Höhe aus dem Modell (optional)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-11" description="Die lichte Höhe misst der SPARQL-Weg am Raumkörper (ivhba:lichteHoeheRezept); FinishCeilingHeight ist nur Gegenprobe (ivhb.ttl). Optional. Wenn gesetzt, muss es eine Länge sein. Die Raumfläche verlangt das IDS nicht mehr: sie kommt nur aus der Geometrie des IfcSpace, Qto_SpaceBaseQuantities wird dafür nicht gelesen." instructions="Wenn möglich Qto_SpaceBaseQuantities.FinishCeilingHeight an jedem Raum.">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCSPACE</ids:simpleValue></ids:name><ids:predefinedType><xs:restriction base="xs:string"><xs:enumeration value="EXTERNAL"/><xs:enumeration value="INTERNAL"/><xs:enumeration value="NOTDEFINED"/><xs:enumeration value="PARKING"/><xs:enumeration value="SPACE"/><xs:enumeration value="USERDEFINED"/></xs:restriction></ids:predefinedType></ids:entity></ids:applicability>
-      <ids:requirements>
-        <ids:property dataType="IFCLENGTHMEASURE" cardinality="optional"><ids:propertySet><ids:simpleValue>Qto_SpaceBaseQuantities</ids:simpleValue></ids:propertySet><ids:baseName><ids:simpleValue>FinishCeilingHeight</ids:simpleValue></ids:baseName></ids:property>
-      </ids:requirements>
-    </ids:specification>
-    <ids:specification name="IVHB-12 Vorhangfassade als Aussenwand gekennzeichnet (optional)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-12" description="CW.1/CW.2: eine IfcCurtainWall mit IsExternal = wahr gehört zur Fassadenflucht (ivhba:Fassadenflucht_Rezept) und bekommt ivhb:istAussenwand für die AZ (ivhba:istAussenwandRezept, ivhb:azGeschossflaeche); sie ist auch ein Abschluss für die offenen Teile der BMZ (ivhb.ttl). Gilt nur, wenn das Modell Vorhangfassaden hat." instructions="Pset_CurtainWallCommon.IsExternal an jeder Vorhangfassade.">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCCURTAINWALL</ids:simpleValue></ids:name></ids:entity></ids:applicability>
-      <ids:requirements>
-        <ids:property dataType="IFCBOOLEAN" uri="https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/IsExternal" cardinality="required"><ids:propertySet><ids:simpleValue>Pset_CurtainWallCommon</ids:simpleValue></ids:propertySet><ids:baseName><ids:simpleValue>IsExternal</ids:simpleValue></ids:baseName></ids:property>
-      </ids:requirements>
-    </ids:specification>
-    <ids:specification name="IVHB-13 Fenster: Wand, Breite, Höhe (optional)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-13" description="Hauptwohnseite nach Fenstern (R0e1f, R0e3f): ivhb:fensterflaeche = OverallWidth × OverallHeight (ivhba:fensterflaecheRezept), ivhb:anSeite über die Wand, die das Fenster trägt (bot:hostsElement aus IfcRelFillsElement/IfcRelVoidsElement, ivhba:anSeiteRezept), der Raum über das Geschoss (ivhba:fensterBegrenztRaum). Gilt nur, wenn das Modell Fenster hat. Leser: fakten.py; Viewer hooks/useBaurechtCheck.ts." instructions="Jedes IfcWindow füllt eine Öffnung in seiner Wand, liegt im Geschoss und hat OverallWidth und OverallHeight.">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCWINDOW</ids:simpleValue></ids:name></ids:entity></ids:applicability>
-      <ids:requirements>
-        <ids:partOf relation="IFCRELFILLSELEMENT" cardinality="required"><ids:entity><ids:name><ids:simpleValue>IFCOPENINGELEMENT</ids:simpleValue></ids:name></ids:entity></ids:partOf>
-        <ids:partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required"><ids:entity><ids:name><ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue></ids:name></ids:entity></ids:partOf>
-        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>OverallWidth</ids:simpleValue></ids:name></ids:attribute>
-        <ids:attribute cardinality="required"><ids:name><ids:simpleValue>OverallHeight</ids:simpleValue></ids:name></ids:attribute>
-      </ids:requirements>
-    </ids:specification>
-    <ids:specification name="IVHB-14 Bauteile im Geschoss" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-14" description="Alle Elementgruppen der Regeln (Aussenwände, Dächer, Böden, Decken, Bauvolumenelemente, Abschlüsse der BMZ.1) laufen über bot:hasStorey/bot:containsElement, Teile über bot:hasSubElement (ivhb.ttl). Ein Bauteil, das nicht im Geschoss liegt, fehlt in jeder Messung. Leser: fakten.py. Nicht verlangt für IfcRailing: Geländer sind oft Teil einer Treppe (IfcRelAggregates), und ifc-lite prüft partOf nur direkt; der SPARQL-Weg findet das Geschoss über das Ganze (ue.get_container). Bauteile in einem anderen (z.B. Dachplatte im IfcRoof) sind dasselbe Muster; in den Testmodellen kommt es nur bei Geländern vor. Geländer verlangt IVHB-17 (im Geschoss, auch über das Ganze)." instructions="Jedes Bauteil liegt in einem IfcBuildingStorey (IfcRelContainedInSpatialStructure), direkt.">
-      <ids:applicability minOccurs="1" maxOccurs="unbounded"><ids:entity><ids:name><xs:restriction base="xs:string"><xs:enumeration value="IFCBEAM"/><xs:enumeration value="IFCCOLUMN"/><xs:enumeration value="IFCCOVERING"/><xs:enumeration value="IFCCURTAINWALL"/><xs:enumeration value="IFCDOOR"/><xs:enumeration value="IFCMEMBER"/><xs:enumeration value="IFCPLATE"/><xs:enumeration value="IFCROOF"/><xs:enumeration value="IFCSLAB"/><xs:enumeration value="IFCSTAIR"/><xs:enumeration value="IFCWALL"/><xs:enumeration value="IFCWINDOW"/></xs:restriction></ids:name></ids:entity></ids:applicability>
-      <ids:requirements>
-        <ids:partOf cardinality="required"><ids:entity><ids:name><ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue></ids:name></ids:entity></ids:partOf>
-      </ids:requirements>
-    </ids:specification>
-    <ids:specification name="IVHB-17 Geländer im Geschoss (optional)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-17" description="Absturzsicherungen (BR.1, ivhb:absturzsicherungAn): ivhba:Absturzsicherungen findet Geländer über bot:hasStorey/bot:containsElement/bot:hasSubElement*, also im Geschoss direkt oder als Teil eines Ganzen im Geschoss (Treppe). Ein Geländer ausserhalb fehlt in der Prüfung der Absturzsicherung. Pflicht, wenn das Modell Geländer hat (Review zusammen-mapping-1, Projektteam 30.11.2026). Brüstungen (IfcWallPARAPET) verlangt IVHB-14. Achtung ifc-lite: es liest partOf ohne relation als IfcRelContainedInSpatialStructure; ein Geländer, das nur Teil einer Treppe ist, fällt dort durch, obwohl die Prüfung es findet (M0 und M4: je 4 von 6). Die Testfälle von buildingSMART legen partOf ohne relation nicht fest." instructions="Jedes IfcRailing liegt in einem IfcBuildingStorey, direkt oder als Teil eines Bauteils im Geschoss (z. B. IfcStair).">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCRAILING</ids:simpleValue></ids:name></ids:entity></ids:applicability>
-      <ids:requirements>
-        <ids:partOf cardinality="required"><ids:entity><ids:name><ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue></ids:name></ids:entity></ids:partOf>
-      </ids:requirements>
-    </ids:specification>
-    <ids:specification name="IVHB-18 Wandgrundfläche (optional)" ifcVersion="IFC4 IFC4X3_ADD2" identifier="IVHB-18" description="Stufe A der Wandgrundfläche (ivhb:wandGrundflaeche, AZ-Innenwände): steht Qto_WallBaseQuantities.GrossFootprintArea an der Wand, nimmt die Prüfung diesen Wert, sonst die Fläche der Grundrissprojektion. Optional (Review zusammen-mapping-1, Projektteam 30.11.2026). Wenn gesetzt, muss es eine Fläche sein. Beide Schreibweisen gelten: GrossFootprintArea (IFC4) und GrossFootPrintArea (IFC4X3 in den Schemadaten von ifc-lite; ivhba:schreibweise, Projektteam 30.11., vorläufig). In den Testmodellen kommt Qto_WallBaseQuantities nicht vor." instructions="Wenn möglich Qto_WallBaseQuantities.GrossFootprintArea an jeder Wand.">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded"><ids:entity><ids:name><ids:simpleValue>IFCWALL</ids:simpleValue></ids:name></ids:entity></ids:applicability>
-      <ids:requirements>
-        <ids:property dataType="IFCAREAMEASURE" cardinality="optional"><ids:propertySet><ids:simpleValue>Qto_WallBaseQuantities</ids:simpleValue></ids:propertySet><ids:baseName><xs:restriction base="xs:string"><xs:enumeration value="GrossFootPrintArea"/><xs:enumeration value="GrossFootprintArea"/></xs:restriction></ids:baseName></ids:property>
+        <ids:partOf>
+          <ids:entity>
+            <ids:name>
+              <ids:simpleValue>IFCBUILDINGSTOREY</ids:simpleValue>
+            </ids:name>
+          </ids:entity>
+        </ids:partOf>
       </ids:requirements>
     </ids:specification>
   </ids:specifications>
