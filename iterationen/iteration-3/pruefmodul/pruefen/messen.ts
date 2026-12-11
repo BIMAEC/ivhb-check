@@ -9,6 +9,7 @@
  * V1: statt des TS-Eingangs Pythons ein.nt (TS.R-Aufnahme: dieselben Tripel, die Oxigraph in schreibe_modell lädt).
  * Blank Nodes im Eingang werden zu IRIs (Comunica benennt Blank Nodes der Quelle in jeder Abfrage neu).
  */
+import { MESS_DATEIEN, KONTEXT_DATEIEN, DATEI } from '../dateien.ts';
 import { geo3d, vorbelege, leereZwischenspeicher } from '../geo3d.ts';
 import type { Wasm2D } from '../ebene.ts';
 import { messe, type MessEngine, type MessFabrik, type Messgraph } from '../messen/messe.ts';
@@ -114,16 +115,17 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
   let t = jetzt();
   const lap = (k: string) => { const n = jetzt(); schritte[k] = n - t; t = n; };
   const text = (name: string) => a.ontologie.find((o) => o.name === name)?.turtle ?? '';
-  // Schichtung: gemessen wird mit den Schichten 1–3 ohne Regeln: Begriffe (ivhb.ttl), Rezepte (messung.ttl), Zürcher Masse und
-  // ihre Rezepte (ivhb-zh.ttl). Ontologie der Rezepte: diese + geo3d.ttl, mit ihren Präfixen (wie geo3d._ableitung_lesen)
-  const mess = ['ivhb.ttl', 'messung.ttl', 'ivhb-zh.ttl'].map(text);
+  // Gemessen wird mit Begriffen und Rezepten (ivhb.ttl), dem Vokabular der Messung (werkzeug/regelkern.ttl) und den Zürcher
+  // Parametern und Rezepten (zuerich.ttl), EA.2. Ontologie der Rezepte: diese + geo3d.ttl, mit ihren Präfixen (wie geo3d._ableitung_lesen)
+  const mess = MESS_DATEIEN.map(text);
   const praefixe: Record<string, string> = { ...STANDARD };
   const ontoQ: Quad[] = [];
   for (const t2 of [...mess, w.geo3dTtl]) ontoQ.push(...new n3.Parser().parse(t2, null, (p, n) => { praefixe[p] = n.value; }));
   const onto = new n3.Store(ontoQ);
-  // Die Zuordnung Ebene -> Rohfakt aus kontext.ttl; ohne die Datei (Viewer bis zur Übernahme) die gleiche Vorgabe
-  const kt = text('kontext.ttl');
-  const zuordnung = kt ? zuordnungAusQuads(new n3.Parser().parse(kt)) : ZUORDNUNG_VORGABE;
+  // Die Zuordnung Ebene -> Rohfakt aus werkzeug/kontext.ttl und den Zürcher Ebenen (zuerich.ttl); ohne die Datei (Viewer bis zur
+  // Übernahme) die gleiche Vorgabe
+  const kt = text(DATEI.kontext);
+  const zuordnung = kt ? zuordnungAusQuads(KONTEXT_DATEIEN.flatMap((f) => new n3.Parser().parse(text(f)))) : ZUORDNUNG_VORGABE;
   lap('ontologie_rezepte');
 
   let eingang: Quad[];
@@ -134,7 +136,7 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
     // jedes Rezept, das ihn liest, liefert in V1 keine Zeile. Alle Tripel dieser Parameter kommen darum aus den Messdateien und recht-zh.ttl.
     // Pythons ein.nt trägt BEO-Klassen; über die Gleichsetzungstabelle auf ifc43
     const roh = beoNachIfc43(new n3.Parser({ format: 'N-Triples' }).parse(w.eingang), df);
-    const oq = [...mess, text('recht-zh.ttl')].flatMap((x) => new n3.Parser().parse(x));
+    const oq = mess.flatMap((x) => new n3.Parser().parse(x));
     const mp = new Set(oq.filter((q) => q.predicate.value === RDF_TYP && q.object.value === IVHB_NS + 'Messparameter').map((q) => q.subject.value));
     const istMp = (q: Quad) => q.subject.termType === 'NamedNode' && mp.has(q.subject.value);
     // Ebenso die Einstellungen der Rezepte (ivhba:aufloesung) aus dieser Ontologie; die Rezepte lesen sie
@@ -164,7 +166,7 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
     lap('materialisiere');
     const k = kontextAlsRdf(df, a.nachbarn ? { ...a.kontext, geodienste: { ...a.kontext.geodienste, avGebaeude: [] } } : a.kontext, zuordnung);
     // g3.ontologie_nt(ABLEITUNG, RECHT_ZH): die Messdateien (oben) und recht-zh.ttl an die Fakten
-    const o = [...mess, text('recht-zh.ttl')].flatMap((x) => new n3.Parser().parse(x));
+    const o = mess.flatMap((x) => new n3.Parser().parse(x));
     eingang = [...fakten, ...m.quads, ...k, ...o];
     lap('kontext_ontologie');
   }

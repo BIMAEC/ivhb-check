@@ -18,7 +18,7 @@
 
 import type { Geodienst, GeodienstSchluessel } from '../index.ts';
 import { datumIso, QUELLE } from './protokoll.ts';
-import { bfsVon } from './bodenbedeckung.ts';
+import { bfsVon, bodenArtVon } from './bodenbedeckung.ts';
 import { MESSPARAMETER } from '../messparameter-vorgabe.ts';
 
 type Pt = readonly [number, number];
@@ -54,7 +54,7 @@ export const QUELLE_EBENE: Record<Ebene, string> = {
 
 /** Wie wfsAbfrage, mit eigenem fetch je Ebene (protokollFetch). */
 export const wfsAbfrageMit = (fetchJe: (ebene: Ebene) => typeof fetch): WfsAbfrage => async (ebene, kasten) => {
-  const p = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'application/json', SRSNAME: SRS,
+  const p = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'geojson', SRSNAME: SRS,
     TYPENAMES: EBENEN[ebene], BBOX: `${kasten.join(',')},${SRS}` });
   const r = await fetchJe(ebene)(`${WFS_GISZH}?${p}`, { signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error(`WFS ${EBENEN[ebene]}: HTTP ${r.status}`);
@@ -110,7 +110,8 @@ const punkteEntlang = (ls: readonly Ring[]): Pt[] => ls.flatMap((l) => l.slice(1
   const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
   return Array.from({ length: n }, (_, k): Pt => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
 }));
-const istStrasse = (f: WfsFeature) => /strasse|trottoir|verkehrsinsel/i.test(`${f.properties?.art ?? ''} ${f.properties?.artzh ?? ''}`);
+// Verkehrsfläche wie in der Bodenart (ivhba:MP_Boden_Strasse, kontext.ttl), nicht mit eigener Liste
+const istStrasse = (f: WfsFeature) => bodenArtVon(String(f.properties?.art ?? ''), String(f.properties?.artzh ?? '')) === 'strasse';
 
 // ---------------------------------------------------------------------------------- WKT wie messwerte_sparql.py
 

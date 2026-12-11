@@ -3,16 +3,18 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Variante B nach der Checkliste (Standard P2-v051, drei Teile je Parzelle), an EINER
- * Stelle für die Auswertung (test/soll/b-v045.mjs, serie.mjs) und den Viewer («Prüfen B»). Hierher verschoben, unverändert im Verhalten:
- *   - leseCheckAntwort, normalisiereWert   aus tools/report/phase1-bestaendigkeit.mjs (dort wieder ausgeführt)
- *   - zoneTtl                              aus tools/runner/grenzwerte-zielbild.mjs (Umwandler, ivhb:auswahl (früher ivhb:bedingung) ab Checkliste v13; dort wieder ausgeführt)
- *   - rendernPlatzhalter                   aus tools/runner/render.mjs (Vorlagen mit {ADRESSE}, {PARZELLENZEILEN}, {NACHFRAGE})
- *   - zonendateiAusTeilen                  aus test/soll/b-v045.mjs (Teile einer Zone und Wiederholung zu einer Zonendatei, Zuteilung TEILE)
+ * Atlas-Abfrage nach der Checkliste (pakete/baurecht/daten/checkliste.json, drei Teile je Parzelle) für neue Zonen, an EINER Stelle
+ * für den Viewer («Prüfen B») und die Tests:
+ *   - leseCheckAntwort, normalisiereWert   die Antwort von Atlas lesen
+ *   - zoneTtl                              Antworten → Zonendatei in der Form des Skills zonenwert (AP.2): Werte, entfaellt, rd:nichtGeregelt,
+ *                                          rd:nichtValidiert, Zitat als rdfs:comment, Prüfstand «entwurf». Rechtsgrundlage und Wortlaut
+ *                                          (erlasse.ttl) bleiben Handarbeit nach zonenwert.
+ *   - rendernPlatzhalter                   Vorlagen mit {ADRESSE}, {PARZELLENZEILEN}, {NACHFRAGE} füllen
+ *   - zonendateiAusTeilen                  Teile einer Zone und Wiederholung zu einer Zonendatei (Zuteilung checkliste-teile.json)
  * Ohne Dateien und ohne Netz: Checkliste, Testfelder und Antworten gibt der Aufrufer hinein.
  */
 
-// ------------------------------------------------------------------------------------------------ Antwort lesen (phase1-bestaendigkeit)
+// ------------------------------------------------------------------------------------------------ Antwort lesen
 
 export interface CheckPunkt { punkt: string; ergebnis: string; wert?: unknown; einheit?: unknown; fundstelle?: string | null; zitat?: unknown; [k: string]: unknown }
 export interface CheckAntwort { punkte: CheckPunkt[]; gelesen?: unknown[]; fehler?: unknown; [k: string]: unknown }
@@ -43,81 +45,120 @@ export function normalisiereWert(w: unknown): string | null {
   return `m:${[...new Set(s.split(/[,;]+|\s+und\s+/).map((x) => x.trim()).filter(Boolean))].sort().join(',')}`;
 }
 
-// ------------------------------------------------------------------------------------------------ Umwandler (grenzwerte-zielbild)
+// ------------------------------------------------------------------------------------------------ Umwandler (Antwort → Zonendatei)
 
-/** Ein Punkt der Checkliste (experiments/checkliste-phase1-vNN.json, elemente). */
+/** Ein Punkt der Checkliste (pakete/baurecht/daten/checkliste.json, elemente). */
 export interface ChecklistenElement {
   id: string; thema?: string; art?: string; typ?: string; feld?: string; vorlage?: string; mass?: string; operator?: string; messweise?: string;
   nurBedingung?: boolean;
-  bedingung_aus?: { punkt: string; wenn: string; art: string; mass: string; schwelle: number | string };
+  /** Ja/Nein- oder Wahl-Punkt, der den Knoten ändert, wenn seine Antwort `wenn` ist: mit `art` eine ivhb:auswahl (art, mass, schwelle),
+   *  mit `setze` eine andere Vorlage oder ein anderes Mass (z. B. Dachaufbauten bei Attika = Flachdach-Aufbauten). */
+  bedingung_aus?: { punkt: string; wenn: string; art?: string; mass?: string; schwelle?: number | string; setze?: { vorlage?: string; mass?: string } };
   [k: string]: unknown;
 }
 /** Eine Zelle: Punkt und die (eine) Antwort, wie die Mehrheit einer Serie. */
-export interface Zelle { punkt: string; mehrheit: { ergebnis: string; wert: unknown; wertRoh?: unknown; fundstelle?: string | null } | null }
+export interface Zelle { punkt: string; mehrheit: { ergebnis: string; wert: unknown; wertRoh?: unknown; fundstelle?: string | null; zitat?: unknown } | null }
 
-const q = (s: unknown) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ')}"`;
+const q = (s: unknown) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\u0000-\u001f\u007f]+/g, ' ')}"`;
 const dez = (x: unknown) => `"${Number(x)}"^^xsd:decimal`;
 /** Teil eines Dateinamens bzw. einer IRI: ohne Akzente, sonst nur Buchstaben und Ziffern. */
 export const nameTeil = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_');
 /** Zuschlag-Knoten je Vorlage (mehrere Punkte, ein Knoten), sonst ein Knoten je Punkt. */
 const knotenName = (e: ChecklistenElement) => (e.art === 'Zuschlag' && e.vorlage ? e.vorlage.replace('ivhb:ZH_', '').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase() : e.id);
 
+/** Vermerk am Zonenknoten: das Soll kommt aus der Atlas-Antwort (die Regel Einstufen_KernzoneUnbekannt liest ihn, wie bei atlas.ts). */
+export const ATLAS_QUELLE = 'Baurechtsbot (Atlas)';
+
+/**
+ * Zellen (eine Antwort je Punkt) → Zonendatei in der Form des Skills zonenwert:
+ *   - «wert»                        Knoten je Punkt (Zuschläge: ein Knoten je Vorlage), Zitat als rdfs:comment, Fundstelle, rd:pruefstand «entwurf»;
+ *   - «ausdruecklich_nicht_begrenzt» derselbe Knoten mit ivhb:entfaellt true und der Fundstelle (Messparameter: rd:nichtValidiert);
+ *   - «nicht_geregelt»              rd:nichtGeregelt [ rd:punkt ; rd:quelle ] am Zonenknoten;
+ *   - «unklar» (und jedes andere Wort, ein unlesbarer Wert) rd:nichtValidiert [ rd:punkt ] am Zonenknoten.
+ * Ja/Nein-Punkte (nurBedingung) geben keinen eigenen Eintrag. Rechtsgrundlage und Wortlaut in erlasse.ttl schreibt zoneTtl nicht (Handarbeit).
+ */
 export function zoneTtl({ gemeinde, zone, testfall_id }: { gemeinde: string; zone: string; testfall_id?: string }, zellen: readonly Zelle[], elemente: readonly ChecklistenElement[]): { text: string; knoten: number } {
   const zid = `rd:Zone_${nameTeil(gemeinde)}_${nameTeil(zone)}`;
   const el = Object.fromEntries(elemente.map((e) => [e.id, e]));
-  const knoten = new Map<string, { e: ChecklistenElement; felder: string[]; punkte: string[]; fundstellen: Set<string> }>();
+  const knoten = new Map<string, { e: ChecklistenElement; felder: string[]; punkte: string[]; entfaellt: string[]; fundstellen: Set<string>; zitate: Set<string> }>();
+  const nichtGeregelt: string[] = [], nichtValidiert: string[] = [];
+  const knotenVon = (e: ChecklistenElement) => {
+    const k = knotenName(e);
+    if (!knoten.has(k)) knoten.set(k, { e, felder: [], punkte: [], entfaellt: [], fundstellen: new Set(), zitate: new Set() });
+    return knoten.get(k)!;
+  };
+  const vermerke = (n: ReturnType<typeof knotenVon>, m: NonNullable<Zelle['mehrheit']>) => {
+    if (m.fundstelle) n.fundstellen.add(m.fundstelle);
+    if (typeof m.zitat === 'string' && m.zitat.trim()) n.zitate.add(m.zitat.trim());
+  };
   for (const z of zellen) {
     const e = el[z.punkt];
     const m = z.mehrheit;
-    if (!e || !m || m.ergebnis !== 'wert' || e.nurBedingung) continue;
-    const k = knotenName(e);
-    if (!knoten.has(k)) knoten.set(k, { e, felder: [], punkte: [], fundstellen: new Set() });
-    const n = knoten.get(k)!;
+    if (!e || !m || e.nurBedingung) continue;
+    if (m.ergebnis === 'nicht_geregelt') { nichtGeregelt.push(z.punkt); continue; }
+    if (m.ergebnis === 'ausdruecklich_nicht_begrenzt' && e.art !== 'Messparameter') { const n = knotenVon(e); n.entfaellt.push(z.punkt); vermerke(n, m); continue; }
+    if (m.ergebnis !== 'wert') { nichtValidiert.push(z.punkt); continue; }
     // Messparameter wie in kontext2.zonen: ivhb:parameter (Wörter) bzw. ivhb:wert (Zahl)
     if (e.art === 'Messparameter' && e.typ !== 'zahl') {
       const w = (Array.isArray(m.wertRoh) ? m.wertRoh : [m.wertRoh ?? String(m.wert).replace(/^.*m:/, '')]).map(String).filter(Boolean);
-      if (!w.length) continue;
+      if (!w.length) { nichtValidiert.push(z.punkt); continue; }
+      const n = knotenVon(e);
       n.felder.push(`ivhb:parameter ${w.map(q).join(' , ')}`);
       n.punkte.push(z.punkt);
-      if (m.fundstelle) n.fundstellen.add(m.fundstelle);
+      vermerke(n, m);
       continue;
     }
     const wert = typeof m.wertRoh === 'number' ? m.wertRoh : Number(String(m.wert).replace(/^.*z:/, ''));
-    if (!Number.isFinite(wert)) continue;
+    if (!Number.isFinite(wert)) { nichtValidiert.push(z.punkt); continue; }
+    const n = knotenVon(e);
     n.felder.push(`ivhb:${e.feld ?? 'wert'} ${dez(wert)}`);
     n.punkte.push(z.punkt);
-    if (m.fundstelle) n.fundstellen.add(m.fundstelle);
+    vermerke(n, m);
   }
-  // Bedingung aus einem Ja/Nein-Punkt der Checkliste (e.bedingung_aus, ab Checkliste v13), nicht aus dem Zitat.
-  // Der Ja/Nein-Punkt selbst (nurBedingung) gibt keinen eigenen Knoten; ohne Mehrheit «wert» = e.bedingung_aus.wenn keine Bedingung.
+  // Bedingung aus einem Ja/Nein- oder Wahl-Punkt der Checkliste (e.bedingung_aus), nicht aus dem Zitat: ivhb:auswahl und/oder andere
+  // Vorlage bzw. anderes Mass (setze). Der Punkt selbst (nurBedingung) gibt keinen eigenen Knoten; ohne Antwort «wert» = wenn keine Bedingung.
   for (const [, n] of knoten) {
     const b = n.e.bedingung_aus;
-    if (!b) continue;
+    if (!b || !n.felder.length) continue;
     const m = zellen.find((z) => z.punkt === b.punkt)?.mehrheit;
     const w = m?.ergebnis === 'wert' ? String(m.wertRoh ?? String(m.wert).replace(/^.*m:/, '')).trim().toLowerCase() : null;
+    // Bedingung unklar oder ohne Antwort: Wert bleibt (Standard), der Bedingungspunkt wird als nicht validiert markiert.
+    if (w === null && !nichtValidiert.includes(b.punkt)) nichtValidiert.push(b.punkt);
     if (w !== b.wenn) continue;
-    n.felder.unshift(`ivhb:auswahl [ ivhb:art ${b.art} ; ivhb:mass ${b.mass} ; ivhb:schwelle ${b.schwelle} ]`);
+    if (b.setze) n.e = { ...n.e, ...b.setze };
+    if (b.art) n.felder.unshift(`ivhb:auswahl [ ivhb:art ${b.art} ; ivhb:mass ${b.mass} ; ivhb:schwelle ${b.schwelle} ]`);
     n.punkte.push(b.punkt);
   }
+  // Ein Knoten mit Wert UND «ausdruecklich_nicht_begrenzt» (z. B. Schwelle genannt, Anteil «keine») widerspricht sich: Werte bleiben, der Rest nichtValidiert.
+  for (const [, n] of knoten) if (n.felder.length && n.entfaellt.length) nichtValidiert.push(...n.entfaellt.splice(0));
+  const zonenKnoten = [`${zid} a ivhb:Bauzone`, `ivhb:zonenCode ${q(zone)}`, `rd:gemeinde ${q(gemeinde)}`, `rd:quelle ${q(ATLAS_QUELLE)}`,
+    ...nichtGeregelt.map((p) => `rd:nichtGeregelt [ rd:punkt ${q(p)} ; rd:quelle "Atlas-Antwort: in der BZO nicht gefunden" ]`),
+    ...nichtValidiert.map((p) => `rd:nichtValidiert [ rd:punkt ${q(p)} ]`)];
   const zeilen = [
-    '@prefix ivhb: <https://w3id.org/ivhb#> .', '@prefix rd: <https://w3id.org/ivhb/regeldatei#> .', '@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .', '',
-    `# ${gemeinde} ${zone} (${testfall_id}): Grenzwerte aus der Mehrheit der Atlas-Läufe, Form Paket 4. Nicht validiert. Erzeugt von tools/runner/grenzwerte-zielbild.mjs.`, '',
-    `${zid} a ivhb:Bauzone ; ivhb:zonenCode ${q(zone)} ; rd:gemeinde ${q(gemeinde)} .`, '',
+    '@prefix ivhb: <https://w3id.org/ivhb#> .', '@prefix rd: <https://w3id.org/ivhb/regeldatei#> .', '@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .',
+    '@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .', '',
+    `# ${gemeinde} ${zone} (${testfall_id}): Werte aus Atlas-Antworten nach der Checkliste. Entwurf, nicht gegen die BZO geprüft.`,
+    '# Rechtsgrundlage und Wortlaut (erlasse.ttl) fehlen: Handarbeit nach dem Skill zonenwert.', '',
+    zonenKnoten.join(' ;\n  ') + ' .', '',
   ];
   for (const [k, n] of knoten) {
     const { e } = n;
     const kopf = [`${zid}__${k} a ivhb:${e.art}`, 'ivhb:festgelegtIn ivhb:BauUndZonenordnung', `ivhb:inZone ${zid}`,
       ...(e.art === 'Messparameter' ? [...(e.vorlage ? [`ivhb:vorlage ${e.vorlage}`] : []), `ivhb:fuerMessweise ${e.messweise}`]
         : [e.vorlage ? `ivhb:vorlage ${e.vorlage}` : `ivhb:fuerMass ${e.mass}`])];
-    if (e.art === 'Grenzwert' && e.operator) kopf.push(`ivhb:operator ${e.operator}`);
-    zeilen.push([...kopf, ...n.felder, `ivhb:fundstelle ${q([...n.fundstellen].join('; '))}`, `rd:punkt ${n.punkte.map(q).join(' , ')}`, 'rd:pruefstand "atlas-mehrheit"'].join(' ;\n  ') + ' .', '');
+    if (e.art === 'Grenzwert' && e.operator && n.felder.length) kopf.push(`ivhb:operator ${e.operator}`);
+    const inhalt = n.felder.length ? n.felder : ['ivhb:entfaellt true'];
+    const kommentar = n.zitate.size ? [`rdfs:comment ${q(`Atlas-Antwort, Wortlaut nicht geprüft: ${[...n.zitate].map((z) => `«${z}»`).join(' ')}`)}@de`] : [];
+    const fundstelle = n.fundstellen.size ? [`ivhb:fundstelle ${q([...n.fundstellen].join('; '))}`] : [];
+    zeilen.push([...kopf, ...inhalt, ...kommentar, ...fundstelle, `rd:punkt ${[...n.punkte, ...n.entfaellt].map(q).join(' , ')}`, 'rd:pruefstand "entwurf"']
+      .join(' ;\n  ') + ' .', '');
   }
   return { text: zeilen.join('\n'), knoten: knoten.size };
 }
 
-// ------------------------------------------------------------------------------------------------ Prompt füllen (render.mjs)
+// ------------------------------------------------------------------------------------------------ Prompt füllen
 
-/** Felder einer Parzelle wie in den Testfällen (pakete/baurecht/daten/checkliste-v13-teile3-zonen-6.json). */
+/** Felder einer Parzelle wie in den Testfällen (pakete/baurecht/daten/checkliste-zonen-6.json). */
 export interface PromptParzelle {
   adresse: string; nummer: string | number; egrid: string; e: number | string; n: number | string; gemeinde: string; zone?: string; bez?: string;
   testfall_id?: string; nachfrage?: string; [k: string]: unknown;
@@ -139,9 +180,9 @@ export function rendernPlatzhalter(vorlage: { text: string; teil?: string | numb
     .split('{ADRESSE}').join(p.adresse).split('{PARZELLENZEILEN}').join(zeilen.join('\n')).split('{NACHFRAGE}').join(nachfrage ?? '');
 }
 
-// ------------------------------------------------------------------------------------------------ Teile zusammenführen (b-v045)
+// ------------------------------------------------------------------------------------------------ Teile zusammenführen
 
-/** Ein Aufruf (Teil) einer Zone und Wiederholung: Felder wie eine JSONL-Zeile des Runners, `antwort` = Rohantwort (Text) von Atlas. */
+/** Ein Aufruf (Teil) einer Zone und Wiederholung: Lauf-ID, Prompt und Teil, `antwort` = Rohantwort (Text) von Atlas. */
 export interface TeilLauf { run_id: string; prompt_id: string; prompt_teil?: string | number | null; antwort: unknown }
 
 export interface Konflikt {
@@ -150,7 +191,7 @@ export interface Konflikt {
 }
 
 export interface ZonendateiAusTeilen {
-  /** Zonendatei wie b-v045 sie schreibt (ohne Zeilenumbruch am Ende). */
+  /** Die Zonendatei (ohne Zeilenumbruch am Ende). */
   text: string;
   knoten: number;
   konflikte: Konflikt[];
@@ -162,9 +203,9 @@ export interface ZonendateiAusTeilen {
 }
 
 /**
- * Die Teile einer Zone und Wiederholung (z. B. P2-v048 Teil 1, P2-v051 Teil 2, P2-v050 Teil 3) zu einer Zonendatei. Nennen zwei Teile denselben
+ * Die Teile einer Zone und Wiederholung (z. B. P2-v052 Teil 1 und 2, P2-v050 Teil 3) zu einer Zonendatei. Nennen zwei Teile denselben
  * Punkt, gewinnt der Teil, dem der Punkt zugeteilt ist (`teile`: {"3": [Punkt-IDs oder Themen]}); ohne Zuteilung gilt er bei gleichem Wert,
- * bei verschiedenen Werten fällt er weg (konflikte). Ein Teil ohne lesbare Antwort wirft. Text und Herkunft wie test/soll/b-v045.mjs.
+ * bei verschiedenen Werten fällt er weg (konflikte). Ein Teil ohne lesbare Antwort wirft. Die Lauf-IDs und Prompts stehen im Kopfkommentar.
  */
 export function zonendateiAusTeilen(zone: { gemeinde: string; zone: string; testfall_id?: string }, wiederholung: number, laeufe: readonly TeilLauf[],
   elemente: readonly ChecklistenElement[], teile: Record<string, string[]> | null = null): ZonendateiAusTeilen {
@@ -172,7 +213,6 @@ export function zonendateiAusTeilen(zone: { gemeinde: string; zone: string; test
   const warnungen: string[] = [];
   const el = Object.fromEntries(elemente.map((e) => [e.id, e]));
   const teilVon = (punkt: string) => teile ? Object.keys(teile).find((k) => teile[k].includes(punkt) || teile[k].includes(String(el[punkt]?.thema))) : undefined;
-  const r = laeufe[0];
   const tf = zone.testfall_id;
   if (laeufe.length > 1 && new Set(laeufe.map((x) => x.prompt_teil ?? null)).size !== laeufe.length) throw new Error(`${tf} r${wiederholung}: ${laeufe.length} Läufe ohne verschiedene prompt_teil`);
   const fehlerantworten: ZonendateiAusTeilen['fehlerantworten'] = [];
@@ -187,7 +227,7 @@ export function zonendateiAusTeilen(zone: { gemeinde: string; zone: string; test
     }
     return { x, antwort };
   });
-  const zelleAus = (p: CheckPunkt): Zelle => ({ punkt: p.punkt, mehrheit: { ergebnis: p.ergebnis, wert: p.ergebnis === 'wert' ? normalisiereWert(p.wert) : p.ergebnis, wertRoh: p.wert, fundstelle: p.fundstelle } });
+  const zelleAus = (p: CheckPunkt): Zelle => ({ punkt: p.punkt, mehrheit: { ergebnis: p.ergebnis, wert: p.ergebnis === 'wert' ? normalisiereWert(p.wert) : p.ergebnis, wertRoh: p.wert, fundstelle: p.fundstelle, zitat: p.zitat } });
   const konflikte: Konflikt[] = [];
   let zellen: Zelle[];
   if (jeLauf.length === 1) zellen = jeLauf[0].antwort.punkte.map(zelleAus);
@@ -215,8 +255,7 @@ export function zonendateiAusTeilen(zone: { gemeinde: string; zone: string; test
   const ids = laeufe.map((x) => x.run_id).join(' + ');
   const prompts = [...new Set(laeufe.map((x) => x.prompt_id + (laeufe.length > 1 && x.prompt_teil ? ' Teil ' + x.prompt_teil : '')))].join(' + ');
   const { text, knoten } = zoneTtl(zone, zellen, elemente)
-    .text.replace('Grenzwerte aus der Mehrheit der Atlas-Läufe', `Grenzwerte aus einer Atlas-Antwort (${ids}, ${prompts})`)
-    .replaceAll('rd:pruefstand "atlas-mehrheit"', `rd:pruefstand "atlas-${String(r.prompt_id).replace(/^P2-/, '')}-r${wiederholung}"`)
+    .text.replace('Werte aus Atlas-Antworten nach der Checkliste.', `Werte aus Atlas-Antworten nach der Checkliste (${ids}, ${prompts}, Wiederholung ${wiederholung}).`)
     .split('\n').reduce((o, l) => { o.text += l + '\n'; o.knoten += / a ivhb:(Grenzwert|Zuschlag|Messparameter) ;/.test(l) ? 1 : 0; return o; }, { text: '', knoten: 0 });
   return { text: text.replace(/\n$/, ''), knoten, konflikte, fremd, fehlerantworten, warnungen };
 }

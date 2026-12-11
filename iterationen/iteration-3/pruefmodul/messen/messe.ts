@@ -24,6 +24,7 @@ const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', RDFS = 'http://www.w3
 const XSD = 'http://www.w3.org/2001/XMLSchema#', GEO = 'http://www.opengis.net/ont/geosparql#', SHN = 'http://www.w3.org/ns/shacl#';
 const IVHB = 'https://w3id.org/ivhb#', IVHBA = 'https://w3id.org/ivhb/ableitung#', MS = 'https://w3id.org/ivhb/messdienst#';
 const UNIT = 'http://qudt.org/vocab/unit/', PROV = 'http://www.w3.org/ns/prov#', BOT = 'https://w3id.org/bot#';
+const BSDDP_LB = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/LoadBearing';
 const IFC43 = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/', IFCP = 'https://w3id.org/ivhb/ifcp/', G3 = 'https://w3id.org/ivhb/geo3d#';
 
 /** Comunica mit SELECT (queryBindings) und CONSTRUCT (queryQuads) */
@@ -384,6 +385,16 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     }
     for (const [p, l] of linienJeMass) if (l.has(kiri)) add(sk, N(p), L(l.get(kiri)!, GEO + 'wktLiteral'));
     if (k.dn !== null) for (const p of zuMass('elementVon', IVHB + 'dachNeigung')) for (const d of objekte(kiri, G3 + 'dach')) add(sk, N(p), d);
+    // Dachregel (IDS 09): trägt kein gezähltes Dachelement LoadBearing = wahr (Pset_SlabCommon), zählen alle; der Hinweis
+    //   nennt sie (Text wie ivhba:hinweis an ivhb:Dachkonstruktion) und einen eigenen Satz, in dem LoadBearing stattdessen steht
+    const dach = objekte(kiri, G3 + 'dach');
+    if (dach.length && !dach.some((e) => objekte(e, BSDDP_LB).some((v) => v.value === 'true'))) {
+      const name = (e: Term) => `${objekte(e, RDFS + 'label')[0]?.value ?? 'ohne Name'} (${e.value})`;
+      const saetze = [...new Set(dach.flatMap((e) => [...store.match(e, null, null)].map((q) => q.predicate.value)
+        .filter((p) => p.startsWith(IFCP) && p.endsWith('.LoadBearing')).map((p) => decodeURIComponent(p.slice(IFCP.length, -'.LoadBearing'.length)))))].sort();
+      add(sk, N(IVHBA + 'hinweis'), L(`Kein Dachelement mit LoadBearing = wahr: alle Dachelemente zählen zur Dachkonstruktion: ${dach.map(name).sort().join(', ')}`
+        + (saetze.length ? `. LoadBearing in ${saetze.join(', ')} gefunden, erwartet in Pset_SlabCommon` : '')));
+    }
     const w = (m: unknown) => m as number | null | undefined;
     zz('fassadenHoehe', wert(sk, IVHB + 'fassadenHoehe', w(fassade.get(kiri)), undefined, extra));
     zz('gesamtHoehe', wert(sk, IVHB + 'gesamtHoehe', w(gesamt.get(kiri)), undefined, extra));
@@ -424,6 +435,9 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       add(si, N(GEO + 'asWKT'), L(String(x.sw), GEO + 'wktLiteral'));
       for (const p of linienNamen) for (const o of objekte(si, p)) add(si, N(p), o);
       for (const p of zuMass('flaecheVon', IVHB + 'dachaufbautenAnteil')) for (const o of objekte(si, p)) add(si, N(p), o);
+      // gezählte und nach Name ausgenommene Wände der Dachaufbauten (Hinweis_DachaufbautenWaende)
+      for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen'])
+        for (const o of objekte(si, p)) { add(si, N(p), o); for (const l of objekte(o, RDFS + 'label')) add(o, N(RDFS + 'label'), l); }
       zz('fassadenHoeheSeite', wert(si, IVHB + 'fassadenHoehe', x.h, undefined, sx));
       for (const a of absturz.get(si.value) ?? []) {
         const ae = N(s(a, 'e')!);
@@ -481,6 +495,8 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       zz('kniestockHoehe', wert(N(gs), IVHB + 'kniestockHoehe', knie.get(kiri)!.h1mm, undefined, { platte: ifc(p), baukoerper: String(k.nr) }));
       const li = knie.get(kiri)!.linie;
       if (li) for (const lp of zuMass('linieVon', IVHB + 'kniestockHoehe')) add(N(gs), N(lp), L(String(li), GEO + 'wktLiteral'));   // am Geschoss wie der Wert
+      // Grenze an ivhb:kniestockHoehe: ab Oberkante Platte, Bodenaufbau nicht abgezogen; Hinweis an jedem Messwert
+      add(sk, N(IVHBA + 'hinweis'), L('Kniestock ab Oberkante Platte gemessen; § 275 Abs. 5 PBG misst ab Rohbau, Bodenaufbau nicht abgezogen'));
     }
   }
   // AV-Gebäude über die Klasse statt über den Namen urn:avgebaeude:<i> (mit EGID heissen sie urn:egid:<EGID>)
@@ -589,6 +605,23 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       if (x.rl) add(ri, N(RDFS + 'label'), L(String(x.rl)));
       if (x.rn) add(ri, N(IVHB + 'raumName'), L(String(x.rn)));
     }
+  }
+  // Türen an einer Seite (ivhb:anSeite, wie die Fenster): Öffnungen der Unterniveaubaute (§ 269 PBG, Einstufen_Abstandsfrei)
+  for (const d of subjekte(RDF + 'type', N(IVHBA + 'Tuer'))) {
+    for (const so of objekte(d, IVHB + 'anSeite')) {
+      if (seitenDa.has(so.value) && !hat(d, N(IVHB + 'anSeite'), so)) { add(d, N(IVHB + 'anSeite'), so); zz('anSeite', 1); }
+    }
+  }
+  // Namen der Öffnungen an einer Seite (Hinweis_UnterniveaubauteOeffnungen nennt sie)
+  for (const q of [...store.match(null, N(IVHB + 'anSeite'), null)])
+    if (seitenDa.has(q.object.value)) for (const l of objekte(q.subject, RDFS + 'label')) if (!hat(q.subject, N(RDFS + 'label'), l)) add(q.subject, N(RDFS + 'label'), l);
+  // Geländer und Brüstungen mit Name, Ganzem und Geschoss (Hinweis_UnterirdischeBauteAusgenommen nennt sie)
+  for (const e of subjekte(RDF + 'type', N(IVHB + 'Absturzsicherung'))) {
+    add(e, N(RDF + 'type'), N(IVHB + 'Absturzsicherung'));
+    for (const l of objekte(e, RDFS + 'label')) add(e, N(RDFS + 'label'), l);
+    const teile = [e, ...subjekte(BOT + 'hasSubElement', e)];
+    for (const t of teile.slice(1)) add(t, N(BOT + 'hasSubElement'), e);
+    for (const t of teile) for (const g of subjekte(BOT + 'containsElement', t)) add(g, N(BOT + 'containsElement'), t);
   }
   // Türen und Innenwände mit ihren Räumen (Aufteilung der anrechenbaren Geschossfläche in Wohnen und Gewerbe)
   for (const x of R.tuer) {

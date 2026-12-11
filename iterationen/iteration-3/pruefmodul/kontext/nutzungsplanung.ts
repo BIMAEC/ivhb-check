@@ -216,7 +216,7 @@ async function query(ring: readonly Pt[], options: ZoneQueryOptions): Promise<Pa
     VERSION: '2.0.0',
     REQUEST: 'GetFeature',
     TYPENAMES: NUTZUNGSPLAN_LAYER,
-    OUTPUTFORMAT: 'application/json',
+    OUTPUTFORMAT: 'geojson',
     SRSNAME: 'urn:ogc:def:crs:EPSG::2056',
     BBOX: `${Math.min(...xs)},${Math.min(...ys)},${Math.max(...xs)},${Math.max(...ys)},urn:ogc:def:crs:EPSG::2056`,
   });

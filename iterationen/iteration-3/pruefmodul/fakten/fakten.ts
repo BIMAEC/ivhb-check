@@ -106,6 +106,15 @@ export function fakten(lite: Lite, store: Store): Fakten {
   const roh = (id: number): Roh[] => ext.extractEntity(store.entityIndex.byId.get(id))?.attributes ?? [];
   const gid = (id: number) => E.getGlobalId(id);
   const erstes = (id: number, typ: number) => R.getRelated(id, typ, 'inverse')[0];
+  // PT.1: wirksamer PredefinedType nach IFC 4.3. Ein echter Wert am Typ (IfcRelDefinesByType,
+  // nicht leer, NOTDEFINED oder USERDEFINED) geht vor; sonst der Wert der Instanz. Revit 27 schreibt ihn nur noch am Typ.
+  const ptText = (v: unknown) => String(v ?? '').replace(/\./g, '').trim();
+  const echterPt = (pt: string) => pt !== '' && pt !== 'NOTDEFINED' && pt !== 'USERDEFINED';
+  const wirksamerPt = (id: number, a: Map<string, unknown>) => {
+    const typ = erstes(id, T.DefinesByType);
+    const vomTyp = typ === undefined ? '' : ptText(attrs(typ).get('PredefinedType'));
+    return echterPt(vomTyp) ? vomTyp : ptText(a.get('PredefinedType'));
+  };
 
   // ifcopenshell gibt is_a() in der Schreibweise des Schemas (IfcWallStandardCase); ifc-lite den Typnamen gross oder gemischt
   const SCHREIBWEISE = new Map(SCHREIBWEISE_KLASSEN.concat(['IfcBuilding', 'IfcBuildingStorey', 'IfcSpace']).map((k) => [k.toUpperCase(), k]));
@@ -150,7 +159,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
   // wert(r, id, Name) liest nur ein Attribut, das die Regel nennt (sonst Fehler); fehlt es im IFC ($), ist es undefined.
   const kontextRegel = (f: string) => {
     const r = ERKENNUNG_KONTEXT.find((x) => x.funktion === f);
-    if (!r) throw new Error(`fakten: keine Kontext-Regel mit ivhba:berechnetDurch «fakten.ts: ${f}» in erkennung.ttl`);
+    if (!r) throw new Error(`fakten: keine Kontext-Regel für die Funktion «${f}» (erkennung.ttl, FUNKTION in erkennung-uebersetzen.mjs)`);
     return r;
   };
   const wert = (r: ErkKontext, id: number, name: string) => {
@@ -219,7 +228,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
     // Ifc43:<Klasse[PT]> samt allen Oberklassen (RDFS-Abschluss, rdfs9: die Abfragen lesen «a ifc43:IfcSlab» ohne Pfad;
     // mit rdf:type/rdfs:subClassOf* brauchte Comunica für M0 16.3 s statt 3.6 s). Klassenbaum am Schluss.
     ifc43Klasse: (id, s, a) => {
-      const k = ifc43Klasse(E.getTypeName(id), String(a.get('PredefinedType') ?? '').replace(/\./g, '').trim());
+      const k = ifc43Klasse(E.getTypeName(id), wirksamerPt(id, a));
       if (k) { for (const o of mitOberklassen(k)) add(s, RDF_TYPE, iri(IFC43 + o)); verwendet.add(k); }
     },
   };
@@ -243,7 +252,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
         if (!f) throw new Error(`fakten: ${ab.id} nennt ${ab.funktion}, die fakten.ts nicht kennt`);
         f(id, s, a, ab);
       } else if (ab.facette === 'attribute') {
-        const o = attributWert(ab.name === 'Name' ? E.getName(id) : a.get(ab.name!), ab);
+        const o = attributWert(ab.name === 'Name' ? E.getName(id) : ab.name === 'PredefinedType' ? wirksamerPt(id, a) : a.get(ab.name!), ab);
         if (o) for (const p of ab.praedikat!) add(s, p, o);
       } else if (ab.facette === 'partOf' && ab.beziehung === 'IFCRELAGGREGATES') {        // das Ganze über IfcRelAggregates
         const g = erstes(id, T.Aggregates);

@@ -53,13 +53,15 @@ export { messe } from './messen/messe.ts';
 // TS.I14: Variante B, Soll aus der Atlas-Antwort in der Form einer Zonendatei (aus dem Viewer verschoben)
 export { sollAlsZonendatei, hatSollShapes, type SollAlsZone, type SollDataset, type SollUmgebung } from './soll/atlas.ts';
 // TS.B51: Variante B nach der Checkliste (P2-v051, drei Teile): Antwort lesen, Teile zusammenführen, Umwandler, Prompt füllen; gleich für Auswertung und Viewer
-export { leseCheckAntwort, normalisiereWert, zoneTtl, rendernPlatzhalter, zonendateiAusTeilen, nameTeil, type CheckAntwort, type CheckPunkt, type ChecklistenElement, type Zelle, type PromptParzelle, type TeilLauf, type Konflikt, type ZonendateiAusTeilen } from './soll/checkliste.ts';
+export { leseCheckAntwort, normalisiereWert, zoneTtl, ATLAS_QUELLE, rendernPlatzhalter, zonendateiAusTeilen, nameTeil, type CheckAntwort, type CheckPunkt, type ChecklistenElement, type Zelle, type PromptParzelle, type TeilLauf, type Konflikt, type ZonendateiAusTeilen } from './soll/checkliste.ts';
+export { ontologieIndex, indexAusQuads, begriffHinweise, ontologieTexte, pruefeZonendatei, freigabeDateien, GRENZEN as ZONEN_GRENZEN, type Bericht as ZonenBericht, type Meldung as ZonenMeldung, type FehlenderBegriff } from './zonen/validator.ts';
 // TS.I13: Einstieg Browser/Viewer, Comunica mit allen Angleichungen an einer Stelle (auch cli/umgebung.mjs)
 export { comunicaMitAngleichungen, pruefeImBrowser, type ComunicaTeile, type BrowserWerkzeuge, type BrowserKontext } from './browser.ts';
 export { r3OhneGeodienst, MASSE_AUS_GEODIENST, r3OhneTerrain, MASSE_AUS_TERRAIN, GRUND_TERRAIN } from './pruefen/leer.ts';
 import { r3OhneGeodienst, r3OhneTerrain, r3OhneIsExternal } from './pruefen/leer.ts';
 export { hoehenbezugHinweis, HOEHENBEZUG_LEER, HOEHENBEZUG_LHN95 } from './pruefen/hoehenbezug.ts';
 import { hoehenbezugHinweis } from './pruefen/hoehenbezug.ts';
+import { begriffHinweise, indexAusQuads } from './zonen/validator.ts';
 import type { TerrainAntwort } from './kontext/terrain.ts';
 export { pruefEigenschaften, pruefEingang, lesePaket, urteilsMasse, type Urteil, type R3, type Hinweis, type Zustand, type ParzellenWerte } from './pruefen/za.ts';
 
@@ -150,6 +152,7 @@ const IVHBA_ANZEIGE = ['linieVon', 'flaecheVon', 'elementVon'].map((x) => 'https
 const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
 
 const ontologieMerken = new WeakMap<object, Ontologie>();
+const begriffIndexMerken = new WeakMap<object, ReturnType<typeof indexAusQuads>>();
 const erlasseMerken = new Map<string, MusterStore>();   // erlasse.ttl einmal parsen je Text (nur der letzte)
 
 /** Prüfung eines Modells aus den IFC-Bytes: lesen mit ifc-lite, dann pruefeStore. */
@@ -251,6 +254,10 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     const e = lesePaket(df, p.graph as unknown as MusterStore, p.ergebnisse.map((r) => r.fokus), erlasse);
     Object.assign(paket, e, { shacl: { conforms: p.conforms, meldungen: p.ergebnisse.length } });
     if (erlasseHinweis) paket.hinweise = [...paket.hinweise, erlasseHinweis];
+    // Auffanggefäss B: Begriffe der Zonendatei, die die Ontologie nicht kennt, als Hinweis (Urteile bleiben)
+    let index = begriffIndexMerken.get(onto);
+    if (!index) { index = indexAusQuads(onto.quads as never); begriffIndexMerken.set(onto, index); }
+    paket.hinweise = [...paket.hinweise, ...begriffHinweise(kontext.zonen, index, w.n3.Parser as never)];
     if (Object.keys(leer).length) paket.r3 = [...paket.r3, ...r3OhneGeodienst(df, p.graph as unknown as MusterStore, e.urteile, leer)];
     if (ohneTerrain.length) Object.assign(paket, r3OhneTerrain(df, p.graph as unknown as MusterStore, paket.urteile, paket.r3, ohneTerrain, kontext.geodienste));
     if (ohneIsExternal.length) paket.r3 = r3OhneIsExternal(paket.r3, ohneIsExternal);

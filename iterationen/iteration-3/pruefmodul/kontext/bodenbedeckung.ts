@@ -261,7 +261,7 @@ async function query(punkte: readonly Pt[], options: BodenbedeckungOptions): Pro
     VERSION: '2.0.0',
     REQUEST: 'GetFeature',
     TYPENAMES: BODENBEDECKUNG_LAYER,
-    OUTPUTFORMAT: 'application/json',
+    OUTPUTFORMAT: 'geojson',
     SRSNAME: 'urn:ogc:def:crs:EPSG::2056',
     BBOX: `${Math.min(...xs) - SUCHRAND_M},${Math.min(...ys) - SUCHRAND_M},${Math.max(...xs) + SUCHRAND_M},${Math.max(...ys) + SUCHRAND_M},urn:ogc:def:crs:EPSG::2056`,
   });

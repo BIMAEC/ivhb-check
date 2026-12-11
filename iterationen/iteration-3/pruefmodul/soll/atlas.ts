@@ -8,13 +8,14 @@
  * aus einer anderen Quelle: A die Zonendatei in Zielbild-Form, B der Soll-Graph von Atlas in dieselbe Form gebracht.
  *
  * Die flachen SHACL-Shapes des Soll-Graphen werden eine ivhb:Bauzone mit einem ivhb:Grenzwert je Grenze (Bau- und Zonenordnung), in der Form
- * einer Zonendatei (ontologie/zonen). Kein Recht hier: welche Grenze ein Wert ist, sagt die Ontologie (das
+ * einer Zonendatei (ontologie/gemeinden/zonen). Kein Recht hier: welche Grenze ein Wert ist, sagt die Ontologie (das
  * Mass ist eine ivhb:Pruefgroesse, Paket 4); nur die drei Grenzabstand-Shapes nennen eine Vorlage, weil die alten Shapes die Art in
  * der Zielklasse tragen. Zonenwerte der Nutzungsplanung (GIS-ZH, am Zonenknoten des Ist-Graphen) füllen, was Atlas offen lässt.
  *
  * Einziger Unterschied zum Viewer: n3 und die Ontologie werden übergeben (der Kern importiert nichts); die Prüfgrössen kommen aus
  * ivhb.ttl und ivhb-zh.ttl von kontext.ontologie statt aus ivhbZielbild.generated.
  */
+import { ATLAS_DATEIEN } from '../dateien.ts';
 
 interface Term { termType: string; value: string }
 interface Quad { subject: Term; predicate: Term; object: Term }
@@ -22,7 +23,7 @@ interface Quad { subject: Term; predicate: Term; object: Term }
 export interface SollDataset extends Iterable<Quad> { match(s?: Term | null, p?: Term | null, o?: Term | null): Iterable<Quad> }
 export interface SollUmgebung {
   n3: { Parser: new () => { parse(text: string): Quad[] } };
-  /** wie kontext.ontologie; gelesen werden ivhb.ttl und ivhb-zh.ttl */
+  /** wie kontext.ontologie; gelesen werden ivhb.ttl und zuerich.ttl (ATLAS_DATEIEN) */
   ontologie: Array<{ name: string; turtle: string }>;
 }
 
@@ -37,12 +38,12 @@ const GIS: Record<string, string> = {
 
 const RDF_TYPE_PG = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 const pgMerken = new WeakMap<object, Record<string, string>>();
-/** Ist-Eigenschaft (lokaler Name) → sie selbst, wenn sie in ivhb.ttl oder ivhb-zh.ttl eine ivhb:Pruefgroesse ist (Paket 4). */
+/** Ist-Eigenschaft (lokaler Name) → sie selbst, wenn sie in ivhb.ttl oder zuerich.ttl eine ivhb:Pruefgroesse ist (Paket 4). */
 function pgVon(u: SollUmgebung): Record<string, string> {
   let pg = pgMerken.get(u.ontologie);
   if (pg) return pg;
   pg = {};
-  const text = u.ontologie.filter((o) => o.name === 'ivhb.ttl' || o.name === 'ivhb-zh.ttl').map((o) => o.turtle).join('\n');
+  const text = u.ontologie.filter((o) => ATLAS_DATEIEN.includes(o.name)).map((o) => o.turtle).join('\n');
   for (const q of new u.n3.Parser().parse(text)) {
     if (q.predicate.value === RDF_TYPE_PG && q.object.value === IVHB + 'Pruefgroesse') pg[q.subject.value.slice(IVHB.length)] = q.subject.value.slice(IVHB.length);
   }

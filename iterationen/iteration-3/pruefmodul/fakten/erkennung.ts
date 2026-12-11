@@ -2,10 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// Erzeugt mit tools/zielbild/erkennung-uebersetzen.mjs aus ontologie/erkennung.ttl – nicht von Hand ändern.
-// sha256 der TTL (ohne CR) 2f56fd95a6b9e681364672198611455e2f1523be19851d92131100d24a10e92c. Die Regeln mit ivhba:ziel, die fakten.ts ausführt; Bedeutung der Felder: erkennung.ttl.
-export const ERKENNUNG_SHA256 = '2f56fd95a6b9e681364672198611455e2f1523be19851d92131100d24a10e92c';
-/** Eine Abbildung: IFC-Angabe -> Ist-Graph. funktion = ivhba:berechnetDurch (Name einer Funktion in fakten.ts). */
+// Erzeugt mit tools/zielbild/erkennung-uebersetzen.mjs aus ontologie/werkzeug/erkennung.ttl und zuerich.ttl – nicht von Hand ändern.
+// sha256 der TTL (ohne CR) 5ca0511821fc8a52d2faa055e8123e8f0d91bec63948e3b98e35fc2f008aec45. Die Regeln mit ivhba:ziel, die fakten.ts ausführt; Bedeutung der Felder: erkennung.ttl.
+export const ERKENNUNG_SHA256 = '5ca0511821fc8a52d2faa055e8123e8f0d91bec63948e3b98e35fc2f008aec45';
+/** Eine Abbildung: IFC-Angabe -> Ist-Graph. funktion = Name einer Funktion in fakten.ts (FUNKTION). */
 export interface ErkAbbildung {
   id: string; facette?: string; name?: string; beziehung?: string; klasse?: string[]; nurFuer?: string[]; praedikat?: string[];
   zumGanzen?: boolean; literal?: string; faktor?: string; funktion?: string;
@@ -55,9 +55,7 @@ export const ERKENNUNG_KONTEXT: ErkKontext[] = [
   { "id": "erk_Kartenumrechnung", "entitaet": "IFCMAPCONVERSION", "funktion": "karte", "attribute": [ "Eastings", "Northings", "OrthogonalHeight", "Scale", "XAxisAbscissa", "XAxisOrdinate" ] }, 
   { "id": "erk_Koordinatensystem", "entitaet": "IFCPROJECTEDCRS", "funktion": "hoehenbezug", "attribute": [ "VerticalDatum" ] } ];
 /** ivhba:schreibweise: Prädikat einer weiteren Schreibweise (z. B. IFC4X3) -> Prädikat der Abbildung. */
-export const ERKENNUNG_SCHREIBWEISEN: Record<string, string> = {
- "https://w3id.org/ivhb/ifcp/Qto_WallBaseQuantities.GrossFootPrintArea": "https://w3id.org/ivhb/ifcp/Qto_WallBaseQuantities.GrossFootprintArea"
-};
+export const ERKENNUNG_SCHREIBWEISEN: Record<string, string> = {};
 /** Begriffsregel (ivhba:schreibtTyp): typ für jedes Objekt mit einer der Klassen, das alle Bedingungen erfüllt. */
 export type ErkBedingung = { praedikate: string[]; wert: string; datentyp: string; nicht?: boolean } | { ohneKlassen: string[] };
 export interface ErkBegriff { id: string; typ: string; klassen: string[]; bedingungen: ErkBedingung[] }

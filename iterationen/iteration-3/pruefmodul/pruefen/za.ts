@@ -127,6 +127,7 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
       for (const p of [IVHBA + 'teilVon', IVHBA + 'umgrenzungsanteil', IVHBA + 'teilVolumen', IVHBA + 'teilFlaeche', WKT, IVHBA + 'imUmriss', IVHBA + 'abschlussAussen'])
         for (const q of st.getQuads(t, nn(p), null, null)) daten.push(p === IVHBA + 'teilVon' ? quad(t, q.predicate, g) : q);   // WKT: Darstellung
     uebernehmen(g, eigenschaften.gebaeude);
+    daten.push(...st.getQuads(g, nn(IVHBA + 'hinweis'), null, null));   // Hinweis der Messung am Baukörper (Dachregel ohne LoadBearing)
   };
   for (const g of st.getSubjects(nn(IVHB + 'gebaeudeLaenge'), null, null)) gebaeudeDazu(g);
   for (const q of st.getQuads(null, nn(IVHB + 'anrechenbareGebaeudeflaeche'), null, null))
@@ -163,6 +164,7 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
     const s = st.getObjects(f, nn(IVHB + 'anSeite'), null)[0];
     if (!frei.has(s.value)) continue;
     daten.push(quad(f, nn(IVHB + 'anSeite'), s));
+    daten.push(...st.getQuads(f, nn(LABEL), null, null));   // Name der Öffnung für Hinweis_UnterniveaubauteOeffnungen
     // Der Hauptwohnraum braucht ein Fenster (ivhb:HatElementInKlasse ifc43:IfcWindow, recht-zh.ttl): Typ mitgeben
     daten.push(...st.getQuads(f, nn(RDF_TYPE), nn(IFC43_FENSTER), null));
     const a = o(f, 'fensterflaeche');
@@ -180,6 +182,13 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
       if (a !== undefined) daten.push(quad(e, nn(IVHB + 'wandGrundflaeche'), lit(a, DEC)));
       for (const r of st.getSubjects(nn(BOT + 'adjacentElement'), e, null)) daten.push(quad(r, nn(BOT + 'adjacentElement'), e));
     }
+  // Wände der Dachaufbauten an den Seiten, mit Name (Hinweis_DachaufbautenWaende)
+  for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen'])
+    for (const q of st.getQuads(null, nn(p), null, null))
+      if (frei.has(q.subject.value)) daten.push(q, ...st.getQuads(q.object, nn(LABEL), null, null));
+  // Geländer und Brüstungen mit Name und Ganzem (das Geschoss nennt sie über bot:containsElement): Hinweis_UnterirdischeBauteAusgenommen
+  for (const e of st.getSubjects(nn(RDF_TYPE), nn(IVHB + 'Absturzsicherung'), null))
+    daten.push(quad(e, nn(RDF_TYPE), nn(IVHB + 'Absturzsicherung')), ...st.getQuads(e, nn(LABEL), null, null), ...st.getQuads(null, nn(BOT + 'hasSubElement'), e, null));
   for (const n of st.getSubjects(nn(RDF_TYPE), nn(IVHBA + 'AVGebaeude'), null)) daten.push(quad(n, nn(RDF_TYPE), nn(IVHBA + 'AVGebaeude')));
   for (const n of st.getSubjects(nn(RDF_TYPE), nn(IVHBA + 'Strassengebiet'), null)) daten.push(quad(n, nn(RDF_TYPE), nn(IVHBA + 'Strassengebiet')));
   return daten;

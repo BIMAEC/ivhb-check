@@ -36,5 +36,5 @@ export interface Lite {
   extractClassificationsOnDemand(store: Store, id: number): Klassifikation[];
   getInheritanceChainAcrossSchemas(klasse: string, schema: string): string[] | undefined;
   EntityExtractor: new (quelle: unknown) => { extractEntity(ref: unknown): { attributes: Roh[] } | null };
-  RelationshipType: { ContainsElements: number; Aggregates: number; FillsElement: number; VoidsElement: number };
+  RelationshipType: { ContainsElements: number; Aggregates: number; FillsElement: number; VoidsElement: number; DefinesByType: number };
 }
