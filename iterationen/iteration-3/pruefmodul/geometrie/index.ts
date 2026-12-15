@@ -191,6 +191,35 @@ export function grundrissFlaechen(df: DataFactory, netze: Netz[]): Quad[] {
   return out;
 }
 
+/** Hüllquader (ivhba:minE … ivhba:maxH, m, LV95/LN02) und Anteil geneigter Fläche (ivhba:geneigtAnteil, wie geo3d:geneigtAnteil:
+ *  Dreiecke mit Neigung von ab bis bis Grad gegen die mit weniger als ab, steilere zählen nicht) je Element, nur für die Auswahl wie
+ *  grundrissFlaechen (KOR.4): ivhb:Dachkonstruktion nimmt damit freie geneigte Stäbe über dem Gebäude auf. */
+export function auswahlGeometrie(df: DataFactory, netze: Netz[], ab: number, bis: number): Quad[] {
+  const N = (v: string) => df.namedNode(v), out: Quad[] = [];
+  const zahl = (x: number) => df.literal(String(Math.round(x * 1e6) / 1e6), N('http://www.w3.org/2001/XMLSchema#double'));
+  for (const nz of netze) {
+    const { V, F } = nz;
+    if (F.length < 3 || ohneGeometrie(nz.typ)) continue;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i + 2 < V.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], V[i + k]); hi[k] = Math.max(hi[k], V[i + k]); }
+    let geneigt = 0, flach = 0;
+    for (let i = 0; i + 2 < F.length; i += 3) {
+      const p = F[i] * 3, q = F[i + 1] * 3, r = F[i + 2] * 3;
+      const ux = V[q] - V[p], uy = V[q + 1] - V[p + 1], uz = V[q + 2] - V[p + 2];
+      const vx = V[r] - V[p], vy = V[r + 1] - V[p + 1], vz = V[r + 2] - V[p + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nzz = ux * vy - uy * vx;
+      const L = Math.sqrt(nx * nx + ny * ny + nzz * nzz);
+      if (!(L > 1e-9)) continue;
+      const w = Math.acos(Math.min(1, Math.max(0, Math.abs(nzz) / L))) * (180 / Math.PI);
+      if (w >= ab && w <= bis) geneigt += L / 2; else if (w < ab) flach += L / 2;
+    }
+    const s = N('urn:ifc:' + nz.gid);
+    ['E', 'N', 'H'].forEach((a, k) => out.push(df.quad(s, N(IVHBA + 'min' + a), zahl(lo[k])), df.quad(s, N(IVHBA + 'max' + a), zahl(hi[k]))));
+    if (geneigt + flach > 0) out.push(df.quad(s, N(IVHBA + 'geneigtAnteil'), zahl(geneigt / (geneigt + flach))));
+  }
+  return out;
+}
+
 export function gebaeudeIris(fakten: MusterStore, df: DataFactory): string[] {
   return fakten.getQuads(null, df.namedNode(RDF_TYPE), df.namedNode(BOT + 'Building'), null).map((q) => q.subject.value);
 }

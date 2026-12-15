@@ -57,12 +57,13 @@ export { leseCheckAntwort, normalisiereWert, zoneTtl, ATLAS_QUELLE, rendernPlatz
 export { ontologieIndex, indexAusQuads, begriffHinweise, ontologieTexte, pruefeZonendatei, freigabeDateien, GRENZEN as ZONEN_GRENZEN, type Bericht as ZonenBericht, type Meldung as ZonenMeldung, type FehlenderBegriff } from './zonen/validator.ts';
 // TS.I13: Einstieg Browser/Viewer, Comunica mit allen Angleichungen an einer Stelle (auch cli/umgebung.mjs)
 export { comunicaMitAngleichungen, pruefeImBrowser, type ComunicaTeile, type BrowserWerkzeuge, type BrowserKontext } from './browser.ts';
-export { r3OhneGeodienst, MASSE_AUS_GEODIENST, r3OhneTerrain, MASSE_AUS_TERRAIN, GRUND_TERRAIN } from './pruefen/leer.ts';
-import { r3OhneGeodienst, r3OhneTerrain, r3OhneIsExternal } from './pruefen/leer.ts';
+export { r3OhneGeodienst, MASSE_AUS_GEODIENST, r3OhneTerrain, MASSE_AUS_TERRAIN, GRUND_TERRAIN, meldungenZonenLage, ZONE_ANTEIL_MIN, type ZonenLage } from './pruefen/leer.ts';
+import { r3OhneGeodienst, r3OhneTerrain, r3OhneIsExternal, hinweiseOhneSeiten, hinweiseAzGegencheck, meldungenZonenLage, type ZonenLage } from './pruefen/leer.ts';
 export { hoehenbezugHinweis, HOEHENBEZUG_LEER, HOEHENBEZUG_LHN95 } from './pruefen/hoehenbezug.ts';
 import { hoehenbezugHinweis } from './pruefen/hoehenbezug.ts';
 import { begriffHinweise, indexAusQuads } from './zonen/validator.ts';
 import type { TerrainAntwort } from './kontext/terrain.ts';
+import { projektierteHinweise, type Projektiert } from './kontext/projektiert.ts';
 export { pruefEigenschaften, pruefEingang, lesePaket, urteilsMasse, type Urteil, type R3, type Hinweis, type Zustand, type ParzellenWerte } from './pruefen/za.ts';
 
 import { fakten as bildeFakten } from './fakten/fakten.ts';
@@ -75,7 +76,7 @@ import { lesePaket, leseErlasse, pruefEigenschaften, pruefEingang, type Hinweis,
 
 /** Die Schlüssel der Geodienste. */
 export type GeodienstSchluessel = 'parzelle' | 'avGebaeude' | 'verkehrsbaulinien' | 'waldabstandslinien' | 'waldgrenzen'
-  | 'gewaesserabstandslinien' | 'strassengebiet' | 'bodenflaechen';
+  | 'gewaesserabstandslinien' | 'strassengebiet' | 'bodenflaechen' | 'gewaesserraum';
 /** Ein Eintrag eines Geodienstes: Geometrie (WKT, EPSG:2056) und Merkmale. */
 export interface Geodienst {
   wkt: string;
@@ -105,12 +106,14 @@ export interface Kontext {
   terrain?: (umrisse: string[]) => Promise<string | TerrainAntwort>;
   /** Nachbargebäude (ivhba:AVGebaeude) zu den Umrissen der Baukörper; der Kern ruft es mit dem Terrain auf (K1b, z. B.
    *  nachbarnAusUmrissen). Ersetzt geodienste.avGebaeude. `leer`: keine Nachbarsuche möglich, `grund` sagt warum */
-  nachbarn?: (umrisse: string[]) => Promise<{ avGebaeude: Geodienst[]; leer?: boolean; grund?: string }>;
+  nachbarn?: (umrisse: string[]) => Promise<{ avGebaeude: Geodienst[]; leer?: boolean; grund?: string; hinweise?: string[] }>;
   /** Antworten der Geodienste je Schlüssel */
   geodienste?: Partial<Record<GeodienstSchluessel, Geodienst[]>>;
   /** Geodienste, die leer blieben, je Schlüssel der Grund (umgebungHolen.leer, z. B. «Geodienst lieferte keine Bodenbedeckung»,
    *  «Geodienst nicht erreichbar»); die betroffenen Urteile stehen dann in r3 mit diesem Grund (pruefen/leer.ts) */
   leer?: Partial<Record<GeodienstSchluessel, string>>;
+  /** ERS.2: projektierte Linien und Flächen (Rechtsstatus laufendeAenderung…); nur Hinweise, kein Urteil */
+  projektiert?: Projektiert[];
   /** Wald- oder Gewässerabstandslinien: Ebene da, keine Linie in Kraft */
   ohneWaldabstandslinie?: boolean;
   ohneGewaesserabstandslinie?: boolean;
@@ -124,6 +127,8 @@ export interface Kontext {
   /** Messgraph als Turtle (Messwerte-Datei von messwerte_sparql.py) statt des Messens in TS; Name des Modells für die Parzelle */
   messwerte?: string;
   modell?: string;
+  /** KOR.10: Lage der Parzelle in den Zonen (aus dem Kontext live) für die Meldungen «mehrere Zonen» und «keine Zonendatei» */
+  zonenLage?: ZonenLage;
   /** ifc-lite-WASM (initialisiert); erst für das Messen nötig */
   wasm?: import('./ebene.ts').Wasm2D;
 }
@@ -148,6 +153,7 @@ export interface Pruefpaket {
   graph?: { fakten: FaktenStore; regeln?: RegelStore; messen?: unknown[] };
 }
 
+const IVHB = 'https://w3id.org/ivhb#';
 const IVHBA_ANZEIGE = ['linieVon', 'flaecheVon', 'elementVon'].map((x) => 'https://w3id.org/ivhb/ableitung#' + x);
 const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
 
@@ -177,8 +183,10 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
   const f = bildeFakten(kontext.ifclite, store);
   // TS.H2: Hinweise des Terrain-Rückrufs sammeln; ans Messen geht nur das TIN (Text wie bisher)
   const terrainHinweise: string[] = [];
+  let umrisseDesKerns: string[] = [];   // ERS.2: für die Hinweise zu den projektierten Linien
   const kt = kontext.terrain;
   const terrain = kt && (async (umrisse: string[]) => {
+    umrisseDesKerns = umrisse;
     const r = await kt(umrisse);
     if (typeof r === 'string') return r;
     for (const h of r.hinweise ?? []) if (!terrainHinweise.includes(h)) terrainHinweise.push(h);
@@ -194,6 +202,9 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
   const leer: Partial<Record<GeodienstSchluessel, string>> = { ...kontext.leer };
   let ohneTerrain: string[] = [];
   let ohneIsExternal: Array<[string, string[]]> = [];
+  let nachbarHinweise: string[] = [];
+  let ohneSeiten: { schluessel: string[]; mindestlaenge: number } | undefined;
+  let azGegencheck: NonNullable<Awaited<ReturnType<typeof messeModell>>['messgraph']['azGegencheck']> = [];
   if (kontext.messwerte !== undefined && w) {
     // Pythons Messgraph trägt BEO-Klassen; über die Gleichsetzungstabelle auf ifc43
     mess = new w.n3.Store(beoNachIfc43(liesSkolemisiert(w.n3, kontext.messwerte, 'mess') as never, w.n3.DataFactory as never) as never) as unknown as MusterStore;
@@ -204,8 +215,11 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     const r = await messeModell({ n3, lite: kontext.ifclite, store, fakten: alsQuads(kontext.rdf.fabrik, f.liste) as never, kontext,
       ontologie: kontext.ontologie, werkzeuge: kontext.messen, wasm: kontext.wasm, terrain, nachbarn: kontext.nachbarn, modell: kontext.modell ?? 'modell', zonen: kontext.zonen });
     if (r.nachbarnLeer) leer.avGebaeude = r.nachbarnLeer;
+    nachbarHinweise = r.nachbarnHinweise ?? [];   // ERS.1: Ersatzbau
     ohneTerrain = r.messgraph.ohneTerrain;
     ohneIsExternal = r.messgraph.ohneIsExternal ?? [];
+    ohneSeiten = r.messgraph.ohneSeiten;
+    azGegencheck = r.messgraph.azGegencheck ?? [];
     for (const [k, ms] of Object.entries(r.schritte)) schritte['messen_' + k] = { ms };
     schritte['messen_regeln'] = { ms: r.messgraph.ms.regeln }; schritte['messen_abfragen'] = { ms: r.messgraph.ms.abfragen };
     schritte['messen_schreiben'] = { ms: r.messgraph.ms.schreiben };
@@ -261,13 +275,27 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     if (Object.keys(leer).length) paket.r3 = [...paket.r3, ...r3OhneGeodienst(df, p.graph as unknown as MusterStore, e.urteile, leer)];
     if (ohneTerrain.length) Object.assign(paket, r3OhneTerrain(df, p.graph as unknown as MusterStore, paket.urteile, paket.r3, ohneTerrain, kontext.geodienste));
     if (ohneIsExternal.length) paket.r3 = r3OhneIsExternal(paket.r3, ohneIsExternal);
+    if (ohneSeiten) paket.hinweise = [...paket.hinweise, ...hinweiseOhneSeiten(ohneSeiten)];
+    const azh = hinweiseAzGegencheck(paket.urteile, azGegencheck);
+    if (azh.length) paket.hinweise = [...paket.hinweise, ...azh];
     schritt('paket_lesen');
     if (optionen.mitGraph) paket.graph = { fakten: faktenGraph, regeln: p.graph, messen: messQuads };
+    // ERS.2: projektierte Linien und Flächen als Hinweis; Waldabstand nach § 262 PBG aus der Ontologie (kein neuer Wert)
+    if (kontext.projektiert?.length && umrisseDesKerns.length) {
+      const wa = onto.quads.find((q) => q.subject.value === IVHB + 'ZH_WaldAbstand_Kanton' && q.predicate.value === IVHB + 'wert')?.object.value;
+      const ph = projektierteHinweise(umrisseDesKerns, kontext.projektiert, wa !== undefined && Number.isFinite(Number(wa)) ? Number(wa) : undefined);
+      paket.hinweise = [...paket.hinweise, ...ph.map((text) => ({ fokus: '', text }))];
+    }
   }
   if (optionen.mitGraph && !paket.graph) paket.graph = { fakten: faktenGraph };
   const hb = hoehenbezugHinweis(f.hoehenbezug);                                  // TS.H2: nur ein Hinweis, Urteile bleiben
   if (hb) paket.hinweise = [...paket.hinweise, hb];
   if (terrainHinweise.length) paket.hinweise = [...paket.hinweise, ...terrainHinweise.map((text) => ({ fokus: f.hoehenbezug?.fokus ?? '', text }))];
+  if (nachbarHinweise.length) paket.hinweise = [...paket.hinweise, ...nachbarHinweise.map((text) => ({ fokus: '', text }))];
+  if (kontext.zonenLage) {   // KOR.10: nur Meldungen
+    const zl = meldungenZonenLage(kontext.zonenLage, kontext.modell ?? 'modell');
+    paket.r3 = [...paket.r3, ...zl.r3]; paket.hinweise = [...paket.hinweise, ...zl.hinweise];
+  }
   return paket;
 }
 

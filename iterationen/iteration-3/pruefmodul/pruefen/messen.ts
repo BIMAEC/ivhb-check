@@ -14,7 +14,7 @@ import { geo3d, vorbelege, leereZwischenspeicher } from '../geo3d.ts';
 import type { Wasm2D } from '../ebene.ts';
 import { messe, type MessEngine, type MessFabrik, type Messgraph } from '../messen/messe.ts';
 import type { Store as RezeptStore } from '../rezepte/laeufer.ts';
-import { materialisiere, rezeptElemente, gebaeudeIris, grundrissFlaechen, type Quad, type MusterStore } from '../geometrie/index.ts';
+import { materialisiere, rezeptElemente, gebaeudeIris, grundrissFlaechen, auswahlGeometrie, type Quad, type MusterStore } from '../geometrie/index.ts';
 import { netzeAusLite, schichtenAusLite, karteAusLite, type LiteNetz, type LiteKoordinaten, type Karte } from '../geometrie/lite.ts';
 import { oxigraphAuswahl, type OxAuswahlLib } from '../geometrie/auswahl.ts';
 import { kontextAlsRdf, type KontextEingabe, type KontextEintrag } from '../kontext/index.ts';
@@ -58,7 +58,7 @@ export interface MessAufruf {
   wasm: Wasm2D;
   terrain?: (umrisse: string[]) => Promise<string | { tin: string; hoehenbezug?: string[] }>;
   /** Nachbargebäude zu den Umrissen der Baukörper (Kontext.nachbarn, K1b); ersetzt kontext.geodienste.avGebaeude */
-  nachbarn?: (umrisse: string[]) => Promise<{ avGebaeude: KontextEintrag[]; leer?: boolean; grund?: string }>;
+  nachbarn?: (umrisse: string[]) => Promise<{ avGebaeude: KontextEintrag[]; leer?: boolean; grund?: string; hinweise?: string[] }>;
   modell: string;
   /** Zonendatei (Turtle, Kontext.zonen); aus ihr liest das Messen die Bezugsfläche der Hangneigung */
   zonen?: string;
@@ -86,7 +86,7 @@ const STANDARD: Record<string, string> = {
   rdf: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', rdfs: 'http://www.w3.org/2000/01/rdf-schema#', xsd: 'http://www.w3.org/2001/XMLSchema#',
   owl: 'http://www.w3.org/2002/07/owl#', sh: 'http://www.w3.org/ns/shacl#', geo: 'http://www.opengis.net/ont/geosparql#',
 };
-const RDF_TYP = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', IVHB_NS = 'https://w3id.org/ivhb#';
+const RDF_TYP = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', IVHB_NS = 'https://w3id.org/ivhb#', IVHBA_NS = 'https://w3id.org/ivhb/ableitung#';
 /** Geometrie aus Teilen: Ganzes -> Teile über bot:hasSubElement, ohne Öffnungen (ivhb:traegtOeffnung, IfcWindow, IfcDoor).
  *  Dach und Treppe behalten ihre Logik (Dachkonstruktion über ivhba:teilKlasse, Treppe/Geländer) und bekommen keine Geometrie aus Teilen. */
 const IFC43_NS = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/';
@@ -106,7 +106,7 @@ function teileVon(f: MusterStore, df: { namedNode(v: string): { termType: string
 const jetzt = (): number => (globalThis as unknown as { performance: { now(): number } }).performance.now();
 
 /** Messgraph eines Modells; schritte: Zeit je Teil in ms */
-export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph; eingang: number; schritte: Record<string, number>; weg: 'v1' | 'v2'; nachbarnLeer?: string }> {
+export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph; eingang: number; schritte: Record<string, number>; weg: 'v1' | 'v2'; nachbarnLeer?: string; nachbarnHinweise?: string[] }> {
   const { n3, werkzeuge: w } = a;
   const df = n3.DataFactory;
   const schritte: Record<string, number> = {};
@@ -156,8 +156,13 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
     // ifc-lite wendet IfcMapConversion nicht an (TS.I6, K1/K2): hier wie baukasten.lade_netze
     const netze = netzeAusLite(r.netze, r.koordinaten, (id) => a.store.entities.getGlobalId(id), r.karte ?? karteAusLite(a.lite, a.store));
     lap('netze');
-    // Die Auswahl sieht je Element die Grundrissfläche (ivhba:grundrissFlaeche), nur hier, nicht im Messeingang
-    const auswahl = oxigraphAuswahl(w.ox, new n3.Writer({ format: 'N-Triples' }).quadsToString([...fakten, ...grundrissFlaechen(df, netze)]));
+    // Die Auswahl sieht je Element die Grundrissfläche (ivhba:grundrissFlaeche), den Hüllquader und den Anteil geneigter Fläche
+    // (Neigung nach ivhba:MP_Dach_Neigung_Min/Max), dazu die Werte der Messparameter (ivhb:wert), nur hier, nicht im Messeingang
+    const mp = new Set(ontoQ.filter((q) => q.predicate.value === RDF_TYP && q.object.value === IVHB_NS + 'Messparameter').map((q) => q.subject.value));
+    const mpWerte = ontoQ.filter((q) => mp.has(q.subject.value) && q.predicate.value === IVHB_NS + 'wert');
+    const mpWert = (n: string) => Number(mpWerte.find((q) => q.subject.value === IVHBA_NS + n)?.object.value);
+    const auswahl = oxigraphAuswahl(w.ox, new n3.Writer({ format: 'N-Triples' }).quadsToString([...fakten, ...grundrissFlaechen(df, netze),
+      ...auswahlGeometrie(df, netze, mpWert('MP_Dach_Neigung_Min'), mpWert('MP_Dach_Neigung_Max')), ...mpWerte]));
     const { gids, gruppen } = await rezeptElemente(df, onto, praefix, gebaeudeIris(fstore, df), auswahl);
     auswahl.freigeben();
     lap('auswahl');
@@ -176,11 +181,12 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
   const gebaeude = [...(a.store.entityIndex.byType.get('IFCBUILDING') ?? [])].sort((x, y) => x - y).map((id) => 'urn:ifc:' + a.store.entities.getGlobalId(id));
   const direkt = { mitte2D: F.mitte2D, maxZ: F.maxZ, enthaelt2D: F.enthaelt2D, buendigLaenge: F.buendigLaenge };
   lap('messeingang');
-  let messgraph: Messgraph, nachbarnLeer: string | undefined;
+  let messgraph: Messgraph, nachbarnLeer: string | undefined, nachbarnHinweise: string[] | undefined;
   // K1b: die Nachbargebäude als ivhba:AVGebaeude wie kontextAlsRdf, nach dem Messen der Umrisse
   const nachbarn = a.nachbarn && (async (umrisse: string[]) => {
     const r = await (a.nachbarn as NonNullable<MessAufruf['nachbarn']>)(umrisse);
     nachbarnLeer = r.leer ? r.grund ?? 'Geodienst lieferte keine Bodenbedeckung' : undefined;
+    nachbarnHinweise = r.hinweise;
     return kontextAlsRdf(df, { geodienste: { avGebaeude: r.avGebaeude } }, zuordnung) as never[];   // n3-Quads (df.quad mit Standardgraph)
   });
   try {
@@ -189,5 +195,5 @@ export async function messeModell(a: MessAufruf): Promise<{ messgraph: Messgraph
       ...(bebaubarerBereich ? { bebaubarerBereich } : {}) });
   } finally { leereZwischenspeicher(F); }
   lap('messe');
-  return { messgraph, eingang: store.size, schritte, weg, ...(nachbarnLeer ? { nachbarnLeer } : {}) };
+  return { messgraph, eingang: store.size, schritte, weg, ...(nachbarnLeer ? { nachbarnLeer } : {}), ...(nachbarnHinweise?.length ? { nachbarnHinweise } : {}) };
 }

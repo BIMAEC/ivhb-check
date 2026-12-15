@@ -158,6 +158,28 @@ export function erzeugeIds(quads: IdsQuad[], info: IdsInfo): { xml: string; anza
     }
     throw new Error(`IDS: Facette ${f} unbekannt (${b})`);
   };
+  // Anforderungen mit gleichem Merkmal (gleicher Name, Datentyp, Pflicht) und verschiedenem Pset werden eine, die Psets als Aufzählung
+  // (z. B. IsExternal an Wand und Vorhangfassade: Pset_WallCommon|Pset_CurtainWallCommon)
+  const zusammen = (ns: Knoten[]): Knoten[] => {
+    const aus: Knoten[] = [], je2 = new Map<string, Knoten>();
+    const werteVon = (n: Knoten | undefined): string[] => {
+      const k = (n?.k ?? [])[0];
+      if (!k) return [];
+      if (k.t === 'ids:simpleValue') return [k.x ?? ''];
+      return (k.k ?? []).map((e) => (e.a ?? []).find(([x]) => x === 'value')?.[1] ?? '');
+    };
+    for (const n of ns) {
+      if (n.t !== 'ids:property') { aus.push(n); continue; }
+      const kinder = n.k ?? [], ps = kinder.find((k) => k.t === 'ids:propertySet'), rest = kinder.filter((k) => k !== ps);
+      const schluessel = JSON.stringify([n.a, rest]);
+      const da = je2.get(schluessel);
+      if (!da) { je2.set(schluessel, n); aus.push(n); continue; }
+      const alle = [...new Set([...werteVon((da.k ?? []).find((k) => k.t === 'ids:propertySet')), ...werteVon(ps)])];
+      anforderungen--;
+      da.k = [K('ids:propertySet', [], [aufz(alle)]), ...(da.k ?? []).filter((k) => k.t !== 'ids:propertySet')];
+    }
+    return aus;
+  };
   const bedarfe = [...je.keys()].filter((s) => alle(s, RDF_TYPE).some((o) => o.value === IV + 'IdsSpezifikation'))
     .sort((x, y) => reihe(x) - reihe(y) || x.localeCompare(y));
   const iv = info.ifcVersion ?? 'IFC4 IFC4X3_ADD2';
@@ -171,7 +193,7 @@ export function erzeugeIds(quads: IdsQuad[], info: IdsInfo): { xml: string; anza
       ['description', eins(s, RDFS + 'comment')], ['instructions', eins(s, IV + 'anleitung')]], [
       K('ids:applicability', [['minOccurs', wahr(s) ? '1' : '0'], ['maxOccurs', 'unbounded']],
         [entitaetXml(regel, nur, werte(s, IV + 'predefinedType')), ...anf.flatMap((a) => bedingungXml(eins(a, IV + 'abbildung') ?? ''))]),
-      K('ids:requirements', [], anf.map(anforderung))]);
+      K('ids:requirements', [], zusammen(anf.map(anforderung)))]);
   });
   const text = (t: string, v?: string): Knoten[] => (v ? [{ t: `ids:${t}`, x: v }] : []);
   const wurzel = K('ids:ids', [['xmlns:ids', 'http://standards.buildingsmart.org/IDS'], ['xmlns:xs', 'http://www.w3.org/2001/XMLSchema'],

@@ -32,7 +32,7 @@ export interface DataFactory {
 export interface KontextEintrag { wkt: string; merkmale?: { label?: string; bodenArt?: string; quelle?: string; strassenname?: string; egrid?: string; egid?: string; objid?: string; datenstand?: string } }
 export interface KontextEingabe {
   geodienste?: Partial<Record<'parzelle' | 'avGebaeude' | 'verkehrsbaulinien' | 'waldabstandslinien' | 'waldgrenzen'
-    | 'gewaesserabstandslinien' | 'strassengebiet' | 'bodenflaechen', KontextEintrag[]>>;
+    | 'gewaesserabstandslinien' | 'strassengebiet' | 'bodenflaechen' | 'gewaesserraum', KontextEintrag[]>>;
   ohneWaldabstandslinie?: boolean;
   ohneGewaesserabstandslinie?: boolean;
 }

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // ERZEUGT von tools/zielbild/kontext-uebersetzen.mjs aus ontologie/werkzeug/kontext.ttl und zuerich.ttl. Nicht von Hand ändern.
-// sha256 der Texte (ohne CR): e87641f9acf0bb7bf592267804ddc84506ec33c06eec25f5cb46c8d7d1a5d890
+// sha256 der Texte (ohne CR): 425bcc47b9b8be91eec60109ce1829535955af6be60ab60eaf9aad0cb31ec100
 import type { Kontextebene } from './zuordnung.ts';
 
 /** Wie kontext.ttl (nur die Ebenen mit Rohfakt und Reihenfolge), für Aufrufer ohne kontext.ttl. */
@@ -16,4 +16,5 @@ export const ZUORDNUNG_VORGABE: readonly Kontextebene[] = [
   {"schluessel":"gewaesserabstandslinien","klasse":"https://w3id.org/ivhb/ableitung#GewaesserabstandslinieGis","stamm":"gewaesserabstandslinie","reihenfolge":5,"kennung":"objid","ebene":"ms:ogd-0153_arv_basis_abstandslinie_gewaesser_l","begriff":"https://w3id.org/ivhb#Gewaesserabstandslinie","quelle":"https://w3id.org/ivhb/quelle/giszh-ogd-0153"},
   {"schluessel":"strassengebiet","klasse":"https://w3id.org/ivhb/ableitung#Strassengebiet","stamm":"strassengebiet","reihenfolge":6,"kennung":"egrid","ebene":"ms:ogd-0404_arv_basis_avzh_liegenschaften_f","quelle":"https://w3id.org/ivhb/quelle/giszh-ogd-0404","verweise":[{"merkmal":"strasse","praedikat":"http://purl.org/dc/terms/relation","stamm":"https://geo.ld.admin.ch/location/street/"}]},
   {"schluessel":"bodenflaechen","klasse":"https://w3id.org/ivhb/ableitung#Bodenflaeche","stamm":"bodenflaeche","reihenfolge":7,"ebene":"ms:ogd-0401_arv_basis_avzh_bodenbedeckung_f","quelle":"https://w3id.org/ivhb/quelle/giszh-ogd-0401"},
+  {"schluessel":"gewaesserraum","klasse":"https://w3id.org/ivhb#Gewaesserraum","stamm":"gewaesserraum","reihenfolge":8,"kennung":"objid","ebene":"ms:ogd-0185_arv_basis_gewaesserraum_f","quelle":"https://w3id.org/ivhb/quelle/giszh-ogd-0185"},
 ];

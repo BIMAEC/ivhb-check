@@ -38,6 +38,7 @@ export const EBENEN = {
   waldabstandslinien: 'ms:ogd-0152_arv_basis_abstandslinie_wald_l',
   gewaesserabstandslinien: 'ms:ogd-0153_arv_basis_abstandslinie_gewaesser_l',
   waldgrenzen: 'ms:ogd-0150_arv_basis_abstandslinie_waldgrenze_l',
+  gewaesserraum: 'ms:ogd-0185_arv_basis_gewaesserraum_f',   // ERS.2
 } as const;
 export type Ebene = keyof typeof EBENEN;
 
@@ -49,19 +50,21 @@ export type WfsAbfrage = (ebene: Ebene, kasten: Box) => Promise<WfsFeature[]>;
 export const QUELLE_EBENE: Record<Ebene, string> = {
   liegenschaften: QUELLE + 'giszh-ogd-0404', bodenbedeckung: QUELLE + 'giszh-ogd-0401', strassenachsen: QUELLE + 'giszh-ogd-0476',
   verkehrsbaulinien: QUELLE + 'giszh-ogd-0158', waldabstandslinien: QUELLE + 'giszh-ogd-0152', gewaesserabstandslinien: QUELLE + 'giszh-ogd-0153',
-  waldgrenzen: QUELLE + 'giszh-ogd-0150',
+  waldgrenzen: QUELLE + 'giszh-ogd-0150', gewaesserraum: QUELLE + 'giszh-ogd-0185',
 };
 
 /** Wie wfsAbfrage, mit eigenem fetch je Ebene (protokollFetch). */
-export const wfsAbfrageMit = (fetchJe: (ebene: Ebene) => typeof fetch): WfsAbfrage => async (ebene, kasten) => {
+export const wfsAbfrageMit = (fetchJe: (ebene: Ebene) => typeof fetch): WfsAbfrage => (ebene, kasten) => wfsTyp(EBENEN[ebene], kasten, fetchJe(ebene));
+/** Eine GetFeature-Abfrage eines Typs (TYPENAMES) im Kasten (auch für die projektierten Ebenen, ERS.2). */
+export async function wfsTyp(typ: string, kasten: Box, f: typeof fetch): Promise<WfsFeature[]> {
   const p = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'geojson', SRSNAME: SRS,
-    TYPENAMES: EBENEN[ebene], BBOX: `${kasten.join(',')},${SRS}` });
-  const r = await fetchJe(ebene)(`${WFS_GISZH}?${p}`, { signal: AbortSignal.timeout(30000) });
-  if (!r.ok) throw new Error(`WFS ${EBENEN[ebene]}: HTTP ${r.status}`);
+    TYPENAMES: typ, BBOX: `${kasten.join(',')},${SRS}` });
+  const r = await f(`${WFS_GISZH}?${p}`, { signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error(`WFS ${typ}: HTTP ${r.status}`);
   const d = (await r.json()) as { features?: unknown };
-  if (!Array.isArray(d.features)) throw new Error(`WFS ${EBENEN[ebene]}: keine features`);
+  if (!Array.isArray(d.features)) throw new Error(`WFS ${typ}: keine features`);
   return d.features as WfsFeature[];
-};
+}
 export const wfsAbfrage: WfsAbfrage = wfsAbfrageMit(() => (i, o) => fetch(i, o));
 
 // ---------------------------------------------------------------------------------- Geometrie wie umgebung-wfs.js
@@ -295,6 +298,16 @@ export async function umgebungHolen(parzelle: readonly Pt[], nachbarn?: readonly
         const merkmale = { ...(objid ? { objid } : {}), ...(datenstand ? { datenstand } : {}) };
         return [{ wkt: linestring(p), ...(Object.keys(merkmale).length ? { merkmale } : {}) }];
       }); });
+  }
+  if (roh.gewaesserraum) {   // ERS.2: Flächen in Kraft, je Fläche ein MULTIPOLYGON mit objid
+    g.gewaesserraum = roh.gewaesserraum.flatMap((f) => {
+      const e = f.properties ?? {};
+      if (e.rechtsstatus !== 'inKraft') return [];
+      const w = multipolygon(polys(f.geometry));
+      const objid = objidVon(e, 0, 1), datenstand = datumIso(e.publiziertab);
+      const merkmale = { ...(objid ? { objid } : {}), ...(datenstand ? { datenstand } : {}) };
+      return w ? [{ wkt: w, ...(Object.keys(merkmale).length ? { merkmale } : {}) }] : [];
+    });
   }
   return {
     geodienste: g, kasten, fehler,

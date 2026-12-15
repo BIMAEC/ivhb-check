@@ -44,7 +44,7 @@ export interface ParzellenWerte {
  *  Keine Eigenschaft oder eine ohne Knoten ist ein Fehler: sonst fiele der Prüfeingang stumm leer oder zu weit aus.
  *  zahl: rdfs:range xsd:decimal, ein Wert als Dezimalzahl; die übrigen Tripel gehen unverändert. */
 export interface Eingang { iri: string; zahl: boolean }
-export interface PruefEigenschaften { gebaeude: Eingang[]; seite: Eingang[]; raum: Eingang[] }
+export interface PruefEigenschaften { gebaeude: Eingang[]; seite: Eingang[]; raum: Eingang[]; absturzsicherung: Eingang[] }
 export function pruefEigenschaften(onto: readonly Quad[]): PruefEigenschaften {
   const werte = new Map<string, Set<string>>();
   for (const q of onto) {
@@ -58,14 +58,15 @@ export function pruefEigenschaften(onto: readonly Quad[]): PruefEigenschaften {
     if (w && (p === IVHB + 'gemessenAn' || p === RDFS + 'domain')) w.add(q.object.value);
     if (w && p === RDFS + 'range' && q.object.value === XSD + 'decimal') zahl.add(q.subject.value);
   }
-  const aus: PruefEigenschaften = { gebaeude: [], seite: [], raum: [] };
+  const aus: PruefEigenschaften = { gebaeude: [], seite: [], raum: [], absturzsicherung: [] };
   for (const [iri, w] of [...werte].sort(([x], [y]) => (x < y ? -1 : 1))) {
     const e = { iri, zahl: zahl.has(iri) }, seite = w.has(IVHB + 'Fassadenabschnitt');
-    const raum = w.has(BOT + 'Space'), gebaeude = w.has(BOT + 'Building') && !seite;
-    if (!seite && !gebaeude && !raum) throw new Error(`pruefEigenschaften: ${iri} nennt weder Gebäude, Seite noch Raum (ivhb:gemessenAn, rdfs:domain)`);
+    const raum = w.has(BOT + 'Space'), gebaeude = w.has(BOT + 'Building') && !seite, absturz = w.has(IVHB + 'Absturzsicherung');
+    if (!seite && !gebaeude && !raum && !absturz) throw new Error(`pruefEigenschaften: ${iri} nennt weder Gebäude, Seite, Raum noch Absturzsicherung (ivhb:gemessenAn, rdfs:domain)`);
     if (seite) aus.seite.push(e);
     if (gebaeude) aus.gebaeude.push(e);
     if (raum) aus.raum.push(e);
+    if (absturz) aus.absturzsicherung.push(e);
   }
   return aus;
 }
@@ -138,6 +139,14 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
   for (const s of st.getSubjects(nn(RDF_TYPE), nn(IVHB + 'Fassadenabschnitt'), null)) {
     const ziel = st.getObjects(s, nn(IVHB + 'gebaeudeAbstandZu'), null)[0];
     if (o(s, 'anliegend') === 'true') continue;
+    // KOR.6: der Traufteil einer giebelseitigen Seite hängt über ivhb:traufteilVon an ihr (Kontext und Zone über die Seite)
+    const tv = st.getObjects(s, nn(IVHB + 'traufteilVon'), null)[0];
+    if (tv) {
+      daten.push(quad(s, nn(RDF_TYPE), nn(IVHB + 'Fassadenabschnitt')), quad(s, nn(IVHB + 'traufteilVon'), tv));
+      uebernehmen(s, eigenschaften.seite);
+      for (const p of linien) daten.push(...st.getQuads(s, nn(p), null, null));
+      continue;
+    }
     const g = st.getObjects(s, nn(IVHB + 'seiteVon'), null)[0];
     if (!g) { warnung(`Warnung ${modell}: Gebäudeseite ${s.value} ohne ivhb:seiteVon, übersprungen`); continue; }
     gebaeudeDazu(g);
@@ -157,7 +166,7 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
       uebernehmen(r, eigenschaften.raum);
     }
   }
-  const frei = new Set(daten.filter((q) => q.predicate.value === IVHB + 'seiteVon').map((q) => q.subject.value));
+  const frei = new Set(daten.filter((q) => q.predicate.value === IVHB + 'seiteVon' || q.predicate.value === IVHB + 'traufteilVon').map((q) => q.subject.value));
   for (const a of st.getSubjects(nn(RDFNS + 'predicate'), nn(IVHB + 'gebaeudeAbstandZu'), null))
     if (st.getObjects(a, nn(RDFNS + 'subject'), null).some((s) => frei.has(s.value))) daten.push(...st.getQuads(a, null, null, null));
   for (const f of st.getSubjects(nn(IVHB + 'anSeite'), null, null)) {
@@ -183,12 +192,15 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
       for (const r of st.getSubjects(nn(BOT + 'adjacentElement'), e, null)) daten.push(quad(r, nn(BOT + 'adjacentElement'), e));
     }
   // Wände der Dachaufbauten an den Seiten, mit Name (Hinweis_DachaufbautenWaende)
-  for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen'])
+  for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen', IVHBA + 'vorsprungElement'])   // dazu die Elemente der Vorsprünge (Hinweis «zählt ganz»)
     for (const q of st.getQuads(null, nn(p), null, null))
       if (frei.has(q.subject.value)) daten.push(q, ...st.getQuads(q.object, nn(LABEL), null, null));
   // Geländer und Brüstungen mit Name und Ganzem (das Geschoss nennt sie über bot:containsElement): Hinweis_UnterirdischeBauteAusgenommen
-  for (const e of st.getSubjects(nn(RDF_TYPE), nn(IVHB + 'Absturzsicherung'), null))
+  // BRS.1: dazu die Messwerte mit ivhba:imPruefeingang an der Absturzsicherung (Seite, Rückversatz, Oberkante; Ermitteln_FassadenhoeheBisBruestung)
+  for (const e of st.getSubjects(nn(RDF_TYPE), nn(IVHB + 'Absturzsicherung'), null)) {
     daten.push(quad(e, nn(RDF_TYPE), nn(IVHB + 'Absturzsicherung')), ...st.getQuads(e, nn(LABEL), null, null), ...st.getQuads(null, nn(BOT + 'hasSubElement'), e, null));
+    uebernehmen(e, eigenschaften.absturzsicherung);
+  }
   for (const n of st.getSubjects(nn(RDF_TYPE), nn(IVHBA + 'AVGebaeude'), null)) daten.push(quad(n, nn(RDF_TYPE), nn(IVHBA + 'AVGebaeude')));
   for (const n of st.getSubjects(nn(RDF_TYPE), nn(IVHBA + 'Strassengebiet'), null)) daten.push(quad(n, nn(RDF_TYPE), nn(IVHBA + 'Strassengebiet')));
   return daten;

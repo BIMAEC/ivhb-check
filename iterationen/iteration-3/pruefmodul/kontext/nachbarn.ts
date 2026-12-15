@@ -9,6 +9,8 @@
  *     0 Flächen kam vor). Bleibt sie leer, ist `leer` gesetzt; der Kern meldet dann die Urteile als nicht prüfbar.
  *   - nachbargebaeude je Umriss; ein Gebäude der Vermessung, das für einen Baukörper «das eigene» ist, fällt für alle weg;
  *     je Gebäude der kleinste Abstand.
+ *   - Ersatzbau (ERS.1, Projektteam 13./15.12.2026): Jedes Gebäude der Vermessung, dessen Flächenschwerpunkt in der eigenen Parzelle
+ *     liegt, fällt weg (kein Nachbar, kein Gebäudeabstand); dazu ein Hinweis mit Zahl und EGID. Mehrere Parzellen: nicht.
  */
 
 import type { Geodienst } from '../index.ts';
@@ -27,6 +29,58 @@ export interface NachbarAntwort {
   grund?: string;
   nachbarn?: Nachbargebaeude[];
   fehler?: string[];
+  /** Ersatzbau: die weggelassenen Gebäude auf der eigenen Parzelle (für den Viewer: EGID und Umriss LV95) */
+  ersetzt?: ErsetztesGebaeude[];
+  /** Hinweise für das Prüfpaket (Kern: paket.hinweise) */
+  hinweise?: string[];
+}
+
+export interface ErsetztesGebaeude { bezeichnung: string; umriss: Pt[]; egid?: string }
+
+/** Flächenschwerpunkt eines Rings (bei Fläche 0 der Mittelwert der Punkte). */
+export function schwerpunkt(ring: readonly Pt[]): Pt {
+  let a = 0, x = 0, y = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const k = ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+    a += k; x += (ring[j][0] + ring[i][0]) * k; y += (ring[j][1] + ring[i][1]) * k;
+  }
+  if (Math.abs(a) < 1e-9) return [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
+  return [x / (3 * a), y / (3 * a)];
+}
+
+function imRing(p: Pt, ring: readonly Pt[]): boolean {
+  let innen = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) innen = !innen;
+  }
+  return innen;
+}
+
+/** Ersatzbau: die Gebäude-Polygone der Vermessung mit Schwerpunkt in der Parzelle weglassen. Gibt die übrigen Flächen und die weggelassenen zurück. */
+export function ohneGebaeudeAufParzelle(flaechen: readonly BodenFlaeche[], parzelle: readonly Pt[]): { flaechen: BodenFlaeche[]; ersetzt: ErsetztesGebaeude[] } {
+  const ersetzt: ErsetztesGebaeude[] = [];
+  if (parzelle.length < 3) return { flaechen: [...flaechen], ersetzt };
+  const out: BodenFlaeche[] = [];
+  for (const f of flaechen) {
+    if (f.art !== 'gebaeude') { out.push(f); continue; }
+    const bleiben = f.polygone.filter((p) => {
+      if (!imRing(schwerpunkt(p[0]), parzelle)) return true;
+      ersetzt.push({ bezeichnung: f.bezeichnung, umriss: p[0], ...(f.egid ? { egid: f.egid } : {}) });
+      return false;
+    });
+    if (bleiben.length) out.push(bleiben.length === f.polygone.length ? f : { ...f, polygone: bleiben });
+  }
+  return { flaechen: out, ersetzt };
+}
+
+/** Text des Hinweises zum Ersatzbau, oder undefined ohne weggelassene Gebäude. */
+export function ersatzbauHinweis(ersetzt: readonly ErsetztesGebaeude[]): string | undefined {
+  if (!ersetzt.length) return undefined;
+  const egid = [...new Set(ersetzt.flatMap((g) => (g.egid ? [g.egid] : [])))];
+  const n = ersetzt.length;
+  return `${n} bestehende${n === 1 ? 's Gebäude' : ' Gebäude'} der amtlichen Vermessung auf der Parzelle weggelassen (Ersatzbau angenommen)`
+    + `${egid.length ? `, EGID ${egid.join(', ')}` : ''}: ${n === 1 ? 'zählt' : 'zählen'} nicht als Nachbargebäude und nicht für den Gebäudeabstand.`;
 }
 
 /** Ringe (x, y) aus WKT-Polygonen (die Umrisse g3:umriss des Kerns, mit oder ohne CRS). */
@@ -65,6 +119,8 @@ export async function nachbarnAusUmrissen(umrisse: readonly string[], parzelle: 
     fehler.push(`avGebaeude: ${grund}`);
     return { avGebaeude: [], leer: true, grund, nachbarn: [], fehler };
   }
-  const nachbarn = nachbarnZuUmrissen(flaechen, ringe);
-  return { avGebaeude: avGebaeudeEintraege(nachbarn), nachbarn, fehler };
+  const ohne = ohneGebaeudeAufParzelle(flaechen, parzelle);
+  const nachbarn = nachbarnZuUmrissen(ohne.flaechen, ringe);
+  const h = ersatzbauHinweis(ohne.ersetzt);
+  return { avGebaeude: avGebaeudeEintraege(nachbarn), nachbarn, fehler, ...(ohne.ersetzt.length ? { ersetzt: ohne.ersetzt } : {}), ...(h ? { hinweise: [h] } : {}) };
 }

@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // Erzeugt mit tools/zielbild/erkennung-uebersetzen.mjs aus ontologie/werkzeug/erkennung.ttl und zuerich.ttl – nicht von Hand ändern.
-// sha256 der TTL (ohne CR) 5ca0511821fc8a52d2faa055e8123e8f0d91bec63948e3b98e35fc2f008aec45. Die Regeln mit ivhba:ziel, die fakten.ts ausführt; Bedeutung der Felder: erkennung.ttl.
-export const ERKENNUNG_SHA256 = '5ca0511821fc8a52d2faa055e8123e8f0d91bec63948e3b98e35fc2f008aec45';
+// sha256 der TTL (ohne CR) a3e65b503da038667787f37424c1293177039adb57fccb40098180bef9664f4c. Die Regeln mit ivhba:ziel, die fakten.ts ausführt; Bedeutung der Felder: erkennung.ttl.
+export const ERKENNUNG_SHA256 = 'a3e65b503da038667787f37424c1293177039adb57fccb40098180bef9664f4c';
 /** Eine Abbildung: IFC-Angabe -> Ist-Graph. funktion = Name einer Funktion in fakten.ts (FUNKTION). */
 export interface ErkAbbildung {
   id: string; facette?: string; name?: string; beziehung?: string; klasse?: string[]; nurFuer?: string[]; praedikat?: string[];
@@ -71,6 +71,8 @@ export const ERKENNUNG_BEGRIFFE: ErkBegriff[] = [
   { "id": "erk_Geschossboden", "typ": "https://w3id.org/ivhb/ableitung#Geschossboden", "klassen": [ "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcSlab" ], "bedingungen": [ { "ohneKlassen": [ "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcSlabLANDING", "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcSlabROOF" ] } ] }, 
   { "id": "erk_Innenwand", "typ": "https://w3id.org/ivhb#Innenwand", "klassen": [ "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcCurtainWall", "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall" ], "bedingungen": [ { "praedikate": [ "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/IsExternal" ], "wert": "false", "datentyp": "http://www.w3.org/2001/XMLSchema#boolean" } ] }, 
   { "id": "erk_Nutzungsraum", "typ": "https://w3id.org/ivhb/ableitung#Nutzungsraum", "klassen": [ "https://w3id.org/bot#Space" ], "bedingungen": [ { "praedikate": [ "https://w3id.org/ivhb/ifcp/PredefinedType" ], "wert": "GFA", "datentyp": "http://www.w3.org/2001/XMLSchema#string", "nicht": true } ] }, 
+  { "id": "erk_Stab", "typ": "https://w3id.org/ivhb/ableitung#Stab", "klassen": [ "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcBeam", "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcMember" ], "bedingungen": [] }, 
   { "id": "erk_Traeger", "typ": "https://w3id.org/ivhb/ableitung#Dachtraeger", "klassen": [ "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcColumn", "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall" ], "bedingungen": [] }, 
   { "id": "erk_Tuer", "typ": "https://w3id.org/ivhb/ableitung#Tuer", "klassen": [ "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcDoor" ], "bedingungen": [] }, 
+  { "id": "erk_Vorhangfassade", "typ": "https://w3id.org/ivhb/ableitung#Vorhangfassade", "klassen": [ "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcCurtainWall" ], "bedingungen": [] }, 
   { "id": "erk_Wand", "typ": "https://w3id.org/ivhb/ableitung#Wand", "klassen": [ "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcCurtainWall", "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall" ], "bedingungen": [] } ];

@@ -10,7 +10,7 @@
  */
 
 import type { GeodienstSchluessel } from '../index.ts';
-import type { Fabrik, MusterStore, R3, Urteil } from './za.ts';
+import type { Fabrik, Hinweis, MusterStore, R3, Urteil } from './za.ts';
 
 const IVHB = 'https://w3id.org/ivhb#', RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type',
   RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
@@ -27,7 +27,7 @@ export const MASSE_AUS_GEODIENST: ReadonlyArray<[GeodienstSchluessel, string]> =
 export const MASSE_AUS_TERRAIN: readonly string[] = [
   'fassadenHoehe', 'gesamtHoehe', 'baumassenziffer', 'vollgeschossZahl', 'untergeschossZahl', 'dachaufbautenAnteil',
   'flachdachAufbautenAnteil',   // Seite (Abfrage SEITEN)
-  'grenzAbstand', 'gebaeudeAbstandGebaeude', 'gebaeudeAbstandKleinbaute', 'strassenAbstand', 'baulinienUeberschreitung',
+  'grenzAbstand', 'grenzAbstandEcke', 'gebaeudeAbstandGebaeude', 'gebaeudeAbstandKleinbaute', 'strassenAbstand', 'baulinienUeberschreitung',
 ];
 /** dazu die Masse zu einer Linie, nur gemeldet, wenn der Kontext eine solche Linie trägt (sonst gäbe es ohnehin kein Urteil) */
 export const MASSE_AUS_TERRAIN_LINIE: ReadonlyArray<[GeodienstSchluessel, string]> = [
@@ -76,6 +76,68 @@ export function r3OhneTerrain(df: Fabrik, g: MusterStore, urteile: readonly Urte
     r3: [...r3.filter((x) => !(fehlt.has(x.grund) && weg(fehlt.get(x.grund)!, x.fokus))),
       ...ohne.flatMap((b) => geregelt.map((mass) => ({ fokus: kurz(b), grund: GRUND_TERRAIN, mass })))],
   };
+}
+
+/** Lage der Parzelle in den Zonen (Kontext live: Anteile der Parzelle je Zone, grösste zuerst) und wonach geprüft wird. */
+export interface ZonenLage {
+  zonen: ReadonlyArray<{ gemeinde: string; code: string; anteil: number }>;
+  /** die Zonendatei der grössten Zone wurde gefunden */
+  zonendatei: boolean;
+  /** statt der Zone am Ort eine angegebene Zonendatei (Name) */
+  angegeben?: string;
+}
+
+/** Ab diesem Anteil der Parzelle zählt eine Zone als eigene Zone der Parzelle. Darunter liegt nur eine Abweichung der Umrisse von
+ *  Kataster und Zonenplan (Dürnten 13371: 0,03 %). Ein passender Messparameter fehlt; Wert hier, bis er einer wird. */
+export const ZONE_ANTEIL_MIN = 0.01;
+
+/** KOR.10: nur Meldungen, keine Messlogik. Liegt die Parzelle in mehr als einer Zone, ein Hinweis: geprüft
+ *  wird nur nach einer Zone. Gibt es für die Zone am Ort keine Zonendatei (und keine angegebene), ein R3. */
+export function meldungenZonenLage(l: ZonenLage, modell: string): { r3: R3[]; hinweise: Hinweis[] } {
+  const fokus = `urn:za:${modell}:parzelle`;
+  const zonen = [...l.zonen].filter((z) => z.anteil >= ZONE_ANTEIL_MIN).sort((a, b) => b.anteil - a.anteil);
+  const name = (z: { code: string }) => z.code;
+  const liste = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} und ${xs[xs.length - 1]}`);
+  const r3: R3[] = [], hinweise: Hinweis[] = [];
+  const gross = zonen[0] ?? l.zonen[0];
+  if (gross && !l.zonendatei && !l.angegeben) {
+    r3.push({ fokus, grund: `Für Zone ${gross.code} (${gross.gemeinde}) gibt es keine Zonendatei: nicht prüfbar. Mit «Neue Zone erkunden» im Viewer erstellen.` });
+  }
+  if (zonen.length > 1) {
+    const nach = l.angegeben ? ` Geprüft nur nach der Zonendatei ${l.angegeben}.` : l.zonendatei ? ` Geprüft nur nach ${name(zonen[0])}.` : '';
+    hinweise.push({ fokus, text: `Parzelle liegt in ${liste(zonen.map((z) => `${name(z)} (${Math.round(z.anteil * 100)} %)`))}.${nach} `
+      + `Teile in ${zonen.length > 2 ? 'den anderen Zonen' : 'der anderen Zone'} und die anrechenbare Grundstücksfläche je Zone (§ 259 Abs. 1 PBG) sind nicht geprüft; `
+      + 'bitte genauer prüfen.' });
+  }
+  return { r3, hinweise };
+}
+
+/** KOR.9: Geschossfläche nach Geschosszuordnung gegen den Schnitt auf halber
+ *  Geschosshöhe (messen/messe.ts). Das Urteil rechnet mit dem grösseren Wert (ivhba:azGeschossflaeche_Regel); weichen beide ab, ein Hinweis mit
+ *  beiden Werten und der AZ nur nach Zuordnung. Ist der Umriss der Aussenwände eines Geschosses offen (KOR.11: kein geschlossener Ring, also kein Deckel; Räume oder
+ *  Innenwände zählen ohne Begrenzung), ein Hinweis. */
+export function hinweiseAzGegencheck(urteile: readonly Urteil[],
+  liste: ReadonlyArray<{ geschoss: string; name: string; zuordnung: number; geometrisch: number; geprueft: number; deckel: number | null; roh: number; ringOffen?: boolean }>): Hinweis[] {
+  const zahl = (x: number, n: number) => (Math.round(x * 10 ** n) / 10 ** n).toFixed(n).replace(/\.?0+$/, '').replace('.', ',');
+  const anders = liste.filter((x) => Math.abs(x.zuordnung - x.geometrisch) > 0.001);
+  const offen = liste.filter((x) => x.ringOffen && x.roh > 0);   // KOR.11: Aussenwände ohne geschlossenen Ring, kein Deckel
+  if (!anders.length && !offen.length) return [];
+  const az = [...new Set(urteile.filter((u) => u.mass === 'ausnuetzungsziffer').map((u) => Number(u.ist)))];
+  const sz = liste.reduce((a, x) => a + x.zuordnung, 0), sp = liste.reduce((a, x) => a + x.geprueft, 0);
+  const azZ = az.length === 1 && sp > 0 ? ` (AZ nur nach Geschosszuordnung ${zahl(az[0] * sz / sp, 3)})` : '';
+  const aus: Hinweis[] = anders.map((x) => ({ fokus: kurz(x.geschoss), text: `Geschossfläche ${x.name}: nach Geschosszuordnung ${zahl(x.zuordnung, 2)} m², geometrisch `
+    + `${zahl(x.geometrisch, 2)} m² (Aussenwände auf halber Geschosshöhe geschnitten). Wände über mehrere Geschosse? Geprüft wird mit dem grösseren Wert, ${zahl(x.geprueft, 2)} m²${azZ}.` }));
+  for (const x of offen) if (!anders.includes(x)) aus.push({ fokus: kurz(x.geschoss), text: `Geschossfläche ${x.name}: Die Aussenwände des Geschosses bilden keinen `
+    + `geschlossenen Umriss; gezählt werden Räume und Innenwände (${zahl(x.roh, 2)} m²), ohne Begrenzung durch die Aussenwände. Umriss im Modell prüfen.` });
+  return aus;
+}
+
+/** KOR.9: Baukörper, deren Kanten alle kürzer sind als ivhba:MP_Seite_Mindestlaenge (z. B. ein Kreis aus kurzen Kanten),
+ *  haben keine Seite; messen/messe.ts misst sie vom ganzen Umriss. Je Baukörper ein Hinweis, dass die Fassadenhöhe nicht je Seite bestimmt ist. */
+export function hinweiseOhneSeiten(ohne: { schluessel: readonly string[]; mindestlaenge: number }): Hinweis[] {
+  const m = ohne.mindestlaenge.toFixed(1).replace('.', ',');
+  return ohne.schluessel.map((k) => ({ fokus: kurz(k), text: `Fassade besteht aus zu kurzen Kanten (< ${m} m): Fassadenhöhe nicht je Seite bestimmt, `
+    + 'sondern vom ganzen Umriss (höchste Stelle); Grenz- und Gebäudeabstand vom ganzen Umriss (Fassadenabschnitt «umriss»).' }));
 }
 
 /** An Gebäuden ohne geschlossenen Umriss aus Aussenwänden (Wände ohne IsExternal, messen/messe.ts) gibt es keinen Baukörper, also

@@ -240,6 +240,8 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
       return aus({ t: 'GeometryCollection', g: out } as Geom);
     },
     differenz: (a: string, b: string) => aus(alsGeom(E.differenz(zwei(g(a)), zwei(g(b))))),
+    // ANB.1: die Teile von a ohne b als Sammlung von Polygonen, nur Teile ab der Mindestfläche (Rechenreste an gemeinsamen Wänden fallen weg)
+    restTeile: (a: string, b: string, mf: number) => aus({ t: 'GeometryCollection', g: E.differenz(zwei(g(a)), zwei(g(b))).filter((p) => flaeche([p]) >= mf).map((r) => ({ t: 'Polygon', r }) as Geom) } as Geom),
     schnitt: (a: string, b: string) => {
       const A = g(a), B = g(b), fa = zwei(A), fb = zwei(B);
       const la = fa.length ? [] : linienVon(A), lb = fb.length ? [] : linienVon(B);
@@ -367,8 +369,18 @@ const enthaeltPunkt = (fl: Poly[], p: number[]) => fl.some((q) => lage(p, q) ===
 
 const abstandPunkt = (x: Geom, p: number[]) => abstand(x, { t: 'Point', c: p });
 /** Wert von geo3d:baulinienAbstand und die Ecken links der Linie, an denen die Eindringtiefe gemessen ist (leer: kürzester Abstand) */
-function baulinie(F: Geom, L: Geom, U?: Geom): { d: number; pts: number[][] } {
-  if (U !== undefined && abstand(U, L) > 0) return { d: abstand(F, L), pts: [] };
+function baulinie(F: Geom, L: Geom, U?: Geom, A?: Geom): { d: number; pts: number[][] } {
+  if (U !== undefined && abstand(U, L) > 0) {
+    // KOR.8: liegt der Umriss ganz links der Linie (verbotene Seite) und berührt oder kreuzt die Linie die eigene Parzelle A,
+    //   ist die Überschreitung die grösste Entfernung eines Punkts der Geometrie von der Linie. Eine Linie, die die Parzelle nicht berührt,
+    //   gehört zur Gegenseite der Strasse oder zum anderen Ufer: dann wie bisher der kürzeste Abstand; ebenso ohne Parzelle.
+    const z = linienVon(L)[0], links = linksPuffer(z, 500), ue = punkte(U).map(p2);
+    const ganzLinks = ue.every((p) => umlauf(p, links) > 0);
+    const hinter = A === undefined || istLeer(A) || abstand(A, L) > 1e-6;
+    if (!ganzLinks || hinter) return { d: abstand(F, L), pts: [] };
+    const pts = punkte(F).map(p2);
+    return { d: -Math.max(...pts.map((p) => abstandPunkt(L, p))), pts };
+  }
   const ring = linksPuffer(linienVon(L)[0], 500); // nur die erste Linie (die Baulinien kommen als LINESTRING)
   // Ecken von F ∩ Bereich; bei einer Fläche genügt ihr Rand (Ecken des Bereichs in F liegen auf L, Abstand 0)
   const st = linienImRing(linienVon(F), ring), pts: number[][] = [];
@@ -748,13 +760,13 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       }
       return aus(alsGeom(E.vereinige(teile)));
     },
-    baulinienAbstand: (fl: string, linie: string, umriss?: string) => baulinie(g(fl), g(linie), umriss === undefined ? undefined : g(umriss)).d,
+    baulinienAbstand: (fl: string, linie: string, umriss?: string, parzelle?: string) => baulinie(g(fl), g(linie), umriss === undefined ? undefined : g(umriss), parzelle === undefined || /\(\s*\)\s*$/.test(parzelle) ? undefined : g(parzelle)).d,
     // Die Linie, auf der baulinienAbstand misst (Punkt auf der Fläche, Punkt auf der Baulinie), Länge = Betrag;
     // bei einer Überschreitung ab dem am weitesten eingedrungenen Punkt (gleich weit: kleinste Koordinaten)
-    baulinienLinie: (fl: string, linie: string, umriss?: string) => {
+    baulinienLinie: (fl: string, linie: string, umriss?: string, parzelle?: string) => {
       const F = g(fl), L = g(linie);
       if (istLeer(F) || istLeer(L)) throw new Error('geo3d:baulinienLinie: keine Linie');
-      const m = baulinie(F, L, umriss === undefined ? undefined : g(umriss));
+      const m = baulinie(F, L, umriss === undefined ? undefined : g(umriss), parzelle === undefined || /\(\s*\)\s*$/.test(parzelle) ? undefined : g(parzelle));
       const k = (x: number) => Number(x.toFixed(6));
       const p0 = m.d < 0 ? m.pts.filter((p) => abstandPunkt(L, p) >= -m.d - 1e-6).reduce((a, b) => (k(b[0]) < k(a[0]) || (k(b[0]) === k(a[0]) && k(b[1]) < k(a[1])) ? b : a)) : undefined;
       const [p, q] = naechstePunkte(p0 ? { t: 'Point', c: p0 } as Geom : F, L);
@@ -1145,7 +1157,14 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       if (Math.hypot(c, s) / as < eindeutig) throw new Error('geo3d:firstRichtung: Fallrichtungen nicht eindeutig');
       return rund(modPy(Math.atan2(s, c) / 2 * (180 / Math.PI) + 90, 180), 6);
     },
-    probenEntlang: (linie: string, abstand: number) => { const [a, b] = erstesLetztes(linie); return mpWkt(proben(a[0], a[1], b[0], b[1], abstand)); },
+    // rand: die Enden um so viel (m) nach innen, damit eine Probe nicht auf der Ecke zu einem anstossenden Bauteil liegt
+    probenEntlang: (linie: string, abstand: number, rand: number = 0) => {
+      const [a, b] = erstesLetztes(linie);
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const t = rand > 0 && L > 2 * rand ? rand / L : 0;
+      const x0 = a[0] + t * (b[0] - a[0]), y0 = a[1] + t * (b[1] - a[1]), x1 = b[0] - t * (b[0] - a[0]), y1 = b[1] - t * (b[1] - a[1]);
+      return mpWkt(proben(x0, y0, x1, y1, abstand));
+    },
     // Auslegung, nicht amtlich bestätigt: eine Probe bis kante m neben einem Dreieck zählt als Treffer (Höhe der Ebene des Dreiecks); es gilt der höchste Treffer
     lotrechtJePunkt: (pts: string, gc: string, kante: number = MESSPARAMETER.MP_Lotrecht_Kante) => { const S = oberseite(gc); return mpWkt(mp(pts).map(([e, n]) => [e, n, kante > 0 ? hoechsteNah(S, e, n, kante) : hoechste(S, e, n)])); },
     ersetzeLeer: (a: string, b: string) => { const A = mp(a), B = mp(b); return mpWkt(A.map(([e, n, z], i) => [e, n, z === z ? z : B[i][2]])); },
@@ -1154,6 +1173,91 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       return mpWkt(A.map(([e, n, z], i) => { const y = B[i][2]; return [e, n, z !== z && y !== y ? NaN : z !== z ? y : y !== y ? z : Math.max(z, y)]; }));
     },
     ohneLeer: (s: string) => mpWkt(mp(s).filter((q) => q[2] === q[2])),
+    // Punkte einer Reihe ohne Höhe (Probe zwischen zwei Stäben) bekommen die Höhe linear zwischen den Nachbarn mit Höhe, am Ende
+    // die des nächsten; nur bis luecke m vom nächsten Punkt mit Höhe, sonst bleiben sie leer
+    // KOR.4: die Firstlinie (Punkte mit Höhe) waagrecht in ihrer Richtung bis zur Fassadenflucht (Rand des Umrisses)
+    // verlängern, Proben alle abstand m und am Rand, mit der Höhe des Endpunkts; ein Ende ausserhalb des Umrisses bleibt. Die Firstlinie
+    // sind die Punkte bis kante unter dem höchsten
+    verlaengereBisFlucht: (pts: string, umriss: string, abstand: number, kante: number = MESSPARAMETER.MP_First_Kantentoleranz) => {
+      const P = pts.includes('EMPTY') ? [] : mp(pts).filter((q) => q[2] === q[2]);
+      if (P.length < 2) return pts;
+      // nur die höchsten Punkte (bis kante unter dem Höchsten) bestimmen Richtung und Enden der Firstlinie
+      const zmax = Math.max(...P.map((q) => q[2])), H = P.filter((q) => q[2] >= zmax - kante);
+      const weit = (q: number[]) => H.reduce((m, x) => (Math.hypot(x[0] - q[0], x[1] - q[1]) > Math.hypot(m[0] - q[0], m[1] - q[1]) ? x : m));
+      const B = weit(H[0]), A = weit(B), L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (L < 1e-6) return pts;
+      const dx = (B[0] - A[0]) / L, dy = (B[1] - A[1]) / L;
+      const kanten = teileVon(g(umriss)).filter((p) => p.t === 'Polygon' && !istLeer(p)).flatMap((p) => (p as { r: number[][][] }).r.map((q) => q.map(p2)))
+        .flatMap((r) => r.slice(1).map((q, i) => [r[i], q]));
+      const innen = (x: number, y: number) => kanten.reduce((c, [u, v]) => ((u[1] > y) !== (v[1] > y) && x < u[0] + ((y - u[1]) * (v[0] - u[0])) / (v[1] - u[1]) ? !c : c), false);
+      const neu: number[][] = [];
+      for (const [e, sx, sy] of [[A, -dx, -dy], [B, dx, dy]] as Array<[number[], number, number]>) {
+        if (!innen(e[0], e[1])) continue;
+        let t = Infinity;
+        for (const [u, v] of kanten) {
+          const ex = v[0] - u[0], ey = v[1] - u[1], den = sx * ey - sy * ex;
+          if (Math.abs(den) < 1e-12) continue;
+          const wx = u[0] - e[0], wy = u[1] - e[1], tt = (wx * ey - wy * ex) / den, uu = (wx * sy - wy * sx) / den;
+          if (tt > 1e-9 && uu >= -1e-9 && uu <= 1 + 1e-9) t = Math.min(t, tt);
+        }
+        if (!Number.isFinite(t)) continue;
+        for (let d = abstand; d < t - 1e-6; d += abstand) neu.push([e[0] + sx * d, e[1] + sy * d, e[2]]);
+        neu.push([e[0] + sx * t, e[1] + sy * t, e[2]]);
+      }
+      return mpWkt([...P, ...neu]);
+    },
+    fuelleLuecken: (s: string, luecke: number) => {
+      const P = mp(s), ok = P.map((q) => q[2] === q[2]);
+      const d = (i: number, j: number) => Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]);
+      return mpWkt(P.map(([e, n, z], i) => {
+        if (ok[i]) return [e, n, z];
+        let a = -1, b = -1;
+        for (let j = i - 1; j >= 0; j--) if (ok[j]) { a = j; break; }
+        for (let j = i + 1; j < P.length; j++) if (ok[j]) { b = j; break; }
+        if (a >= 0 && b >= 0) return d(a, b) <= luecke ? [e, n, P[a][2] + (P[b][2] - P[a][2]) * d(a, i) / d(a, b)] : [e, n, z];
+        const k = a >= 0 ? a : b;
+        if (k < 0 || d(k, i) > luecke) return [e, n, z];
+        return [e, n, P[k][2]];
+      }));
+    },
+    // KOR.6: die Traufteile einer Seite: Strecken der Oberkante (Punkte in Reihe entlang der Seite), in denen sie waagrecht läuft
+    // (Neigung je Schritt unter neigMin Grad), mindestens minlen lang. Ein Ende an der ersten oder letzten Probe reicht bis zur Ecke;
+    // sonst bis dorthin, wo die geneigte Nachbarstrecke (Gerade durch ihre zwei nächsten Proben) die Höhe der Endprobe erreicht.
+    // Ergebnis MULTILINESTRING Z auf der Seite mit den Höhen der Proben; ohne Traufteil leer
+    traufTeil: (pts: string, seite: string, neigMin: number, minlen: number) => {
+      const P = mp(pts).filter((q) => q[2] === q[2]);
+      const leer = CRS + 'MULTILINESTRING Z EMPTY';
+      const [a, b] = erstesLetztes(seite), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (P.length < 2 || L < 1e-9) return leer;
+      const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+      const Q = P.map(([e, n, z]) => [(e - a[0]) * ux + (n - a[1]) * uy, z]).sort((x, y) => x[0] - y[0]);
+      const t = Math.tan((neigMin * Math.PI) / 180);
+      const flach = Q.slice(1).map((q, i) => Math.abs(q[1] - Q[i][1]) <= t * Math.max(q[0] - Q[i][0], 1e-9));
+      // s, wo die Gerade durch Q[i], Q[j] die Höhe z erreicht, begrenzt auf [lo, hi]; ohne Neigung die Mitte
+      const schnitt = (i: number, j: number, z: number, lo: number, hi: number) => {
+        const dz = Q[j][1] - Q[i][1];
+        if (Math.abs(dz) < 1e-9) return (lo + hi) / 2;
+        return Math.min(hi, Math.max(lo, Q[i][0] + ((z - Q[i][1]) * (Q[j][0] - Q[i][0])) / dz));
+      };
+      // eine Probe liegt im Traufteil, wenn beide Schritte an ihr flach sind (die Probe am Knick nicht)
+      const pf = Q.map((_, i) => (i === 0 || flach[i - 1]) && (i === Q.length - 1 || flach[i]));
+      const teile: string[] = [];
+      for (let i = 0; i < Q.length; i++) {
+        if (!pf[i]) continue;
+        let j = i;
+        while (j + 1 < Q.length && pf[j + 1]) j++;
+        const i0 = i, i1 = j;   // Proben i0..i1
+        i = j;
+        if (i1 === i0) continue;
+        const z0 = Q[i0][1], z1 = Q[i1][1];
+        const s0 = i0 === 0 ? 0 : i0 >= 2 ? schnitt(i0 - 2, i0 - 1, z0, Q[i0 - 1][0], Q[i0][0]) : (Q[i0 - 1][0] + Q[i0][0]) / 2;
+        const s1 = i1 === Q.length - 1 ? L : i1 + 2 < Q.length ? schnitt(i1 + 1, i1 + 2, z1, Q[i1][0], Q[i1 + 1][0]) : (Q[i1][0] + Q[i1 + 1][0]) / 2;
+        if (s1 - s0 < minlen) continue;
+        const P2 = [[s0, z0], ...Q.slice(i0, i1 + 1).filter((q) => q[0] > s0 + 1e-6 && q[0] < s1 - 1e-6), [s1, z1]];
+        teile.push('(' + P2.map(([s, z]) => `${r(a[0] + ux * s)} ${r(a[1] + uy * s)} ${r(z)}`).join(', ') + ')');
+      }
+      return teile.length ? CRS + 'MULTILINESTRING Z (' + teile.join(', ') + ')' : leer;
+    },
     minZUnter: (terr: string, pts: string) => { const t = terrain(terr); return Math.min(...liesPunkte(pts).map(([e, n]) => t.hoehe(e, n))); },
     maxUeber: (pts: string, terr: string) => { const t = terrain(terr); return Math.max(...liesPunkte(pts).map(([e, n, z]) => z - t.hoehe(e, n))); },
     ueberEbene: (pts: string, z: number, terr: string) => {
@@ -1366,7 +1470,11 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
     const key = `${s}|${v}|${m}|${b}|${gc}`;
     let f = fluchtMerk.get(key);
     if (f) return f;
-    const polys = beruehrende(projektion(alle(gc), 1e-8), b);
+    const roh = projektion(alle(gc), 1e-8);
+    // Teile, die sich nur berühren (Spalt unter b, z. B. leicht schiefe Wände), werden ein Teil; sonst bliebe eine Wand ein eigener
+    //   Teil und der Umriss offen (Modell_D, Südwand der Südhälfte). Nur wenn das Teile vereinigt, sonst bleibt die Projektion.
+    const zu0 = b > 0 && roh.length > 1 ? E.gehrung(E.vereinige(roh.flatMap((p) => E.gehrung([p], b))), -b) : roh;
+    const polys = beruehrende(zu0.length < roh.length ? zu0 : roh, b);
     const ringe: number[][][] = [];
     for (const p of polys) {
       const zu = E.gehrung(E.gehrung([[p[0]]], s), -s);
@@ -1405,6 +1513,41 @@ function gruppe3(U: Umgebung): Record<string, Funktion> {
       return linieInFlaechen(linienVon(g(seite)).map((l) => l.map(p2)), band).reduce((a, l) => a + linienLaenge(l), 0);
     },
     aussenRinge: (gc: string, s: number, v: number, m: number, b = 0) => sammlung(flucht(gc, s, v, m, b).aussen),
+    // KOR.7: Teile desselben Gebäudes, die sich im 3D berühren oder überschneiden (über Aussenwände und Geschossböden,
+    //   auch unter dem Terrain), sind ein Baukörper: ihre Ringe werden einer, der Spalt wird mit der halben grössten Lücke geschlossen.
+    aussenRingeVerbunden: (gc: string, el: string, s: number, v: number, m: number, b = 0) => {
+      const ringe = flucht(gc, s, v, m, b).aussen;
+      if (ringe.length < 2 || !el.includes('TIN')) return sammlung(ringe);
+      const teile = tins(g(el)).map(({ T }) => {
+        let z0 = Infinity, z1 = -Infinity;
+        for (let i = 2; i < T.length; i += 3) { if (T[i] < z0) z0 = T[i]; if (T[i] > z1) z1 = T[i]; }
+        return { p: projektion(T, 1e-9), z0, z1 };
+      }).filter((t) => t.p.length);
+      const TOL = 1e-3, wurzel = teile.map((_, i) => i);
+      const w = (i: number): number => (wurzel[i] === i ? i : (wurzel[i] = w(wurzel[i])));
+      for (let i = 0; i < teile.length; i++) for (let j = 0; j < i; j++) {
+        const A = teile[i], B = teile[j];
+        if (A.z0 > B.z1 + TOL || B.z0 > A.z1 + TOL) continue;
+        if (schneidenFlaechen(A.p, B.p) || abstand(alsGeom(A.p), alsGeom(B.p)) <= TOL) wurzel[w(i)] = w(j);
+      }
+      const ringW = ringe.map((r) => new Set(teile.flatMap((t, i) => (schneidenFlaechen([[r]], t.p) ? [w(i)] : []))));
+      const rw = ringe.map((_, i) => i), rwz = (i: number): number => (rw[i] === i ? i : (rw[i] = rwz(rw[i])));
+      for (let i = 0; i < ringe.length; i++) for (let j = 0; j < i; j++) if ([...ringW[i]].some((x) => ringW[j].has(x))) rw[rwz(i)] = rwz(j);
+      const gruppen = new Map<number, number[]>();
+      ringe.forEach((_, i) => { const k = rwz(i); if (!gruppen.has(k)) gruppen.set(k, []); gruppen.get(k)!.push(i); });
+      const out: number[][][] = [];
+      for (const gl of gruppen.values()) {
+        if (gl.length === 1) { out.push(ringe[gl[0]]); continue; }
+        // grösste Entfernung einer Ecke von den übrigen Ringen der Gruppe, halb: so schliesst die Gehrung die ganze Lücke zwischen ihnen
+        let d = 0;
+        gl.forEach((i, k) => { const rest = alsGeom(gl.filter((_, j) => j !== k).map((j) => [ringe[j]])); for (const p of ringe[i]) d = Math.max(d, abstand({ t: 'Point', c: p } as Geom, rest)); });
+        const h = d / 2 + TOL;
+        const zu = E.gehrung(E.vereinige(gl.flatMap((i) => E.gehrung([[ringe[i]]], h))), -h);
+        if (zu.length !== 1) { for (const i of gl) out.push(ringe[i]); continue; }
+        out.push(vereinfacheRing(ringAbFestemPunkt(imUhrzeiger(zu[0][0])), v));
+      }
+      return sammlung(out);
+    },
     innenRinge: (gc: string, s: number, v: number, m: number, b = 0) => sammlung(flucht(gc, s, v, m, b).innen),
 
     ohneVorspruenge: (u: string, tiefe: number, anteil?: number | null) =>

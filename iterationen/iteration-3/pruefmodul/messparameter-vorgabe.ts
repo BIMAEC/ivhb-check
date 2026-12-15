@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // ERZEUGT von tools/zielbild/messparameter-uebersetzen.mjs aus ontologie/*.ttl (ivhb:Messparameter). Nicht von Hand ändern.
-// Inhalt sha256: 769ebeaf349208f6f95e3b9db8e717cfb53d9e1a63bad3ed5e0a280add52ff59
+// Inhalt sha256: 0b388c7dcb839f5f4bb04dc350b3f40613b25277166951a87ab136bf0dbadea9
 
 /** Messparameter der Ontologie: Name -> ivhb:wert (Zahl) oder ivhb:parameter (Texte, sortiert). */
 export const MESSPARAMETER = {
@@ -16,6 +16,8 @@ export const MESSPARAMETER = {
   LH_Spalt: 0.01,
   MP_Absturzsicherung_Aussen: 0.2,
   MP_Absturzsicherung_UnterOberkante: 0.5,
+  MP_Anbau_Ueberdeckung: 0.5,
+  MP_Anbau_Wandabstand: 0.6,
   MP_Anliegend_Abstand: 0.3,
   MP_Anliegend_Anteil: 0.9,
   MP_Anliegend_Winkel: 5,
@@ -71,6 +73,7 @@ export const MESSPARAMETER = {
   MP_Nutzung_Gewerbe: ["GEWERBE"],
   MP_Nutzung_Wohnen: ["WOHNEN"],
   MP_Oberkante_Abstand: 0.5,
+  MP_Oberkante_Luecke: 3,
   MP_OffenerTeil_Abschluss_Abstand: 1,
   MP_OffenerTeil_Umriss_Toleranz: 0.05,
   MP_OffeneTeile_Hoechstanteil: 0.4,
@@ -81,6 +84,7 @@ export const MESSPARAMETER = {
   MP_Ruecksprung_Puffer: 0.1,
   MP_Schnitt_Flaeche_Min: 0.01,
   MP_Schraegdach_Anteil: 0.5,
+  MP_Seite_Endabstand: 0.05,
   MP_Seite_Mindestlaenge: 1,
   MP_Splitter_Halbbreite: 0.01,
   MP_Strassengebiet_Angrenzend: 0.5,

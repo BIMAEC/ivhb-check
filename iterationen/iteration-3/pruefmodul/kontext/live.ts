@@ -21,8 +21,9 @@ import { convexHull, type Pt } from './geometrie2d.ts';
 import { extractExteriorRing, fetchParcelGeoJsonText } from './parzelle.ts';
 import { fetchZonesForRing, type ParcelZones } from './nutzungsplanung.ts';
 import { fetchBodenbedeckung, type Nachbargebaeude } from './bodenbedeckung.ts';
-import { nachbarnAusUmrissen, type NachbarAntwort } from './nachbarn.ts';
-import { QUELLE_EBENE, umgebungHolen, wfsAbfrageMit } from './umgebung.ts';
+import { nachbarnAusUmrissen, type ErsetztesGebaeude, type NachbarAntwort } from './nachbarn.ts';
+import { QUELLE_EBENE, umgebungHolen, wfsAbfrageMit, wfsTyp } from './umgebung.ts';
+import { PROJEKTIERT_EBENEN, projektiertAus, QUELLE_PROJEKTIERT, type Projektiert, type ProjektiertArt } from './projektiert.ts';
 import { protokollFetch, QUELLE, type Abruf } from './protokoll.ts';
 import { hoehenbezugDerKacheln, terrainStac, type TerrainAntwort, type TerrainWerkzeuge } from './terrain.ts';
 import { zonendateiFuer } from './zonendatei.ts';
@@ -47,6 +48,8 @@ export interface LiveKontext {
   ohneGewaesserabstandslinie?: boolean;
   katasterFlaeche?: string;
   zonen?: string;
+  /** ERS.2: projektierte Linien und Flächen im Kasten (nur Hinweis, Kontext.projektiert) */
+  projektiert?: Projektiert[];
   /** TIN als Text; mit `hinweise`, wenn eine Kachel nicht in LN02 vorlag (TS.H2, Kontext.terrain) */
   terrain?: (umrisse: string[]) => Promise<string | TerrainAntwort>;
   /** Nachbargebäude zu den Umrissen der Baukörper (Kontext.nachbarn) */
@@ -62,6 +65,8 @@ export interface LiveKontext {
     /** nach dem Rückruf: die Umrisse des Kerns und die Nachbarn dazu */
     umrisse?: string[];
     nachbarn?: Nachbargebaeude[];
+    /** ERS.1: die weggelassenen Gebäude auf der eigenen Parzelle (EGID, Umriss LV95), für das Ausblenden im Viewer */
+    ersetzt?: ErsetztesGebaeude[];
     kasten?: readonly number[];
     /** Abrufprotokoll (Quelle, Adresse, Zeit, Status, SHA-256); Terrain und Nachbarn kommen beim Rückruf dazu */
     abrufe: Abruf[];
@@ -95,7 +100,17 @@ export function umrissDerNetze(netze: readonly NetzLv95[]): Pt[] {
   return convexHull(pkt);
 }
 
-/** Der Kontext live; wirft, wenn Parzelle oder Zone fehlen (wie der Einklick des Viewers). */
+/** KOR.9: der Ort ist nicht prüfbar (ausserhalb des Kantons Zürich, keine Parzelle, keine Zone) oder ein Dienst fällt aus.
+ *  Die CLI schreibt dann ein Ergebnis mit dieser Meldung statt abzubrechen; der Viewer zeigt die Meldung. */
+export class KontextNichtPruefbar extends Error {
+  readonly art: 'ausserhalb' | 'keineParzelle' | 'keineZone' | 'dienst';
+  constructor(message: string, art: KontextNichtPruefbar['art']) { super(message); this.name = 'KontextNichtPruefbar'; this.art = art; }
+}
+const KANTONE: Record<string, string> = { AG: 'Aargau', AI: 'Appenzell Innerrhoden', AR: 'Appenzell Ausserrhoden', BE: 'Bern', BL: 'Basel-Landschaft', BS: 'Basel-Stadt',
+  FR: 'Freiburg', GE: 'Genf', GL: 'Glarus', GR: 'Graubünden', JU: 'Jura', LU: 'Luzern', NE: 'Neuenburg', NW: 'Nidwalden', OW: 'Obwalden', SG: 'St. Gallen',
+  SH: 'Schaffhausen', SO: 'Solothurn', SZ: 'Schwyz', TG: 'Thurgau', TI: 'Tessin', UR: 'Uri', VD: 'Waadt', VS: 'Wallis', ZG: 'Zug', ZH: 'Zürich' };
+
+/** Der Kontext live; wirft KontextNichtPruefbar, wenn Parzelle oder Zone fehlen oder die Parzelle ausserhalb des Kantons Zürich liegt (wie der Einklick des Viewers). */
 export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = {}): Promise<LiveKontext> {
   const fehler: string[] = [];
   const anker = ankerDerNetze(netze);
@@ -104,12 +119,22 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
   }
   const abrufe: Abruf[] = [];
   const pf = (q: string) => protokollFetch(abrufe, QUELLE + q);
-  const fc = JSON.parse(await fetchParcelGeoJsonText(anker, pf('geoadmin-cadastralwebmap'))) as { features: Array<{ properties: { is_target_parcel?: boolean; egrid?: string; label?: string }; geometry: unknown }> };
+  let text: string;
+  try { text = await fetchParcelGeoJsonText(anker, pf('geoadmin-cadastralwebmap')); }
+  catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    throw m.startsWith('geo.admin.ch nicht erreichbar') ? new KontextNichtPruefbar(`Parzellenabfrage (${m})`, 'dienst') : new KontextNichtPruefbar(`Parzellenabfrage: ${m}`, 'keineParzelle');
+  }
+  const fc = JSON.parse(text) as { features: Array<{ properties: { is_target_parcel?: boolean; egrid?: string; label?: string }; geometry: unknown }> };
   const ziel = fc.features.find((f) => f.properties.is_target_parcel === true);
   const ring = ziel ? extractExteriorRing(ziel.geometry) : null;
-  if (!ziel || !ring) throw new Error(`Kontext live: am Anker (LV95 E ${Math.round(anker.e)} / N ${Math.round(anker.n)}) keine Parzelle`);
-  const zonen = await fetchZonesForRing(ring, { noCache: true, fetchImpl: pf('giszh-ogd-0156') });
-  if (!zonen?.zonen.length) throw new Error('Kontext live: keine Zone (Nutzungsplanung GIS-ZH)');
+  if (!ziel || !ring) throw new KontextNichtPruefbar(`Kontext live: am Anker (LV95 E ${Math.round(anker.e)} / N ${Math.round(anker.n)}) keine Parzelle`, 'keineParzelle');
+  const kanton = /^([A-Z]{2}) /.exec(ziel.properties.label ?? '')?.[1];   // Label des Katasters: «<Kanton> <Nummer>»
+  if (kanton && kanton !== 'ZH') throw new KontextNichtPruefbar(`Parzelle ${ziel.properties.label} liegt im Kanton ${KANTONE[kanton] ?? kanton} (Kataster), ausserhalb des Kantons Zürich: nicht prüfbar`, 'ausserhalb');
+  let zonen: Awaited<ReturnType<typeof fetchZonesForRing>>;
+  try { zonen = await fetchZonesForRing(ring, { noCache: true, fetchImpl: pf('giszh-ogd-0156') }); }
+  catch (e) { throw new KontextNichtPruefbar(`Zonenabfrage (GIS-ZH, ogd-0156) nicht erreichbar: ${e instanceof Error ? e.message : String(e)}`, 'dienst'); }
+  if (!zonen?.zonen.length) throw new KontextNichtPruefbar(`Kontext live: keine Zone (Nutzungsplanung GIS-ZH) auf Parzelle ${ziel.properties.label ?? '?'}`, 'keineZone');
   const z = zonen.zonen[0];
   const datei = o.zonendateien ? zonendateiFuer(o.zonendateien, z.gemeinde, z.code) : undefined;
   if (o.zonendateien && !datei) fehler.push(`zonen: keine Zonendatei für ${z.gemeinde} ${z.code}`);
@@ -120,11 +145,21 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
     try { u.geodienste.strassengebiet = mitStrassen(u.geodienste.strassengebiet, await strassenImKasten(u.kasten, pf('geoadmin-strassenverzeichnis'))); }
     catch (e) { fehler.push(`strassenverzeichnis: ${String(e)}`); }
   }
+  // ERS.2: projektierte Linien und Flächen im selben Kasten; eine Ebene ohne Antwort steht in `fehler`, nie Abbruch
+  let projektiert: Projektiert[] | undefined;
+  if (u.kasten) {
+    projektiert = [];
+    for (const art of Object.keys(PROJEKTIERT_EBENEN) as ProjektiertArt[]) {
+      try { projektiert.push(...projektiertAus(art, await wfsTyp(PROJEKTIERT_EBENEN[art], u.kasten, protokollFetch(abrufe, QUELLE_PROJEKTIERT[art])))); }
+      catch (e) { fehler.push(`projektiert ${art}: ${String(e)}`); }
+    }
+  }
   const quellen: LiveKontext['quellen'] = { anker, parzelle: { egrid: ziel.properties.egrid, label: ziel.properties.label, ring }, zonen, abrufe,
     ...(datei ? { zonendatei: { gemeinde: datei.gemeinde, code: datei.code } } : {}), ...(u.kasten ? { kasten: u.kasten } : {}) };
   const nachbarn = async (umrisse: string[]) => {
     const r = await nachbarnAusUmrissen(umrisse, ring, (p, opt) => fetchBodenbedeckung(p, { ...opt, fetchImpl: pf('giszh-ogd-0401') }));
     quellen.umrisse = umrisse; quellen.nachbarn = r.nachbarn;
+    if (r.ersetzt) quellen.ersetzt = r.ersetzt;
     fehler.push(...(r.fehler ?? []));
     // Gebäudeadresse (EGAID) je AV-Gebäude mit EGID, nur bei genau einer Adresse; Fehler nur in `fehler`, nie Abbruch
     const kasten = kastenUm((r.nachbarn ?? []).filter((n) => n.egid).flatMap((n) => n.umriss), ADRESS_RAND_M);
@@ -150,6 +185,7 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
     ...(u.ohneGewaesserabstandslinie !== undefined ? { ohneGewaesserabstandslinie: u.ohneGewaesserabstandslinie } : {}),
     katasterFlaeche: zonen.parzellenFlaecheM2.toFixed(2),
     ...(datei ? { zonen: datei.text.replace(/\r\n/g, '\n') } : {}),
+    ...(projektiert ? { projektiert } : {}),
     ...(o.terrain ? { terrain: async (umrisse: string[]) => {
       const hinweise: string[] = [];                                               // TS.H2: Kacheln nicht in LN02
       let hoehenbezug: string[] = [];                                              // Höhensystem der Kacheln

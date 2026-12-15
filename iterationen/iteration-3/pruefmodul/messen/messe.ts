@@ -7,7 +7,7 @@
  * materialisiere: Regeln der Ontologie (src/rezepte), dazwischen das massgebende Terrain (Rückruf terrain(umrisse), wie
  * geo3d.terrain_alti05), dann die Abfragen (src/messen/abfragen.ts) und daraus die Messwerte mit ms:Messung, Gebäudeseiten,
  * Fenster, Räume usw. Was Python aus ifcopenshell liest (Gebäude, Geschosse, Container, Elevation, Namen), liest es hier aus dem
- * Faktengraphen (bot:hasStorey, bot:containsElement, ifcp:ifcElevation, rdfs:label); nur die Reihenfolge der IfcBuilding in der Datei
+ * Faktengraphen (bot:hasStorey, bot:containsElement, ivhba:hoeheWelt, rdfs:label); nur die Reihenfolge der IfcBuilding in der Datei
  * kommt als Eingabe (gebaeude). Ohne DOM, Netz und fs; Comunica, Store und Funktionen werden übergeben.
  */
 import { TERRAIN_DECKT_NICHT } from '../raster.ts';
@@ -75,6 +75,10 @@ export interface Messgraph {
   ohneTerrain: string[];
   /** Gebäude (IRI) ohne geschlossenen Umriss aus Aussenwänden, je Gebäude die Wände ohne IsExternal (Name) */
   ohneIsExternal: Array<[string, string[]]>;
+  /** KOR.9: je Geschoss die Geschossfläche nach Geschosszuordnung und geometrisch (Gegencheck, ivhba:flaecheInnerhalbAussenwaendeGeometrisch) */
+  azGegencheck?: Array<{ geschoss: string; name: string; zuordnung: number; geometrisch: number; geprueft: number; deckel: number | null; roh: number; ringOffen?: boolean }>;
+  /** KOR.9: Baukörper (Schlüssel, IRI) ohne Seite, nur mit dem Ersatzabschnitt für den ganzen Umriss; dazu die Mindestlänge (m) */
+  ohneSeiten?: { schluessel: string[]; mindestlaenge: number };   // Hinweis: Fassadenhöhe vom ganzen Umriss
   ms: { regeln: number; abfragen: number; schreiben: number };
 }
 
@@ -126,7 +130,9 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   const regeln = regelnAusOntologie(e.onto, e.praefixe, [...MASSE, ...MASSE_TS]);
   const haken = async (st: Store) => {
     if (!e.terrain && !e.nachbarn) return;
-    const umr = [...st.match(null, N(G3 + 'umriss'), null)].filter((q) => [...st.match(q.subject, N(RDF + 'type'), N(G3 + 'Baukoerper'))].length)
+    // § 2c ABV: der endgültige Umriss braucht das Terrain; geholt wird es über den vorläufigen Umriss (alle Aussenwände)
+    const vorl = [...st.match(null, N(G3 + 'umrissVorlaeufig'), null)].map((q) => q.object.value);
+    const umr = vorl.length ? vorl : [...st.match(null, N(G3 + 'umriss'), null)].filter((q) => [...st.match(q.subject, N(RDF + 'type'), N(G3 + 'Baukoerper'))].length)
       .map((q) => q.object.value);
     // auch ohne Umriss gefragt: der Rückruf meldet dann «leer» mit Grund (r3), statt dass die Nachbarn still fehlen
     if (e.nachbarn) for (const q of await e.nachbarn(umr)) st.addQuad(q as never);
@@ -261,6 +267,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   const nachK = (rows: Zeile[], f: (x: Zeile) => unknown) => new Map(rows.map((x) => [s(x, 'k')!, f(x)]));
   const gesamt = nachK(R.gesamt, (x) => x.h), laenge = nachK(R.laenge, (x) => x.h), breite = nachK(R.breite, (x) => x.h);
   const gesamtlaenge = nachK(R.gesamtlaenge, (x) => x.h);   // nur Baukörper einer Gruppe zusammengebauter
+  const gewaesserraum = nachK(R.gewaesserraum, (x) => x.h);   // ERS.2: nur wo ein Gewässerraum in den Daten liegt
   const fassade = nachK(R.fassade.filter((x) => x.art === 'traufseitig'), (x) => x.h1mm);
   const knie = nachK(R.kniestock, (x) => x) as Map<string, Zeile>;
   const grundfl = nachK(R.grundfl, (x) => x.h), ueberragen = nachK(R.ueberragen, (x) => x.h);
@@ -277,6 +284,16 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   }
   const seiten = new Map<string, Zeile[]>();
   for (const x of R.seiten) (seiten.get(s(x, 'k')!) ?? seiten.set(s(x, 'k')!, []).get(s(x, 'k')!)!).push(x);
+  // KOR.9: Baukörper ohne Seite ab ivhba:MP_Seite_Mindestlaenge (z. B. ein Kreis aus kurzen Kanten): die Rezepte messen dann alle
+  //   Kanten (ivhba:giebelseiteRezept); hier werden sie ein Fassadenabschnitt <Baukörper>:umriss für den ganzen Umriss. Fassadenhöhe: die höchste
+  //   Stelle; Grenz- und Gebäudeabstand und die übrigen Abstände: der kleinste Wert der Kanten. Hinweis in src/pruefen/leer.ts.
+  const minlen = zahl(einsOnto(IVHBA + 'MP_Seite_Mindestlaenge', IVHB + 'wert')!.value);
+  const kurz = new Map<string, Zeile[]>();
+  for (const [k0, zs] of [...seiten]) if (zs.every((x) => Number(x.len) < minlen)) { kurz.set(k0, zs); seiten.delete(k0); }
+  const ersatz = new Map<string, string>();   // Kante -> Ersatzabschnitt
+  const ohneSeiten: string[] = [];
+  for (const [k0, zs] of kurz) for (const x of zs) ersatz.set(s(x, 's')!, k0 + ':umriss');
+  for (const [kante, ei] of ersatz) if (gabst.has(kante) && (!gabst.has(ei) || gabst.get(kante)! < gabst.get(ei)!)) { gabst.set(ei, gabst.get(kante)!); gzu.set(ei, gzu.get(kante)!); }
 
   // Struktur aus dem Faktengraphen statt ifcopenshell
   const vomTyp = (t: string) => subjekte(RDF + 'type', N(t)).map((x) => x.value);   // Begriff statt IFC-Klasse
@@ -294,7 +311,8 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   }
   const stGeb = new Map<string, string>();
   for (const st of geschosse) { const b = aggregat(st); if (b !== null && istGebaeude.has(b)) stGeb.set(st, b); }
-  const elevation = (st: string) => { const v = eins(st, IFCP + 'ifcElevation'); return v ? zahl(v.value) || 0 : 0; };
+  // KOR.4: die Höhe aus der Platzierung (ivhba:hoeheWelt, Landeshöhe), nicht das Attribut Elevation
+  const elevation = (st: string) => { const v = eins(st, IVHBA + 'hoeheWelt'); return v ? zahl(v.value) || 0 : 0; };
   const oberstes = new Map<string, [number, string]>();
   for (const st of geschosse) {
     const b = stGeb.get(st);
@@ -340,13 +358,17 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     if (wkt) wandMitte.set(w, await ruf('mitte2D', wkt.value));
   }
   const fluchtGebaeude = new Map<string, string>();
+  // KOR.7: ein weiterer Baukörper aus Aussenwänden in einem Gebäude, das schon einen hat, ist ein eigener Baukörper
+  //   (getrennt im 3D; was sich berührt, vereinigt schon geo3d:aussenRingeVerbunden): [Gebäude, erste Wand] als Schlüssel wie die Dachprojektion
+  const zweiterKoerper = new Map<string, [string, string]>();
   for (const [kiri, k] of [...koerper].sort((a, b) => a[1].nr - b[1].nr)) {
     const u = objekte(kiri, G3 + 'umriss')[0]?.value;
     if (k.quelle === 'Dachprojektion' || !u) continue;
-    const stimmen = new Map<string, number>();
-    for (const [w, m] of wandMitte) if (m !== undefined && (await ruf('enthaelt2D', u, m)) === true) stimmen.set(gebaeudeDes(w)!, (stimmen.get(gebaeudeDes(w)!) ?? 0) + 1);
+    const stimmen = new Map<string, number>(), drin: string[] = [];
+    for (const [w, m] of wandMitte) if (m !== undefined && (await ruf('enthaelt2D', u, m)) === true) { stimmen.set(gebaeudeDes(w)!, (stimmen.get(gebaeudeDes(w)!) ?? 0) + 1); drin.push(w); }
     const best = [...stimmen].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
     if (best !== undefined && ![...fluchtGebaeude.values()].includes(best)) fluchtGebaeude.set(kiri, best);
+    else if (best !== undefined) zweiterKoerper.set(kiri, [best, drin.filter((w) => gebaeudeDes(w) === best).sort()[0]]);
   }
   const nr1 = [...koerper].find(([kiri, k]) => k.quelle !== 'Dachprojektion' && k.nr === 1 && !fluchtGebaeude.has(kiri))?.[0];
   if (nr1 !== undefined && gebaeude.length && ![...fluchtGebaeude.values()].includes(gebaeude[0])) fluchtGebaeude.set(nr1, gebaeude[0]);   // wie bisher
@@ -376,6 +398,10 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       if (bg !== null && istGebaeude.has(bg) && bg !== sk.value) add(N(bg), N(BOT + 'hasElement'), sk);
     } else if (fluchtGebaeude.has(kiri) && !ohneIsExternal.has(fluchtGebaeude.get(kiri)!)) {
       sk = N(fluchtGebaeude.get(kiri)!); extra = { umrissQuelle: 'Aussenwände' }; bg = null;
+    } else if (zweiterKoerper.has(kiri) && !ohneIsExternal.has(zweiterKoerper.get(kiri)![0])) {
+      const [bz, w0] = zweiterKoerper.get(kiri)!;
+      sk = N(w0); extra = { umrissQuelle: 'Aussenwände' }; bg = bz;
+      add(N(bz), N(BOT + 'hasElement'), sk);
     } else { ohneSchluessel.push(k.nr); continue; }
     extra.baukoerper = String(k.nr);
     gebaeudeVon.push([kiri, sk.value]);
@@ -401,6 +427,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     zz('gebaeudeLaenge', wert(sk, IVHB + 'gebaeudeLaenge', w(laenge.get(kiri)), undefined, extra));
     zz('gebaeudeBreite', wert(sk, IVHB + 'gebaeudeBreite', w(breite.get(kiri)), undefined, extra));
     if (gesamtlaenge.has(kiri)) zz('gesamtLaenge', wert(sk, IVHB + 'gesamtLaenge', w(gesamtlaenge.get(kiri)), undefined, extra));
+    if (gewaesserraum.has(kiri)) zz('gewaesserraumUeberschneidung', wert(sk, IVHB + 'gewaesserraumUeberschneidung', w(gewaesserraum.get(kiri)), UNIT + 'M2', extra));
     zz('grundflaeche', wert(sk, IVHB + 'grundflaeche', w(grundfl.get(kiri)), UNIT + 'M2', extra));
     zz('terrainUeberragen', wert(sk, IVHB + 'terrainUeberragen', w(ueberragen.get(kiri)), undefined, extra));
     const fr = first.get(kiri);
@@ -436,7 +463,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       for (const p of linienNamen) for (const o of objekte(si, p)) add(si, N(p), o);
       for (const p of zuMass('flaecheVon', IVHB + 'dachaufbautenAnteil')) for (const o of objekte(si, p)) add(si, N(p), o);
       // gezählte und nach Name ausgenommene Wände der Dachaufbauten (Hinweis_DachaufbautenWaende)
-      for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen'])
+      for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen', IVHBA + 'vorsprungElement'])   // KOR.4: dazu die Elemente der Vorsprünge, die ganz zählen
         for (const o of objekte(si, p)) { add(si, N(p), o); for (const l of objekte(o, RDFS + 'label')) add(o, N(RDFS + 'label'), l); }
       zz('fassadenHoeheSeite', wert(si, IVHB + 'fassadenHoehe', x.h, undefined, sx));
       for (const a of absturz.get(si.value) ?? []) {
@@ -457,6 +484,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       }
       zz('grenzAbstand', wert(si, IVHB + 'grenzAbstand', x.ga, undefined, sx));
       zz('grenzAbstandLotrecht', wert(si, IVHBA + 'grenzAbstandLotrecht', x.gl, undefined, sx));   // Messwert der Messart lotrecht
+      zz('grenzAbstandEcke', wert(si, IVHB + 'grenzAbstandEcke', x.ge, undefined, sx));   // GRZ.1: über die Gebäudeecke
       zz('gebaeudeAbstand', wert(si, IVHB + 'gebaeudeAbstand', gabst.get(si.value), undefined, sx));
       zz('dachaufbautenAnteil', wert(si, IVHB + 'dachaufbautenAnteil', x.da, UNIT + 'UNITLESS', sx));
       zz('dachaufbautenBreite', wert(si, IVHBA + 'dachaufbautenBreite', x.db, undefined, sx));
@@ -469,6 +497,49 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       zz('waldabstandslinienAbstand', wert(si, IVHB + 'waldabstandslinienAbstand', x.wal, undefined, sx));
       zz('gewaesserabstandslinienAbstand', wert(si, IVHB + 'gewaesserabstandslinienAbstand', x.gwl, undefined, sx));
       zz('waldAbstand', wert(si, IVHB + 'waldAbstand', x.wab, undefined, sx));
+      // KOR.6: Giebelbreite (Bezug des Giebelzuschlags) und der Traufteil einer giebelseitigen Seite (ivhb:traufteilVon)
+      const gb = eins(si, IVHB + 'giebelBreite');   // gerundet wie die Fassadenlänge: ohne Traufteil dieselbe Zahl
+      if (gb) zz('giebelBreite', wert(si, IVHB + 'giebelBreite', pyRound(Number(gb.value), 2), undefined, sx));
+      for (const ti of subjekte(IVHB + 'traufteilVon', si)) {
+        const tx: Extra = { ...sx, teil: 'Traufteil' };
+        add(ti, N(RDF + 'type'), N(IVHB + 'Fassadenabschnitt'));
+        add(ti, N(IVHB + 'traufteilVon'), si);
+        add(ti, N(IVHB + 'giebelseite'), B(false));
+        const az = eins(ti, IVHB + 'azimut');
+        if (az) add(ti, N(IVHB + 'azimut'), D(pyRound(Number(az.value), 1)));
+        for (const p of linienNamen) for (const o of objekte(ti, p)) add(ti, N(p), o);
+        for (const p of zuMass('flaecheVon', IVHB + 'dachaufbautenAnteil')) for (const o of objekte(ti, p)) add(ti, N(p), o);
+        for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen'])
+          for (const o of objekte(ti, p)) { add(ti, N(p), o); for (const l of objekte(o, RDFS + 'label')) add(o, N(RDFS + 'label'), l); }
+        zz('fassadenHoeheSeite', wert(ti, IVHB + 'fassadenHoehe', eins(ti, IVHB + 'fassadenHoehe')?.value, undefined, tx));
+        zz('dachaufbautenAnteil', wert(ti, IVHB + 'dachaufbautenAnteil', eins(ti, IVHB + 'dachaufbautenAnteil')?.value, UNIT + 'UNITLESS', tx));
+        zz('dachaufbautenBreite', wert(ti, IVHBA + 'dachaufbautenBreite', eins(ti, IVHBA + 'dachaufbautenBreite')?.value, undefined, tx));
+        zz('traufteil', 1);
+      }
+      if (gzu.has(si.value)) ziele.push([si, gzu.get(si.value)!]);
+    }
+    if (kurz.has(kiri)) {   // KOR.9: Ersatzabschnitt für den ganzen Umriss (oben)
+      const zs = kurz.get(kiri)!, si = N(kiri + ':umriss'), u = String(eins(kiri, G3 + 'umriss')?.value ?? '');
+      const sx: Extra = { baukoerper: String(k.nr), seite: 'umriss' };
+      add(si, N(RDF + 'type'), N(IVHB + 'Fassadenabschnitt'));
+      add(si, N(IVHB + 'seiteVon'), sk);
+      add(si, N(IVHB + 'giebelseite'), B(false));
+      add(si, N(IVHB + 'anliegend'), B(zs.some((x) => x.an === 'true')));
+      const ring = /^(.*)POLYGON \(\((.*)\)\)$/.exec(u);
+      add(si, N(GEO + 'asWKT'), L(ring && !ring[2].includes('), (') ? ring[1] + 'LINESTRING (' + ring[2] + ')' : u.replace('POLYGON', 'MULTILINESTRING'), GEO + 'wktLiteral'));
+      zz('umrissStattSeiten', 1); ohneSeiten.push(sk.value);
+      const hoch = zs.reduce((a, b) => (Number(b.h) > Number(a.h) ? b : a));   // höchste Stelle des Umrisses
+      zz('fassadenHoeheSeite', wert(si, IVHB + 'fassadenHoehe', hoch.h, undefined, sx));
+      for (const lp of zuMass('linieVon', IVHB + 'fassadenHoehe')) for (const o of objekte(s(hoch, 's')!, lp)) add(si, N(lp), o);
+      for (const [spalte, p] of [['ga', IVHB + 'grenzAbstand'], ['gl', IVHBA + 'grenzAbstandLotrecht'], ['ge', IVHB + 'grenzAbstandEcke'], ['bl', IVHB + 'baulinienAbstand'], ['sa', IVHB + 'strassenAbstand'],
+        ['wal', IVHB + 'waldabstandslinienAbstand'], ['gwl', IVHB + 'gewaesserabstandslinienAbstand'], ['wab', IVHB + 'waldAbstand']] as const) {
+        const mit = zs.filter((x) => x[spalte] !== null && x[spalte] !== undefined);
+        if (!mit.length) continue;
+        const m = mit.reduce((a, b) => (Number(b[spalte]) < Number(a[spalte]) ? b : a));
+        zz(p.slice(p.lastIndexOf('#') + 1), wert(si, p, m[spalte], undefined, sx));
+        for (const lp of zuMass('linieVon', p)) for (const o of objekte(s(m, 's')!, lp)) add(si, N(lp), o);
+      }
+      zz('gebaeudeAbstand', wert(si, IVHB + 'gebaeudeAbstand', gabst.get(si.value), undefined, sx));
       if (gzu.has(si.value)) ziele.push([si, gzu.get(si.value)!]);
     }
     // Am Gebäude die Linie der Seite mit dem kleinsten Abstand (dieselben Seiten wie R0bu: ohne anliegende)
@@ -510,11 +581,17 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   // ABV § 22 Abs. 1: Abstand radial über die Gebäudeecke (ivhb:ueberEcke), Prüfung ueberEcke unten
   const seitenWkt = new Map<string, string>();
   for (const zs of seiten.values()) for (const x of zs) if (x.sw) seitenWkt.set(s(x, 's')!, String(x.sw));
+  // KOR.9: am Ersatzabschnitt je Ziel nur der kleinste Abstand der Kanten (die erste Zeile mit diesem Wert)
+  const ersatzMin = new Map<string, Zeile>();
+  for (const x of R.gebaeudeabstand) { const ei = ersatz.get(s(x, 's')!); if (ei === undefined) continue; const kk = ei + ' ' + s(x, 'n')!;
+    if (!ersatzMin.has(kk) || Number(x.h) < Number(ersatzMin.get(kk)!.h)) ersatzMin.set(kk, x); }
   for (const x of R.gebaeudeabstand) {
     const n = s(x, 'n')!;
     if (eigenZiel(n) && !schluessel.has(n)) continue;
+    const sub = ersatz.get(s(x, 's')!) ?? s(x, 's')!;
+    if (ersatz.has(s(x, 's')!) && ersatzMin.get(sub + ' ' + n) !== x) continue;
     const a = df.blankNode();
-    add(a, N(RDF + 'type'), N(RDF + 'Statement')); add(a, N(RDF + 'subject'), N(s(x, 's')!));
+    add(a, N(RDF + 'type'), N(RDF + 'Statement')); add(a, N(RDF + 'subject'), N(sub));
     add(a, N(RDF + 'predicate'), N(IVHB + 'gebaeudeAbstandZu'));
     add(a, N(RDF + 'object'), eigenZiel(n) ? schluessel.get(n)! : N(n)); add(a, N(RDF + 'value'), D(Number(x.h)));
     if (x.linie) for (const p of zuMass('linieVon', IVHB + 'gebaeudeAbstandGebaeude')) add(a, N(p), L(String(x.linie), GEO + 'wktLiteral'));
@@ -548,6 +625,14 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       if (v !== null && v !== undefined) { add(r, N(p), L(typeof v === 'number' ? pyStr(v) : String(v))); zz(p.split('#').pop()!, 1); }
     }
   }
+  // KOR.9: Gegencheck der Geschossfläche: dieselbe Rechnung (Räume und Innenwände, höchstens die Fläche innerhalb der Aussenwände) einmal mit dem
+  //   Deckel nach Zuordnung, einmal mit dem aus dem Schnitt auf halber Geschosshöhe; die Regel nimmt den grösseren (x.s)
+  const mitDeckel = (roh: number, d: unknown) => (d === null || d === undefined ? roh : Math.min(roh, Number(d)));
+  const azGegencheck = R.az.filter((x) => x.s !== null && x.s !== undefined).map((x) => {
+    const roh = Number(x.fr ?? 0) + Number(x.fw ?? 0), st = s(x, 'st')!;
+    return { geschoss: st, name: objekte(st, RDFS + 'label')[0]?.value ?? st, zuordnung: mitDeckel(roh, x.de), geometrisch: mitDeckel(roh, x.dg !== null && x.dg !== undefined && Number(x.dg) > 0 ? x.dg : x.de),   // findet der Schnitt keine Fläche (Kniestock unter halber Höhe), sagt er nichts
+      geprueft: Number(x.s), deckel: x.de === null || x.de === undefined ? null : Number(x.de), roh, ringOffen: x.aw === 'true' && (x.de === null || x.de === undefined) };
+  });
   for (const x of R.az) zz('azGeschossflaeche', wert(N(s(x, 'st')!), IVHB + 'azGeschossflaeche', x.s, UNIT + 'M2',
     { raeume: x.fr as number | null, innenwaende: x.fw as number | null, deckel: x.de as number | null }));
   for (const x of R.huelle) {
@@ -646,7 +731,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   const ohneTerrain = nichtGedeckt ? [...new Set((betroffen.length ? betroffen : gebaeudeVon).map(([, b]) => b))] : [];
   const t3 = performance.now();
   return {
-    quads, zaehler: { ...z, ohne_schluessel: ohneSchluessel.map(String), raeume: R.lichte.length }, regeln: erg, abfragen: R, fehlt, ohneTerrain, ohneIsExternal: [...ohneIsExternal].map(([b, w]): [string, string[]] => [b, [...w].sort()]).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+    quads, zaehler: { ...z, ohne_schluessel: ohneSchluessel.map(String), raeume: R.lichte.length }, regeln: erg, abfragen: R, fehlt, ohneTerrain, azGegencheck, ...(ohneSeiten.length ? { ohneSeiten: { schluessel: [...new Set(ohneSeiten)].sort(), mindestlaenge: minlen } } : {}), ohneIsExternal: [...ohneIsExternal].map(([b, w]): [string, string[]] => [b, [...w].sort()]).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
     ms: { regeln: t1 - t0, abfragen: t2 - t1, schreiben: t3 - t2 },
   };
 }
