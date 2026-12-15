@@ -465,6 +465,11 @@
   function renderPanel() {
     panel.textContent = '';
     var el = state.selected;
+    /* Rechts erscheint nur etwas, wenn ein Bauteil oder ein Prüfpunkt gewählt ist; die Erklärung kommt als Hinweise (unten) */
+    var leer = !el && !state.focus;
+    panel.hidden = leer;
+    document.querySelector('.layout').classList.toggle('ohnePanel', leer);
+    if (!leer) endeHinweise();
     if (el) {
       var inst = h('div', 'inst');
       add(inst, h('h3', null, 'Dieses Element im IFC (' + HAUS.quelle.replace(/\.ifc$/, '') + ')'));
@@ -488,19 +493,6 @@
       add(panel, specCard(state.focus));
       return;
     }
-    // Einstieg
-    add(panel, h('h2', null, 'Wie muss das Modell aussehen?'));
-    add(panel, h('p', null, 'Klicke im Beispielhaus ein Bauteil an. Du siehst, welche IFC-Eigenschaften die Baugesuchsprüfung verlangt und welche Werte das Bauteil im Beispielmodell hat.'));
-    var ul = h('ul', 'plain intro');
-    ['Links einen Prüfpunkt wählen blendet den Rest aus (Fokus).', 'Explosion und Schnitt zeigen die Geschosse und Räume.', 'Oben: Checkliste, Export-Einstellungen, SIA 416 und die Downloads.'].forEach(function (t) { add(ul, h('li', null, t)); });
-    add(panel, ul);
-    add(panel, h('h3', null, 'Farben'));
-    var lg = h('div', 'legend');
-    D.specs.forEach(function (s) { var sp = h('span'); var dt = h('span', 'dot'); dt.style.background = COLORS[s.id]; add(sp, dt, document.createTextNode((s.kennung || s.id) + ' ' + s.titel)); add(lg, sp); });
-    add(panel, lg);
-    add(panel, h('h3', null, 'Grenzen'));
-    add(panel, h('p', 'note', 'Das IDS prüft nur, ob Elemente und Eigenschaften vorhanden sind und zulässige Werte haben. Es prüft nicht die Beziehung zwischen Räumen und Wänden, ob ein Bau freistehend ist, ob die Öffnung eines Fensters in einer Wand liegt und ob jedes Dachelement LoadBearing trägt. Grenzwerte der Gemeinde werden nicht geprüft.'));
-    add(panel, h('p', 'sub', 'Das Haus ist das Beispielmodell «EFH_Grundlage» aus dem IFC-Export mit dem Revit-Plug-in, ergänzt um eine Vorhangfassade (Nordwest); das Dach lässt sich zwischen Balken und Dachfläche umschalten. Ein ✗ bei einem Bauteil heisst: Die Eigenschaft fehlt in diesem Modell.'));
   }
   renderPanel();
 
@@ -560,7 +552,7 @@
   document.getElementById('modalClose').addEventListener('click', closeModal);
   modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if (!modal.hidden) closeModal(); else if (state.selected) select(null); }
+    if (e.key === 'Escape') { if (!hw.hidden) endeHinweise(); else if (!modal.hidden) closeModal(); else if (state.selected) select(null); }
   });
 
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
@@ -600,35 +592,21 @@
     a.href = url; a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
   }
-  function revitNode() {
-    var R = D.revit, wrap = h('div', 'guide');
-    add(wrap, h('p', null, R.intro));
-    var TAB = {
-      parameter: function () { return table(['Parameter', 'Kategorie', 'Art', 'Werte'], R.parameter); },
-      eingebaut: function () { return table(['Revit', 'Wird im IFC zu'], R.eingebaut); },
-      export: function () { return table(['Einstellung', 'Wert'], R.export); }
-    };
-    R.schritte.forEach(function (s) {
-      add(wrap, h('h3', null, s.titel));
-      var ul = h('ul'); s.punkte.forEach(function (t) { add(ul, h('li', null, t)); });
-      add(wrap, ul);
-      (s.tabellen || []).forEach(function (t) {
-        if (t.text) add(wrap, h('p', 'sub', t.text));
-        add(wrap, TAB[t.key]());
-      });
-    });
-    add(wrap, h('h3', null, 'Ohne Plug-in (von Hand)'));
-    add(wrap, h('p', null, R.ohnePlugin));
-    var dl = h('div', 'dl');
-    R.dateien.forEach(function (f) {
+  /* «Modellierung in Revit»: Menü mit den Dateien, zuoberst die Anleitung als PDF (Druck von revit-druck.html) */
+  (function () {
+    var liste = document.getElementById('revitListe'), menu = document.getElementById('revitMenu');
+    function eintrag(el, name, text) { add(el, h('strong', null, name), h('span', null, text)); add(liste, el); return el; }
+    var pdf = h('a', 'file'); pdf.href = '../Modellierung_in_Revit_Baugesetz.pdf'; pdf.download = 'Modellierung_in_Revit_Baugesetz.pdf';
+    eintrag(pdf, 'Modellierung_in_Revit_Baugesetz.pdf', 'Anleitung für Revit 2027 mit dem Plug-in und von Hand');
+    D.revit.dateien.forEach(function (f) {
       var b = h('button', 'file'); b.type = 'button';
-      add(b, h('strong', null, f.name), h('span', null, f.beschreibung + ' · herunterladen'));
-      b.addEventListener('click', function () { saveBytes(f.name, f.b64); });
-      add(dl, b);
+      eintrag(b, f.name, f.beschreibung);
+      b.addEventListener('click', function () { saveBytes(f.name, f.b64); menu.open = false; });
     });
-    add(wrap, dl);
-    return wrap;
-  }
+    pdf.addEventListener('click', function () { menu.open = false; });
+    document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+  })();
   function siaNode() {
     var wrap = h('div');
     add(wrap, h('p', null, 'Raumtypen nach SIA 416. Am Raum steht der Code als Klassifikation «SIA 416».'));
@@ -639,22 +617,87 @@
   var MODALS = {
     checkliste: ['Prüfen vor der Baurechtsprüfung', checklistNode],
     export: ['Export-Einstellungen', exportNode],
-    revit: ['Modellierung in Revit', revitNode],
     sia: ['Raumtypen SIA 416', siaNode]
   };
   document.querySelectorAll('[data-modal]').forEach(function (b) {
     b.addEventListener('click', function () { var m = MODALS[b.getAttribute('data-modal')]; openModal(m[0], m[1]()); });
   });
 
-  function saveText(name, text) {
-    var blob = new Blob([text], { type: 'application/octet-stream' });
-    var url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = name; document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  /* ---------- Hinweise beim Öffnen: wie der Rundgang im Viewer (hervorgehobene Stelle, Karte mit Schritten) ---------- */
+  var HINWEISE = [
+    { ziel: '#view', lage: 'innen', titel: 'Wie muss das Modell aussehen?',
+      text: 'Klicke im Beispielhaus ein Bauteil an. Rechts erscheint, welche IFC-Eigenschaften die Baugesuchsprüfung verlangt und welche Werte das Bauteil im Beispielmodell hat. Ein ✗ heisst: Die Eigenschaft fehlt in diesem Modell.' },
+    { ziel: '#navList', lage: 'rechts', titel: 'Prüfpunkte',
+      text: 'Ein Prüfpunkt blendet den Rest aus (Fokus) und zeigt rechts, was das IDS dafür verlangt. Die Farbe ist die Farbe der Bauteile im Haus.' },
+    { ziel: '.dachwahl', lage: 'rechts', titel: 'Dachart',
+      text: 'Das Dach lässt sich zwischen Balken (Sparren und Pfetten) und einer tragenden Dachfläche umschalten.' },
+    { ziel: '.toolbar', lage: 'oben', titel: 'Ansicht und Darstellung',
+      text: 'Explosion und Schnitt zeigen die Geschosse und Räume.' },
+    { ziel: '.quick', lage: 'unten', titel: 'Checkliste und Downloads',
+      text: 'Oben findest du die Checkliste, die Export-Einstellungen, SIA 416, das IDS und die Richtlinie als PDF. «Modellierung in Revit» bietet die Revit-Anleitung (PDF) und die Dateien für Revit an. «Hinweise» zeigt diese Hinweise wieder.' },
+    { ziel: null, titel: 'Grenzen',
+      text: 'Das IDS prüft nur, ob Elemente und Eigenschaften vorhanden sind und zulässige Werte haben. Es prüft nicht die Beziehung zwischen Räumen und Wänden, ob ein Bau freistehend ist, ob die Öffnung eines Fensters in einer Wand liegt und ob jedes Dachelement LoadBearing trägt. Grenzwerte der Gemeinde werden nicht geprüft.' }
+  ];
+  var hw = h('div', 'hw'); hw.hidden = true;
+  var hwSpot = h('div', 'hw-spot');
+  var hwCard = h('div', 'hw-card');
+  hwCard.setAttribute('role', 'dialog'); hwCard.setAttribute('aria-label', 'Hinweise'); hwCard.tabIndex = -1;
+  add(hw, hwSpot, hwCard); document.body.appendChild(hw);
+  var hwStep = 0;
+  function zeigeHinweis(i) {
+    hwStep = i; hw.hidden = false;
+    var st = HINWEISE[i];
+    hwCard.textContent = '';
+    var kopf = h('div', 'hw-kopf'), dots = h('div', 'hw-dots');
+    HINWEISE.forEach(function (_, k) { add(dots, h('span', k === i ? 'on' : (k < i ? 'war' : null))); });
+    var zu = h('button', 'hw-zu', '×'); zu.type = 'button'; zu.setAttribute('aria-label', 'Hinweise schliessen');
+    zu.addEventListener('click', endeHinweise);
+    add(hwCard, add(kopf, dots, zu), h('strong', null, st.titel), h('p', null, st.text));
+    var fuss = h('div', 'hw-fuss'), knoepfe = h('div');
+    add(fuss, h('span', 'mono', (i + 1) + ' / ' + HINWEISE.length));
+    if (i > 0) {
+      var zr = h('button', 'ghost', 'Zurück'); zr.type = 'button';
+      zr.addEventListener('click', function () { zeigeHinweis(i - 1); });
+      add(knoepfe, zr);
+    }
+    var wt = h('button', 'primary', i + 1 === HINWEISE.length ? 'Fertig' : 'Weiter'); wt.type = 'button';
+    wt.addEventListener('click', function () { if (i + 1 < HINWEISE.length) zeigeHinweis(i + 1); else endeHinweise(); });
+    add(hwCard, add(fuss, add(knoepfe, wt)));
+    platziereHinweis();
+    wt.focus({ preventScroll: true });
   }
-  document.getElementById('dlIds').addEventListener('click', function () { saveText(D.ids.dateiname, D.ids.datei); });
+  function platziereHinweis() {
+    if (hw.hidden) return;
+    var st = HINWEISE[hwStep], ziel = st.ziel && document.querySelector(st.ziel);
+    var vw = window.innerWidth, vh = window.innerHeight, cw = hwCard.offsetWidth, ch = hwCard.offsetHeight, gap = 12, x, y;
+    if (!ziel) {
+      hwSpot.hidden = true; hw.classList.add('dunkel');
+      x = (vw - cw) / 2; y = (vh - ch) / 2;
+    } else {
+      var r = ziel.getBoundingClientRect();
+      hwSpot.hidden = false; hw.classList.remove('dunkel');
+      hwSpot.style.left = (r.left - 4) + 'px'; hwSpot.style.top = (r.top - 4) + 'px';
+      hwSpot.style.width = (r.width + 8) + 'px'; hwSpot.style.height = (r.height + 8) + 'px';
+      if (st.lage === 'rechts') { x = r.right + gap; y = r.top; }
+      else if (st.lage === 'unten') { x = r.right - cw; y = r.bottom + gap; }
+      else if (st.lage === 'oben') { x = r.left; y = r.top - ch - gap; }
+      else { x = r.left + (r.width - cw) / 2; y = r.top + 24; }
+    }
+    hwCard.style.left = Math.max(8, Math.min(x, vw - cw - 8)) + 'px';
+    hwCard.style.top = Math.max(8, Math.min(y, vh - ch - 8)) + 'px';
+  }
+  function endeHinweise() { if (hw) hw.hidden = true; }
+  window.addEventListener('resize', platziereHinweis);
+  document.getElementById('hinweiseZeigen').addEventListener('click', function () { select(null); setFocus(null); zeigeHinweis(0); });
+
+  /* Datum aus der IDS, die «IDS laden» liefert (dieselbe wie im Viewer); ohne sie das Datum der IDS, aus der data.js stammt */
   document.getElementById('idsInfo').textContent = 'IVHB · IDS vom ' + D.ids.datum;
+  fetch('../ivhb-pruefung-erzeugt.ids').then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    var m = /<ids:date>([^<]+)</.exec(t);
+    if (m) document.getElementById('idsInfo').textContent = 'IVHB · IDS vom ' + m[1];
+  }, function () {});
   refresh();
   ausHash(); // erst hier: das Panel (renderPanel) ist jetzt aufgebaut
+  if (!state.focus) zeigeHinweis(0); // ohne Link auf ein Kapitel: beim Öffnen die Hinweise zeigen
   window.__rw = { state: state, select: select, setFocus: setFocus, elements: elements };
 })();

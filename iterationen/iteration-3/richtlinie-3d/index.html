@@ -15,12 +15,17 @@
     <span class="sub" id="idsInfo">Baugesetz · Entwurf</span>
   </div>
   <nav class="quick" aria-label="Schnellzugriffe">
+    <button type="button" id="hinweiseZeigen" title="Die Hinweise zum Gebrauch nochmals zeigen">Hinweise</button>
     <button data-modal="checkliste">Checkliste</button>
     <button data-modal="export">Export-Einstellungen</button>
     <button data-modal="sia">SIA 416</button>
-    <button type="button" id="dlIds">IDS laden</button>
-    <a class="btn" href="../Modellierungsrichtlinie_IFC_Baugesetz.docx" download="Modellierungsrichtlinie_IFC_Baugesetz.docx">Richtlinie (Word)</a>
-    <button type="button" class="primary" data-modal="revit">Modellierung in Revit</button>
+    <!-- dieselbe IDS wie im Viewer: aus der Ontologie erzeugt (pruefung docs/ids/erzeugt), bereitgestellt von vite-plugins/baurecht.ts -->
+    <a class="btn" id="dlIds" href="../ivhb-pruefung-erzeugt.ids" download="ivhb-pruefung-erzeugt.ids" title="IDS aus der Ontologie, dieselbe Datei wie im Viewer">IDS laden</a>
+    <a class="btn" href="../Modellierungsrichtlinie_IFC_Baugesetz.pdf" download="Modellierungsrichtlinie_IFC_Baugesetz.pdf">Richtlinie (PDF)</a>
+    <details class="menu" id="revitMenu">
+      <summary class="btn primary">Modellierung in Revit <span aria-hidden="true">▾</span></summary>
+      <div class="menu-liste" id="revitListe"></div>
+    </details>
   </nav>
 </header>
 
