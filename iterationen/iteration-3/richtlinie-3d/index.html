@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modellierungsrichtlinie IFC · Baugesetz</title>
+<link rel="stylesheet" href="vendor/ifclite-brand/fonts.css">
+<link rel="stylesheet" href="vendor/ifclite-brand/tokens.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,6 +20,7 @@
     <button data-modal="sia">SIA 416</button>
     <button type="button" id="dlIds">IDS laden</button>
     <a class="btn" href="../Modellierungsrichtlinie_IFC_Baugesetz.docx" download="Modellierungsrichtlinie_IFC_Baugesetz.docx">Richtlinie (Word)</a>
+    <button type="button" class="primary" data-modal="revit">Modellierung in Revit</button>
   </nav>
 </header>
 
@@ -26,6 +29,13 @@
     <h2>Prüfpunkte</h2>
     <ul id="navList"></ul>
     <button id="focusOff" class="ghost" hidden>Fokus aufheben</button>
+    <div class="dachwahl">
+      <h2>Dachart</h2>
+      <div class="group" role="group" aria-label="Dachart">
+        <button data-dach="balken" aria-pressed="true" class="on" title="Dach aus Sparren und Pfetten (IfcBeam)">Balken</button>
+        <button data-dach="flaeche" aria-pressed="false" title="Dach als tragende Dachplatte (IfcSlab)">Dachfläche</button>
+      </div>
+    </div>
   </aside>
 
   <section class="stage">

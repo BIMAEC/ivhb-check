@@ -7,11 +7,12 @@
   var SPECS = {};
   D.specs.forEach(function (s) { SPECS[s.id] = s; });
 
-  var COLORS = { 'BG-01': '#7c6cf0', 'BG-02': '#2fa36b', 'BG-03': '#b79f7d', 'BG-04': '#c2603a', 'BG-05': '#1f7ae0',
-    'BG-06': '#1f7ae0', 'BG-07': '#2bb3c8', 'BG-08': '#4aa3ff', 'BG-09': '#e0a020' };
+  var COLORS = { 'IVHB-04': '#7c6cf0', 'IVHB-05': '#2fa36b', 'IVHB-06': '#2fa36b', 'IVHB-07': '#b79f7d', 'IVHB-08': '#c2603a', 'IVHB-01': '#1f7ae0',
+    'IVHB-02': '#1f7ae0', 'IVHB-09': '#4aa3ff', 'IVHB-03': '#e0a020', 'IVHB-10': '#8a8f98' };
   var IFCNAME = { IFCBUILDINGSTOREY: 'IfcBuildingStorey', IFCSPACE: 'IfcSpace', IFCWALL: 'IfcWall', IFCSLAB: 'IfcSlab',
     IFCBEAM: 'IfcBeam', IFCMAPCONVERSION: 'IfcMapConversion', IFCPROJECTEDCRS: 'IfcProjectedCRS', IFCCURTAINWALL: 'IfcCurtainWall',
-    IFCWINDOW: 'IfcWindow', IFCOPENINGELEMENT: 'IfcOpeningElement', IFCBUILDING: 'IfcBuilding',
+    IFCWINDOW: 'IfcWindow', IFCOPENINGELEMENT: 'IfcOpeningElement', IFCBUILDING: 'IfcBuilding', IFCROOF: 'IfcRoof',
+    IFCCOLUMN: 'IfcColumn', IFCCOVERING: 'IfcCovering', IFCDOOR: 'IfcDoor', IFCMEMBER: 'IfcMember', IFCPLATE: 'IfcPlate', IFCSTAIR: 'IfcStair', IFCRELAGGREGATES: 'IfcRelAggregates',
     IFCLABEL: 'IfcLabel', IFCAREAMEASURE: 'IfcAreaMeasure', IFCLENGTHMEASURE: 'IfcLengthMeasure', IFCBOOLEAN: 'IfcBoolean',
     IFCRELFILLSELEMENT: 'IfcRelFillsElement', IFCRELCONTAINEDINSPATIALSTRUCTURE: 'IfcRelContainedInSpatialStructure',
     IFCRELVOIDSELEMENT: 'IfcRelVoidsElement', IFCVOLUMEMEASURE: 'IfcVolumeMeasure' };
@@ -54,8 +55,11 @@
     });
     return b;
   }
+  // Angezeigte Kennung: die aus dem IDS (z. B. «01»), intern bleibt der Schlüssel IVHB-xx
+  function kz(id) { return (SPECS[id] && SPECS[id].kennung) || id; }
+
   function badge(id) {
-    var b = h('span', 'badge', id);
+    var b = h('span', 'badge', kz(id));
     b.style.background = COLORS[id];
     return b;
   }
@@ -64,7 +68,7 @@
   var view = document.getElementById('view');
   var renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0xeef2f8, 1);
+  renderer.setClearColor(0xe7e7e5, 1);   // Hintergrund wie im IFClite-Viewer
   view.appendChild(renderer.domElement);
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
@@ -77,11 +81,11 @@
   scene.add(sun);
 
   var ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60),
-    new THREE.MeshLambertMaterial({ color: 0xcfd8c6, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
+    new THREE.MeshLambertMaterial({ color: 0xdcdbd4, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   scene.add(ground);
-  var grid = new THREE.GridHelper(60, 60, 0xaab3c2, 0xd5dbe5);
+  var grid = new THREE.GridHelper(60, 60, 0xc4c3bb, 0xd6d5ce);
   grid.position.y = -0.03;
   scene.add(grid);
 
@@ -109,7 +113,7 @@
   }
   function reg(group, info, meshes) {
     var el = { name: info.name, bg: info.bg || [], ifc: info.ifc || '', props: info.props || [], note: info.note || '',
-      meshes: meshes, storey: info.storey, rooms: info.room || null, part: !!info.part, id: elements.length };
+      meshes: meshes, storey: info.storey, rooms: info.room || null, part: !!info.part, id: elements.length, dach: info.dach || null };
     meshes.forEach(function (m) {
       m.userData.el = el;
       m.userData.ctx = !el.bg.length;
@@ -123,14 +127,14 @@
     var c = document.createElement('canvas');
     c.width = 384; c.height = 96;
     var g = c.getContext('2d');
-    g.fillStyle = 'rgba(255,255,255,.94)';
+    g.fillStyle = 'rgba(252,252,250,.96)';
     g.strokeStyle = color || '#5d6678';
     g.lineWidth = 4;
     g.beginPath();
-    if (g.roundRect) g.roundRect(4, 4, 376, 88, 18); else g.rect(4, 4, 376, 88);
+    g.rect(4, 4, 376, 88);
     g.fill(); g.stroke();
-    g.fillStyle = '#1c2230';
-    g.font = '600 38px system-ui, sans-serif';
+    g.fillStyle = '#111110';
+    g.font = '600 36px Archivo, system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, 192, 50, 360);
     var tex = new THREE.CanvasTexture(c);
@@ -146,8 +150,8 @@
   var BB = HAUS.bbox;                                   // minx, miny, minz, maxx, maxy, maxz (three.js-Achsen)
   var SPANX = BB[3] - BB[0], SPANZ = BB[5] - BB[2];
   var CLR = { ext: 0xd8cdb8, int: 0xe6e0d2, slab: 0xb4b9c4, roof: 0xc2603a, glass: 0x8ec9ff, door: 0x9a7b5a, stair: 0xa0a6b0,
-    IfcRailing: 0x6b7280, curtain: 0x7fd6e3, storey: 0x7c6cf0 };
-  var ROOMCLR = { HNF: 0x39b878, NNF: 0x4fb8c4, VF: 0xb9c74a, FF: 0xe39a45, KFT: 0x888888, KFN: 0xaaaaaa };
+    IfcRailing: 0x6b7280, frame: 0x5b6470, storey: 0x7c6cf0 };
+  var ROOMCLR = { HNF: 0x39b878, NNF: 0x4fb8c4, VF: 0xb9c74a, FF: 0xe39a45 };
   var f2 = function (n) { return n.toFixed(2); };
   var thousands = function (n) { return f2(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009'); };
 
@@ -175,14 +179,14 @@
     return m;
   }
 
-  // Geschosse (BG-01): Ebene als Platte über dem Grundriss
+  // Geschosse (IVHB-04): Ebene als Platte über dem Grundriss
   STOREYS.forEach(function (st) {
     var plate = mkMesh(new THREE.PlaneGeometry(SPANX + 1.6, SPANZ + 1.6), CLR.storey, 0.2);
     plate.material.side = THREE.DoubleSide; plate.material.depthWrite = false;
     plate.rotation.x = -Math.PI / 2;
     plate.position.set((BB[0] + BB[3]) / 2, st.elevation + 0.03, (BB[2] + BB[5]) / 2);
     plate.add(new THREE.LineSegments(new THREE.EdgesGeometry(plate.geometry), new THREE.LineBasicMaterial({ color: CLR.storey })));
-    reg(groupOf(st.name), { name: 'Geschoss ' + st.name, bg: ['BG-01'], ifc: 'IfcBuildingStorey', storey: st.name, props: st.props }, [plate]);
+    reg(groupOf(st.name), { name: 'Geschoss ' + st.name, bg: ['IVHB-04'], ifc: 'IfcBuildingStorey', storey: st.name, props: st.props }, [plate]);
   });
 
   // Bauteile aus dem IFC
@@ -194,10 +198,12 @@
     else if (it.ifc === 'IfcDoor') color = CLR.door;
     else if (it.ifc === 'IfcStairFlight') color = CLR.stair;
     else if (it.ifc === 'IfcRailing') color = CLR.IfcRailing;
+    else if (it.ifc === 'IfcCurtainWall') color = CLR.frame;
     else if (it.kind === 'roof') color = CLR.roof;
     else color = CLR.slab;
-    var m = meshFromItem(it, color, op);
-    var el = reg(groupOf(it.storey), { name: it.name, bg: it.bg, ifc: it.ifc, storey: it.storey, props: it.props, note: it.note, part: true }, [m]);
+    var m = meshFromItem(it, color, op), meshes = [m];
+    if (it.glass) meshes.push(meshFromItem(it.glass, CLR.glass, 0.45));   // Vorhangfassade: Glas als zweites Netz
+    var el = reg(groupOf(it.storey), { name: it.name, bg: it.bg, ifc: it.ifc, storey: it.storey, props: it.props, note: it.note, part: true, dach: it.dach }, meshes);
     if (it.ifc === 'IfcSpace') {
       m.geometry.computeBoundingBox();
       var c = new THREE.Vector3(); m.geometry.boundingBox.getCenter(c);
@@ -205,17 +211,17 @@
     }
   });
 
-  // Gebäude (BG-09): das IfcBuilding hat keine Geometrie, die Marke zeigt seinen Namen
+  // Gebäude (IVHB-03): das IfcBuilding hat keine Geometrie, die Marke zeigt seinen Namen
   var labelSprites = [];
   (function () {
-    var s = sprite(HAUS.gebaeude || 'Gebäude', 1.1, COLORS['BG-09']);
+    var s = sprite(HAUS.gebaeude || 'Gebäude', 1.1, COLORS['IVHB-03']);
     s.position.set((BB[0] + BB[3]) / 2, BB[4] + 1.6, (BB[2] + BB[5]) / 2);
-    reg(houseRoot, { name: 'Gebäude ' + (HAUS.gebaeude || ''), bg: ['BG-09'], ifc: 'IfcBuilding',
+    reg(houseRoot, { name: 'Gebäude ' + (HAUS.gebaeude || ''), bg: ['IVHB-03'], ifc: 'IfcBuilding',
       props: [{ set: '(Attribut)', name: 'Name', value: HAUS.gebaeude || 'fehlt', type: 'IfcLabel', ok: !!HAUS.gebaeude }],
       note: 'Das Gebäude hat keine eigene Form. Ein freistehender Nebenbau wäre ein eigenes IfcBuilding; ein Anbau darf im Hauptgebäude liegen.' }, [s]);
   })();
 
-  // Georeferenz (BG-05/06): Pfahl mit Fahne neben dem Haus
+  // Georeferenz (IVHB-01/02): Pfahl mit Fahne neben dem Haus
   (function () {
     var G = HAUS.georef;
     if (!G) return;
@@ -228,9 +234,9 @@
     var tipM = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), blue.clone());
     tipM.position.set(px, 3.5, pz);
     tipM.userData.base = 1; tipM.userData.color = new THREE.Color(0x1f7ae0);
-    var lab = sprite('LV95 · ' + G.crs, 0.7, COLORS['BG-05']);
+    var lab = sprite('LV95 · ' + G.crs, 0.7, COLORS['IVHB-01']);
     lab.position.set(px + 0.5, 4.4, pz);
-    reg(houseRoot, { name: 'Georeferenz (Projektposition LV95)', bg: ['BG-05', 'BG-06'], ifc: 'IfcMapConversion · IfcProjectedCRS',
+    reg(houseRoot, { name: 'Georeferenz (Projektposition LV95)', bg: ['IVHB-01', 'IVHB-02'], ifc: 'IfcMapConversion · IfcProjectedCRS',
       props: [
         { set: 'IfcMapConversion', name: 'Eastings', value: thousands(G.eastings) + ' m', type: 'IfcLengthMeasure', ok: true },
         { set: 'IfcMapConversion', name: 'Northings', value: thousands(G.northings) + ' m', type: 'IfcLengthMeasure', ok: true },
@@ -241,14 +247,16 @@
   })();
 
   /* ---------- Zustand und Darstellung ---------- */
-  var state = { focus: null, selected: null, hover: null, glass: false, explode: false, section: false };
+  var state = { focus: null, selected: null, hover: null, glass: false, explode: false, section: false, dach: 'balken' };
+  // Dach als Balken (Sparren, Pfetten) oder als Dachfläche (Platte): nur die gewählte Variante ist sichtbar
+  function shown(el) { return !el.dach || el.dach === state.dach; }
   // Horizontaler Schnitt: alles über der Schnitthöhe wird weggeschnitten (constant = Höhe in m)
   var clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.2);
 
-  // Fokus «Gebäude» (BG-09): das ganze Haus zählt als Gebäude, nicht nur die Marke
-  function isBuildingFocus() { return state.focus === 'BG-09'; }
+  // Fokus «Gebäude» (IVHB-03): das ganze Haus zählt als Gebäude, nicht nur die Marke
+  function isBuildingFocus() { return state.focus === 'IVHB-03'; }
   function inFocus(el) { return !state.focus || (el.bg.indexOf(state.focus) >= 0) || (isBuildingFocus() && el.part); }
-  var BLD_TINT = new THREE.Color(COLORS['BG-09']);
+  var BLD_TINT = new THREE.Color(COLORS['IVHB-03']);
   function buildingEl() { return elements.filter(function (e) { return e.ifc === 'IfcBuilding'; })[0] || null; }
   function pickable(m) {
     if (m.userData.ctx || !m.userData.el) return false;
@@ -261,7 +269,7 @@
       if (!m.material || !m.material.color) return;
       var el = m.userData.el, op = m.userData.base;
       if (m.userData.isLabel) return;
-      if (state.glass && el.bg.indexOf('BG-03') >= 0) op = 0.18;
+      if (state.glass && el.bg.indexOf('IVHB-07') >= 0) op = 0.18;
       var foc = !state.focus || (el.bg.length ? inFocus(el) : false);
       var tint = isBuildingFocus() && el.part;
       if (tint) foc = true;
@@ -355,7 +363,7 @@
     renderer.domElement.style.cursor = el ? 'pointer' : 'grab';
     if (el) {
       var r = view.getBoundingClientRect();
-      tip.textContent = el.name + (el.bg.length ? ' · ' + el.bg.join(' / ') : '');
+      tip.textContent = el.name + (el.bg.length ? ' · ' + el.bg.map(kz).join(' / ') : '');
       tip.style.left = (ev.clientX - r.left + 12) + 'px';
       tip.style.top = (ev.clientY - r.top + 12) + 'px';
       tip.hidden = false;
@@ -380,13 +388,13 @@
   /* ---------- Navigation links ---------- */
   var nav = document.getElementById('navList');
   var focusOff = document.getElementById('focusOff');
-  function count(id) { return elements.filter(function (e) { return e.bg.indexOf(id) >= 0; }).length; }
+  function count(id) { return elements.filter(function (e) { return e.bg.indexOf(id) >= 0 && shown(e); }).length; }
   D.specs.forEach(function (s) {
     var li = h('li'), b = h('button');
     b.type = 'button';
     b.setAttribute('data-bg', s.id);
     var dot = h('span', 'dot'); dot.style.background = COLORS[s.id];
-    add(b, dot, h('span', 'id', s.id), h('span', null, s.titel), h('span', 'cnt', count(s.id) ? String(count(s.id)) : ''));
+    add(b, dot, h('span', 'id', s.kennung || s.id), h('span', null, s.titel), h('span', 'cnt', count(s.id) ? String(count(s.id)) : ''));
     b.addEventListener('click', function () { setFocus(state.focus === s.id ? null : s.id); });
     add(nav, add(li, b));
   });
@@ -399,6 +407,12 @@
     renderPanel();
   }
   focusOff.addEventListener('click', function () { setFocus(null); });
+  /* Link von aussen (#IVHB-05, aus dem Viewer «So modellieren»): die Seite öffnet mit diesem Kapitel im Fokus */
+  function ausHash() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    if (D.specs.some(function (s) { return s.id === id; })) setFocus(id);
+  }
+  window.addEventListener('hashchange', ausHash);
 
   /* ---------- Panel ---------- */
   var panel = document.getElementById('panel');
@@ -408,11 +422,12 @@
     if (f.typ === 'property') {
       var key = f.pset + '.' + f.name;
       var c = h('span'); add(c, h('code', null, f.name), copyBtn(key));
+      if (f.auchErlaubt && f.auchErlaubt.length) add(c, h('span', 'sub', ' (auch ' + f.auchErlaubt.join(', ') + ')'));
       return [f.pset, c, ifcn(f.datentyp), f.wert ? pf(bool(f, f.wert)) : 'beliebig'];
     }
     if (f.typ === 'attribute') return ['Attribut', h('code', null, f.name), '', f.wert ? pf(f.wert) : 'vorhanden'];
     if (f.typ === 'classification') return ['Klassifikation «' + f.system + '»', h('code', null, 'Identification'), 'IfcLabel', pf(f.wert)];
-    if (f.typ === 'partOf') return ['Beziehung ' + f.relation.split(' ').map(ifcn).join(', '), ifcn(f.name), '', 'erforderlich'];
+    if (f.typ === 'partOf') return ['Beziehung ' + (f.relation ? f.relation.split(' ').map(ifcn).join(' oder ') : '(beliebig)'), (Array.isArray(f.name) ? f.name : [f.name]).map(ifcn).join(' oder '), '', 'erforderlich'];
     return [f.typ, f.name || '', '', ''];
   }
   function giltText(s) {
@@ -432,20 +447,10 @@
     add(box_, h('h3', null, 'Gilt für'), h('p', null, giltText(s)));
     add(box_, h('h3', null, 'Pflichteigenschaften im IFC'),
       table(['Eigenschaftssatz', 'Eigenschaft', 'Datentyp', 'Erlaubt'], s.verlangt.map(facetRow)));
-    if (id === 'BG-02') {
+    if (id === 'IVHB-05') {
       var wrap = h('p');
       (s.sia416 || []).forEach(function (r) { add(wrap, h('span', 'chip', r.code + ' · ' + r.name)); });
       add(box_, h('h3', null, 'Raumtypen SIA 416'), wrap);
-    }
-    if (id === 'BG-01') {
-      var w2 = h('p');
-      var present = {};
-      STOREYS.forEach(function (g) { if (g.typ) present[g.typ] = 1; });
-      ['Vollgeschoss', 'Dachgeschoss', 'Attikageschoss', 'Untergeschoss'].forEach(function (t) {
-        var c = h('span', 'chip' + (present[t] ? '' : ' off'), t + (present[t] ? '' : ' (im Beispielhaus nicht vorhanden)'));
-        add(w2, c);
-      });
-      add(box_, h('h3', null, 'Erlaubte Geschosstypen'), w2);
     }
     if (s.hinweise && s.hinweise.length) {
       var ul = h('ul', 'plain'); s.hinweise.forEach(function (t) { add(ul, h('li', null, t)); });
@@ -491,11 +496,11 @@
     add(panel, ul);
     add(panel, h('h3', null, 'Farben'));
     var lg = h('div', 'legend');
-    D.specs.forEach(function (s) { var sp = h('span'); var dt = h('span', 'dot'); dt.style.background = COLORS[s.id]; add(sp, dt, document.createTextNode(s.id + ' ' + s.titel)); add(lg, sp); });
+    D.specs.forEach(function (s) { var sp = h('span'); var dt = h('span', 'dot'); dt.style.background = COLORS[s.id]; add(sp, dt, document.createTextNode((s.kennung || s.id) + ' ' + s.titel)); add(lg, sp); });
     add(panel, lg);
     add(panel, h('h3', null, 'Grenzen'));
     add(panel, h('p', 'note', 'Das IDS prüft nur, ob Elemente und Eigenschaften vorhanden sind und zulässige Werte haben. Es prüft nicht die Beziehung zwischen Räumen und Wänden, ob ein Bau freistehend ist, ob die Öffnung eines Fensters in einer Wand liegt und ob jedes Dachelement LoadBearing trägt. Grenzwerte der Gemeinde werden nicht geprüft.'));
-    add(panel, h('p', 'sub', 'Das Haus ist das Beispielmodell «' + HAUS.quelle.replace(/\.ifc$/, '') + '», direkt aus der IFC-Datei übernommen. Ein ✗ bei einem Bauteil heisst: Die Eigenschaft fehlt in diesem Modell.'));
+    add(panel, h('p', 'sub', 'Das Haus ist das Beispielmodell «EFH_Grundlage» aus dem IFC-Export mit dem Revit-Plug-in, ergänzt um eine Vorhangfassade (Nordwest); das Dach lässt sich zwischen Balken und Dachfläche umschalten. Ein ✗ bei einem Bauteil heisst: Die Eigenschaft fehlt in diesem Modell.'));
   }
   renderPanel();
 
@@ -512,6 +517,24 @@
       refresh();
     });
   }
+  // Dach: Balken oder Dachfläche
+  function setDach(v) {
+    state.dach = v;
+    elements.forEach(function (e) { if (e.dach) e.meshes.forEach(function (m) { m.visible = shown(e); }); });
+    if (state.selected && !shown(state.selected)) { state.selected = null; highlightEdges(); }
+    document.querySelectorAll('[data-dach]').forEach(function (b) {
+      var on = b.getAttribute('data-dach') === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    nav.querySelectorAll('button[data-bg]').forEach(function (b) {
+      var n = count(b.getAttribute('data-bg')); b.querySelector('.cnt').textContent = n ? String(n) : '';
+    });
+    refresh();
+    renderPanel();
+  }
+  document.querySelectorAll('[data-dach]').forEach(function (b) {
+    b.addEventListener('click', function () { setDach(b.getAttribute('data-dach')); });
+  });
+  setDach('balken');
   toggle('tglExplode', 'explode');
   toggle('tglGlass', 'glass');
   toggle('tglSection', 'section', function () {
@@ -570,16 +593,53 @@
     add(wrap, table(['Einstellung', 'Anforderung'], D.exportEinstellungen));
     return wrap;
   }
+  function saveBytes(name, b64) {
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  }
+  function revitNode() {
+    var R = D.revit, wrap = h('div', 'guide');
+    add(wrap, h('p', null, R.intro));
+    var TAB = {
+      parameter: function () { return table(['Parameter', 'Kategorie', 'Art', 'Werte'], R.parameter); },
+      eingebaut: function () { return table(['Revit', 'Wird im IFC zu'], R.eingebaut); },
+      export: function () { return table(['Einstellung', 'Wert'], R.export); }
+    };
+    R.schritte.forEach(function (s) {
+      add(wrap, h('h3', null, s.titel));
+      var ul = h('ul'); s.punkte.forEach(function (t) { add(ul, h('li', null, t)); });
+      add(wrap, ul);
+      (s.tabellen || []).forEach(function (t) {
+        if (t.text) add(wrap, h('p', 'sub', t.text));
+        add(wrap, TAB[t.key]());
+      });
+    });
+    add(wrap, h('h3', null, 'Ohne Plug-in (von Hand)'));
+    add(wrap, h('p', null, R.ohnePlugin));
+    var dl = h('div', 'dl');
+    R.dateien.forEach(function (f) {
+      var b = h('button', 'file'); b.type = 'button';
+      add(b, h('strong', null, f.name), h('span', null, f.beschreibung + ' · herunterladen'));
+      b.addEventListener('click', function () { saveBytes(f.name, f.b64); });
+      add(dl, b);
+    });
+    add(wrap, dl);
+    return wrap;
+  }
   function siaNode() {
     var wrap = h('div');
     add(wrap, h('p', null, 'Raumtypen nach SIA 416. Am Raum steht der Code als Klassifikation «SIA 416».'));
-    add(wrap, table(['Code', 'Bedeutung', 'Gruppe'], SPECS['BG-02'].sia416.map(function (r) { return [r.code, r.name, r.gruppe]; })));
-    add(wrap, h('p', 'sub', 'Geschossfläche GF = Nettogeschossfläche NGF (Nutzfläche NF aus HNF und NNF, Verkehrsfläche VF, Funktionsfläche FF) + Konstruktionsfläche KF (KFT tragend, KFN nichttragend).'));
+    add(wrap, table(['Code', 'Bedeutung', 'Gruppe'], SPECS['IVHB-05'].sia416.map(function (r) { return [r.code, r.name, r.gruppe]; })));
+    add(wrap, h('p', 'sub', 'Erlaubt sind HNF, NNF, VF und FF (Nettogeschossfläche). Konstruktionsflächen (KFT, KFN) werden nicht als Räume klassifiziert.'));
     return wrap;
   }
   var MODALS = {
     checkliste: ['Prüfen vor der Baurechtsprüfung', checklistNode],
     export: ['Export-Einstellungen', exportNode],
+    revit: ['Modellierung in Revit', revitNode],
     sia: ['Raumtypen SIA 416', siaNode]
   };
   document.querySelectorAll('[data-modal]').forEach(function (b) {
@@ -593,7 +653,8 @@
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
   }
   document.getElementById('dlIds').addEventListener('click', function () { saveText(D.ids.dateiname, D.ids.datei); });
-  document.getElementById('idsInfo').textContent = 'Baugesetz · IDS v' + D.ids.version + ' vom ' + D.ids.datum;
+  document.getElementById('idsInfo').textContent = 'IVHB · IDS vom ' + D.ids.datum;
   refresh();
+  ausHash(); // erst hier: das Panel (renderPanel) ist jetzt aufgebaut
   window.__rw = { state: state, select: select, setFocus: setFocus, elements: elements };
 })();
