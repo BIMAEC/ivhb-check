@@ -1,6 +1,6 @@
 /* Interaktive Modellierungsrichtlinie: Beispielhaus (three.js) + Anforderungs-Panel.
    Die Anforderungen kommen aus data.js (erzeugt aus dem IDS). Das Haus kommt aus haus.js (erzeugt aus dem
-   IFC «EFH_Grundlage» mit build_haus.py): Geometrie und die Werte unter «Dieses Element im IFC» sind die des IFC. */
+   IFC «Modell A» mit build_variante_a.py und build_haus.py): Geometrie und die Werte unter «Dieses Element im IFC» sind die des IFC. */
 (function () {
   'use strict';
   var D = window.RICHTLINIE;
@@ -144,7 +144,7 @@
     return s;
   }
 
-  /* ---------- Haus aus dem IFC (haus.js, erzeugt aus EFH_Grundlage) ---------- */
+  /* ---------- Haus aus dem IFC (haus.js, erzeugt aus Modell A) ---------- */
   var HAUS = window.HAUS;
   var STOREYS = HAUS.geschosse;
   var BB = HAUS.bbox;                                   // minx, miny, minz, maxx, maxy, maxz (three.js-Achsen)
@@ -527,6 +527,9 @@
     b.addEventListener('click', function () { setDach(b.getAttribute('data-dach')); });
   });
   setDach('balken');
+  // Nur eine Dachart im Haus (z. B. Modell A): Umschalter ausblenden
+  var zweiDacharten = HAUS.items.some(function (it) { return it.dach; });
+  if (!zweiDacharten) document.querySelectorAll('.dachwahl').forEach(function (d) { d.hidden = true; });
   toggle('tglExplode', 'explode');
   toggle('tglGlass', 'glass');
   toggle('tglSection', 'section', function () {
@@ -592,12 +595,12 @@
     a.href = url; a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
   }
-  /* «Modellierung in Revit»: Menü mit den Dateien, zuoberst die Anleitung als PDF (Druck von revit-druck.html) */
+  /* «Modellierung in Revit»: Menü mit den Dateien, zuoberst die Modellierungsrichtlinie für Revit als PDF */
   (function () {
     var liste = document.getElementById('revitListe'), menu = document.getElementById('revitMenu');
     function eintrag(el, name, text) { add(el, h('strong', null, name), h('span', null, text)); add(liste, el); return el; }
-    var pdf = h('a', 'file'); pdf.href = '../Modellierung_in_Revit_Baugesetz.pdf'; pdf.download = 'Modellierung_in_Revit_Baugesetz.pdf';
-    eintrag(pdf, 'Modellierung_in_Revit_Baugesetz.pdf', 'Anleitung für Revit 2027 mit dem Plug-in und von Hand');
+    var pdf = h('a', 'file'); pdf.href = '../Modellierungsrichtlinie_Revit_Baugesetz.pdf'; pdf.download = 'Modellierungsrichtlinie_Revit_Baugesetz.pdf';
+    eintrag(pdf, 'Modellierungsrichtlinie_Revit_Baugesetz.pdf', 'Modellierungsrichtlinie für Revit 2027, mit dem Plug-in und von Hand');
     D.revit.dateien.forEach(function (f) {
       var b = h('button', 'file'); b.type = 'button';
       eintrag(b, f.name, f.beschreibung);
@@ -626,7 +629,7 @@
   /* ---------- Hinweise beim Öffnen: wie der Rundgang im Viewer (hervorgehobene Stelle, Karte mit Schritten) ---------- */
   var HINWEISE = [
     { ziel: '#view', lage: 'innen', titel: 'Wie muss das Modell aussehen?',
-      text: 'Klicke im Beispielhaus ein Bauteil an. Rechts erscheint, welche IFC-Eigenschaften die Baugesuchsprüfung verlangt und welche Werte das Bauteil im Beispielmodell hat. Ein ✗ heisst: Die Eigenschaft fehlt in diesem Modell.' },
+      text: 'Klicke im Beispielhaus ein Bauteil an. Rechts erscheint, welche IFC-Eigenschaften die Baugesuchsprüfung verlangt und welche Werte das Bauteil im Beispielmodell hat.' },
     { ziel: '#navList', lage: 'rechts', titel: 'Prüfpunkte',
       text: 'Ein Prüfpunkt blendet den Rest aus (Fokus) und zeigt rechts, was das IDS dafür verlangt. Die Farbe ist die Farbe der Bauteile im Haus.' },
     { ziel: '.dachwahl', lage: 'rechts', titel: 'Dachart',
@@ -638,6 +641,7 @@
     { ziel: null, titel: 'Grenzen',
       text: 'Das IDS prüft nur, ob Elemente und Eigenschaften vorhanden sind und zulässige Werte haben. Es prüft nicht die Beziehung zwischen Räumen und Wänden, ob ein Bau freistehend ist, ob die Öffnung eines Fensters in einer Wand liegt und ob jedes Dachelement LoadBearing trägt. Grenzwerte der Gemeinde werden nicht geprüft.' }
   ];
+  if (!zweiDacharten) HINWEISE = HINWEISE.filter(function (s) { return s.ziel !== '.dachwahl'; });
   var hw = h('div', 'hw'); hw.hidden = true;
   var hwSpot = h('div', 'hw-spot');
   var hwCard = h('div', 'hw-card');
