@@ -45,16 +45,6 @@
     });
     return add(t, tb);
   }
-  function copyBtn(text) {
-    var b = h('button', 'copy', 'kopieren');
-    b.type = 'button';
-    b.addEventListener('click', function () {
-      var done = function () { b.textContent = 'kopiert'; setTimeout(function () { b.textContent = 'kopieren'; }, 1200); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done);
-      else done();
-    });
-    return b;
-  }
   // Angezeigte Kennung: die aus dem IDS (z. B. «01»), intern bleibt der Schlüssel IVHB-xx
   function kz(id) { return (SPECS[id] && SPECS[id].kennung) || id; }
 
@@ -420,13 +410,12 @@
     var pf = function (v) { return Array.isArray(v) ? v.join(' · ') : v; };
     var bool = function (f2_, v) { return (f2_.datentyp === 'IFCBOOLEAN' && v) ? String(v).toUpperCase() : v; };
     if (f.typ === 'property') {
-      var key = f.pset + '.' + f.name;
-      var c = h('span'); add(c, h('code', null, f.name), copyBtn(key));
+      var c = h('span'); add(c, h('span', null, f.name));
       if (f.auchErlaubt && f.auchErlaubt.length) add(c, h('span', 'sub', ' (auch ' + f.auchErlaubt.join(', ') + ')'));
       return [f.pset, c, ifcn(f.datentyp), f.wert ? pf(bool(f, f.wert)) : 'beliebig'];
     }
-    if (f.typ === 'attribute') return ['Attribut', h('code', null, f.name), '', f.wert ? pf(f.wert) : 'vorhanden'];
-    if (f.typ === 'classification') return ['Klassifikation «' + f.system + '»', h('code', null, 'Identification'), 'IfcLabel', pf(f.wert)];
+    if (f.typ === 'attribute') return ['Attribut', f.name, '', f.wert ? pf(f.wert) : 'vorhanden'];
+    if (f.typ === 'classification') return ['Klassifikation «' + f.system + '»', 'Identification', 'IfcLabel', pf(f.wert)];
     if (f.typ === 'partOf') return ['Beziehung ' + (f.relation ? f.relation.split(' ').map(ifcn).join(' oder ') : '(beliebig)'), (Array.isArray(f.name) ? f.name : [f.name]).map(ifcn).join(' oder '), '', 'erforderlich'];
     return [f.typ, f.name || '', '', ''];
   }
@@ -442,7 +431,7 @@
   function specCard(id) {
     var s = SPECS[id], box_ = h('section', 'spec');
     var top = h('h2'); add(top, badge(id), document.createTextNode(s.titel));
-    add(box_, top, h('p', 'sub', 'Kapitel ' + s.kapitel + ' der Richtlinie · ' + s.klasse));
+    add(box_, top, h('p', 'sub', 'Kapitel ' + s.kapitel + ' der Richtlinie' + (s.klasse ? ' · ' + s.klasse : '')));
     add(box_, h('p', null, s.text));
     add(box_, h('h3', null, 'Gilt für'), h('p', null, giltText(s)));
     add(box_, h('h3', null, 'Pflichteigenschaften im IFC'),
@@ -457,9 +446,6 @@
       add(box_, h('h3', null, 'Hinweise'), ul);
     }
     if (s.nichtGeprueft) add(box_, h('h3', null, 'Vom IDS nicht geprüft'), h('p', 'note', s.nichtGeprueft));
-    var det = h('details');
-    add(det, h('summary', null, 'Text aus dem IDS'), h('p', null, s.beschreibung), h('p', 'mono', s.anleitung));
-    add(box_, det);
     return box_;
   }
   function renderPanel() {
@@ -637,7 +623,7 @@
     { ziel: '.toolbar', lage: 'oben', titel: 'Ansicht und Darstellung',
       text: 'Explosion und Schnitt zeigen die Geschosse und Räume.' },
     { ziel: '.quick', lage: 'unten', titel: 'Checkliste und Downloads',
-      text: 'Oben findest du die Checkliste, die Export-Einstellungen, SIA 416, das IDS und die Richtlinie als PDF. «Modellierung in Revit» bietet die Revit-Anleitung (PDF) und die Dateien für Revit an. «Hinweise» zeigt diese Hinweise wieder.' },
+      text: 'Oben findest du die Checkliste, die Export-Einstellungen, das IDS und die Richtlinie als PDF. «Modellierung in Revit» bietet die Revit-Anleitung (PDF) und die Dateien für Revit an. «Hinweise» zeigt diese Hinweise wieder.' },
     { ziel: null, titel: 'Grenzen',
       text: 'Das IDS prüft nur, ob Elemente und Eigenschaften vorhanden sind und zulässige Werte haben. Es prüft nicht die Beziehung zwischen Räumen und Wänden, ob ein Bau freistehend ist, ob die Öffnung eines Fensters in einer Wand liegt und ob jedes Dachelement LoadBearing trägt. Grenzwerte der Gemeinde werden nicht geprüft.' }
   ];

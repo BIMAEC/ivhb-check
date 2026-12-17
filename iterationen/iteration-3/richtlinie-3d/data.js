@@ -140,11 +140,8 @@ window.RICHTLINIE = {
    "kapitel": "2.3",
    "zweck": "Geschosse und ihre Höhe",
    "klasse": "IfcBuildingStorey",
-   "text": "Jedes Geschoss gehört zum Gebäude (IfcRelAggregates). Die Höhe nimmt die Prüfung aus der Platzierung des Geschosses; das Attribut Elevation verlangt das IDS nicht mehr. Die Geschossart (Vollgeschoss, Dachgeschoss usw.) ergibt die Prüfung aus der Geometrie; ein Geschosstyp als Eigenschaft wird nicht mehr verlangt.",
+   "text": "Jedes Geschoss gehört zum Gebäude (IfcRelAggregates).",
    "nichtGeprueft": "Ob die Platzierung (Höhe) stimmt; der Name gibt nur einen Hinweis.",
-   "hinweise": [
-    "Elevation (Attribut des IfcBuildingStorey) darf fehlen; Revit 2027 schreibt es im IFC4.3-Export nicht, und das Plug-in ergänzt es nicht."
-   ],
    "titel": "Geschosse"
   },
   {
@@ -299,13 +296,12 @@ window.RICHTLINIE = {
      "wert": null
     }
    ],
-   "kapitel": "2.5 und 2.6",
+   "kapitel": "2.5",
    "zweck": "Fassadenflucht, Fassadenlinie, Aussen- und Innenwände für die Ausnützungsziffer; Vorhangfassaden gehören zur Fassadenflucht, zählen aber nicht für die Ausnützungsziffer",
    "klasse": "IfcWall, IfcCurtainWall",
    "text": "Jede Wand und jede Vorhangfassade gibt an, ob sie aussen liegt: IsExternal in Pset_WallCommon bzw. Pset_CurtainWallCommon, wahr für Aussen-, falsch für Innenwände. Fassadenflucht und Fassadenlinie entstehen nur aus Elementen mit IsExternal = wahr; eine Vorhangfassade schliesst auch offene Gebäudeteile ab (Baumassenziffer).",
    "nichtGeprueft": "Ob die Einstufung stimmt (eine Innenwand als Aussenwand markiert).",
    "hinweise": [
-    "Wandmengen (Qto_WallBaseQuantities) verlangt das IDS nicht mehr.",
     "Im Beispielhaus ist die Nordwest-Fassade in EG und OG eine Vorhangfassade (Pfosten, Riegel, Glas) statt einer Wand.",
     "Pfosten und Riegel (IfcMember) und Gläser (IfcPlate) sind Teile der Vorhangfassade; die Vorhangfassade selbst liegt im Geschoss."
    ],
@@ -342,13 +338,13 @@ window.RICHTLINIE = {
      "wert": null
     }
    ],
-   "kapitel": "2.7",
+   "kapitel": "2.6",
    "zweck": "Dachkonstruktion für die Gesamthöhe und je Fassade",
    "klasse": "IfcSlab, IfcBeam",
    "text": "Jede Platte (IfcSlab) und jeder Träger (IfcBeam) gibt an, ob sie tragend sind: LoadBearing in Pset_SlabCommon bzw. Pset_BeamCommon (wahr oder falsch). Zur Dachkonstruktion zählen die höchsten tragenden Elemente.",
    "nichtGeprueft": "Ob die Angabe stimmt.",
    "hinweise": [
-    "Das Dach ist als Platte (IfcSlab, PredefinedType ROOF) oder aus einzelnen Elementen (IfcBeam) mit Geometrie modelliert; ein IfcRoof ohne Geometrie genügt nicht.",
+    "Das Dach ist als Platte (IfcSlab) oder aus einzelnen Elementen (IfcBeam) mit Geometrie modelliert; ein IfcRoof ohne Geometrie genügt nicht.",
     "Bei mehrschichtigen Dächern die tragende und die nicht tragende Schicht als eigene Elemente modellieren: LoadBearing gilt je Element, nicht je Schicht.",
     "Im Beispielhaus lässt sich das Dach links unter «Dachart» umschalten: «Balken» zeigt Sparren und Pfetten (IfcBeam, LoadBearing wahr), «Dachfläche» eine tragende Dachplatte (IfcSlab, LoadBearing wahr). Darüber liegt jeweils die nicht tragende Dachschicht (LoadBearing falsch).",
     "Die Angabe gilt auch für Geschossdecken, nicht nur für das Dach."
@@ -401,7 +397,7 @@ window.RICHTLINIE = {
      "wert": null
     }
    ],
-   "kapitel": "2.8",
+   "kapitel": "2.7",
    "zweck": "Hauptwohnseite nach Fenstern (Fensterfläche je Seite)",
    "klasse": "IfcWindow",
    "text": "Jedes Fenster füllt eine Öffnung in seiner Wand, Vorhangfassade, Dachplatte oder seinem Dach, liegt im Geschoss und hat OverallWidth und OverallHeight. Die Anforderung gilt nur, wenn das Modell Fenster enthält.",
@@ -447,13 +443,13 @@ window.RICHTLINIE = {
      "name": "IFCBUILDINGSTOREY"
     }
    ],
-   "kapitel": "2.9",
+   "kapitel": "2.8",
    "zweck": "Alle Messungen laufen über die Geschosse",
-   "klasse": "Wand, Platte, Dach, Träger, Stütze, Bekleidung, Vorhangfassade, Tür, Fenster, Treppe, Pfosten, Paneel",
+   "klasse": "",
    "text": "Jedes Bauteil liegt direkt in einem Geschoss (IfcRelContainedInSpatialStructure). Ein Bauteil, das in keinem Geschoss liegt, fehlt in jeder Messung.",
    "nichtGeprueft": "Ob das Bauteil im richtigen Geschoss liegt.",
    "hinweise": [
-    "Teile, die nur über eine Gruppe oder als Teil eines anderen Bauteils (IfcRelAggregates) eingebunden sind, gelten nicht als direkt im Geschoss."
+    "Teile, die über eine Gruppe oder als Teil eines anderen Bauteils (IfcRelAggregates) eingebunden sind, zum Beispiel Pfosten und Gläser einer Vorhangfassade, müssen nicht direkt einem Geschoss zugeordnet sein. Es genügt, wenn das übergeordnete Bauteil im Geschoss liegt."
    ],
    "titel": "Bauteile im Geschoss"
   }
