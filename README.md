@@ -20,16 +20,21 @@ HS 2026).
 
 ## Was geprüft wird
 
-Vier Bereiche: Höhen und Geschosse, Ausnützung, Abstände, lichte Höhe der Räume.
-
-| | |
+| Bereich | Masse |
 |---|---|
-| Gebiet | Kanton Zürich, Gemeinden mit einer Bau- und Zonenordnung (BZO) nach den Begriffen der IVHB¹ |
-| Zonen mit durchgesehenen Werten | Bassersdorf W2L 1.5, Dürnten W 2.9, Elgg W2A, Embrach W3, Neftenbach WG2/45, Richterswil W2/30 (zusammen 89 Grenzwerte) |
-| Andere Zonen | nur im Viewer: Der Baurechts-Chatbot Atlas schlägt die Werte vor. Das braucht ein Atlas-Konto, und die Werte sind nicht durchgesehen |
-| Recht | IVHB, Planungs- und Baugesetz (PBG), Allgemeine Bauverordnung (ABV), BZO der Gemeinde |
+| Höhen und Geschosse | Gesamthöhe, Fassadenhöhe, Zahl der Voll-, Dach-, Attika- und Untergeschosse, Anteil der Dachaufbauten |
+| Ausnützung | Ausnützungsziffer, Baumassenziffer, Gewerbeanteil |
+| Abstände und Längen | Grenzabstand, Gebäudeabstand, Strassenabstand, Bau- und Abstandslinien, Gebäudelänge und -breite |
+| Räume | lichte Höhe |
 
-¹ Interkantonale Vereinbarung über die Harmonisierung der Baubegriffe.
+Geprüft wird nur, was Kanton oder Zone für das Grundstück festlegen: die Bau- und Zonenordnung (BZO) der Gemeinde, das Planungs- und
+Baugesetz (PBG) und die Allgemeine Bauverordnung (ABV), mit den Begriffen der Interkantonalen Vereinbarung über die
+Harmonisierung der Baubegriffe (IVHB).
+
+**Wo:** nur Kanton Zürich, nur Gemeinden mit einer BZO nach den Begriffen der IVHB.
+
+- **Zonen mit durchgesehenen Werten:** Bassersdorf W2L 1.5, Dürnten W 2.9, Elgg W2A, Embrach W3, Neftenbach WG2/45, Richterswil W2/30.
+- **Andere Zonen:** nur im Viewer und mit Atlas-Konto. Der Baurechts-Chatbot Atlas schlägt die Werte vor, sie sind nicht durchgesehen.
 
 ## Aufbau
 
@@ -54,8 +59,15 @@ flowchart LR
 | **MCP-Server** | macht die CLI für KI-Assistenten nutzbar | [`ivhb-check-mcp.mjs`](apps/viewer/public/cli/ivhb-check-mcp.mjs) |
 | **Modellierungsrichtlinie und IDS** | was das IFC-Modell enthalten muss | [Richtlinie in 3D](https://ivhb-check.ch/richtlinie/3d/index.html), [`docs/ids/erzeugt`](docs/ids/erzeugt) |
 
-Alle übrigen Ordner (`packages`, `rust`, `server` und weitere) stammen aus ifc-lite; sie beschreibt
-[`README-IFClite.md`](README-IFClite.md).
+**Verhältnis zu ifc-lite.** Dieses Repository ist unsere angepasste Fassung von
+[ifc-lite](https://github.com/LTplus-AG/ifc-lite) (LTplus AG), abgeglichen am 10.12.2026. IFC-Leser, Geometrie, 3D-Anzeige und
+IDS-Prüfer stammen von dort; ihre Beschreibung steht in [`README-IFClite.md`](README-IFClite.md). Ergänzt haben wir:
+
+- den Prüfkern und seinen Aufruf im Browser,
+- das Abrufen von Parzelle, Zone, Terrain und Nachbargebäuden,
+- die Anzeige der Ergebnisse mit Messlinien, PDF und BCF,
+- den Atlas-Chat und die Prüfung neuer Zonen,
+- die Modellierungsrichtlinie, die Startseite mit Demomodellen, CLI und MCP-Server.
 
 Dazu gehört das Revit-Plug-in «Baurechts-Coach» von Liane Keller. Es hilft beim Modellieren in Revit 2027, prüft die Angaben gegen
 die IDS und übergibt das Modell an den Viewer: [Download](https://github.com/BIMAEC/ivhb-viewer/releases/tag/revit-plugin-v1.0.0).
@@ -77,7 +89,7 @@ Voraussetzung: ein aktueller Browser mit WebGPU, zum Beispiel Edge oder Chrome.
 
 1. <https://ivhb-check.ch> öffnen und Demo A wählen oder ein eigenes IFC-Modell laden.
 2. Register **Baurechtsvorprüfung** öffnen. Die **IDS-Validierung** zeigt, welche Angaben im Modell fehlen.
-3. Die Prüfung starten. Sie dauert bei den Demomodellen rund eine halbe Minute.
+3. Die Prüfung starten. Sie dauert bei einem Wohnhaus rund eine halbe Minute ([grosse Modelle](#wie-lange-dauert-es) viel länger).
 4. Ein Urteil anklicken: Die Messlinie erscheint im 3D-Modell. Das Ergebnis lässt sich als PDF und BCF weitergeben.
 
 Der «Rundgang» auf der Startseite führt durch alle Schritte.
@@ -125,6 +137,20 @@ node ivhb-check-cli.mjs Modell_A.ifc --kontext pruefpaket.kontext.json --aus pru
 
 Die Ontologie wird bei jedem Lauf von w3id.org geladen, auch mit `--kontext`.
 
+**Das Prüfpaket (JSON)** enthält dieselben Ergebnisse unter diesen Namen:
+
+| Feld | Entspricht im Viewer |
+|---|---|
+| `urteile` mit `"verletzt": true` oder `false` | verletzt, erfüllt |
+| `r3` | nicht prüfbar, mit Grund |
+| `zustaende` | nicht relevant: `nichtAnwendbar`, `nichtGeregelt`, `keineLinie` |
+| `hinweise` | Hinweise |
+
+```json
+{ "mass": "grenzAbstand", "fokus": "1:seite:3", "ist": "3.974", "grenze": "4", "operator": "min",
+  "verletzt": true, "fundstelle": "BZO Elgg, Art. 47" }
+```
+
 ## Mit einem KI-Assistenten prüfen (MCP)
 
 Der Assistent startet die Prüfung und erklärt das Ergebnis. Das Urteil kommt vom Prüfkern.
@@ -159,30 +185,19 @@ Was der Assistent aus dem Prüfpaket liest, gelangt zu dessen Anbieter.
 
 ## Ergebnis lesen
 
-| Ergebnis | Bedeutung | Im Prüfpaket |
+Zu jeder geprüften Stelle, zum Beispiel einer Gebäudeseite, gibt es genau eine dieser Antworten:
+
+| Der Viewer zeigt | Das heisst | Was tun? |
 |---|---|---|
-| eingehalten | Istwert hält den Grenzwert ein | `urteile`, `verletzt: false` |
-| verletzt | Istwert hält den Grenzwert nicht ein | `urteile`, `verletzt: true` |
-| nicht anwendbar | die Bedingung der Bestimmung trifft hier nicht zu | `zustaende` |
-| nicht geregelt | die Zone legt keinen Wert fest | `zustaende` |
-| nicht prüfbar | eine Angabe fehlt; heisst **nicht** «in Ordnung» | `r3` |
-| Hinweis | selbst ansehen, kein Urteil | `hinweise` |
+| **verletzt** | Der Grenzwert ist nicht eingehalten. | Projekt oder Modell anpassen |
+| **erfüllt** | Der Grenzwert ist eingehalten. | nichts |
+| **nicht prüfbar** | Eine Angabe fehlt. Das heisst **nicht** «in Ordnung». | Angabe ergänzen oder selbst prüfen |
+| **nicht relevant** | Die Bestimmung gilt hier nicht, oder die Zone regelt nichts. | nichts |
 
-Ein Urteil aus Demo B (gekürzt):
+Dazu kommen **Hinweise**: Punkte, die ein Mensch ansehen muss. Sie sind kein Urteil.
 
-```json
-{
-  "mass": "grenzAbstand",
-  "fokus": "1:seite:3",
-  "ist": "3.974",
-  "grenze": "4",
-  "operator": "min",
-  "verletzt": true,
-  "fundstelle": "BZO Elgg, Art. 47"
-}
-```
-
-Die dritte Seite des Gebäudes steht 3.974 m von der Grenze entfernt, verlangt sind mindestens 4 m.
+**Beispiel Demo B:** 2 verletzt, 42 erfüllt, 0 nicht prüfbar. Eine der zwei Verletzungen lautet: Eine Gebäudeseite steht 3.974 m von der
+Grenze entfernt, verlangt sind mindestens 4 m (BZO Elgg, Art. 47).
 
 ## Eigenes Modell vorbereiten
 
@@ -192,7 +207,23 @@ Die dritte Seite des Gebäudes steht 3.974 m von der Grenze entfernt, verlangt s
 - Räume, Geschosse, Aussenwände und tragende Dachteile müssen als solche gekennzeichnet sein. Die
   [Modellierungsrichtlinie](https://ivhb-check.ch/richtlinie/3d/index.html) zeigt das am Modell, die
   [IDS](docs/ids/erzeugt/ivhb-pruefung-erzeugt.ids) prüft es (10 Spezifikationen).
-- Sehr detaillierte Modelle rechnen lange: Ein Modell mit 39 MB brauchte auf der Kommandozeile rund 19 Minuten.
+
+### Wie lange dauert es?
+
+| Modell | Grösse | Dauer | Gemessen mit |
+|---|---|---|---|
+| Testmodelle A bis E (Wohnhäuser) | 3 bis 9 MB | 18 bis 37 Sekunden | Viewer auf ivhb-check.ch |
+| Grosses Modell 1 | 26 MB | rund 14 Minuten | Kommandozeile, neben anderen Läufen |
+| Grosses Modell 2 | 39 MB | rund 19 Minuten | Kommandozeile |
+
+Gemessen auf einem Laptop mit Intel Core i9-14900HX und 32 GB Arbeitsspeicher.
+
+**Der Viewer bricht zurzeit nach 5 Minuten ab.** Grosse Modelle darum auf der Kommandozeile prüfen, sie hat kein Zeitlimit.
+
+Die meiste Zeit braucht das Messen, nicht das Laden. Entscheidend ist nicht nur die Dateigrösse, sondern wie viele Bauteile und
+Räume zu messen sind und wie fein sie modelliert sind. Beim Modell mit 39 MB brauchte allein die Suche nach den Teilen der
+Dachkonstruktion fast die Hälfte der Zeit (521 von 1132 Sekunden). Ein schlankes Architekturmodell ohne Möblierung und Haustechnik
+dürfte schneller sein; gemessen haben wir das nicht.
 
 ## Neue Gemeinde oder Zone
 
@@ -260,9 +291,9 @@ Tests der Prüfung im Viewer, nach dem Bauen im Ordner `apps/viewer` mit gesetzt
 pnpm exec tsx --import ./src/test/vite-module-hooks.mjs --test src/lib/pruefergebnis/*.test.* src/lib/baurecht-kern/*.test.*
 ```
 
-Stand 25.12.2026: 273 von 278 Tests bestehen. Drei Testdateien brauchen Dateien, die nicht in diesem Repository liegen. Zwei Tests
-zeigen bekannte Fehler ohne Einfluss auf die Urteile: die Reihenfolge der Geodaten-Abrufe und die Himmelsrichtung in der Frage an
-Atlas. Die Tests des Prüfkerns selbst sind hier nicht enthalten.
+Fünf von 278 Tests schlagen zurzeit fehl, keiner davon betrifft die Urteile: Drei brauchen Dateien, die hier nicht liegen, zwei zeigen
+bekannte Fehler (Reihenfolge der Geodaten-Abrufe, Himmelsrichtung in der Frage an Atlas). Die Tests des Prüfkerns selbst sind hier
+nicht enthalten.
 
 Was in der Arbeit belegt ist:
 
@@ -277,6 +308,7 @@ Von den 21 Verletzungen sind zwei absichtlich eingebaut und bestätigt. Die übr
 
 ## Grenzen
 
+- **Grosse Modelle:** rechnen lange, im Viewer nur bis 5 Minuten ([Dauer](#wie-lange-dauert-es)).
 - **Terrain:** Verwendet wird das heutige Terrain (swissALTI3D), nicht das massgebende. Nach Aufschüttungen oder Abgrabungen können
   Höhen und Abstände abweichen.
 - **Genauigkeit:** rund 1 cm. Werte knapp an der Grenze entsprechend lesen.
