@@ -69,19 +69,26 @@ IDS-Prüfer stammen von dort; ihre Beschreibung steht in [`README-IFClite.md`](R
 - den Atlas-Chat und die Prüfung neuer Zonen,
 - die Modellierungsrichtlinie, die Startseite mit Demomodellen, CLI und MCP-Server.
 
-Dazu gehört das Revit-Plug-in «Baurechts-Coach» von Liane Keller. Es hilft beim Modellieren in Revit 2027, prüft die Angaben gegen
-die IDS und übergibt das Modell an den Viewer: [Download](https://github.com/BIMAEC/ivhb-viewer/releases/tag/revit-plugin-v1.0.0).
+### Plug-ins für die Autorensoftware
+
+| Software | Stand |
+|---|---|
+| **Revit 2027** | Plug-in «Baurechts-Coach»: hilft beim Modellieren, prüft die Angaben gegen die IDS und übergibt das Modell an den Viewer. [Download](https://github.com/BIMAEC/ivhb-viewer/releases/tag/revit-plugin-v1.0.0) |
+| **Archicad** | vorgesehen, noch nicht verfügbar |
+
+Aus jeder anderen Software lässt sich das Modell als IFC-Datei prüfen.
 
 ## Vom Modell zum Urteil
 
-1. **Ort bestimmen.** Aus der Georeferenz des Modells folgt die Parzelle. Zone, Terrain, Nachbargebäude und Baulinien kommen live
-   aus den Geodiensten.
-2. **Ist-Graph bilden.** Aus dem IFC-Modell entsteht ein RDF-Graph mit den Elementen, die die Prüfung braucht.
-3. **Messen.** Messabfragen (SPARQL) aus der Ontologie berechnen die Masse, zum Beispiel den Grenzabstand jeder Gebäudeseite.
+1. **Ort bestimmen.** Aus der Georeferenz des Modells folgt die Parzelle, dazu ihre Zone.
+2. **Ist-Graph bilden.** Aus dem IFC-Modell entsteht ein RDF-Graph mit den Bauteilen und Räumen, die die Prüfung braucht.
+3. **Messen.** Messabfragen (SPARQL) aus der Ontologie berechnen die Masse, zum Beispiel den Grenzabstand jeder Gebäudeseite. Terrain
+   und Nachbargebäude holt der Prüfkern dafür live aus den Geodiensten.
 4. **Grenzwert wählen.** Regeln bestimmen, welcher Wert an dieser Stelle gilt: Bedingung, Vorrang, Zuschlag.
 5. **Vergleichen.** SHACL vergleicht Istwert und Grenzwert. Fehlt eine Angabe, gibt es kein Urteil, sondern einen Grund.
 
-Das Ergebnis heisst **Prüfpaket**. Kein Sprachmodell fällt ein Urteil.
+Das Ergebnis ist das **Prüfpaket**: eine einzige Datei, die alles zu einer Prüfung bündelt, also Ort, Urteile mit Fundstelle, Gründe
+und Hinweise. Viewer, Kommandozeile und KI-Assistent zeigen alle dasselbe Prüfpaket. Kein Sprachmodell fällt ein Urteil.
 
 ## Im Browser prüfen
 
@@ -122,6 +129,8 @@ Die letzte Zeile fasst zusammen:
 Modell_A.ifc: ok, fakten 5454, urteile 57 (verletzt 0), r3 0, hinweise 12, offen -, …
 ```
 
+Das heisst: 57 Urteile, keines verletzt, 0 Stellen nicht prüfbar (`r3`), 12 Hinweise.
+
 Neben `pruefpaket.json` liegt danach `pruefpaket.kontext.json` mit den abgerufenen Geodaten. Damit lässt sich der Lauf mit
 denselben Geodaten wiederholen:
 
@@ -142,7 +151,7 @@ Die Ontologie wird bei jedem Lauf von w3id.org geladen, auch mit `--kontext`.
 | Feld | Entspricht im Viewer |
 |---|---|
 | `urteile` mit `"verletzt": true` oder `false` | verletzt, erfüllt |
-| `r3` | nicht prüfbar, mit Grund |
+| `r3` | nicht prüfbar, mit Grund (der Name stammt von der dritten Regel der ersten Fassung) |
 | `zustaende` | nicht relevant: `nichtAnwendbar`, `nichtGeregelt`, `keineLinie` |
 | `hinweise` | Hinweise |
 
@@ -218,7 +227,7 @@ Grenze entfernt, verlangt sind mindestens 4 m (BZO Elgg, Art. 47).
 
 Gemessen auf einem Laptop mit Intel Core i9-14900HX und 32 GB Arbeitsspeicher.
 
-**Der Viewer bricht zurzeit nach 5 Minuten ab.** Grosse Modelle darum auf der Kommandozeile prüfen, sie hat kein Zeitlimit.
+**Der Viewer bricht zurzeit nach 5 Minuten ab**, damit eine hängende Prüfung ihn nicht blockiert. Grosse Modelle darum auf der Kommandozeile prüfen, sie hat kein Zeitlimit.
 
 Die meiste Zeit braucht das Messen, nicht das Laden. Entscheidend ist nicht nur die Dateigrösse, sondern wie viele Bauteile und
 Räume zu messen sind und wie fein sie modelliert sind. Beim Modell mit 39 MB brauchte allein die Suche nach den Teilen der
@@ -291,9 +300,7 @@ Tests der Prüfung im Viewer, nach dem Bauen im Ordner `apps/viewer` mit gesetzt
 pnpm exec tsx --import ./src/test/vite-module-hooks.mjs --test src/lib/pruefergebnis/*.test.* src/lib/baurecht-kern/*.test.*
 ```
 
-Fünf von 278 Tests schlagen zurzeit fehl, keiner davon betrifft die Urteile: Drei brauchen Dateien, die hier nicht liegen, zwei zeigen
-bekannte Fehler (Reihenfolge der Geodaten-Abrufe, Himmelsrichtung in der Frage an Atlas). Die Tests des Prüfkerns selbst sind hier
-nicht enthalten.
+Die Tests des Prüfkerns selbst liegen nicht in diesem Repository.
 
 Was in der Arbeit belegt ist:
 

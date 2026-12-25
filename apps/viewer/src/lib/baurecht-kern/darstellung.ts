@@ -470,7 +470,7 @@ function darstellungAus(iter: Iterable<Q>): KernDarstellung {
     const linienArt = p === ABL + 'waldabstandslinieAnzeige' ? 'wald' : p === ABL + 'gewaesserabstandslinieAnzeige' ? 'gewaesser' : undefined;
     if (linienArt) { for (const punkte of baulinienAusWkt([o]).map((l) => l.map((x): LinienPunkt => [x[0], x[1]]))) anzeigeLinien.set(`${linienArt} ${o}`, { art: linienArt, punkte }); continue; }
     if (p === ABL + 'grenzUeberschreitung') { ueber[ohneUrn(s)] = Number(o); continue; }
-    if (p === IVHB + 'azimut' && SEITE.test(s)) { azimut[ohneUrn(s)] = Number(o); continue; }
+    if (p === IVHB + 'azimut' && SEITE.test(s)) { azimut[ohneUrn(s)] = Number(o); } // ohne continue: unten auch an die Seite (Atlas-Frage, ATL.6)
     if (p === ABL + 'vorsprungBegruendung') { vorsprungText.add(o); continue; }
     if (p === ABL + 'grenzLinie' || p === ABL + 'strassenLinie') {
       for (const l of baulinienAusWkt([o])) (p === ABL + 'grenzLinie' ? grenzLinien : strassenLinien).push({ fokus: s.replace(/^urn:(baukoerper|ifc):/, ''), von: l[0]!, nach: l[l.length - 1]! });

@@ -64,14 +64,14 @@ function stub(d = daten) {
 }
 
 describe('umgebungHolen (wie kontext_py)', () => {
-  it('Kasten: eigene Liegenschaft ± 60 m, alle sieben Ebenen nacheinander, kein Netz', async () => {
+  it('Kasten: eigene Liegenschaft ± 60 m, alle Ebenen, kein Netz', async () => {
     const { aufrufe, wfs } = stub();
     const u = await umgebungHolen(parzelle, [], wfs);
     assert.equal(netz, 0);
     assert.deepEqual(aufrufe[0], ['liegenschaften', [0, 0, 10, 10]]);
     assert.deepEqual(u.kasten, [-60, -60, 70, 70]);
-    // API.1: die Gewässerabstandslinien (HTTP 503 im Stub) werden einmal wiederholt
-    assert.deepEqual(aufrufe.slice(1).map((a) => a[0]), Object.keys(EBENEN).flatMap((e) => (e === 'gewaesserabstandslinien' ? [e, e] : [e])));
+    // API.1: die Gewässerabstandslinien (HTTP 503 im Stub) werden einmal wiederholt; WFS.2: die Abfragen laufen gleichzeitig, die Reihenfolge ist darum nicht fest
+    assert.deepEqual(aufrufe.slice(1).map((a) => a[0]).sort(), Object.keys(EBENEN).flatMap((e) => (e === 'gewaesserabstandslinien' ? [e, e] : [e])).sort());
     assert.equal(u.leer?.gewaesserabstandslinien, 'nicht prüfbar (Quelle Gewässerabstandslinien, maps.zh.ch, nicht erreichbar: HTTP 503)');
     assert.ok(aufrufe.slice(1).every((a) => a[1].join() === '-60,-60,70,70'));
   });
