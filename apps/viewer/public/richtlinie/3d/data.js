@@ -503,7 +503,7 @@ window.RICHTLINIE = {
     "titel": "1. Plug-in öffnen",
     "punkte": [
      "In Revit den Ribbon-Tab «Baurechts-Coach» öffnen. Er hat die Panels «Baurechts-Coach», «Umgebung», «Einrichtung» und «Export».",
-     "«Chat und IDS-Prüfer öffnen» zeigt das Panel «Baurechts-Coach» mit den Registern «Chat» und «IDS-Prüfung»."
+     "«Chat, IDS-Prüfer und BCF-Viewer öffnen» zeigt das Panel «Baurechts-Coach» mit den Registern «Chat», «IDS-Prüfung» und «BCF»."
     ]
    },
    {
@@ -541,7 +541,7 @@ window.RICHTLINIE = {
    {
     "titel": "4. Exportieren (Panel «Export»)",
     "punkte": [
-     "«IFC exportieren» speichert das Modell als IFC4.3 und fragt nach dem Speicherort. «In Viewer prüfen» exportiert direkt in den Viewer und startet dort die Baurechtsprüfung.",
+     "«IFC exportieren» speichert das Modell als IFC4.3 und fragt nach dem Speicherort. «In Viewer prüfen» exportiert direkt in den Viewer und startet dort die Baurechtsprüfung. Ein Klick auf «BCF» im Viewer fragt, ob das BCF in Revit geöffnet (Register «BCF»), gespeichert oder beides werden soll.",
      "Das Plug-in setzt die Einstellungen der Tabelle selbst und exportiert Dächer als IfcSlab ROOF. Nach dem Export ergänzt es im IFC, was Revit 2027 nicht schreibt: FinishCeilingHeight der Räume und LoadBearing der Dächer. Das Modell bleibt unverändert."
     ],
     "tabellen": [
@@ -555,7 +555,8 @@ window.RICHTLINIE = {
     "titel": "5. Prüfen",
     "punkte": [
      "Im Panel «Baurechts-Coach», Register «IDS-Prüfung», «IDS prüfen» ausführen. Geprüft wird mit dem IDS dieser Richtlinie, solange keine andere Datei gewählt ist («IDS wählen…»; zurück mit «IDS aus dem Prüfer»). Alle zehn Spezifikationen sollten bestehen.",
-     "Im Register «Chat» gibt es Tipps zu Fehlern; «IDS Bericht PDF» speichert den Bericht."
+     "Im Register «Chat» gibt es Tipps zu Fehlern; «IDS Bericht PDF» speichert den Bericht.",
+     "Im Register «BCF» erscheinen die Themen eines BCF (aus dem Viewer oder mit «BCF-Datei öffnen …»): «Bauteile zeigen» wählt die betroffenen Bauteile aus, «Blickpunkt übernehmen» setzt die Kamera in der 3D-Ansicht «BCF-Blickpunkt». Status und Kommentare lassen sich direkt in der BCF-Datei ändern."
     ]
    }
   ],
