@@ -11,7 +11,7 @@
 
 import { massName } from '../ivhb/massNamen';
 import { ohneNummern } from '../pruefergebnis/klartext';
-import { addCommentToTopic, addTopicToProject, addViewpointToTopic, createBCFComment, createBCFProject, createBCFTopic, createViewpoint, writeBCF, type BCFProject, type ViewerCameraState } from '@ifc-lite/bcf';
+import { addCommentToTopic, addTopicToProject, addViewpointToTopic, createBCFComment, createBCFProject, createBCFTopic, createViewpoint, writeBCF, translateViewpoint, type BCFPoint, type BCFProject, type ViewerCameraState } from '@ifc-lite/bcf';
 import { elementUrteile, ortText, rechtsgrundlagenAus, ohneFundstelle, type Pruefergebnis, type PaketFokus, type PaketRechtsgrundlage } from '@/lib/pruefergebnis/pruefergebnis';
 
 const ROT = 'FFFF0000';
@@ -263,7 +263,7 @@ export function bcfAnsichten(p: Pruefergebnis, kopf: BcfKopf, camera: ViewerCame
  */
 export function bcfProjektJeFall(
   p: Pruefergebnis, kopf: BcfKopf, camera: ViewerCameraState, snapshots?: ReadonlyMap<string, string>, boxVon?: (guid: string) => BcfBox | undefined,
-  mitUebersicht = true, name?: BauteilName, massBild?: ReadonlyMap<string, string>,
+  mitUebersicht = true, name?: BauteilName, massBild?: ReadonlyMap<string, string>, massKamera?: ReadonlyMap<string, ViewerCameraState>,
 ): BCFProject {
   const project = createBCFProject({ name: 'Baurechtsvorprüfung' });
   const urteile = elementUrteile(p);
@@ -276,7 +276,9 @@ export function bcfProjektJeFall(
       const farben = t.art === 'uebersicht'
         ? [{ color: ROT, guids: alleRot }, { color: GRUEN, guids: alleGruen }]
         : [{ color: t.art === 'verletzung' ? ROT : 'FFFFA500', guids: t.guids }, ...(t.art === 'verletzung' ? [{ color: 'FFFF9999', guids: alleRot.filter((g) => !t.guids.includes(g)) }] : [])].filter((f) => f.guids.length > 0);
-      addViewpointToTopic(topic, createViewpoint({ camera: a.camera, snapshot: (a.mass ? (a.seite ? massBild?.get(`${a.mass}#${a.seite}`) : undefined) ?? massBild?.get(a.mass) : undefined) ?? snapshots?.get(a.key), selectedGuids: a.guids.length > 0 ? a.guids : undefined, coloredGuids: farben }));
+      // a violation with a picture from the report: the camera of that picture, so «Zur Ansicht wechseln» shows what the picture shows
+      const kamera = (a.mass ? (a.seite ? massKamera?.get(`${a.mass}#${a.seite}`) : undefined) ?? massKamera?.get(a.mass) : undefined);
+      addViewpointToTopic(topic, createViewpoint({ camera: kamera && massBild?.has(a.seite ? `${a.mass}#${a.seite}` : a.mass!) ? kamera : a.camera, snapshot: (a.mass ? (a.seite ? massBild?.get(`${a.mass}#${a.seite}`) : undefined) ?? massBild?.get(a.mass) : undefined) ?? snapshots?.get(a.key), selectedGuids: a.guids.length > 0 ? a.guids : undefined, coloredGuids: farben }));
     }
     for (const k of t.kommentare) addCommentToTopic(topic, createBCFComment({ author: AUTOR, comment: k }));
     addTopicToProject(project, topic);
@@ -286,7 +288,10 @@ export function bcfProjektJeFall(
 
 export function bcfAusPaketJeFall(
   p: Pruefergebnis, kopf: BcfKopf, camera: ViewerCameraState, snapshots?: ReadonlyMap<string, string>, boxVon?: (guid: string) => BcfBox | undefined, name?: BauteilName,
-  massBild?: ReadonlyMap<string, string>,
+  massBild?: ReadonlyMap<string, string>, massKamera?: ReadonlyMap<string, ViewerCameraState>, welt?: BCFPoint,
 ): Promise<Blob> {
-  return writeBCF(bcfProjektJeFall(p, kopf, camera, snapshots, boxVon, false, name, massBild));
+  const projekt = bcfProjektJeFall(p, kopf, camera, snapshots, boxVon, false, name, massBild, massKamera);
+  // BCF viewpoints are IFC world coordinates, the renderer's camera is shifted: write world (the viewer shifts back)
+  if (welt) for (const t of projekt.topics.values()) t.viewpoints = t.viewpoints.map((v) => translateViewpoint(v, welt));
+  return writeBCF(projekt);
 }

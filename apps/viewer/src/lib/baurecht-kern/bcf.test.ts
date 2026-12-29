@@ -209,3 +209,16 @@ describe('Bild je verletzter Seite (BCF.1)', () => {
     assert.deepEqual(s, [bild('AAAA'), bild('BBBB')]);
   });
 });
+
+describe('Ansicht wechseln = Bild (BCF.1)', () => {
+  it('Kamera des Bildes im Viewpoint, in Weltkoordinaten (Versatz des Renderers)', async () => {
+    const eigene = { position: { x: 1, y: 2, z: 3 }, target: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 }, fov: 1, isOrthographic: false };
+    const bild = new Map([['grenzAbstand', 'data:image/png;base64,iVBORw0KGgo=']]);
+    const pr0 = bcfProjektJeFall(paket2, kopf, kamera as never, undefined, undefined, false, undefined, bild, new Map([['grenzAbstand', eigene as never]]));
+    const v = [...pr0.topics.values()][0].viewpoints[0].perspectiveCamera!;
+    assert.deepEqual([v.cameraViewPoint.x, v.cameraViewPoint.y, v.cameraViewPoint.z].map(Math.abs).sort(), [1, 2, 3]);
+    const mit = await readBCF(await bcfAusPaketJeFall(paket2, kopf, kamera as never, undefined, undefined, undefined, bild, new Map([['grenzAbstand', eigene as never]]), { x: 1000, y: 0, z: 0 }));
+    const w = [...mit.topics.values()][0].viewpoints[0].perspectiveCamera!;
+    assert.ok(Math.abs(w.cameraViewPoint.x - v.cameraViewPoint.x) > 900 || Math.abs(w.cameraViewPoint.y - v.cameraViewPoint.y) > 900 || Math.abs(w.cameraViewPoint.z - v.cameraViewPoint.z) > 900);
+  });
+});

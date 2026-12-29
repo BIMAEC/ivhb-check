@@ -57,7 +57,7 @@ test('in Switzerland the heights come from the STAC of swissALTI3D, never from t
   globalThis.fetch = (async (u: string | URL | Request) => { urls.push(String(u)); return new Response('{"features":[]}'); }) as typeof fetch;
   try {
     assert.deepEqual(await queryHeightsLv95([{ e: 2695068, n: 1229333 }]), [null]);   // keine Kachel in der (leeren) Antwort
-    assert.ok(urls.length >= 1 && urls.every((u) => u.startsWith('https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items?')), urls.join(' '));
+    assert.ok(urls.length >= 1 && urls.every((u) => u.startsWith('https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swissalti3d/items?')), urls.join(' '));
     assert.equal(SWISSTOPO_SOURCE_LABEL, 'swissALTI3D 0.5 m (STAC, neueste Ausgabe)');
   } finally {
     globalThis.fetch = real;

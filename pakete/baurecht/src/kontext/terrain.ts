@@ -32,9 +32,10 @@ export interface TerrainWerkzeuge {
   protokoll?: Abruf[];
 }
 
+import { ANFRAGE_TIMEOUT_MS } from './ausfall.ts';
 import { protokollFetch, QUELLE, type Abruf } from './protokoll.ts';
 
-const STAC = 'https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items';
+const STAC = 'https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swissalti3d/items';
 const RAND_M = 6;   // wie alti05.RAND_M (Messdienst, Python)
 
 /** Kasten (e0, n0, e1, n1) um WKT-Umrisse (nur die Zahlenpaare gelesen). */
@@ -70,7 +71,7 @@ export function erlaubteKachel(href: string): boolean {
 }
 
 /** Zeitlimit je Netzaufruf des Terrains (STAC, Kopf der Kachel, Fenster); der Worker hat zusätzlich BAURECHT_TIMEOUT_MS für die ganze Prüfung. */
-export const TERRAIN_TIMEOUT_MS = 8_000;   // API.1: 8 s je Anfrage (vorher 30 s; STAC antwortet sonst in < 0,1 s), dann einmal wiederholt (index.ts)
+export const TERRAIN_TIMEOUT_MS = ANFRAGE_TIMEOUT_MS;   // wie die anderen Geodienste (David 29.12.; vorher 8 s)
 
 /** API.1: Antworten von STAC (je Kasten) und geöffnete Kacheln (je href) für weitere Prüfungen derselben Sitzung; Fehler bleiben nicht.
  *  Fiel STAC eben aus (Zeitüberschreitung, HTTP 5xx), wird es STAC_PAUSE_MS lang nicht erneut gefragt (der Lauf wartet nicht noch einmal). */
@@ -258,15 +259,20 @@ export async function terrainRasterStac(kasten: readonly [number, number, number
     const [ox, oy] = bild.getOrigin();
     return {
       ox, oy, breite: bild.getWidth(), hoehe: bild.getHeight(),
-      lies: async (fenster) => aufZentimeter(((await bild.readRasters({ window: fenster, signal: AbortSignal.timeout(TERRAIN_TIMEOUT_MS) })) as unknown as [ArrayLike<number>])[0]),
+      lies: async (fenster) => {
+        try { return aufZentimeter(((await bild.readRasters({ window: fenster, signal: AbortSignal.timeout(TERRAIN_TIMEOUT_MS) })) as unknown as [ArrayLike<number>])[0]); }
+        catch (e) { kachelMerk.delete(href); throw e; }   // geotiff merkt sich falsch gelesene Angaben im Bild: der nächste Versuch öffnet die Kachel neu
+      },
     };
   });
   return { ...r, kacheln };
 }
 
 /** API.1: STAC und die Kacheln um den Kasten (LV95) schon vor dem Messen holen und merken (Viewer: parallel zu den Rezepten). Wirft nie;
- *  fällt STAC aus, ist das gemerkt, und terrainStac wartet danach nicht noch einmal. */
+ *  fällt STAC aus, ist das gemerkt, und terrainStac wartet danach nicht noch einmal. Beginnt einen neuen Lauf: ein Ausfall des
+ *  vorigen Laufs gilt nicht mehr («Erneut versuchen» fragt den Dienst wirklich). */
 export async function terrainVorwaermen(kasten: readonly [number, number, number, number], w: Pick<TerrainWerkzeuge, 'nachWgs84' | 'geotiff'>): Promise<void> {
+  stacAus = undefined;
   try {
     const [lon0, lat0] = w.nachWgs84(kasten[0], kasten[1]);
     const [lon1, lat1] = w.nachWgs84(kasten[2], kasten[3]);

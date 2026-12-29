@@ -256,9 +256,9 @@ export async function rueckmeldungAlsPdf(kapitel: readonly IvhbKapitel[], kopf: 
     }
     urteilIconPdf(doc, zeichenVon(c), rand + 6, y - 5, 6);
     schrift(TITEL, 'bold');
-    // UI.2 (David 16.12.): je Kapitel die IVHB-Ziffer als Link, z. B. «5 Höhenbegriffe, Höhenmasse (IVHB Ziff. 5)»; Kapitel 9 ohne
+    // UI.2 (David 16.12.): je Kapitel die IVHB-Ziffer als Link, z. B. «Höhenbegriffe, Höhenmasse (IVHB Ziff. 5)»; UI.10 (David 23.12.): ohne Ziffer vor dem Titel, wie die Liste im Panel; Kapitel 9 ohne
     const ziffer = ivhbZiffer(c.nr);
-    const xt = textAuf(rand + 17, y, `${c.nr} ${c.titel}`);
+    const xt = textAuf(rand + 17, y, c.titel);
     if (ziffer) textAuf(linkAuf(textAuf(xt, y, ' ('), y, ziffer.text, ziffer.url), y, ')');
     tabelle++;
     schrift(KLEIN + 1);

@@ -14,6 +14,7 @@ import type { Lite, Merkmal, Roh, Store } from './lite.ts';
 import { IFC43, IFC43_OBER } from './ifc43.ts';
 import { BEO_IFC43, mitOberklassen, psetName } from './beo-ifc43.ts';
 import { ERKENNUNG, ERKENNUNG_KONTEXT, ERKENNUNG_SCHREIBWEISEN, type ErkAbbildung, type ErkKontext } from './erkennung.ts';
+import { meterJeKarteneinheit } from '../geometrie/lite.ts';
 
 const BOT = 'https://w3id.org/bot#';
 export const IFCP = 'https://w3id.org/ivhb/ifcp/';
@@ -199,8 +200,9 @@ export function fakten(lite: Lite, store: Store): Fakten {
     const mc = vom(KARTE.entitaet)[0];
     if (mc === undefined) return undefined;
     const zahl = (name: string, d: number) => { const v = wert(KARTE, mc, name); return typeof v === 'number' ? v : d; };
-    const d = { e: zahl('Eastings', 0), n: zahl('Northings', 0), oh: zahl('OrthogonalHeight', 0), xa: zahl('XAxisAbscissa', 1),
-      xo: zahl('XAxisOrdinate', 0), m: zahl('Scale', 1) };
+    const f = meterJeKarteneinheit(roh, mc);   // Karte in Millimetern: Lage, Höhe und Massstab in Meter
+    const d = { e: zahl('Eastings', 0) * f, n: zahl('Northings', 0) * f, oh: zahl('OrthogonalHeight', 0) * f, xa: zahl('XAxisAbscissa', 1),
+      xo: zahl('XAxisOrdinate', 0), m: zahl('Scale', 1) * f };
     const ident = d.e === 0 && d.n === 0 && d.oh === 0 && Math.abs(d.xa - 1) < 1e-12 && Math.abs(d.xo) < 1e-12 && d.m === 1;
     return ident ? undefined : d;
   })();

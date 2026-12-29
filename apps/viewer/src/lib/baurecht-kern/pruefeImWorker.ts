@@ -15,8 +15,8 @@ import type { KernDarstellung } from './darstellung';
 export type { KontextDaten };
 export interface WorkerErgebnis { paket: Pruefpaket; zeiten: { laden_ms: number; pruefe_ms: number; gesamt_ms: number }; geo3dSha256?: string; darstellung?: KernDarstellung }
 
-/** Länger als eine Prüfung je dauern sollte (Median 3,8 s, CLI); danach gilt der Worker als weg. */
-export const BAURECHT_TIMEOUT_MS = 300_000;
+/** Länger als eine Prüfung je dauern sollte; danach gilt der Worker als weg. 30 min statt 5 (David 23.12.: grosses Modell lief ins Zeitlimit). */
+export const BAURECHT_TIMEOUT_MS = 1_800_000;
 
 let worker: Worker | undefined;
 let nr = 0;
@@ -84,7 +84,7 @@ export function pruefeImWorker(bytesKopie: Uint8Array, kontext: KontextDaten, te
     // Nach dem Zeitlimit wird der Worker beendet: ein hängender Auftrag (etwa das Terrain) blockiert so keinen späteren.
     // Nur, wenn dieser Auftrag noch offen ist und sein Worker noch läuft; das beendet auch andere offene Aufträge dieses Workers
     // (heute höchstens einer: der Knopf sperrt, solange eine Prüfung läuft).
-    const timer = setTimeout(() => { if (offen.has(id) && worker === w) beendeWorker('Prüf-Worker antwortet nicht (Zeitlimit)'); }, zeitlimitMs);
+    const timer = setTimeout(() => { if (offen.has(id) && worker === w) beendeWorker(`Die Prüfung wurde nach ${Math.round(zeitlimitMs / 60_000)} Minuten abgebrochen (Zeitlimit). Das Modell ist vermutlich zu gross oder zu detailliert.`); }, zeitlimitMs);
     offen.set(id, {
       ok: (e) => { clearTimeout(timer); ok(e); },
       nein: (e) => { clearTimeout(timer); nein(e); },

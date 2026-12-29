@@ -35,18 +35,44 @@ export function artVon(e: unknown): Exclude<QuellenArt, 'ok'> {
 
 /** HTTP 429: der Dienst begrenzt Anfragen */
 const begrenzt = (s: QuellenStatus) => /HTTP 429\b/.test(s.grund ?? '');
+/** Es kamen Daten, aber nicht die erwarteten (geotiff.js: «Invalid typed array length», «Offset is outside the bounds of the DataView») */
+const unlesbar = (s: QuellenStatus) => /typed array|DataView|out of bounds|Invalid byte order|Invalid magic/i.test(s.grund ?? '');
 const kurz = (s: QuellenStatus) => (s.status === 'zeitueberschreitung' ? 'Zeitüberschreitung'
-  : begrenzt(s) ? 'Dienst begrenzt Anfragen – bitte in 1 Minute erneut versuchen' : (s.grund ?? 'Fehler').slice(0, 120));
+  : begrenzt(s) ? 'Dienst begrenzt Anfragen – bitte in 1 Minute erneut versuchen' : unlesbar(s) ? 'Daten unlesbar' : (s.grund ?? 'Fehler').slice(0, 120));
 
 /** Grund der R3 für die Prüfungen, die von der Quelle abhängen. */
 export const grundAusfall = (s: QuellenStatus): string => `nicht prüfbar (Quelle ${s.name}, ${s.dienst}, nicht erreichbar: ${kurz(s)})`;
 
-/** Hinweis über dem Ergebnis, eine Zeile für alle ausgefallenen Quellen; leer ohne Ausfall. */
+/** Wer den Dienst betreibt, für die Ursache. */
+const betreiber = (dienst: string) => (/(^|\.)admin\.ch$/.test(dienst) ? 'swisstopo' : /(^|\.)zh\.ch$/.test(dienst) ? 'Kanton Zürich' : dienst);
+
+/** Wo die Ursache liegt (Dienst, Verbindung oder Viewer), aus der Art des Fehlers (David 29.12.). Die Hinweise über dem Ergebnis gibt es
+ *  nur, wenn Parzelle und Zone schon geladen sind: Internet und Viewer funktionieren dann. */
+function ursache(s: QuellenStatus): string {
+  const wer = betreiber(s.dienst), http = /HTTP (\d{3})\b/.exec(s.grund ?? '')?.[1];
+  if (globalThis.navigator?.onLine === false) return 'Ursache: keine Internetverbindung.';
+  if (http === '429') return `Ursache beim Dienst (${wer}): zu viele Anfragen in kurzer Zeit.`;
+  if (http?.startsWith('5')) return `Das liegt am Dienst, nicht am Viewer: ${wer} meldet selbst eine Störung (HTTP ${http}). Bitte später erneut versuchen.`;
+  if (http) return `Ursache möglicherweise beim Viewer: ${wer} lehnt die Anfrage ab (HTTP ${http}). Bitte melden.`;
+  if (s.status === 'zeitueberschreitung') {
+    return `Das liegt sehr wahrscheinlich am Dienst, nicht am Viewer: keine Antwort innert ${ANFRAGE_TIMEOUT_MS / 1000} Sekunden, andere Geodaten wurden geladen. Bitte später erneut versuchen.`;
+  }
+  if (/failed to fetch|fetch failed|networkerror|load failed/i.test(s.grund ?? '')) return `Ursache: keine Verbindung zum Dienst (${wer}), also Dienst, Firewall oder Internet.`;
+  if (unlesbar(s)) return `Die Daten von ${wer} kamen fehlerhaft an (Dienst oder Übertragung). Bitte erneut versuchen.`;
+  return 'Ursache möglicherweise beim Viewer: Die Daten liessen sich nicht lesen. Bitte melden.';
+}
+
+/** Der Dienst selbst antwortet nicht oder meldet eine Störung (nicht: offline, 4xx, unlesbare Daten). */
+const dienstAus = (s: QuellenStatus) => globalThis.navigator?.onLine !== false && (s.status === 'zeitueberschreitung' || /HTTP 5\d\d\b/.test(s.grund ?? ''));
+
+/** Hinweis über dem Ergebnis, zuerst «<Betreiber> ist gerade nicht erreichbar.» (David 29.12.), eine Zeile für alle ausgefallenen Quellen; leer ohne Ausfall. */
 export function ausfallText(ausfaelle: readonly QuellenStatus[]): string {
   const a = ausfaelle.filter((s) => s.status !== 'ok');
   if (!a.length) return '';
-  return `Geodaten teilweise nicht geladen: ${a.map((s) => `${s.name} (${s.dienst}) – ${kurz(s)}`).join('; ')}. `
-    + 'Betroffene Prüfungen sind als nicht prüfbar markiert.';
+  const aus = [...new Set(a.filter(dienstAus).map((s) => betreiber(s.dienst)))]
+    .map((wer) => `${wer === 'Kanton Zürich' ? 'Der Geodienst des Kantons Zürich' : wer} ist gerade nicht erreichbar. `).join('');
+  return `${aus}Geodaten teilweise nicht geladen: ${a.map((s) => `${s.name} (${s.dienst}) – ${kurz(s)}`).join('; ')}. `
+    + `${[...new Set(a.map(ursache))].join(' ')} Betroffene Prüfungen sind als nicht prüfbar markiert.`;
 }
 
 /** Ruft `f` auf; bei einem Fehler einmal wiederholt. Gibt Wert und Stand zurück (ohne Wert nach zwei Fehlern). */

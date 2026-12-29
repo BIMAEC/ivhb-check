@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
 import { Loader2, LocateFixed, LogIn, LogOut, MessageCircleQuestion, Send, Square, Trash2, X } from 'lucide-react';
 import { useViewerStore } from '@/store';
+import { atlasWiederZeigen, schliesseSeitenpanel } from '@/lib/panels/seitenpanelSchliessen';
 import { useEinKlick } from './KernPruefung';
 import { AtlasFrage } from './AtlasFrage';
 import { fassadenNamen } from '@/lib/baurecht-kern/atlasEntscheide';
@@ -133,6 +134,7 @@ export const useAtlasChatStore = create<ChatZustand>((set, get) => ({
  * David 17.12.: es ist immer dasselbe eine Fenster (auch über das Symbol rechts); ist es schon offen, erhält es den Eingabefokus.
  */
 export function oeffneAtlas(): void {
+  atlasWiederZeigen();
   const st = useViewerStore.getState();
   if (st.rightPanelCollapsed) st.setRightPanelCollapsed(false);
   if (st.sidebarMode !== 'expanded') st.setSidebarMode('expanded');
@@ -161,6 +163,11 @@ export function AtlasHinweis({ offen }: { offen: boolean }) {
       </div>
     </details>
   );
+}
+
+/** UI.9 (David 23.12.: «atlas kann man nicht wegklicken, das kreuz geht nicht»): das Kreuz in der Seitenleiste, oben, unten oder allein (seitenpanelSchliessen). */
+export function AtlasChatSeitenleiste({ onClose }: { onClose: () => void }) {
+  return <AtlasChatPanel onClose={() => schliesseSeitenpanel('atlas', onClose)} />;
 }
 
 /** The chat panel in the sidebar. */

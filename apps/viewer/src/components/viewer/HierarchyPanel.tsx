@@ -44,7 +44,7 @@ import { ModelsSectionHeader } from './hierarchy/ModelsSectionHeader';
 import { StoreyDisplayControls, StoreyFloorplanButton } from './hierarchy/StoreyDisplayControls';
 import { HierarchySortControl } from './hierarchy/HierarchySortControl';
 import { hierarchyRowSelection } from './hierarchy/rowSelection';
-import { createSpatialSubtreeResolver, hierarchyNodeAppearance, hierarchyNodeVisibility, hierarchyToggleTargets, recordHierarchyOwnState } from './hierarchy/nodeVisibility';
+import { createSpatialSubtreeResolver, hierarchyEyeElements, hierarchyNodeAppearance, hierarchyNodeVisibility, hierarchyToggleTargets, recordHierarchyOwnState } from './hierarchy/nodeVisibility';
 import { hierarchyRowActions, type HierarchyRowAction } from './hierarchy/HierarchyRowActions';
 import { applyLevelDisplayMode } from '@/store/levelDisplay';
 import { createHierarchyModelsSelector, selectLegacyHierarchyGeometry } from './hierarchy/hierarchy-models-selector';
@@ -207,9 +207,11 @@ export function HierarchyPanel() {
   // the spatial grouping's rows follow it, and only they record own states.
   const planModels = groupingMode === 'spatial' ? models : undefined;
 
+  const spatialSubtreeOf = useMemo(() => createSpatialSubtreeResolver(models, ifcDataStore, (modelId) => useViewerStore.getState().mutationViews.get(modelId)), [models, ifcDataStore, mutationVersion]);
+
   // Toggle visibility for a node
   const handleVisibilityToggle = useCallback((node: TreeNode) => {
-    const elements = getNodeElements(node);
+    const elements = hierarchyEyeElements(node, getNodeElements(node), spatialSubtreeOf);
     const { visibilityAction } = hierarchyNodeVisibility(node, elements, hiddenEntities, planModels);
     const targets = planModels ? hierarchyToggleTargets(node, elements, visibilityAction, planModels) : [...elements];
     if (targets.length === 0) return;
@@ -226,7 +228,7 @@ export function HierarchyPanel() {
       showEntities(targets);
     }
     if (planModels) recordHierarchyOwnState(node, visibilityAction, planModels);
-  }, [getNodeElements, hiddenEntities, hideEntities, showEntities, clearSelection, planModels]);
+  }, [getNodeElements, hiddenEntities, hideEntities, showEntities, clearSelection, planModels, spatialSubtreeOf]);
 
   // Handle model visibility toggle
   const handleModelVisibilityToggle = useCallback((modelId: string, e: React.MouseEvent) => {
@@ -386,7 +388,6 @@ export function HierarchyPanel() {
   const rowHandlers = useStableRowHandlers({ click: handleNodeClick, onToggleExpand: toggleExpand, onVisibilityToggle: handleVisibilityToggle, onAction: handleRowAction,
     onModelVisibilityToggle: handleModelVisibilityToggle, onRemoveModel: handleRemoveModel, onSyncSourceModel: handleSyncSourceModel, onModelHeaderClick: handleModelHeaderClick });
 
-  const spatialSubtreeOf = useMemo(() => createSpatialSubtreeResolver(models, ifcDataStore, (modelId) => useViewerStore.getState().mutationViews.get(modelId)), [models, ifcDataStore, mutationVersion]);
   // Compute selection and visibility state for a node
   const computeNodeState = useCallback((node: TreeNode, rows: ReadonlyArray<{ globalId: number }>) => {
     const isSelected = rows.length > 0 && rows.every(({ globalId }) =>

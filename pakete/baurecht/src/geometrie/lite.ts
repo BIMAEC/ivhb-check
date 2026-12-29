@@ -51,15 +51,27 @@ export function netzeAusLite(netze: LiteNetz[], koord: LiteKoordinaten, gid: (ex
   return [...je.entries()].sort((a, b) => a[0] - b[0]).map(([id, x]) => ({ gid: gid(id), typ: x.typ, V: x.V, F: x.F }));
 }
 
+/** SI-Vorsätze einer Längeneinheit */
+const VORSATZ: Readonly<Record<string, number>> = { MILLI: 1e-3, CENTI: 1e-2, DECI: 1e-1, KILO: 1e3 };
+/** Meter je Einheit der Karte (IfcProjectedCRS.MapUnit, eine IfcSIUnit): Archicad schreibt Ost, Nord und Höhe in der Projekteinheit,
+ *  z. B. Millimeter. Ohne MapUnit oder in Metern 1. `roh` = Attribute einer Entität. */
+export function meterJeKarteneinheit(roh: (id: number) => unknown[], karteId: number): number {
+  const crs = roh(karteId)[1], einheit = typeof crs === 'number' ? roh(crs)[6] : undefined;
+  const vorsatz = typeof einheit === 'number' ? roh(einheit)[2] : undefined;
+  return typeof vorsatz === 'string' ? VORSATZ[vorsatz.replace(/\./g, '')] ?? 1 : 1;
+}
+
 /** IfcMapConversion wie baukasten._kartenumrechnung: die erste der Datei; Identität (oder keine) -> undefined.
  *  Attribute: SourceCRS, TargetCRS, Eastings, Northings, OrthogonalHeight, XAxisAbscissa, XAxisOrdinate, Scale (IFC 4.3: ScaleY,
- *  ScaleZ bleiben wie in Python unbeachtet). */
+ *  ScaleZ bleiben wie in Python unbeachtet). In Metern, auch wenn die Karte in Millimetern steht; die Netze sind schon in Metern. */
 export function karteAusLite(lite: Lite, store: Store): Karte | undefined {
   const ids = [...(store.entityIndex.byType.get('IFCMAPCONVERSION') ?? [])].sort((a, b) => a - b);
   if (!ids.length) return undefined;
-  const a = new lite.EntityExtractor(store.source).extractEntity(store.entityIndex.byId.get(ids[0]))?.attributes ?? [];
+  const ext = new lite.EntityExtractor(store.source), roh = (id: number): unknown[] => ext.extractEntity(store.entityIndex.byId.get(id))?.attributes ?? [];
+  const a = roh(ids[0]), f = meterJeKarteneinheit(roh, ids[0]);
   const z = (x: unknown, d: number) => (typeof x === 'number' ? x : x === null || x === undefined || x === '$' ? d : Number(x));
-  const k: Karte = { e: z(a[2], 0), n: z(a[3], 0), oh: z(a[4], 0), xa: z(a[5], 1), xo: z(a[6], 0), m: z(a[7], 1) };
+  const k: Karte = { e: z(a[2], 0) * f, n: z(a[3], 0) * f, oh: z(a[4], 0) * f, xa: z(a[5], 1), xo: z(a[6], 0),
+    m: f === 1 ? z(a[7], 1) : z(a[7], 1) * f / (store.lengthUnitScale ?? 1) };
   const ident = k.e === 0 && k.n === 0 && k.oh === 0 && Math.abs(k.xa - 1) < 1e-12 && Math.abs(k.xo) < 1e-12 && k.m === 1;
   return ident ? undefined : k;
 }

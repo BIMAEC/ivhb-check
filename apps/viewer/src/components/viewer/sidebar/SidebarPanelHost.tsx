@@ -53,6 +53,7 @@ import {
   subscribeAnalysisExtensions,
 } from '@/services/analysis-extensions';
 import { sidebarPaneContent } from '@/lib/panels/rendered-panels';
+import { PRUEFMODUS_PANELS, usePruefmodus } from '@/lib/pruefergebnis/pruefmodus';
 
 /** Right-pane panels eligible to share the docked split (#1266). */
 const SIDE_PANELS = WORKSPACE_PANELS.filter((p) => p.region === 'side');
@@ -72,7 +73,9 @@ function SplitMenu({ primaryId }: { primaryId: WorkspacePanelId }) {
     setSecondary(id);
   };
 
-  const options = SIDE_PANELS.filter((p) => p.id !== primaryId && isPanelAvailable(p.id));
+  // Baurecht fork (UI.9, David 23.12.): im Prüfmodus nur die Panels, die auch die Leiste rechts zeigt (PRUEFMODUS_PANELS)
+  const pruefmodus = usePruefmodus((s) => s.an);
+  const options = SIDE_PANELS.filter((p) => p.id !== primaryId && isPanelAvailable(p.id) && (!pruefmodus || PRUEFMODUS_PANELS.includes(p.id)));
 
   return (
     <DropdownMenu>

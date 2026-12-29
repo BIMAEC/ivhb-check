@@ -12,10 +12,11 @@ import { ausfallText } from '@pruefung/baurecht';
 
 test('AusfallBand: gelb, Text und Knopf «Erneut versuchen»', () => {
   const text = ausfallText([{ name: 'Baulinien', dienst: 'maps.zh.ch', status: 'zeitueberschreitung', zeit: '2026-12-17T13:00:00Z', versuche: 2 }]);
-  assert.equal(text, 'Geodaten teilweise nicht geladen: Baulinien (maps.zh.ch) – Zeitüberschreitung. Betroffene Prüfungen sind als nicht prüfbar markiert.');
+  assert.equal(text, 'Der Geodienst des Kantons Zürich ist gerade nicht erreichbar. Geodaten teilweise nicht geladen: Baulinien (maps.zh.ch) – Zeitüberschreitung. Das liegt sehr wahrscheinlich am Dienst, nicht am Viewer: keine Antwort innert 20 Sekunden, andere Geodaten wurden geladen. Bitte später erneut versuchen. Betroffene Prüfungen sind als nicht prüfbar markiert.');
   const html = renderToStaticMarkup(<AusfallBand text={text} testid="kern-ausfall" erneut={() => {}} />);
   assert.match(html, /role="alert"/);
   assert.match(html, /bg-amber-50/);
+  assert.match(html, /<strong[^>]*>Der Geodienst des Kantons Zürich ist gerade nicht erreichbar\.<\/strong>/);
   assert.match(html, /Baulinien \(maps\.zh\.ch\) – Zeitüberschreitung/);
   assert.match(html, /data-testid="kern-ausfall-erneut"[^>]*>Erneut versuchen|>Erneut versuchen</);
 });

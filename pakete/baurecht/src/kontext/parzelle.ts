@@ -11,12 +11,8 @@
 export const IDENTIFY_URL = 'https://api3.geo.admin.ch/rest/services/ech/MapServer/identify';
 export const CADASTRAL_LAYER = 'ch.kantone.cadastralwebmap-farbe';
 
-/** Fixed search radius (metres) around the anchor point for the neighbor
- *  lookup — deliberately NOT the target parcel's own bounding box: a live
- *  test against an elongated/large real parcel showed that approach pulls
- *  in dozens of unrelated parcels far from the building. A fixed buffer
- *  around the point stays bounded regardless of the target parcel's own
- *  shape or size. */
+/** Puffer (m) um die Ausdehnung der Zielparzelle, in dem ihre Nachbarn gesucht werden (David 22.12.: über die Parzelle, nicht nur
+ *  um den Anker). Fremde Parzellen im grösseren Feld hält nurAngrenzende fern; Treffergrenze des Dienstes: parzellenImFeld. */
 export const CADASTRAL_NEIGHBOR_BUFFER_M = 30;
 
 import { pointSegmentDistance, ringToSegments, type Pt } from './geometrie2d.ts';
@@ -92,6 +88,18 @@ export async function queryParcelsInEnvelope(e: number, n: number, bufferM: numb
     geometry: `${e - bufferM},${n - bufferM},${e + bufferM},${n + bufferM}`,
     tolerance: '0',
   }, fetchImpl);
+}
+
+/** geo.admin identify gibt höchstens rund 200 Treffer zurück (gemessen 22.12.: 201 ab etwa 2,4 km Feldbreite). Wird die Grenze erreicht, das Feld in vier Kacheln teilen (bis 3 Stufen) und nach EGRID zusammenführen. */
+export const IDENTIFY_MAX_TREFFER = 200;
+export async function parzellenImFeld(e: number, n: number, halbM: number, fetchImpl?: typeof fetch, stufe = 0): Promise<RawCadastralParcel[]> {
+  const treffer = await queryParcelsInEnvelope(e, n, halbM, fetchImpl);
+  if (treffer.length < IDENTIFY_MAX_TREFFER || stufe >= 3) return treffer;
+  const h = halbM / 2;
+  const teile = await Promise.all([[-h, -h], [h, -h], [-h, h], [h, h]].map(([de, dn]) => parzellenImFeld(e + de, n + dn, h, fetchImpl, stufe + 1)));
+  const jeSchluessel = new Map<string, RawCadastralParcel>();
+  for (const p of teile.flat()) jeSchluessel.set(p.egrid ?? JSON.stringify(p.geometry), p);
+  return [...jeSchluessel.values()];
 }
 
 /** Distance (m) up to which two parcel outlines count as touching: the cadastral outlines of neighbours share their boundary, the tolerance only absorbs rounding. */
@@ -183,9 +191,13 @@ export async function fetchParcelGeoJsonText(pointLv95: { e: number; n: number }
     );
   }
 
+  // David 22.12.: Nachbarn über die Ausdehnung der Parzelle (plus Puffer) suchen, nicht nur im Quadrat um den Anker; wie der Viewer beim EGRID.
+  // Der Filter nurAngrenzende hält fremde Parzellen im grösseren Feld fern. Ohne Ring der Parzelle bleibt das Quadrat um den Anker.
+  const ring = extractExteriorRing(target.geometry);
+  const feld = ring ? suchfeldUmParzelle(ring as [number, number][]) : { e: pointLv95.e, n: pointLv95.n, halbM: CADASTRAL_NEIGHBOR_BUFFER_M };
   let candidates: RawCadastralParcel[];
   try {
-    candidates = await queryParcelsInEnvelope(pointLv95.e, pointLv95.n, CADASTRAL_NEIGHBOR_BUFFER_M, fetchImpl);
+    candidates = await parzellenImFeld(feld.e, feld.n, feld.halbM, fetchImpl);
   } catch (err) {
     throw new Error(`geo.admin.ch nicht erreichbar: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -193,7 +205,7 @@ export async function fetchParcelGeoJsonText(pointLv95: { e: number; n: number }
 
   if (neighbors.length === 0) {
     throw new Error(
-      `Zur Parzelle am Modell wurden im Umkreis von ${CADASTRAL_NEIGHBOR_BUFFER_M} m keine Nachbarparzellen gefunden (z. B. sehr grosse Parzelle, Strasse oder Gewässer, oder das Modell liegt nicht auf der richtigen Parzelle). Grenzabstände können darum nicht geprüft werden. Bitte die Georeferenz des Modells prüfen.`,
+      `Zur Parzelle am Modell wurden keine Nachbarparzellen gefunden (z. B. Strasse oder Gewässer, oder das Modell liegt nicht auf der richtigen Parzelle). Grenzabstände können darum nicht geprüft werden. Bitte die Georeferenz des Modells prüfen.`,
     );
   }
 

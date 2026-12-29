@@ -13,9 +13,11 @@ export function dienstFehler(text: string): boolean {
 
 /** API.1: gelbes Band über dem Ergebnis, mit «Erneut versuchen» (`erneut`: im Prüfpanel der ganze Lauf neu, wie «Neu prüfen»). */
 export function AusfallBand({ text, testid, erneut }: { text: string; testid: string; erneut: () => void }) {
+  const kopf = /^(?:[^.]+ ist gerade nicht erreichbar\. ?)+/.exec(text)?.[0] ?? '';   // «swisstopo ist gerade nicht erreichbar.» (David 29.12.)
   return (
     <div role="alert" className="mt-1 rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100" data-testid={testid}>
-      <p>{text}</p>
+      {kopf && <p><strong className="text-sm">{kopf.trim()}</strong></p>}
+      <p>{text.slice(kopf.length)}</p>
       <Button type="button" size="sm" variant="outline" className="mt-1 h-6 px-2 text-xs" onClick={erneut} data-testid={`${testid}-erneut`}>
         Erneut versuchen
       </Button>

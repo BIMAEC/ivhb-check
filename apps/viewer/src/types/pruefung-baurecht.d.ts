@@ -176,6 +176,8 @@ declare module '@pruefung/baurecht' {
   export const CADASTRAL_NEIGHBOR_BUFFER_M: number;
   export const ANGRENZEND_TOLERANZ_M: number;
   export function queryParcelsInEnvelope(e: number, n: number, bufferM: number): Promise<RawCadastralParcel[]>;
+  export const IDENTIFY_MAX_TREFFER: number;
+  export function parzellenImFeld(e: number, n: number, halbM: number): Promise<RawCadastralParcel[]>;
   export function ringeGrenzenAn(a: readonly Pt[], b: readonly Pt[], toleranzM?: number): boolean;
   export function nurAngrenzende(target: RawCadastralParcel, candidates: readonly RawCadastralParcel[]): RawCadastralParcel[];
   export function buildParcelGeoJsonText(target: RawCadastralParcel, neighbors: RawCadastralParcel[]): string;

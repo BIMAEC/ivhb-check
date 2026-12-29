@@ -19,6 +19,8 @@ import { Download, X } from 'lucide-react';
 import { useViewerStore } from '@/store';
 import { downloadBlob, sanitizeFilename } from '@/lib/export/download';
 import { useKernLauf } from '@/lib/baurecht-kern/paket';
+import { bcfWorldOffset } from '@/hooks/bcf/viewpoint-world-frame';
+import type { ViewerCameraState } from '@ifc-lite/bcf';
 import { applyCameraState } from '@/hooks/bcf/apply-camera-state';
 import { bcfCameraState } from '@/hooks/bcf/capture-viewpoint';
 import { bcfAnsichten, bcfAusPaketJeFall, MASS_NR } from '@/lib/baurecht-kern/bcf';
@@ -34,6 +36,7 @@ import { punktSchluessel } from '@/lib/ivhb/rueckmeldungExport';
 import { ansichtenJePunkt, baurechtZuruecksetzen, IvhbRueckmeldung, RueckmeldungExportKnoepfe, useIvhbKapitel, ZuruecksetzenKnopf } from './IvhbRueckmeldung';
 import { Abschnitt, oeffnePruefergebnis, PaketErgebnis, PaketFuerTests, PaketUebersicht, usePaketAnzeige } from './PruefergebnisAnsicht';
 import { oeffneAtlas } from './AtlasChatFenster';
+import { atlasVonHandGeschlossen, schliesseSeitenpanel } from '@/lib/panels/seitenpanelSchliessen';
 import { Button } from '@/components/ui/button';
 
 const FINGER = '[&_button:not(:disabled)]:cursor-pointer [&_a]:cursor-pointer [&_summary]:cursor-pointer [&_label]:cursor-pointer [&_input[type=checkbox]]:cursor-pointer [&_[role=button]]:cursor-pointer';
@@ -42,9 +45,10 @@ export function BaurechtCheckGraphPanel({ eingebettet = false, onClose }: { eing
   const lauf = useKernLauf((s) => s.lauf);
   const atlasOffen = useViewerStore((s) => s.sidebarActivePanel === 'atlas' || s.sidebarSecondaryPanel === 'atlas');
   // David 16.12.: Atlas ist beim Öffnen der Prüfung unten schon offen, klein; schliessen lässt er sich
+  // UI.9: nicht mehr, wenn er von Hand geschlossen wurde (sonst kommt er beim Neu-Einhängen nach dem Schliessen gleich wieder)
   useEffect(() => {
     const st = useViewerStore.getState();
-    if (st.sidebarActivePanel !== 'baurecht' || st.sidebarSecondaryPanel) return;
+    if (st.sidebarActivePanel !== 'baurecht' || st.sidebarSecondaryPanel || atlasVonHandGeschlossen()) return;
     st.setSidebarSplitRatio(0.65);
     st.setSidebarSecondaryPanel('atlas');
   }, []);
@@ -100,21 +104,24 @@ export function BaurechtCheckGraphPanel({ eingebettet = false, onClose }: { eing
       // the pictures of the violations are those of the report (same code, same view per measure): only the violated points
       const kameraVorher = bcfCameraState(getGlobalRenderer());
       const verletzte = kapitel.map((c) => ({ ...c, punkte: c.punkte.filter((x) => x.urteil === 'verletzt') }));
-      const pdfBilder = await ansichtenJePunkt(verletzte, () => {}, {}, true);
+      const kameras: Record<string, ViewerCameraState> = {};
+      const pdfBilder = await ansichtenJePunkt(verletzte, () => {}, {}, true, kameras);
       // the camera as it was (the report views moved it)
       if (kameraVorher && getGlobalRenderer()) applyCameraState(getGlobalRenderer()!, kameraVorher, false);
       const massBild = new Map<string, string>();
+      const massKamera = new Map<string, ViewerCameraState>();
       for (const [mass, nr] of Object.entries(MASS_NR)) {
         const pt = verletzte.flatMap((c) => c.punkte).find((x) => x.nr === nr && pdfBilder[punktSchluessel(x)]);
         if (!pt) continue;
         const k = punktSchluessel(pt);
         massBild.set(mass, pdfBilder[k]);
+        if (kameras[k]) massKamera.set(mass, kameras[k]);
         // one picture per violated side, zoomed to its line
-        for (const [kk, bild] of Object.entries(pdfBilder)) if (kk.startsWith(`${k}#`)) massBild.set(`${mass}#${kk.slice(k.length + 1)}`, bild);
+        for (const [kk, bild] of Object.entries(pdfBilder)) if (kk.startsWith(`${k}#`)) { massBild.set(`${mass}#${kk.slice(k.length + 1)}`, bild); if (kameras[kk]) massKamera.set(`${mass}#${kk.slice(k.length + 1)}`, kameras[kk]); }
       }
       const ansichten = bcfAnsichten(paket, kopf, kamera, (g) => boxVonGuid.get(g), false, bauteilName).flat();
       const bilder = await bilderFuerBcf(renderer, getGlobalCanvas(), ansichten.filter((a) => !(a.mass && massBild.has(a.mass))).map((a) => ({ key: a.key, camera: a.camera, expressIds: a.guids.flatMap(idsVon) })));
-      const blob = await bcfAusPaketJeFall(paket, kopf, kamera, bilder, (g) => boxVonGuid.get(g), bauteilName, massBild);
+      const blob = await bcfAusPaketJeFall(paket, kopf, kamera, bilder, (g) => boxVonGuid.get(g), bauteilName, massBild, massKamera, bcfWorldOffset(state.models, state.geometryResult));
       downloadBlob(blob, `${sanitizeFilename(`Baurecht-Pruefung ${adresse}`.slice(0, 80))}.bcfzip`);
     } finally {
       setBcfLaeuft(false);
@@ -133,7 +140,7 @@ export function BaurechtCheckGraphPanel({ eingebettet = false, onClose }: { eing
             type="button"
             aria-label="Panel schliessen"
             // UI.4: das Schliessen des angedockten Panels tat nichts (closePanel kennt es nicht): dann die rechte Seite einklappen
-            onClick={() => { onClose?.(); baurechtZuruecksetzen(); const st = useViewerStore.getState(); if (st.sidebarActivePanel === 'baurecht' && st.sidebarSecondaryPanel !== 'baurecht') st.setRightPanelCollapsed(true); }}
+            onClick={() => { schliesseSeitenpanel('baurecht', onClose); baurechtZuruecksetzen(); }}
             className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="h-4 w-4" />

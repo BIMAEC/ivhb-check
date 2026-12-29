@@ -14,6 +14,7 @@ test('ST.1: Erklärung nennt Geltung, KI-Prüfung mit Atlas, Verifizieren, Daten
   assert.match(html, /Zonen-Validator \(Register <button[^>]*>Baurecht validieren<\/button>\) und kann verifizierte Zonen/);
   assert.doesNotMatch(html, /href="\/zone"/);
   assert.match(html, /Baurechts-Chatbot von Squaretech/);
+  assert.match(html, /Adresse, Parzellennummer, EGRID, Koordinaten \(LV95\), Gemeinde und Zone/);
   assert.match(html, /Die IFC-Datei und die 3D-Geometrie bleiben in Ihrem Browser/);
   assert.match(html, /href="https:\/\/www\.fhnw\.ch\/de\/architektur-bau-geomatik\/studium\/angebot\/studiengaenge\/master-in-virtual-design-and-construction-vdc"/);
   assert.match(html, /Neu hier\? <button[^>]*>Rundgang starten<\/button>/);

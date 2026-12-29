@@ -10,7 +10,7 @@ import { containerVisibilityTargets, ownStateRevision, setOwnState, type Contain
 import { toGlobalIdFromModels } from '@/store/globalId';
 import { resolveTreeGlobalId } from './productTree';
 import { effectiveRowType, overlayViewFor, type TreeOverlay } from './treeOverlay';
-import type { TreeNode } from './types';
+import { isSpatialContainer, type TreeNode } from './types';
 
 export type HierarchyVisibilityAction = 'show' | 'hide';
 
@@ -106,7 +106,9 @@ const NO_IDS: readonly number[] = [];
 
 /** Resolves storey, IfcSpace and IfcSpatialZone rows' spatial subtrees as
  *  global ids, including space geometry and aggregated parts (#8802). Storey
- *  rows use the same set as storey isolation. Other rows resolve to nothing.
+ *  rows use the same set as storey isolation. Project, site and building rows
+ *  resolve to everything below them (their eye acts on it, `hierarchyEyeElements`).
+ *  Other rows resolve to nothing.
  *  Cached per row for the lifetime of the given models. */
 export function createSpatialSubtreeResolver(
   models: Map<string, FederatedModel>,
@@ -116,10 +118,11 @@ export function createSpatialSubtreeResolver(
   const cache = new Map<string, readonly number[]>();
   return (node) => {
     const isRoomRow = node.type === 'IfcSpace' || node.type === 'IfcSpatialZone';
-    if (!isStoreyRow(node) && !isRoomRow) return NO_IDS;
+    const isContainerRow = isSpatialContainer(node.type);
+    if (!isStoreyRow(node) && !isRoomRow && !isContainerRow) return NO_IDS;
     const cached = cache.get(node.id);
     if (cached) return cached;
-    const collect = isRoomRow ? collectSpatialSubtreeElementsWithIfcSpace : collectIfcBuildingStoreyElementsWithIfcSpace;
+    const collect = isRoomRow || isContainerRow ? collectSpatialSubtreeElementsWithIfcSpace : collectIfcBuildingStoreyElementsWithIfcSpace;
     const ids: number[] = [];
     node.expressIds.forEach((spatialId, i) => {
       const modelId = node.modelIds[i];
@@ -133,6 +136,16 @@ export function createSpatialSubtreeResolver(
     cache.set(node.id, ids);
     return ids;
   };
+}
+
+/** What a row's eye acts on: a project, site or building row holds no elements
+ *  directly, so its eye hides and shows its whole spatial subtree. */
+export function hierarchyEyeElements(
+  node: TreeNode,
+  elements: readonly number[],
+  spatialSubtree: (node: TreeNode) => readonly number[],
+): readonly number[] {
+  return isSpatialContainer(node.type) ? spatialSubtree(node) : elements;
 }
 
 /** A row's hidden styling, toggle action and isolation dim in one pass.
@@ -153,11 +166,12 @@ export function hierarchyNodeAppearance(
   models?: Map<string, FederatedModel>,
 ): { nodeHidden: boolean; visibilityAction: HierarchyVisibilityAction; outsideIsolation: boolean } {
   let outsideIsolation = isolation !== null && elements.every((id) => !isolation.has(id));
+  if (outsideIsolation && isolation && isSpatialContainer(node.type)) outsideIsolation = false;
   if (outsideIsolation && isolation) {
     const subtree = spatialSubtree(node);
     outsideIsolation = elements.length + subtree.length > 0 && subtree.every((id) => !isolation.has(id));
   }
-  return { ...hierarchyNodeVisibility(node, elements, hidden, models), outsideIsolation };
+  return { ...hierarchyNodeVisibility(node, hierarchyEyeElements(node, elements, spatialSubtree), hidden, models), outsideIsolation };
 }
 
 /** A subgroup is a container, never a product whose id shares its prefix. */

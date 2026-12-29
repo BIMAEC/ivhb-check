@@ -12,7 +12,8 @@ export function BaurechtName({ className }: { className?: string }) {
       </a>
       <span className="text-[9px] text-muted-foreground">
         basiert auf{' '}
-        <a href="https://github.com/LTplus-AG/ifc-lite" target="_blank" rel="noopener noreferrer" className="underline">ifc-lite</a>
+        {/* UI.9 (David 23.12.): auf die gehostete ifc-lite-App (Ziel von «Try live» auf ifclite.dev) */}
+        <a href="https://www.ifclite.com/" target="_blank" rel="noopener noreferrer" className="underline">ifc-lite</a>
         {' · '}
         <a href="https://ifclite.dev" target="_blank" rel="noopener noreferrer" className="underline">ifclite.dev</a>
       </span>

@@ -14,6 +14,9 @@ import { create } from 'zustand';
 import { ChevronDown, ChevronRight, Download, Eye } from 'lucide-react';
 import { addCommentToTopic, addTopicToProject, addViewpointToTopic, createBCFComment, createBCFProject, createBCFTopic, createViewpoint, writeBCF } from '@ifc-lite/bcf';
 import { bilderFuerBcf } from '@/lib/baurecht-kern/bcfBilder';
+import { bcfCameraState } from '@/hooks/bcf/capture-viewpoint';
+import { bcfWorldOffset, projectViewpointsToWorld } from '@/hooks/bcf/viewpoint-world-frame';
+import type { ViewerCameraState } from '@ifc-lite/bcf';
 import { useEinKlick } from './KernPruefung';
 import { downloadBlob, sanitizeFilename } from '@/lib/export/download';
 import { ansichtMitLinien, nutzbareAnsicht, punktSchluessel, rueckmeldungAlsPdf, type PdfTabelle, type RaumhoehenZeile } from '@/lib/ivhb/rueckmeldungExport';
@@ -1898,6 +1901,8 @@ async function raumhoehenBcf(p: IvhbPunkt, mindest: number, melde?: (text: strin
     addCommentToTopic(topic, createBCFComment({ author: 'ivhb-check.ch', comment: `Grundlage: ${herkunft}` }));
     addTopicToProject(project, topic);
   });
+  // BCF viewpoints are in IFC world coordinates, the renderer's are shifted: write world, the viewer shifts back on «Zur Ansicht wechseln»
+  projectViewpointsToWorld(project, bcfWorldOffset(state.models, state.geometryResult));
   const blob = await writeBCF(project);
   downloadBlob(blob, `${sanitizeFilename('Lichte-Hoehe-zu-niedrig')}.bcfzip`);
   return `BCF mit ${zuTief.length} ${zuTief.length === 1 ? 'Thema' : 'Themen'} heruntergeladen (ein Thema je zu niedrigem Raum, Ansicht im Raum).`;
@@ -2104,6 +2109,18 @@ function GrenzZeilen({ p }: { p: IvhbPunkt }) {
     <div className="mt-0.5 text-[11px]" data-testid="punkt-seiten">
       <p className="font-medium">{zeilen.filter((z) => z.ok).length} von {zeilen.length} Grenzen eingehalten</p>
       <ul className="mt-0.5 space-y-0.5">
+        {/* UI.10 (David 23.12.): die Hauptwohnseite fehlte, wenn eine andere Seite zur selben Grenze näher liegt (eine Zeile je Grenze zeigt nur die kürzeste Linie): dann eine eigene Zeile für den grossen Grenzabstand */}
+        {hws && !zeilen.some(istHws) && (() => {
+          const l = p.messlinien?.find((x) => x.fokus.endsWith(hws) && !x.zustand);
+          return l ? (
+            <li key="gross">
+              <button type="button" className="text-left underline underline-offset-2" style={{ color: l.ok ? FARBE.ok : FARBE.verletzt }}
+                title="Messlinie dieser Seite im 3D zeigen (nochmals klicken: aufheben)" onClick={() => void zeigeSeite(p, hws, [])}>
+                <span className="font-medium">Grosser Grenzabstand · </span>{fokusName(hws)}{' (Hauptwohnseite)'}: {z2(l.laenge)} m{l.soll !== undefined ? ` (${l.op === 'max' ? 'max' : 'min'} ${z2(l.soll)} m)` : ''}
+              </button>
+            </li>
+          ) : null;
+        })()}
         {[...zeilen].sort((a, b) => Number(istHws(b)) - Number(istHws(a))).map((z) => (
           <li key={z.name}>
             <button type="button" className="text-left underline underline-offset-2" style={{ color: z.ok ? FARBE.ok : FARBE.verletzt }}
@@ -2543,7 +2560,7 @@ function legendeTabellen(p: IvhbPunkt): PdfTabelle[] {
   return [];
 }
 
-export async function ansichtenJePunkt(kapitel: readonly IvhbKapitel[], fortschritt: (text: string) => void, tabellen: Record<string, PdfTabelle[]> = {}, jeSeite = false): Promise<Record<string, string>> {
+export async function ansichtenJePunkt(kapitel: readonly IvhbKapitel[], fortschritt: (text: string) => void, tabellen: Record<string, PdfTabelle[]> = {}, jeSeite = false, kameras: Record<string, ViewerCameraState> = {}): Promise<Record<string, string>> {
   const renderer = getGlobalRenderer(), canvas = getGlobalCanvas();
   const aus: Record<string, string> = {};
   if (!renderer || !canvas) return aus;
@@ -2567,7 +2584,9 @@ export async function ansichtenJePunkt(kapitel: readonly IvhbKapitel[], fortschr
         return nutzbareAnsicht(await ansichtMitLinien(bild?.snapshot, overlay, canvas.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, legende));
       };
       const gut = await nimm();
-      if (gut) aus[punktSchluessel(p)] = gut;
+      // BCF.1: the camera of exactly this picture (for «Zur Ansicht wechseln»)
+      const kam0 = bcfCameraState(renderer);
+      if (gut) { aus[punktSchluessel(p)] = gut; if (kam0) kameras[punktSchluessel(p)] = kam0; }
       // BCF.1 (David 18.12.): je verletzter Linie ein Bild, auf die Linie gezoomt (gleiche Ansicht, nur die Kamera: schräg von oben, Rand 30 %); das PDF ruft ohne `jeSeite` auf
       if (jeSeite) {
         const gesehen = new Set<string>();
@@ -2582,7 +2601,7 @@ export async function ansichtenJePunkt(kapitel: readonly IvhbKapitel[], fortschr
           );
           await new Promise((r) => setTimeout(r, 900));
           const nah = await nimm();
-          if (nah) aus[`${punktSchluessel(p)}#${seite}`] = nah;
+          if (nah) { aus[`${punktSchluessel(p)}#${seite}`] = nah; const k1 = bcfCameraState(renderer); if (k1) kameras[`${punktSchluessel(p)}#${seite}`] = k1; }
         }
       }
       zuruecksetzen();

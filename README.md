@@ -227,7 +227,7 @@ Grenze entfernt, verlangt sind mindestens 4 m (BZO Elgg, Art. 47).
 
 Gemessen auf einem Laptop mit Intel Core i9-14900HX und 32 GB Arbeitsspeicher.
 
-**Der Viewer bricht zurzeit nach 5 Minuten ab**, damit eine hängende Prüfung ihn nicht blockiert. Grosse Modelle darum auf der Kommandozeile prüfen, sie hat kein Zeitlimit.
+**Der Viewer bricht nach 30 Minuten ab**, damit eine hängende Prüfung ihn nicht blockiert. Grosse Modelle darum auf der Kommandozeile prüfen, sie hat kein Zeitlimit.
 
 Die meiste Zeit braucht das Messen, nicht das Laden. Entscheidend ist nicht nur die Dateigrösse, sondern wie viele Bauteile und
 Räume zu messen sind und wie fein sie modelliert sind. Beim Modell mit 39 MB brauchte allein die Suche nach den Teilen der
@@ -315,7 +315,7 @@ Von den 21 Verletzungen sind zwei absichtlich eingebaut und bestätigt. Die übr
 
 ## Grenzen
 
-- **Grosse Modelle:** rechnen lange, im Viewer nur bis 5 Minuten ([Dauer](#wie-lange-dauert-es)).
+- **Grosse Modelle:** rechnen lange, im Viewer nur bis 30 Minuten ([Dauer](#wie-lange-dauert-es)).
 - **Terrain:** Verwendet wird das heutige Terrain (swissALTI3D), nicht das massgebende. Nach Aufschüttungen oder Abgrabungen können
   Höhen und Abstände abweichen.
 - **Genauigkeit:** rund 1 cm. Werte knapp an der Grenze entsprechend lesen.

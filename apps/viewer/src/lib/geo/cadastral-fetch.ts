@@ -21,7 +21,7 @@
  */
 
 import { fetchParcelByEgrid, type EgridParcel } from './egrid-fetch';
-import { buildParcelGeoJsonText, nurAngrenzende, queryParcelsInEnvelope, suchfeldUmParzelle } from '@pruefung/baurecht';
+import { buildParcelGeoJsonText, nurAngrenzende, parzellenImFeld, suchfeldUmParzelle } from '@pruefung/baurecht';
 
 export {
   CADASTRAL_NEIGHBOR_BUFFER_M, ANGRENZEND_TOLERANZ_M, ringeGrenzenAn, nurAngrenzende, buildParcelGeoJsonText, fetchParcelGeoJsonText,
@@ -53,13 +53,13 @@ export async function fetchParcelGeoJsonTextForEgrid(egrid: string, bekannt?: Eg
   const feld = suchfeldUmParzelle(parcel.ring);
   let candidates: RawCadastralParcel[];
   try {
-    candidates = await queryParcelsInEnvelope(feld.e, feld.n, feld.halbM);
+    candidates = await parzellenImFeld(feld.e, feld.n, feld.halbM);
   } catch (err) {
     throw new Error(`geo.admin.ch nicht erreichbar: ${err instanceof Error ? err.message : String(err)}`);
   }
   const neighbors = nurAngrenzende(rawParcelOfEgrid(parcel), candidates);
   if (neighbors.length === 0) {
-    throw new Error(`Zur Parzelle ${egrid} wurden keine Nachbarparzellen gefunden (z. B. sehr grosse Parzelle, Strasse oder Gewässer). Grenzabstände können darum nicht geprüft werden.`);
+    throw new Error(`Zur Parzelle ${egrid} wurden keine Nachbarparzellen gefunden (z. B. Strasse oder Gewässer). Grenzabstände können darum nicht geprüft werden.`);
   }
   return buildParcelGeoJsonText(rawParcelOfEgrid(parcel), neighbors);
 }

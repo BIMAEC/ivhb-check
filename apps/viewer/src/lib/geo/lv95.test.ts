@@ -59,7 +59,7 @@ describe('queryTerrainElevationBatch', () => {
       const result = await queryTerrainElevationBatch([{ lat: 47.20686, lon: 8.69350 }]);
       assert.deepStrictEqual(result, [null]);
       assert.ok(urls.length >= 1);
-      assert.ok(urls.every((u) => u.startsWith('https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items?')), urls.join(' '));
+      assert.ok(urls.every((u) => u.startsWith('https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swissalti3d/items?')), urls.join(' '));
     } finally {
       globalThis.fetch = real;
     }

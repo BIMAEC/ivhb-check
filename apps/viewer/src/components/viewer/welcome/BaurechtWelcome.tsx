@@ -76,7 +76,7 @@ export function BaurechtErklaerung({ onClose, spalten }: { onClose?: () => void;
       <section>
         <h3 className="font-medium">Atlas und Datenschutz</h3>
         <p className="text-muted-foreground">Atlas ist der Baurechts-Chatbot von Squaretech. Er liest die BZO der Gemeinde und schlägt Werte mit Fundstelle vor. Dafür braucht es eine Anmeldung bei Atlas.</p>
-        <p className="mt-1 text-muted-foreground">An Atlas gehen nur die Frage und die Parzelle (Adresse oder EGRID, Zone), bei Prüfungen dazu ein Auszug des Prüfresultats. Die IFC-Datei und die 3D-Geometrie bleiben in Ihrem Browser. Die Anfragen gehen direkt aus Ihrem Browser an Atlas (Squaretech), nicht über einen Server von uns.</p>
+        <p className="mt-1 text-muted-foreground">An Atlas gehen nur die Frage und die Angaben zur Parzelle: Adresse, Parzellennummer, EGRID, Koordinaten (LV95), Gemeinde und Zone; bei Prüfungen dazu ein Auszug des Prüfresultats (Messwerte und Urteile). Die IFC-Datei und die 3D-Geometrie bleiben in Ihrem Browser. Die Anfragen gehen direkt aus Ihrem Browser an Atlas (Squaretech), nicht über einen Server von uns.</p>
       </section>
       <section>
         {/* LK.1: Anleitung auf der eigenen Seite «/mcp/» («/mcp/», weil BaurechtRegister Links mit href="/mcp" ausblendet); IVHB-IFC-Checker ist nicht öffentlich */}

@@ -82,7 +82,7 @@ const ScriptPanel = lazyViewerRuntimeChunk(async () => ({
 // Baurecht fork: result panel and Atlas chat
 const BaurechtPanel = lazyChunk(() => import('@/components/viewer/BaurechtCheckGraphPanel').then(m => ({ default: m.BaurechtCheckGraphPanel })));
 const IdsPruefPanel = lazyChunk(() => import('@/components/viewer/IdsPruefPanel').then(m => ({ default: m.IdsPruefPanel })));
-const AtlasPanel = lazyChunk(() => import('@/components/viewer/AtlasChatFenster').then(m => ({ default: m.AtlasChatPanel })));
+const AtlasPanel = lazyChunk(() => import('@/components/viewer/AtlasChatFenster').then(m => ({ default: m.AtlasChatSeitenleiste })));
 
 const AssistantPanel = lazyViewerRuntimeChunk(async () => ({
   default: (await import('@/components/viewer/assistant/AssistantPanel')).AssistantPanel,
