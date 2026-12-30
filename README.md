@@ -277,11 +277,11 @@ Grenze entfernt, verlangt sind mindestens 4 m (BZO Elgg, Art. 47).
 
 | Demomodell | Grösse | Im Viewer | Auf der Kommandozeile |
 |---|---|---|---|
-| A: Einfamilienhaus mit Satteldach | 3.4 MB | 30 Sekunden | 32 Sekunden |
-| B: Wohnhaus mit Attika | 4.1 MB | 31 bis 38 Sekunden | 31 Sekunden |
+| A: Einfamilienhaus mit Satteldach | 3.4 MB | 23 Sekunden | 32 Sekunden |
+| B: Wohnhaus mit Attika | 4.1 MB | 24 Sekunden | 31 Sekunden |
 
-Gemessen am 30.12.2026 auf ivhb-check.ch, vom Klick auf das Demomodell bis zum Ergebnis, auf einem Laptop mit Intel Core i9-14900HX, 32 GB
-Arbeitsspeicher und NVIDIA GeForce RTX 4070. Darin enthalten ist das Laden von Modell und Geodaten.
+Viewer: Median aus drei Läufen der Auswertung vom 18.12.2026. Kommandozeile: ein Lauf am 30.12.2026. Beides auf einem Laptop mit Intel Core
+i9-14900HX und 32 GB Arbeitsspeicher. Beim ersten Aufruf im Browser kann es länger dauern, wir haben 30 bis 38 Sekunden gemessen.
 
 Grosse Modelle dauern viel länger: Eines mit 26 MB brauchte auf der Kommandozeile rund 14 Minuten. Die meiste Zeit braucht das Messen.
 Entscheidend ist, wie viele Bauteile zu vergleichen sind.
@@ -352,7 +352,7 @@ Die Zahlen stammen aus der Master-Thesis, Kapitel 4.8.
 
 | Prüfung | Grundlage | Ergebnis |
 |---|---|---|
-| Richtigkeit | 44 Testfälle | 42 Urteile und 37 Messwerte richtig, alle 21 Verstösse erkannt |
+| Richtigkeit | 44 Testfälle | 42 Urteile richtig (davon 3 teilweise), 37 Messwerte richtig, alle 21 Testfälle mit Verstoss erkannt |
 | Anwendbarkeit | Testmodelle A bis E | alle Prüfungen mit Ergebnis, beide eingebauten Verstösse erkannt |
 | Gleiches Ergebnis auf allen Wegen | Testmodelle A bis E | 264 von 264 Urteilen gleich in Viewer, Kommandozeile und MCP-Server |
 | Zonenwerte | 6 geprüfte Zonen, erneut mit Atlas abgefragt | 176 von 186 Festlegungen gleich, keine Zahl falsch abgelesen |
@@ -449,8 +449,8 @@ Woher die Abweichungen kommen:
 | D | 74 | 9 | Grenzabstand, Verkehrsbaulinie, Gebäudeabstand, Ausnützungsziffer |
 | E | 30 | 9 | Grenzabstand, Verkehrsbaulinie, Gebäudeabstand |
 
-Die Modelle C bis E sind nicht für die geprüfte Parzelle entworfen, Verletzungen waren darum zu erwarten. Für die 19 Verletzungen ausser denen
-von Modell B gab es keine vorab festgelegte Erwartung.
+Die Modelle C bis E sind nicht für die geprüfte Parzelle entworfen, Verletzungen waren darum zu erwarten. Insgesamt sind 21 der 264 Urteile
+verletzt. Für die 19 ausser denen von Modell B gab es keine vorab festgelegte Erwartung.
 
 ### Tests ausführen
 
