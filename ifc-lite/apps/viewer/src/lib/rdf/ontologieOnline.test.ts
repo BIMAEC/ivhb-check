@@ -17,7 +17,7 @@ import { ladeOntologie, ONTOLOGIE_DATEIEN, ZONEN_DATEIEN } from './ontologieOnli
 
 describe('Ontologie aus dem Netz (HOST.2)', () => {
   it('ohne Netz kein Rückfall: ein Fehler nennt die Adresse, der nächste Aufruf versucht es neu', async () => {
-    await assert.rejects(ladeOntologie((async () => new Response('', { status: 404 })) as typeof fetch), /w3id\.org\/ivhb\/1\.0\/.*HTTP 404/);
+    await assert.rejects(ladeOntologie((async () => new Response('', { status: 404 })) as typeof fetch), /https:\/\/w3id\.org\/ivhb\/.*HTTP 404/);
   });
   it('dieselben Dateien in derselben Reihenfolge wie die CLI', () => {
     assert.deepEqual(ONTOLOGIE_DATEIEN.map(([name]) => name), ONTO_DATEIEN);
