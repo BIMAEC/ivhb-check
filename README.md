@@ -35,7 +35,7 @@ Geprüft wird nur, was Kanton oder Zone für das Grundstück festlegen: die Bau-
 Baugesetz (PBG) und die Allgemeine Bauverordnung (ABV), mit den Begriffen der Interkantonalen Vereinbarung über die
 Harmonisierung der Baubegriffe (IVHB).
 
-**Wo:** nur Kanton Zürich, nur Gemeinden mit einer BZO nach den Begriffen der IVHB.
+**Wo:** nur Kanton Zürich, nur Gemeinden mit einer harmonisierten BZO nach IVHB.
 
 - **Zonen mit durchgesehenen Werten:** Bassersdorf W2L 1.5, Dürnten W 2.9, Elgg W2A, Embrach W3, Neftenbach WG2/45, Richterswil W2/30.
 - **Andere Zonen:** nur im Viewer und mit Atlas-Konto. Der Baurechts-Chatbot Atlas schlägt die Werte vor, sie sind nicht durchgesehen.
