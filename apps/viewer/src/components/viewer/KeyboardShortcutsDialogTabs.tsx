@@ -16,7 +16,6 @@ import { ChevronDown, ChevronRight, Package, ShieldCheck, ExternalLink } from 'l
 import { useTranslation } from '@/i18n';
 import { formatLocaleDate } from '@/i18n/intlFormat';
 // Only the constant: the attribution module imports nothing from the SDK.
-import { THREEDCONNEXION_ATTRIBUTION } from '@/lib/spacemouse-driver/attribution';
 
 const GITHUB_URL = 'https://github.com/LTplus-AG/ifc-lite';
 
@@ -164,11 +163,11 @@ export function LizenzTeil() {
   const packageVersions = typeof __PACKAGE_VERSIONS__ !== 'undefined' ? __PACKAGE_VERSIONS__ : [];
   return (
     <>
-      {/* Required by the 3Dconnexion SDK licence (section 2) while the opt-in
-          driver integration ships (#9131): verbatim and in English, so it is
-          deliberately not a translation key. */}
-      <p lang="en" className="pt-2 border-t text-2xs leading-snug text-muted-foreground">
-        {THREEDCONNEXION_ATTRIBUTION}
+      {/* Baurecht fork: the full licence texts are generated at build time (tools/pages/drittlizenzen.mjs) */}
+      <p className="pt-2 border-t text-center text-xs">
+        <a href={`${import.meta.env.BASE_URL}THIRD_PARTY_NOTICES.txt`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground underline hover:text-foreground">
+          Lizenzen der Drittpakete
+        </a>
       </p>
 
       {/* Package Versions */}

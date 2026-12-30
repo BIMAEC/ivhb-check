@@ -5,7 +5,7 @@ IVHB-Check ist der Prototyp einer Master-Thesis (MSc VDC, FHNW, HS 2026). Es gib
 ## Sicherheitslücke melden
 
 Bitte nicht als öffentliches Issue, sondern vertraulich über GitHub:
-[Sicherheitslücke melden](https://github.com/BIMAEC/ivhb-viewer/security/advisories/new).
+[Sicherheitslücke melden](https://github.com/BIMAEC/ivhb-check/security/advisories/new).
 
 Hilfreich sind:
 
@@ -20,7 +20,7 @@ Hilfreich sind:
   auf, bitte [direkt bei ifc-lite melden](https://github.com/LTplus-AG/ifc-lite/security/policy).
 - **Atlas:** Squaretech GmbH, [squaretech.ch](https://squaretech.ch).
 
-Ein falsches Prüfergebnis ist keine Sicherheitslücke. Dafür bitte ein [Issue](https://github.com/BIMAEC/ivhb-viewer/issues) eröffnen.
+Ein falsches Prüfergebnis ist keine Sicherheitslücke. Dafür bitte ein [Issue](https://github.com/BIMAEC/ivhb-check/issues) eröffnen.
 
 ## Unterstützte Version
 

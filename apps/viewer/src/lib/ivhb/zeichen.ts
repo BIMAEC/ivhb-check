@@ -1,3 +1,7 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 /** David 16.12.: die runden Zeichen für Panel und Bericht: Hinweis flieder mit «!», nicht geprüft/prüfbar dunkelviolett mit «?». */
 export const ZEICHEN = {
   ok: { farbe: '#16a34a', symbol: '✓' },

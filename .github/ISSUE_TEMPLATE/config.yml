@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Sicherheitslücke (vertraulich)
-    url: https://github.com/BIMAEC/ivhb-viewer/security/advisories/new
+    url: https://github.com/BIMAEC/ivhb-check/security/advisories/new
     about: Bitte kein öffentliches Issue dafür eröffnen.
   - name: Begriff, Regel, Grenzwert oder neue Zone
     url: https://github.com/BIMAEC/ivhb/issues

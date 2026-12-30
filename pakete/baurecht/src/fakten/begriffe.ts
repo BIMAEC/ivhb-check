@@ -1,3 +1,7 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 /**
  * Begriffe der Erkennung als rdf:type.
  * Jede Regel mit ivhba:schreibtTyp (erkennung.ttl, Tabelle ERKENNUNG_BEGRIFFE vom Übersetzer) gibt jedem Objekt mit einer ihrer

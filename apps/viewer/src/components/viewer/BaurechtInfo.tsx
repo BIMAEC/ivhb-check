@@ -4,7 +4,7 @@
 
 /**
  * Baurecht fork (David 12.12.2026): the Info panel (key ?). «Über» names our viewer, «Lernen» points to our Rundgang and the
- * Erklärung, the header button explains the MCP server. The 3Dconnexion note and the package list stay in `AboutTab`
+ * Erklärung, the header button explains the MCP server. The link to the third-party licences and the package list stay in `AboutTab`
  * (third-party licences) and are reused from there.
  */
 import { useState } from 'react';
@@ -31,9 +31,9 @@ export function BaurechtAbout() {
         <p className="mt-1 text-xs text-muted-foreground">Liane Keller, David Müller &ndash; MSc VDC, FHNW, HS 2026</p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
-        {/* LK.1: IVHB-IFC-Checker ist nicht öffentlich; der Prüfkern liegt öffentlich in ivhb-viewer */}
-        <Ext href="https://github.com/BIMAEC/ivhb-viewer/tree/main/pakete/baurecht">Prüfmodul</Ext>
-        <Ext href="https://github.com/BIMAEC/ivhb-viewer">Viewer</Ext>
+        {/* LK.1: IVHB-IFC-Checker ist nicht öffentlich; das Prüfmodul liegt öffentlich in ivhb-check */}
+        <Ext href="https://github.com/BIMAEC/ivhb-check#aufbau">Prüfmodul</Ext>
+        <Ext href="https://github.com/BIMAEC/ivhb-check">Viewer</Ext>
         <Ext href="https://w3id.org/ivhb">Ontologie</Ext>
         <Ext href="https://www.ifclite.com/">ifc-lite (Original von LTplus, im Browser)</Ext>
       </div>

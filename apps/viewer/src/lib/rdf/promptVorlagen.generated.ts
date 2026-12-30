@@ -1,3 +1,7 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 /* GENERIERT von tools/prompts-erzeugen.mjs aus experiments/prompts/*.md (D-023 Punkt 8). Nicht von Hand ändern: Die .md-Dateien sind die Quelle.
  * Prüfen: node tools/prompts-erzeugen.mjs --pruefen (ein Test im Viewer tut es ebenfalls).
  * Seit der Bereinigung (BRN.3) liegen die .md und das Skript im Tag vor-bereinigung des Repos pruefung. AP.2 hat P2-v052 hier nach derselben

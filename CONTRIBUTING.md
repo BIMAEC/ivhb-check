@@ -7,7 +7,7 @@ Rückmeldungen sind willkommen, eine Antwort kann aber dauern.
 
 | Anliegen | Ort |
 |---|---|
-| Falsches Prüfergebnis, Fehler im Viewer, in der Kommandozeile oder in einem Plug-in | [Issue in diesem Repository](https://github.com/BIMAEC/ivhb-viewer/issues) |
+| Falsches Prüfergebnis, Fehler im Viewer, in der Kommandozeile oder in einem Plug-in | [Issue in diesem Repository](https://github.com/BIMAEC/ivhb-check/issues) |
 | Begriff, Regel, Grenzwert oder neue Zone | [Issue bei der Ontologie](https://github.com/BIMAEC/ivhb/issues) |
 | Fehler im IFC-Leser, in der Geometrie oder der 3D-Anzeige | [ifc-lite](https://github.com/LTplus-AG/ifc-lite), wenn er auch dort auftritt |
 | Sicherheitslücke | vertraulich, siehe [SECURITY.md](SECURITY.md) |

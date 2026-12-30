@@ -254,9 +254,6 @@ importers:
 
   apps/viewer:
     dependencies:
-      '@3dconnexion/3dconnexionjs':
-        specifier: ^0.8.1
-        version: 0.8.1
       '@a2ui/react':
         specifier: 0.16.1
         version: 0.16.1(patch_hash=f0d8ea750e5edacf43a5797ba8f48d6a0872c722160d6fd209627a18bd408db1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
@@ -3234,9 +3231,6 @@ importers:
         version: 5.1.2(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
-
-  '@3dconnexion/3dconnexionjs@0.8.1':
-    resolution: {integrity: sha512-cQ3eCbIH9u1V9sFA+y+2ZmQzYddMC5oSOUKkWqETqfFFbFXtsesazTZ92tkWxJVndhMTumkGvMW7IyWJ1op59g==}
 
   '@75lb/deep-merge@1.1.2':
     resolution: {integrity: sha512-08K9ou5VNbheZFxM5tDWoqjA3ImC50DiuuJ2tj1yEPRfkp8lLLg6XAaJ4On+a0yAXor/8ay5gHnAIshRM44Kpw==}
@@ -10038,8 +10032,6 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
-
-  '@3dconnexion/3dconnexionjs@0.8.1': {}
 
   '@75lb/deep-merge@1.1.2':
     dependencies:

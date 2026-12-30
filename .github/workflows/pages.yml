@@ -37,6 +37,7 @@ jobs:
       - run: |
           cp _site/index.html _site/404.html
           cp LICENSE _site/LICENSE-MPL-2.0.txt
+          node tools/pages/drittlizenzen.mjs _site/THIRD_PARTY_NOTICES.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

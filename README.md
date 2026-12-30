@@ -71,8 +71,8 @@ IDS-Prüfer stammen von dort; ihre Beschreibung steht in [`README-IFClite.md`](R
 
 | Software | Stand |
 |---|---|
-| **Revit 2027** | Plug-in «Baurechts-Coach»: hilft beim Modellieren, prüft die Angaben gegen die IDS und übergibt das Modell an den Viewer. [Download](https://github.com/BIMAEC/ivhb-viewer/releases/tag/revit-plugin-v1.0.0) |
-| **Archicad 29** (Windows) | Plug-in «Baurechts-Coach» (**Beta**): lädt Kataster, Gelände und Gebäude, prüft die Angaben gegen die IDS, übergibt das Modell an den Viewer und öffnet die Rückmeldungen (BCF). [Download](https://github.com/BIMAEC/ivhb-viewer/releases/tag/archicad-plugin-v0.9.6-beta) |
+| **Revit 2027** | Plug-in «Baurechts-Coach»: hilft beim Modellieren, prüft die Angaben gegen die IDS und übergibt das Modell an den Viewer. [Download](https://github.com/BIMAEC/ivhb-check/releases/tag/revit-plugin-v1.0.0) |
+| **Archicad 29** (Windows) | Plug-in «Baurechts-Coach» (**Beta**): lädt Kataster, Gelände und Gebäude, prüft die Angaben gegen die IDS, übergibt das Modell an den Viewer und öffnet die Rückmeldungen (BCF). [Download](https://github.com/BIMAEC/ivhb-check/releases/tag/archicad-plugin-v0.9.6-beta) |
 
 Aus jeder anderen Software lässt sich das Modell als IFC-Datei prüfen.
 
@@ -314,8 +314,8 @@ Nur nötig, wer Viewer oder Prüfmodul ändern will. Voraussetzung: git, Node.js
 eine Bash-Shell; unter Windows geht Git Bash.
 
 ```sh
-git clone --depth 1 https://github.com/BIMAEC/ivhb-viewer.git
-cd ivhb-viewer
+git clone --depth 1 https://github.com/BIMAEC/ivhb-check.git
+cd ivhb-check
 pnpm install --frozen-lockfile
 pnpm build:wasm:fetch
 pnpm turbo build --filter='@ifc-lite/viewer^...'
@@ -488,8 +488,8 @@ Die Tests des Prüfmoduls selbst liegen nicht in diesem Repository.
 
 Geodaten: swisstopo und Kanton Zürich, zu den Bedingungen dieser Stellen.
 
-Drittpakete behalten ihre eigene Lizenz, meist MIT oder Apache-2.0. Nicht quelloffen ist nur das Paket von 3Dconnexion für die 3D-Maus. Es wird beim Bauen
-aus npm geladen und liegt nicht in diesem Repository. Wer mithelfen will: [CONTRIBUTING.md](CONTRIBUTING.md).
+Drittpakete behalten ihre eigene Lizenz, meist MIT oder Apache-2.0. Alle Texte stehen in der
+[Liste der Drittlizenzen](https://ivhb-check.ch/THIRD_PARTY_NOTICES.txt). Wer mithelfen will: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Zitieren
 
@@ -504,5 +504,5 @@ Wer nur die Ontologie verwendet, zitiert sie nach den Angaben in [BIMAEC/ivhb](h
 Liane Keller ([@DPPIP3](https://github.com/DPPIP3)) und David Müller ([@BIMAEC](https://github.com/BIMAEC)). Praxispartner: Squaretech
 GmbH, Anbieterin von Atlas.
 
-Fragen und Fehler zum Prüfer: [Issue in diesem Repository](https://github.com/BIMAEC/ivhb-viewer/issues). Zu Begriffen, Regeln und
+Fragen und Fehler zum Prüfer: [Issue in diesem Repository](https://github.com/BIMAEC/ivhb-check/issues). Zu Begriffen, Regeln und
 Zonen: [Issue bei der Ontologie](https://github.com/BIMAEC/ivhb/issues).
