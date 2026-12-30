@@ -24,7 +24,9 @@ test('every ivhb:Pruefgroesse has gemessenAn, an operator and exactly one German
   // dachaufbautenAnteil, dachNeigung, abgrabungTiefe, wohnanteil, gewerbeanteil) and 2 in recht-zh.ttl (WA.1: waldAbstand, gewaesserAbstand) = 30; before:
   assert.equal(masse.length, 33); // 33 since 15.12.2026: + gewaesserraumUeberschneidung, grenzAbstandEcke. Before, 31: RS.1: + gebaeudeBreite, gewaesserAbstand, gesamtHoehe, ueberbauungsziffer (IVHB-Prüfgrössen bleiben; ÜZ im Ausblick). 27 since ZON.5 (David 08.12.2026): − abgrabungTiefe, gebaeudeBreite, gewaesserAbstand, satteldach (entfernt), − dachNeigung, gesamtHoehe, kniestockHoehe, ueberbauungsziffer (nur noch Zwischengrössen). ZON.2 (Neuerzeugung auf main pruefung 45bb5b2b4): + flachdachAufbautenAnteil, gesamtLaenge (GL.1), satteldach; GEW.3: + gewerbeanteilGeschossflaeche, gewerbeanteilZulaessig; 19 since ZA.3d (integration-remote 9274b6e): ivhb:gebaeudeAbstand split into gebaeudeAbstandGebaeude and gebaeudeAbstandKleinbaute (18 since A.1, 68a8ce7)
   const fehler = masse.flatMap((m) => [
-    ...(von(m, IVHB + 'gemessenAn').length ? [] : [`${m}: gemessenAn fehlt`]),
+    // grenzAbstandEcke trägt bewusst nur rdfs:domain: Die Grenze kommt aus Grenze_GrenzabstandEcke, nicht aus einem eigenen Grenzwert. Mit
+    // gemessenAn meldete Urteil_NichtGeregelt sie an jeder Seite als «nicht geregelt» (Demo A 8, Demo B 6 falsche Einträge, 30.12.2026).
+    ...(von(m, IVHB + 'gemessenAn').length || (m === IVHB + 'grenzAbstandEcke' && von(m, 'http://www.w3.org/2000/01/rdf-schema#domain').length) ? [] : [`${m}: gemessenAn fehlt`]),
     // VT.1: one default operator at the measure, or none and then one at every Grenzwert of it (ivhb.ttl: «≥ oder ≤ steht am Grenzwert
     // bzw. an der Vorlage, sonst gilt die Voreinstellung des Kantons am Mass»; wohnanteil: Embrach höchstens, Bassersdorf mindestens)
     ...(von(m, IVHB + 'operator').length === 1 || (von(m, IVHB + 'operator').length === 0 && grenzwerte(m).length > 0
