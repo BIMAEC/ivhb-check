@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { ExternalLink, Route, BookOpen } from 'lucide-react';
 import { startTour } from '@/lib/tours/controller';
 import { ONTOLOGIE_BASIS } from '@/lib/rdf/ontologieOnline';
+import { PROTOTYP_VERSION } from '@/lib/prototyp-version';
 import { ErklaerungFenster, PanelUeber } from './ribbon/BaurechtGruppe';
 import { LizenzTeil } from './KeyboardShortcutsDialogTabs';
 
@@ -27,7 +28,7 @@ export function BaurechtAbout() {
     <div className="space-y-3">
       <div className="border-b pb-2 text-center">
         <h3 className="text-xl font-bold">ivhb-check.ch</h3>
-        <p className="mt-0.5 text-xs text-muted-foreground">Viewer {__APP_VERSION__} &middot; Ontologie {ONTOLOGIE_VERSION}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">Version {PROTOTYP_VERSION} &middot; Ontologie {ONTOLOGIE_VERSION} &middot; Grundlage ifc-lite {__APP_VERSION__}</p>
         <p className="mt-1 text-xs text-muted-foreground">Liane Keller, David Müller &ndash; MSc VDC, FHNW, HS 2026</p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">

@@ -16,6 +16,7 @@ import { useTranslation } from '@/i18n';
 import { useIfc } from '@/hooks/useIfc';
 import { useWebGPU } from '@/hooks/useWebGPU';
 import { useViewportStatusSummary } from '@/hooks/useViewportStatusSummary';
+import { PROTOTYP_VERSION } from '@/lib/prototyp-version';
 import { FlavorIndicator } from '@/components/extensions/FlavorIndicator';
 import { StatusBarPresentationButton } from './StatusBarPresentationButton';
 import { StatusBarWorkspaceChip } from './StatusBarWorkspaceChip';
@@ -341,7 +342,7 @@ export function StatusBar() {
 
         <Separator orientation="vertical" className="h-3.5" />
 
-        <span>{t('shellChrome.statusBar.appVersion', { version: __APP_VERSION__ })}</span>
+        <span>{t('shellChrome.statusBar.appVersion', { version: PROTOTYP_VERSION })}</span>
 
         {isFeatureEnabled('help.product-links') && <><Separator orientation="vertical" className="h-3.5" />
 
