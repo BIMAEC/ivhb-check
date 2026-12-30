@@ -602,8 +602,8 @@
   /* «Archicad (Beta)»: eigenes Menü rechts neben Revit mit dem Plug-in */
   (function () {
     var menu = document.getElementById('archicadMenu'), zip = h('a', 'file');
-    zip.href = 'https://github.com/BIMAEC/ivhb-viewer/releases/download/archicad-plugin-v0.9.6-beta/BaurechtsCoach_AC29_v0.9.6-beta.zip';
-    add(zip, h('strong', null, 'BaurechtsCoach_AC29_v0.9.6-beta.zip'), h('span', null, 'Plug-in Baurechts-Coach für Archicad 29 (Beta, Windows): Kataster und Gelände laden, IDS-Prüfung, Prüfung im Viewer, BCF. Modelle bleiben auf dem Rechner. Die Anleitung liegt im ZIP.'));
+    zip.href = 'https://github.com/BIMAEC/ivhb-viewer/releases/download/archicad-plugin-v0.9.6-beta/BaurechtsCoach-Archicad29-Setup-0.9.6-beta.exe';
+    add(zip, h('strong', null, 'BaurechtsCoach-Archicad29-Setup-0.9.6-beta.exe'), h('span', null, 'Plug-in Baurechts-Coach für Archicad 29 installieren (Beta, Windows): Kataster und Gelände laden, IDS-Prüfung, Prüfung im Viewer, BCF. Modelle bleiben auf dem Rechner. Archicad vorher schliessen.'));
     add(document.getElementById('archicadListe'), zip);
     zip.addEventListener('click', function () { menu.open = false; });
     document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
