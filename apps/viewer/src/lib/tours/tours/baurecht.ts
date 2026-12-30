@@ -53,6 +53,12 @@ export const BAURECHT_TOUR: TourDefinition = {
       prepare: (store) => store.getState().setRibbonTab(BAURECHT_TAB),
     },
     {
+      id: 'plugins', kind: 'passive', anchor: BAURECHT_ANKER.modellierung, placement: 'bottom',
+      title: 'Plug-ins für Revit und Archicad',
+      body: 'Das Plug-in «Baurechts-Coach» gibt es für Revit und als Beta für Archicad. Es prüft die Angaben schon beim Modellieren und öffnet das Modell direkt hier im Viewer. Den Download finden Sie in der Modellierungsrichtlinie.',
+      prepare: (store) => store.getState().setRibbonTab(BAURECHT_TAB),
+    },
+    {
       id: 'validierung', kind: 'passive', anchor: BAURECHT_ANKER.vorpruefung, placement: 'bottom',
       title: 'IDS-Validierung',
       body: 'Sie zeigt, welche Angaben im Modell noch fehlen.',

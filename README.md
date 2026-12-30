@@ -74,7 +74,7 @@ IDS-Prüfer stammen von dort; ihre Beschreibung steht in [`README-IFClite.md`](R
 | Software | Stand |
 |---|---|
 | **Revit 2027** | Plug-in «Baurechts-Coach»: hilft beim Modellieren, prüft die Angaben gegen die IDS und übergibt das Modell an den Viewer. [Download](https://github.com/BIMAEC/ivhb-viewer/releases/tag/revit-plugin-v1.0.0) |
-| **Archicad 29** (Windows) | Plug-in «Baurechts-Coach» als Testversion: lädt Kataster, Gelände und Gebäude, prüft die Angaben gegen die IDS, übergibt das Modell an den Viewer und öffnet die Rückmeldungen (BCF). [Download](https://github.com/BIMAEC/ivhb-viewer/releases) |
+| **Archicad 29** (Windows) | Plug-in «Baurechts-Coach» (**Beta**): lädt Kataster, Gelände und Gebäude, prüft die Angaben gegen die IDS, übergibt das Modell an den Viewer und öffnet die Rückmeldungen (BCF). [Download](https://github.com/BIMAEC/ivhb-viewer/releases) |
 
 Aus jeder anderen Software lässt sich das Modell als IFC-Datei prüfen.
 
