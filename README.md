@@ -6,6 +6,10 @@ einer offenen Ontologie.
 
 **Ausprobieren ohne Installation: <https://ivhb-check.ch>**, dort Demo A oder Demo B öffnen.
 
+![IVHB-Check im Browser: Wohnhaus im Gelände, rechts die Ergebnisse](docs/assets/ivhb-check-ergebnis.png)
+
+*Demo B in Elgg nach der Prüfung. Rechts stehen die Ergebnisse, geordnet nach den Kapiteln der IVHB. Gelände und Nachbargebäude: © swisstopo.*
+
 > **Nicht amtlich.** Die Vorprüfung ersetzt weder die Baubewilligung noch die Beurteilung durch die Baubehörde oder eine
 > Fachperson. Massgebend ist immer der Rechtstext.
 
@@ -43,7 +47,7 @@ flowchart LR
   IFC[IFC-Modell] --> K
   G[Geodienste von Bund<br/>und Kanton Zürich] -->|Parzelle, Zone, Terrain,<br/>Nachbargebäude| K
   O[Ontologie und<br/>Zonendateien] -->|Messabfragen, Regeln,<br/>Grenzwerte| K
-  K[Prüfkern] --> P[Prüfpaket]
+  K[Prüfmodul] --> P[Prüfpaket]
   P --> V[Viewer im Browser]
   P --> C[Kommandozeile]
   P --> M[MCP-Server für<br/>KI-Assistenten]
@@ -53,7 +57,7 @@ flowchart LR
 |---|---|---|
 | **Ontologie** | Begriffe, Messabfragen und Regeln der IVHB und des Kantons | <https://w3id.org/ivhb>, Repository [BIMAEC/ivhb](https://github.com/BIMAEC/ivhb) |
 | **Zonendateien** | Grenzwerte einer Zone, je mit Fundstelle | `https://w3id.org/ivhb/zonen/<Zone>` |
-| **Prüfkern** | führt Messung und Regeln aus; enthält selbst keine Grenzwerte und keine Fachregeln | [`pakete/baurecht/src`](pakete/baurecht/src) (TypeScript) |
+| **Prüfmodul** | führt Messung und Regeln aus; enthält selbst keine Grenzwerte und keine Fachregeln | [`pakete/baurecht/src`](pakete/baurecht/src) (TypeScript) |
 | **Viewer** | zeigt Modell, Urteile und Messlinien; angepasste Fassung von [ifc-lite](https://github.com/LTplus-AG/ifc-lite) | [`apps/viewer`](apps/viewer) |
 | **Kommandozeile (CLI)** | dieselbe Prüfung ohne Viewer, Ergebnis als JSON | [`ivhb-check-cli.mjs`](apps/viewer/public/cli/ivhb-check-cli.mjs) |
 | **MCP-Server** | macht die CLI für KI-Assistenten nutzbar | [`ivhb-check-mcp.mjs`](apps/viewer/public/cli/ivhb-check-mcp.mjs) |
@@ -63,7 +67,7 @@ flowchart LR
 [ifc-lite](https://github.com/LTplus-AG/ifc-lite) (LTplus AG), abgeglichen am 10.12.2026. IFC-Leser, Geometrie, 3D-Anzeige und
 IDS-Prüfer stammen von dort; ihre Beschreibung steht in [`README-IFClite.md`](README-IFClite.md). Ergänzt haben wir:
 
-- den Prüfkern und seinen Aufruf im Browser,
+- das Prüfmodul und seinen Aufruf im Browser,
 - das Abrufen von Parzelle, Zone, Terrain und Nachbargebäuden,
 - die Anzeige der Ergebnisse mit Messlinien, PDF und BCF,
 - den Atlas-Chat und die Prüfung neuer Zonen,
@@ -83,7 +87,7 @@ Aus jeder anderen Software lässt sich das Modell als IFC-Datei prüfen.
 1. **Ort bestimmen.** Aus der Georeferenz des Modells folgt die Parzelle, dazu ihre Zone.
 2. **Ist-Graph bilden.** Aus dem IFC-Modell entsteht ein RDF-Graph mit den Bauteilen und Räumen, die die Prüfung braucht.
 3. **Messen.** Messabfragen (SPARQL) aus der Ontologie berechnen die Masse, zum Beispiel den Grenzabstand jeder Gebäudeseite. Terrain
-   und Nachbargebäude holt der Prüfkern dafür live aus den Geodiensten.
+   und Nachbargebäude holt das Prüfmodul dafür live aus den Geodiensten.
 4. **Grenzwert wählen.** Regeln bestimmen, welcher Wert an dieser Stelle gilt: Bedingung, Vorrang, Zuschlag.
 5. **Vergleichen.** SHACL vergleicht Istwert und Grenzwert. Fehlt eine Angabe, gibt es kein Urteil, sondern einen Grund.
 
@@ -129,7 +133,8 @@ Die letzte Zeile fasst zusammen:
 Modell_A.ifc: ok, fakten 5466, urteile 57 (verletzt 0), r3 0, hinweise 12, offen -, …
 ```
 
-Das heisst: 57 Urteile, keines verletzt, 0 Stellen nicht prüfbar (`r3`), 12 Hinweise.
+Das heisst: 57 Urteile, keines verletzt, 0 Stellen nicht prüfbar (`r3`), 12 Hinweise. Der Viewer zeigt 11 davon: Den
+Hinweis zum angenommenen Höhenbezug (LN02) blendet er aus.
 
 Neben `pruefpaket.json` liegt danach `pruefpaket.kontext.json` mit den abgerufenen Geodaten. Damit lässt sich der Lauf mit
 denselben Geodaten wiederholen:
@@ -162,7 +167,7 @@ Die Ontologie wird bei jedem Lauf von w3id.org geladen, auch mit `--kontext`.
 
 ## Mit einem KI-Assistenten prüfen (MCP)
 
-Der Assistent startet die Prüfung und erklärt das Ergebnis. Das Urteil kommt vom Prüfkern.
+Der Assistent startet die Prüfung und erklärt das Ergebnis. Das Urteil kommt vom Prüfmodul.
 
 1. [ivhb-check-mcp.mjs](https://ivhb-check.ch/cli/ivhb-check-mcp.mjs) in **denselben Ordner** wie die CLI legen, hier `C:/Pruefung`.
 2. Den Server anmelden.
@@ -208,6 +213,10 @@ Dazu kommen **Hinweise**: Punkte, die ein Mensch ansehen muss. Sie sind kein Urt
 **Beispiel Demo B:** 2 verletzt, 42 erfüllt, 0 nicht prüfbar. Eine der zwei Verletzungen lautet: Eine Gebäudeseite steht 3.974 m von der
 Grenze entfernt, verlangt sind mindestens 4 m (BZO Elgg, Art. 47).
 
+![Messlinien am Wohnhaus: ein Abstand rot, zwei grün](docs/assets/ivhb-check-grenzabstand.png)
+
+*Die Messlinien dazu im 3D: rot der verletzte Grenzabstand, grün die eingehaltenen. Gelände und Nachbargebäude: © swisstopo.*
+
 ## Eigenes Modell vorbereiten
 
 - Das Modell braucht eine **Georeferenz in LV95**. Fehlt sie, bricht die Prüfung ab mit «Anker ausserhalb der Schweiz …
@@ -216,6 +225,10 @@ Grenze entfernt, verlangt sind mindestens 4 m (BZO Elgg, Art. 47).
 - Räume, Geschosse, Aussenwände und tragende Dachteile müssen als solche gekennzeichnet sein. Die
   [Modellierungsrichtlinie](https://ivhb-check.ch/richtlinie/3d/index.html) zeigt das am Modell, die
   [IDS](docs/ids/erzeugt/ivhb-pruefung-erzeugt.ids) prüft es (10 Spezifikationen).
+
+![Modellierungsrichtlinie in 3D: links die Prüfpunkte, rechts die Angaben zur gewählten Aussenwand](docs/assets/ivhb-check-richtlinie.png)
+
+*Die Modellierungsrichtlinie in 3D: Ein Klick auf ein Bauteil zeigt, welche Angaben es im IFC braucht.*
 
 ### Wie lange dauert es?
 
@@ -256,7 +269,7 @@ Ein anderer Kanton braucht mehr: ein eigenes Modul anstelle von `zuerich` und ei
 
 ## Selbst bauen
 
-Nur nötig, wer Viewer oder Prüfkern ändern will. Voraussetzung: git, Node.js 22 (ab 22.13) oder 24 und pnpm 10. Die Befehle sind für
+Nur nötig, wer Viewer oder Prüfmodul ändern will. Voraussetzung: git, Node.js 22 (ab 22.13) oder 24 und pnpm 10. Die Befehle sind für
 eine Bash-Shell; unter Windows geht Git Bash.
 
 ```sh
@@ -300,7 +313,7 @@ Tests der Prüfung im Viewer, nach dem Bauen im Ordner `apps/viewer` mit gesetzt
 pnpm exec tsx --import ./src/test/vite-module-hooks.mjs --test src/lib/pruefergebnis/*.test.* src/lib/baurecht-kern/*.test.*
 ```
 
-Die Tests des Prüfkerns selbst liegen nicht in diesem Repository.
+Die Tests des Prüfmoduls selbst liegen nicht in diesem Repository.
 
 Was in der Arbeit belegt ist:
 
@@ -331,7 +344,7 @@ Von den 21 Verletzungen sind zwei absichtlich eingebaut und bestätigt. Die übr
 
 | Teil | Lizenz |
 |---|---|
-| Viewer, Prüfkern, CLI und MCP-Server | [MPL-2.0](LICENSE) |
+| Viewer, Prüfmodul, CLI und MCP-Server | [MPL-2.0](LICENSE) |
 | ifc-lite, Grundlage des Viewers (LTplus AG und Mitwirkende) | MPL-2.0 |
 | Ontologie und Zonendateien | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de) |
 

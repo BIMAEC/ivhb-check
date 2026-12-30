@@ -415,7 +415,7 @@ export function KernPruefungBlock({ fuerTests }: { fuerTests?: ReactNode }) {
       {mitTestbereich() && <details className="mt-2 rounded border border-input p-2" data-testid="fuer-tests">
         <summary className="cursor-pointer font-medium">Für Tests</summary>
         {fuerTests}
-        <div className="mt-1 mb-1 font-medium">Prüfkern auf dem letzten Lauf (@pruefung/baurecht)</div>
+        <div className="mt-1 mb-1 font-medium">Prüfmodul auf dem letzten Lauf (@pruefung/baurecht)</div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1">
             Messgraph (Turtle):

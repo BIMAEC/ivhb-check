@@ -1169,7 +1169,7 @@ async function zeigeAzRaeume(
   // model (its rule graph, lib/baurecht-kern/darstellung.ts); the model gives only the geometry and the names.
   if (p.zustand) return zeigeZustandRaeume(p, alle, haus);
   const kern = kernLaufFuerGeladenesModell()?.darstellung;
-  if (!kern) return `Ausnützungsziffer je Geschoss und Raum: ${NICHT_IM_PRUEFPAKET}. Zuerst den Prüfkern laufen lassen (Prüfergebnis, «Prüfen (A)»).`;
+  if (!kern) return `Ausnützungsziffer je Geschoss und Raum: ${NICHT_IM_PRUEFPAKET}. Zuerst die Baurechtsvorprüfung starten.`;
   const boxVon = raumBoxen(alle);
   const raeume = raeumeAusPruefpaket(store, kern, haus);
   if (raeume.length === 0) return `Keine Räume im Prüfpaket (${NICHT_IM_PRUEFPAKET}).`;
@@ -1259,7 +1259,7 @@ async function zeigeGeschosse(
   const geschosse = p.vgGeschosse ?? [];
   if (geschosse.length === 0) return 'Keine Geschosse im Ergebnis.';
   const kern = kernLaufFuerGeladenesModell()?.darstellung;
-  if (!kern) return `${p.titel}: ${NICHT_IM_PRUEFPAKET}. Zuerst den Prüfkern laufen lassen (Prüfergebnis, «Prüfen (A)»).`;
+  if (!kern) return `${p.titel}: ${NICHT_IM_PRUEFPAKET}. Zuerst die Baurechtsvorprüfung starten.`;
   const raeume = raeumeAusPruefpaket(store, kern, haus);
   const mitRaeumen = new Set(raeume.map((r) => r.geschoss));
   const mitMesh = new Set(alle.map((m) => m.expressId));

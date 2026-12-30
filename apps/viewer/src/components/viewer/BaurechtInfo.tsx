@@ -32,13 +32,13 @@ export function BaurechtAbout() {
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
         {/* LK.1: IVHB-IFC-Checker ist nicht öffentlich; der Prüfkern liegt öffentlich in ivhb-viewer */}
-        <Ext href="https://github.com/BIMAEC/ivhb-viewer/tree/main/pakete/baurecht">Prüfkern</Ext>
+        <Ext href="https://github.com/BIMAEC/ivhb-viewer/tree/main/pakete/baurecht">Prüfmodul</Ext>
         <Ext href="https://github.com/BIMAEC/ivhb-viewer">Viewer</Ext>
         <Ext href="https://w3id.org/ivhb">Ontologie</Ext>
         <Ext href="https://www.ifclite.com/">ifc-lite (Original von LTplus, im Browser)</Ext>
       </div>
       <p className="text-center text-xs text-muted-foreground">
-        Lizenzen: Ontologie CC BY 4.0, Prüfkern MIT, Viewer MPL-2.0 (Fork von ifc-lite).
+        Lizenzen: Ontologie CC BY 4.0, Prüfmodul MPL-2.0, Viewer MPL-2.0 (Fork von ifc-lite).
         Basiert auf <a href="https://github.com/LTplus-AG/ifc-lite" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">ifc-lite</a>.
       </p>
       <div className="flex flex-wrap justify-center gap-1 border-t pt-2">
