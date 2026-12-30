@@ -127,7 +127,7 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
               <Code id="pruefe-kontext">{'node ivhb-check-cli.mjs Modell_A.ifc --kontext pruefpaket.kontext.json --aus pruefpaket2.json'}</Code>
               <div className="mt-3 font-medium" style={{ color: PAPER }}>Ergebnis für Demo A (Lauf vom 19.12.2026, Kontext live)</div>
               Die CLI druckt am Ende eine Zeile:
-              <Code id="pruefe-ausgabe">{'Modell_A.ifc: ok, fakten 5454, urteile 57 (verletzt 0), r3 0, hinweise 12, offen -, rueckfall-index 0, gesamt 20272.8 ms'}</Code>
+              <Code id="pruefe-ausgabe">{'Modell_A.ifc: ok, fakten 5466, urteile 57 (verletzt 0), r3 0, hinweise 12, offen -, rueckfall-index 0, gesamt 20272.8 ms'}</Code>
               Das Prüfpaket nennt als Ort Parzelle ZH 2750 (Embrach, Zone W3). Es enthält 57 Urteile, keines verletzt, und 12 Hinweise, zum Beispiel zur Bodenplatte als vorspringendem Gebäudeteil beim Grenzabstand. Der Lauf dauerte rund 20 Sekunden. Die Zahlen ändern sich, wenn sich die Ontologie oder die Geodienste ändern.
             </Card>
           </div>

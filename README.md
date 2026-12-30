@@ -126,7 +126,7 @@ node ivhb-check-cli.mjs Modell_A.ifc --aus pruefpaket.json
 Die letzte Zeile fasst zusammen:
 
 ```text
-Modell_A.ifc: ok, fakten 5454, urteile 57 (verletzt 0), r3 0, hinweise 12, offen -, …
+Modell_A.ifc: ok, fakten 5466, urteile 57 (verletzt 0), r3 0, hinweise 12, offen -, …
 ```
 
 Das heisst: 57 Urteile, keines verletzt, 0 Stellen nicht prüfbar (`r3`), 12 Hinweise.
