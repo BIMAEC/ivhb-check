@@ -7,7 +7,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBCF } from '@ifc-lite/bcf';
-import { istModellierungsfehler, MASS_NR, bcfAnsichten, bcfAusPaket, bcfAusPaketJeFall, bcfProjekt, bcfProjektJeFall, bcfText, bcfThemen, kameraAufBox, kontextZeile, rechtsgrundlageZeilen, saetze } from './bcf';
+import { istModellierungsfehler, MASS_NR, bcfAnsichten, bcfAusPaket, bcfAusPaketJeFall, bcfProjekt, bcfProjektJeFall, bcfText, bcfThemen, kameraAufBox, kontextZeile, rechtsgrundlageZeilen, saetze, ueberDieNachbarn } from './bcf';
 import { boxAusSzene } from './bcfBilder';
 import { boxenAusMeshes, boxVonGuidAus } from './bcfBoxen';
 import type { Pruefergebnis } from '@/lib/pruefergebnis/pruefergebnis';
@@ -212,13 +212,28 @@ describe('Bild je verletzter Seite (BCF.1)', () => {
 
 describe('Ansicht wechseln = Bild (BCF.1)', () => {
   it('Kamera des Bildes im Viewpoint, in Weltkoordinaten (Versatz des Renderers)', async () => {
-    const eigene = { position: { x: 1, y: 2, z: 3 }, target: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 }, fov: 1, isOrthographic: false };
+    const eigene = { position: { x: 1, y: 20, z: 3 }, target: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 }, fov: 1, isOrthographic: false };
     const bild = new Map([['grenzAbstand', 'data:image/png;base64,iVBORw0KGgo=']]);
     const pr0 = bcfProjektJeFall(paket2, kopf, kamera as never, undefined, undefined, false, undefined, bild, new Map([['grenzAbstand', eigene as never]]));
     const v = [...pr0.topics.values()][0].viewpoints[0].perspectiveCamera!;
-    assert.deepEqual([v.cameraViewPoint.x, v.cameraViewPoint.y, v.cameraViewPoint.z].map(Math.abs).sort(), [1, 2, 3]);
+    assert.deepEqual([v.cameraViewPoint.x, v.cameraViewPoint.y, v.cameraViewPoint.z].map(Math.abs).sort((a, b) => a - b), [1, 3, 20]);
     const mit = await readBCF(await bcfAusPaketJeFall(paket2, kopf, kamera as never, undefined, undefined, undefined, bild, new Map([['grenzAbstand', eigene as never]]), { x: 1000, y: 0, z: 0 }));
     const w = [...mit.topics.values()][0].viewpoints[0].perspectiveCamera!;
     assert.ok(Math.abs(w.cameraViewPoint.x - v.cameraViewPoint.x) > 900 || Math.abs(w.cameraViewPoint.y - v.cameraViewPoint.y) > 900 || Math.abs(w.cameraViewPoint.z - v.cameraViewPoint.z) > 900);
+  });
+});
+
+describe('Ansicht in Archicad (David 30.12.)', () => {
+  it('jede Ansicht sagt «alles sichtbar», auch ohne Bauteil', async () => {
+    const p6 = { ...paket2, urteile: [{ mass: 'grenzAbstand', fokus: '1:seite:1', ist: '3', grenze: '5', verletzt: true }], fokus: { ...(paket2 as { fokus: object }).fokus, '1:seite:1': { art: 'seite', nr: 1, baukoerper: '1' } } } as never;
+    const themen = [...(await readBCF(await bcfAusPaketJeFall(p6, kopf, kamera as never))).topics.values()];
+    assert.equal(themen[0].viewpoints[0].components?.selection?.length ?? 0, 0);
+    for (const t of themen) assert.equal(t.viewpoints[0].components?.visibility?.defaultVisibility, true, t.title);
+  });
+  it('Auge mindestens 15 m über dem Ziel, gleiche Richtung; flache und hohe Ansichten unverändert', () => {
+    const k = (x: number, y: number) => ({ position: { x, y, z: 0 }, target: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 }, fov: 1, isOrthographic: false });
+    assert.deepEqual(ueberDieNachbarn(k(4, 3)).position, { x: 20, y: 15, z: 0 });
+    assert.deepEqual(ueberDieNachbarn(k(20, 3)), k(20, 3));
+    assert.deepEqual(ueberDieNachbarn(k(4, 30)), k(4, 30));
   });
 });

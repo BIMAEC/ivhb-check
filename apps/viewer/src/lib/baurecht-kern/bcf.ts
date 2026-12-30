@@ -231,6 +231,17 @@ export function kameraAufBox(b: BcfBox, fov: number): ViewerCameraState {
   };
 }
 
+/**
+ * David 30.12.: the picture of a side is taken from close by and the eye may stand inside the neighbour's house. In Archicad that is a
+ * solid, so the view was only grey. Same target and direction, but the eye at least `ueber` m above the target; flat views stay.
+ */
+export function ueberDieNachbarn(k: ViewerCameraState, ueber = 15): ViewerCameraState {
+  const d = { x: k.position.x - k.target.x, y: k.position.y - k.target.y, z: k.position.z - k.target.z };
+  if (k.isOrthographic || d.y >= ueber || d.y < 0.3 * Math.hypot(d.x, d.y, d.z)) return k;
+  const f = ueber / d.y;
+  return { ...k, position: { x: k.target.x + d.x * f, y: k.target.y + d.y * f, z: k.target.z + d.z * f } };
+}
+
 const vereinige = (boxen: BcfBox[]): BcfBox | undefined =>
   boxen.length === 0 ? undefined : boxen.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), lo: Math.min(a.lo, b.lo), hi: Math.max(a.hi, b.hi), z0: Math.min(a.z0, b.z0), z1: Math.max(a.z1, b.z1) }));
 
@@ -276,9 +287,12 @@ export function bcfProjektJeFall(
       const farben = t.art === 'uebersicht'
         ? [{ color: ROT, guids: alleRot }, { color: GRUEN, guids: alleGruen }]
         : [{ color: t.art === 'verletzung' ? ROT : 'FFFFA500', guids: t.guids }, ...(t.art === 'verletzung' ? [{ color: 'FFFF9999', guids: alleRot.filter((g) => !t.guids.includes(g)) }] : [])].filter((f) => f.guids.length > 0);
-      // a violation with a picture from the report: the camera of that picture, so «Zur Ansicht wechseln» shows what the picture shows
+      // a violation with a picture from the report: the direction of that picture, from further away
       const kamera = (a.mass ? (a.seite ? massKamera?.get(`${a.mass}#${a.seite}`) : undefined) ?? massKamera?.get(a.mass) : undefined);
-      addViewpointToTopic(topic, createViewpoint({ camera: kamera && massBild?.has(a.seite ? `${a.mass}#${a.seite}` : a.mass!) ? kamera : a.camera, snapshot: (a.mass ? (a.seite ? massBild?.get(`${a.mass}#${a.seite}`) : undefined) ?? massBild?.get(a.mass) : undefined) ?? snapshots?.get(a.key), selectedGuids: a.guids.length > 0 ? a.guids : undefined, coloredGuids: farben }));
+      const v = createViewpoint({ camera: kamera && massBild?.has(a.seite ? `${a.mass}#${a.seite}` : a.mass!) ? ueberDieNachbarn(kamera) : a.camera, snapshot: (a.mass ? (a.seite ? massBild?.get(`${a.mass}#${a.seite}`) : undefined) ?? massBild?.get(a.mass) : undefined) ?? snapshots?.get(a.key), selectedGuids: a.guids.length > 0 ? a.guids : undefined, coloredGuids: farben });
+      // David 30.12.: say that everything is visible; without it Archicad hides the whole model (a topic without a building part)
+      v.components = { ...v.components, visibility: v.components?.visibility ?? { defaultVisibility: true } };
+      addViewpointToTopic(topic, v);
     }
     for (const k of t.kommentare) addCommentToTopic(topic, createBCFComment({ author: AUTOR, comment: k }));
     addTopicToProject(project, topic);
