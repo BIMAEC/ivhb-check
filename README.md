@@ -51,15 +51,24 @@ Das Prüfmodul läuft auch ohne Viewer: auf der [Kommandozeile](#auf-der-kommand
 |---|---|---|
 | **Ontologie** | Begriffe, Messabfragen und Regeln der IVHB und des Kantons | <https://w3id.org/ivhb>, Repository [BIMAEC/ivhb](https://github.com/BIMAEC/ivhb) |
 | **Zonendateien** | Grenzwerte einer Zone, je mit Fundstelle | `https://w3id.org/ivhb/zonen/<Zone>` |
-| **Prüfmodul** | führt Messung und Regeln aus; enthält selbst keine Grenzwerte und keine Fachregeln | [`pakete/baurecht/src`](pakete/baurecht/src) (TypeScript) |
-| **Viewer** | zeigt Modell, Urteile und Messlinien; angepasste Fassung von [ifc-lite](https://github.com/LTplus-AG/ifc-lite) | [`apps/viewer`](apps/viewer) |
-| **Kommandozeile (CLI)** | dieselbe Prüfung ohne Viewer, Ergebnis als JSON | [`ivhb-check-cli.mjs`](apps/viewer/public/cli/ivhb-check-cli.mjs) |
-| **MCP-Server** | macht die CLI für KI-Assistenten nutzbar | [`ivhb-check-mcp.mjs`](apps/viewer/public/cli/ivhb-check-mcp.mjs) |
-| **Modellierungsrichtlinie und IDS** | was das IFC-Modell enthalten muss | [Richtlinie in 3D](https://ivhb-check.ch/richtlinie/3d/index.html), [`docs/ids/erzeugt`](docs/ids/erzeugt) |
+| **Prüfmodul** | führt Messung und Regeln aus; enthält selbst keine Grenzwerte und keine Fachregeln | [`pruefmodul`](pruefmodul/pakete/baurecht/src) (TypeScript) |
+| **Viewer** | zeigt Modell, Urteile und Messlinien; angepasste Fassung von [ifc-lite](https://github.com/LTplus-AG/ifc-lite) | [`ifc-lite/apps/viewer`](ifc-lite/apps/viewer) |
+| **Kommandozeile (CLI)** | dieselbe Prüfung ohne Viewer, Ergebnis als JSON | [`ivhb-check-cli.mjs`](ifc-lite/apps/viewer/public/cli/ivhb-check-cli.mjs) |
+| **MCP-Server** | macht die CLI für KI-Assistenten nutzbar | [`ivhb-check-mcp.mjs`](ifc-lite/apps/viewer/public/cli/ivhb-check-mcp.mjs) |
+| **Modellierungsrichtlinie und IDS** | was das IFC-Modell enthalten muss | [Richtlinie in 3D](https://ivhb-check.ch/richtlinie/3d/index.html), [IDS-Datei](pruefmodul/docs/ids/erzeugt) |
 
-**Verhältnis zu ifc-lite.** Dieses Repository ist unsere angepasste Fassung von
+**Ordner in diesem Repository**
+
+```text
+ifc-lite/      Fork von ifc-lite, darin unser Viewer (apps/viewer)
+pruefmodul/    Prüfmodul (pakete/baurecht), Ladeliste der Ontologie, erzeugte IDS
+docs/          Bilder dieser Beschreibung
+.github/       Veröffentlichung der Webseite, Vorlagen für Issues
+```
+
+**Verhältnis zu ifc-lite.** Der Ordner `ifc-lite/` ist unsere angepasste Fassung von
 [ifc-lite](https://github.com/LTplus-AG/ifc-lite) (LTplus AG), abgeglichen am 10.12.2026. IFC-Leser, Geometrie, 3D-Anzeige und
-IDS-Prüfer stammen von dort; ihre Beschreibung steht in [`README-IFClite.md`](README-IFClite.md). Ergänzt haben wir:
+IDS-Prüfer stammen von dort; ihre Beschreibung steht in [`ifc-lite/README.md`](ifc-lite/README.md). Ergänzt haben wir:
 
 - das Prüfmodul und seinen Aufruf im Browser,
 - das Abrufen von Parzelle, Zone, Terrain und Nachbargebäuden,
@@ -267,7 +276,7 @@ Grenze entfernt, verlangt sind mindestens 4 m (BZO Elgg, Art. 47).
 - Es muss auf einer Parzelle im Kanton Zürich stehen.
 - Räume, Geschosse, Aussenwände und tragende Dachteile müssen als solche gekennzeichnet sein. Die
   [Modellierungsrichtlinie](https://ivhb-check.ch/richtlinie/3d/index.html) zeigt das am Modell, die
-  [IDS](docs/ids/erzeugt/ivhb-pruefung-erzeugt.ids) prüft es (10 Spezifikationen).
+  [IDS](pruefmodul/docs/ids/erzeugt/ivhb-pruefung-erzeugt.ids) prüft es (10 Spezifikationen).
 
 ![Modellierungsrichtlinie in 3D: links die Prüfpunkte, rechts die Angaben zur gewählten Aussenwand](docs/assets/ivhb-check-richtlinie.png)
 
@@ -315,7 +324,7 @@ eine Bash-Shell; unter Windows geht Git Bash.
 
 ```sh
 git clone --depth 1 https://github.com/BIMAEC/ivhb-check.git
-cd ivhb-check
+cd ivhb-check/ifc-lite
 pnpm install --frozen-lockfile
 pnpm build:wasm:fetch
 pnpm turbo build --filter='@ifc-lite/viewer^...'
@@ -326,13 +335,13 @@ Das dauerte auf unserem Rechner rund 7 Minuten. Danach den Viewer starten:
 
 ```sh
 cd apps/viewer
-export PRUEF_BAURECHT_SRC="$PWD/../../pakete/baurecht/src"
+export PRUEF_BAURECHT_SRC="$PWD/../../../pruefmodul/pakete/baurecht/src"
 pnpm dev --strictPort --port 3000
 ```
 
 Der Viewer läuft unter <http://localhost:3000>. Bleibt das erste Modell leer («Geometry worker failed»), die Seite einmal neu laden.
 
-Die fertige Webseite entsteht mit `npx vite build` (gleicher Ordner, gleiche Variable) in `apps/viewer/dist`. Sie besteht nur aus
+Die fertige Webseite entsteht mit `npx vite build` (gleicher Ordner, gleiche Variable) in `ifc-lite/apps/viewer/dist`. Sie besteht nur aus
 Dateien und läuft auf jedem statischen Webserver; `vite preview` eignet sich nicht, dort lädt der Geometrie-Teil nicht. Auf
 ivhb-check.ch veröffentlicht sie der Ablauf [`pages`](.github/workflows/pages.yml).
 
@@ -341,10 +350,10 @@ ivhb-check.ch veröffentlicht sie der Ablauf [`pages`](.github/workflows/pages.y
 | Ziel | Ort |
 |---|---|
 | Grenzwert einer Gemeinde, Begriff, Messweise oder Regel | Ontologie, nicht hier: [BIMAEC/ivhb](https://github.com/BIMAEC/ivhb) |
-| Geometriefunktionen | `pakete/baurecht/src/geo3d.ts` und `geometrie/` |
-| Lesen des IFC-Modells in den Ist-Graphen | `pakete/baurecht/src/fakten/` |
-| Abruf der Geodaten | `pakete/baurecht/src/kontext/` |
-| Anzeige der Ergebnisse | `apps/viewer/src/lib/pruefergebnis/` und `apps/viewer/src/lib/baurecht-kern/` |
+| Geometriefunktionen | `pruefmodul/pakete/baurecht/src/geo3d.ts` und `geometrie/` |
+| Lesen des IFC-Modells in den Ist-Graphen | `pruefmodul/pakete/baurecht/src/fakten/` |
+| Abruf der Geodaten | `pruefmodul/pakete/baurecht/src/kontext/` |
+| Anzeige der Ergebnisse | `ifc-lite/apps/viewer/src/lib/pruefergebnis/` und `ifc-lite/apps/viewer/src/lib/baurecht-kern/` |
 
 ## Auswertung
 
@@ -454,7 +463,7 @@ verletzt. Für die 19 ausser denen von Modell B gab es keine vorab festgelegte E
 
 ### Tests ausführen
 
-Tests der Prüfung im Viewer, nach dem Bauen im Ordner `apps/viewer` mit gesetzter Variable `PRUEF_BAURECHT_SRC`:
+Tests der Prüfung im Viewer, nach dem Bauen im Ordner `ifc-lite/apps/viewer` mit gesetzter Variable `PRUEF_BAURECHT_SRC`:
 
 ```sh
 pnpm exec tsx --import ./src/test/vite-module-hooks.mjs --test src/lib/pruefergebnis/*.test.* src/lib/baurecht-kern/*.test.*

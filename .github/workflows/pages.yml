@@ -12,6 +12,9 @@ concurrency:
 jobs:
   bauen:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ifc-lite
     steps:
       - uses: actions/checkout@v4
       # Liefert den Basispfad: leer bei eigener Domain, sonst /<repo>
@@ -24,20 +27,21 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: ifc-lite/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:wasm:fetch
       - run: pnpm turbo build --filter='@ifc-lite/viewer^...'
       # Das WASM-Modul für semantische Regeln ist nicht veröffentlicht und wird hier nicht gebraucht
       - run: node tools/pages/semantik-platzhalter.mjs
       - name: Viewer bauen
-        working-directory: apps/viewer
+        working-directory: ifc-lite/apps/viewer
         env:
-          PRUEF_BAURECHT_SRC: ${{ github.workspace }}/pakete/baurecht/src
+          PRUEF_BAURECHT_SRC: ${{ github.workspace }}/pruefmodul/pakete/baurecht/src
         run: npx vite build --base "${{ steps.seite.outputs.base_path }}/" --outDir "${{ github.workspace }}/_site"
       - run: |
-          cp _site/index.html _site/404.html
-          cp LICENSE _site/LICENSE-MPL-2.0.txt
-          node tools/pages/drittlizenzen.mjs _site/THIRD_PARTY_NOTICES.txt
+          cp ../_site/index.html ../_site/404.html
+          cp LICENSE ../_site/LICENSE-MPL-2.0.txt
+          node tools/pages/drittlizenzen.mjs ../_site/THIRD_PARTY_NOTICES.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

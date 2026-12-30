@@ -1,0 +1,29 @@
+name: Fehler oder falsches Prüfergebnis
+description: Etwas funktioniert nicht, oder ein Urteil stimmt nicht.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Issues sind öffentlich. Bitte nur Modelle anhängen, die veröffentlicht werden dürfen.
+  - type: dropdown
+    id: teil
+    attributes:
+      label: Wo ist es passiert?
+      options: ["Viewer (ivhb-check.ch)", "Kommandozeile", "MCP-Server", "Plug-in für Revit", "Plug-in für Archicad", "Weiss nicht"]
+    validations:
+      required: true
+  - type: input
+    id: ort
+    attributes:
+      label: Gemeinde, Zone und Parzelle
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert, was wäre richtig?
+      description: Bei einem falschen Urteil bitte Artikel und Absatz nennen.
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen, Modell oder Prüfpaket
