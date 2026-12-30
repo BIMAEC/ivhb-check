@@ -599,6 +599,16 @@
     document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
   })();
+  /* «Archicad (Beta)»: eigenes Menü rechts neben Revit mit dem Plug-in */
+  (function () {
+    var menu = document.getElementById('archicadMenu'), zip = h('a', 'file');
+    zip.href = 'https://github.com/BIMAEC/ivhb-viewer/releases/download/archicad-plugin-v0.9.6-beta/BaurechtsCoach_AC29_v0.9.6-beta.zip';
+    add(zip, h('strong', null, 'BaurechtsCoach_AC29_v0.9.6-beta.zip'), h('span', null, 'Plug-in Baurechts-Coach für Archicad 29 (Beta, Windows): Kataster und Gelände laden, IDS-Prüfung, Prüfung im Viewer, BCF. Modelle bleiben auf dem Rechner. Die Anleitung liegt im ZIP.'));
+    add(document.getElementById('archicadListe'), zip);
+    zip.addEventListener('click', function () { menu.open = false; });
+    document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+  })();
   function siaNode() {
     var wrap = h('div');
     add(wrap, h('p', null, 'Raumtypen nach SIA 416. Am Raum steht der Code als Klassifikation «SIA 416».'));
@@ -626,7 +636,7 @@
     { ziel: '.toolbar', lage: 'oben', titel: 'Ansicht und Darstellung',
       text: 'Explosion und Schnitt zeigen die Geschosse und Räume.' },
     { ziel: '.quick', lage: 'unten', titel: 'Checkliste und Downloads',
-      text: 'Oben findest du die Checkliste, die Export-Einstellungen, das IDS und die Richtlinie als PDF. «Modellierung in Revit» bietet die Revit-Anleitung (PDF), den Plug-in-Download und die Dateien für Revit an. «Hinweise» zeigt diese Hinweise wieder.' },
+      text: 'Oben findest du die Checkliste, die Export-Einstellungen, das IDS und die Richtlinie als PDF. «Modellierung in Revit» bietet die Revit-Anleitung (PDF), den Plug-in-Download und die Dateien für Revit an, «Archicad (Beta)» das Plug-in für Archicad. «Hinweise» zeigt diese Hinweise wieder.' },
     { ziel: null, titel: 'Grenzen',
       text: 'Das IDS prüft nur, ob Elemente und Eigenschaften vorhanden sind und zulässige Werte haben. Es prüft nicht die Beziehung zwischen Räumen und Wänden, ob ein Bau freistehend ist, ob die Öffnung eines Fensters in einer Wand liegt und ob jedes Dachelement LoadBearing trägt. Grenzwerte der Gemeinde werden nicht geprüft.' }
   ];
