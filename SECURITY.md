@@ -1,25 +1,27 @@
-# Security Policy
+# Sicherheit
 
-## Reporting a vulnerability
+IVHB-Check ist der Prototyp einer Master-Thesis (MSc VDC, FHNW, HS 2026). Es gibt keinen Wartungsvertrag und keine zugesicherte Reaktionszeit.
 
-Please report security issues privately, not through public issues or pull
-requests.
+## Sicherheitslücke melden
 
-- Preferred: open a private advisory at
-  https://github.com/LTplus-AG/ifc-lite/security/advisories/new
-- Or email louis@lt.plus
+Bitte nicht als öffentliches Issue, sondern vertraulich über GitHub:
+[Sicherheitslücke melden](https://github.com/BIMAEC/ivhb-viewer/security/advisories/new).
 
-Include a description, the affected surface (viewer, kernel, CLI, server, or a
-package), and a minimal reproduction if you have one. We aim to acknowledge a
-report within a few business days.
+Hilfreich sind:
 
-ifc-lite runs untrusted IFC input through a parser and a geometry kernel, so
-parser and kernel crashes, out-of-bounds reads, and unbounded memory or time on
-crafted input are in scope. Please do not include confidential or
-client-identifying model data in a report; a minimal synthetic reproduction is
-strongly preferred.
+- was passiert und was Sie erwartet hätten,
+- der betroffene Teil: Viewer (ivhb-check.ch), Prüfmodul, Kommandozeile, MCP-Server oder Plug-in für Revit oder Archicad,
+- die Schritte zum Nachstellen, wenn möglich mit einem kleinen, erfundenen Modell. Bitte keine vertraulichen Projektdaten schicken.
 
-## Supported versions
+## Wer ist zuständig?
 
-Security fixes target the latest released version on the default branch. Older
-versions are not maintained.
+- **Prüfmodul, Baurechtsteil des Viewers, Atlas-Anbindung, Plug-ins:** dieses Repository.
+- **IFC-Leser, Geometrie und 3D-Anzeige:** Diese Teile stammen von [ifc-lite](https://github.com/LTplus-AG/ifc-lite). Tritt der Fehler auch dort
+  auf, bitte [direkt bei ifc-lite melden](https://github.com/LTplus-AG/ifc-lite/security/policy).
+- **Atlas:** Squaretech GmbH, [squaretech.ch](https://squaretech.ch).
+
+Ein falsches Prüfergebnis ist keine Sicherheitslücke. Dafür bitte ein [Issue](https://github.com/BIMAEC/ivhb-viewer/issues) eröffnen.
+
+## Unterstützte Version
+
+Korrekturen gibt es nur für den neuesten Stand auf `main` und die neueste Version der Plug-ins.

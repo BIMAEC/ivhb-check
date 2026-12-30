@@ -1,5 +1,8 @@
 # Contributor Covenant Code of Conduct
 
+*Verhaltenskodex von IVHB-Check. Wir verwenden den englischen Originaltext des Contributor Covenant 2.1. Verstösse bitte vertraulich über das
+[Meldeformular](https://github.com/BIMAEC/ivhb-viewer/security/advisories/new) melden.*
+
 ## Our Pledge
 
 We as members, contributors, and leaders pledge to make participation in our
@@ -56,7 +59,8 @@ an individual is officially representing the community in public spaces.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at louis@lt.plus.
+reported to the maintainers of IVHB-Check, [@BIMAEC](https://github.com/BIMAEC) and [@DPPIP3](https://github.com/DPPIP3).
+Please use the [confidential report form](https://github.com/BIMAEC/ivhb-viewer/security/advisories/new) rather than a public issue.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the

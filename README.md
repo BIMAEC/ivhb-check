@@ -6,9 +6,9 @@ einer offenen Ontologie.
 
 **Ausprobieren ohne Installation: <https://ivhb-check.ch>**, dort Demo A oder Demo B öffnen.
 
-![IVHB-Check im Browser: Wohnhaus im Gelände, rechts die Ergebnisse](docs/assets/ivhb-check-ergebnis.png)
+![IVHB-Check im Browser: Wohnhaus im Gelände mit rot markiertem Grenzabstand, rechts die Ergebnisse](docs/assets/ivhb-check-ergebnis.png)
 
-*Demo B in Elgg nach der Prüfung. Rechts stehen die Ergebnisse, geordnet nach den Kapiteln der IVHB. Gelände und Nachbargebäude: © swisstopo.*
+*Demo B in Elgg nach der Prüfung. Rot im 3D und rechts in der Liste: Der Grenzabstand ist verletzt, 3.97 m statt mindestens 4 m. Gelände und Nachbargebäude: © swisstopo.*
 
 > **Nicht amtlich.** Die Vorprüfung ersetzt weder die Baubewilligung noch die Beurteilung durch die Baubehörde oder eine
 > Fachperson. Massgebend ist immer der Rechtstext.
@@ -17,10 +17,10 @@ Der Prototyp entstand in der Master-Thesis «Skalierbare Vorprüfung digitaler B
 Modellierungsunterstützung und Wissensgraphen im Schweizer Baubewilligungsverfahren» (FHNW, MSc Virtual Design and Construction,
 HS 2026).
 
-**Inhalt:** [Was geprüft wird](#was-geprüft-wird) · [Aufbau](#aufbau) · [Vom Modell zum Urteil](#vom-modell-zum-urteil) ·
+**Inhalt:** [Was geprüft wird](#was-geprüft-wird) · [Aufbau](#aufbau) · [Schnittstellen](#schnittstellen) · [Atlas](#atlas) · [Vom Modell zum Urteil](#vom-modell-zum-urteil) ·
 [Im Browser](#im-browser-prüfen) · [Kommandozeile](#auf-der-kommandozeile-prüfen-cli) · [KI-Assistent](#mit-einem-ki-assistenten-prüfen-mcp) ·
 [Ergebnis lesen](#ergebnis-lesen) · [Eigenes Modell](#eigenes-modell-vorbereiten) · [Neue Gemeinde](#neue-gemeinde-oder-zone) ·
-[Selbst bauen](#selbst-bauen) · [Tests](#tests-und-belege) · [Grenzen](#grenzen) · [Lizenzen](#lizenzen) · [Zitieren](#zitieren)
+[Selbst bauen](#selbst-bauen) · [Auswertung](#auswertung) · [Grenzen](#grenzen) · [Lizenzen](#lizenzen) · [Zitieren](#zitieren)
 
 ## Was geprüft wird
 
@@ -42,16 +42,10 @@ Harmonisierung der Baubegriffe (IVHB).
 
 ## Aufbau
 
-```mermaid
-flowchart LR
-  IFC[IFC-Modell] --> K
-  G[Geodienste von Bund<br/>und Kanton Zürich] -->|Parzelle, Zone, Terrain,<br/>Nachbargebäude| K
-  O[Ontologie und<br/>Zonendateien] -->|Messabfragen, Regeln,<br/>Grenzwerte| K
-  K[Prüfmodul] --> P[Prüfpaket]
-  P --> V[Viewer im Browser]
-  P --> C[Kommandozeile]
-  P --> M[MCP-Server für<br/>KI-Assistenten]
-```
+![Aufbau: Autorensoftware mit Plug-in, Viewer mit Prüfmodul, Dienste Atlas, Ontologie und Geodienste](docs/assets/ivhb-check-aufbau.png)
+
+Das Prüfmodul läuft auch ohne Viewer: auf der [Kommandozeile](#auf-der-kommandozeile-prüfen-cli) und über den
+[MCP-Server](#mit-einem-ki-assistenten-prüfen-mcp) für KI-Assistenten.
 
 | Teil | Aufgabe | Ort |
 |---|---|---|
@@ -82,14 +76,63 @@ IDS-Prüfer stammen von dort; ihre Beschreibung steht in [`README-IFClite.md`](R
 
 Aus jeder anderen Software lässt sich das Modell als IFC-Datei prüfen.
 
+## Schnittstellen
+
+**Dienste, die der Prototyp abfragt**
+
+| Dienst | Schnittstelle | Liefert | Zugang |
+|---|---|---|---|
+| geo.admin.ch (swisstopo) | REST API, `api3.geo.admin.ch` | Parzelle, EGRID, Adressen | öffentlich |
+| data.geo.admin.ch (swisstopo) | STAC API | Terrain swissALTI3D | öffentlich |
+| Kanton Zürich | Web Feature Service, `maps.zh.ch/wfs/OGDZHWFS` | Zone, Nachbargebäude, Baulinien, Abstandslinien, Strassen | öffentlich |
+| Ontologie und Zonendateien | HTTPS, `w3id.org/ivhb` | Begriffe, Messabfragen, Regeln, Grenzwerte als Turtle | öffentlich |
+| Atlas (Squaretech) | HTTPS direkt aus dem Browser (CORS) | Antworten und Vorschläge für Grenzwerte | eigenes Konto, siehe [Atlas](#atlas) |
+
+Geodaten und Ontologie werden bei jeder Prüfung neu geladen.
+
+**Formate und Zugänge**
+
+| Schnittstelle | Richtung | Zweck |
+|---|---|---|
+| IFC | hinein | Gebäudemodell aus der Autorensoftware |
+| IDS | hinein | Modellanforderungen, für Viewer und Plug-ins dieselbe Datei |
+| BCF | hinaus | Verletzungen und Hinweise als Themen, zurück in die Autorensoftware |
+| PDF | hinaus | Bericht zur Prüfung |
+| Prüfpaket (JSON) | hinaus | alle Urteile maschinenlesbar, für die Weiterverarbeitung |
+| Kommandozeile (CLI) | Aufruf | viele Modelle nacheinander prüfen |
+| MCP | Aufruf | Prüfung aus einem KI-Assistenten starten und lesen |
+
+## Atlas
+
+Atlas ist der Baurechtsassistent von [Squaretech](https://squaretech.ch), dem Praxispartner der Arbeit. Er antwortet auf Fragen zu Gesetzen und
+Reglementen mit Quellenangaben. Im Prototyp hat er drei Aufgaben:
+
+1. **Zonendateien vorbereiten.** Atlas schlägt die Grenzwerte einer Zone mit Fundstellen vor. Er wird dreimal gefragt, damit
+   Abweichungen sichtbar werden. Danach vergleicht ein Mensch jeden Wert mit der BZO.
+2. **Grenzwerte liefern, wo keine Zonendatei besteht.** Der Viewer fragt sie bei der Prüfung einmal ab. Das Ergebnis ist als
+   unverbindlich gekennzeichnet, weil niemand die Werte durchgesehen hat.
+3. **Fragen beantworten**, im Chat des Viewers und der Plug-ins.
+
+**Atlas fällt kein Urteil.** Das macht immer das Prüfmodul nach festen Regeln. Atlas kann auf dieselbe Frage verschieden antworten und sich irren.
+
+**Anbindung.** Der Viewer ruft Atlas direkt aus dem Browser auf, ohne Server dazwischen. Squaretech gibt dafür die Adresse des Viewers frei
+(Cross-Origin Resource Sharing, CORS). Man meldet sich mit dem eigenen Atlas-Konto an (OAuth 2.0 mit PKCE). Die Anmeldung bleibt
+im Browser und gilt nur für das offene Register. Atlas erhält die Frage, die Angaben zur Parzelle und bei Fragen zum Ergebnis einen
+Auszug daraus, aber nie das IFC-Modell.
+
+Ohne Atlas-Konto funktioniert alles ausser dem Chat und den Zonen ohne Zonendatei. Kommandozeile und MCP-Server fragen Atlas nie.
+
 ## Vom Modell zum Urteil
 
-1. **Ort bestimmen.** Aus der Georeferenz des Modells folgt die Parzelle, dazu ihre Zone.
-2. **Ist-Graph bilden.** Aus dem IFC-Modell entsteht ein RDF-Graph mit den Bauteilen und Räumen, die die Prüfung braucht.
-3. **Messen.** Messabfragen (SPARQL) aus der Ontologie berechnen die Masse, zum Beispiel den Grenzabstand jeder Gebäudeseite. Terrain
-   und Nachbargebäude holt das Prüfmodul dafür live aus den Geodiensten.
-4. **Grenzwert wählen.** Regeln bestimmen, welcher Wert an dieser Stelle gilt: Bedingung, Vorrang, Zuschlag.
-5. **Vergleichen.** SHACL vergleicht Istwert und Grenzwert. Fehlt eine Angabe, gibt es kein Urteil, sondern einen Grund.
+Zuerst bestimmt das Prüfmodul aus der Georeferenz die Parzelle und ihre Zone. Aus dem IFC-Modell und den Geodaten bildet es einen
+RDF-Graphen, der nur enthält, was die Prüfung braucht. Danach folgen vier Schritte, hier am Beispiel des Grenzabstands von Demo B:
+
+![Ablauf in vier Schritten: Messen, Seite bestimmen, Grenzwert wählen, Vergleichen](docs/assets/ivhb-check-ablauf.png)
+
+1. **Messen.** Messabfragen (SPARQL) aus der Ontologie berechnen an jeder Gebäudeseite den Abstand zur Grenze und die Fensterfläche.
+2. **Seite bestimmen.** Eine Regel leitet daraus die Hauptwohnseite ab. In Elgg zählt dafür die Fensterfläche der Hauptwohnräume.
+3. **Grenzwert wählen.** Regeln bestimmen, welcher Wert an dieser Seite gilt: Bedingung, Ausnahme, Vorrang, Zuschlag.
+4. **Vergleichen.** SHACL vergleicht Messwert und Grenzwert. Fehlt eine Angabe, gibt es kein Urteil, sondern einen Grund.
 
 Das Ergebnis ist das **Prüfpaket**: eine einzige Datei, die alles zu einer Prüfung bündelt, also Ort, Urteile mit Fundstelle, Gründe
 und Hinweise. Viewer, Kommandozeile und KI-Assistent zeigen alle dasselbe Prüfpaket. Kein Sprachmodell fällt ein Urteil.
@@ -232,20 +275,18 @@ Grenze entfernt, verlangt sind mindestens 4 m (BZO Elgg, Art. 47).
 
 ### Wie lange dauert es?
 
-| Modell | Grösse | Dauer | Gemessen mit |
+| Demomodell | Grösse | Im Viewer | Auf der Kommandozeile |
 |---|---|---|---|
-| Testmodelle A bis E (Wohnhäuser) | 3 bis 9 MB | 18 bis 37 Sekunden | Viewer auf ivhb-check.ch |
-| Grosses Modell 1 | 26 MB | rund 14 Minuten | Kommandozeile, neben anderen Läufen |
-| Grosses Modell 2 | 39 MB | rund 19 Minuten | Kommandozeile |
+| A: Einfamilienhaus mit Satteldach | 3.4 MB | 30 Sekunden | 32 Sekunden |
+| B: Wohnhaus mit Attika | 4.1 MB | 31 bis 38 Sekunden | 31 Sekunden |
 
-Gemessen auf einem Laptop mit Intel Core i9-14900HX und 32 GB Arbeitsspeicher.
+Gemessen am 30.12.2026 auf ivhb-check.ch, vom Klick auf das Demomodell bis zum Ergebnis, auf einem Laptop mit Intel Core i9-14900HX, 32 GB
+Arbeitsspeicher und NVIDIA GeForce RTX 4070. Darin enthalten ist das Laden von Modell und Geodaten.
 
-**Der Viewer bricht nach 30 Minuten ab**, damit eine hängende Prüfung ihn nicht blockiert. Grosse Modelle darum auf der Kommandozeile prüfen, sie hat kein Zeitlimit.
+Grosse Modelle dauern viel länger: Eines mit 26 MB brauchte auf der Kommandozeile rund 14 Minuten. Die meiste Zeit braucht das Messen.
+Entscheidend ist, wie viele Bauteile zu vergleichen sind.
 
-Die meiste Zeit braucht das Messen, nicht das Laden. Entscheidend ist nicht nur die Dateigrösse, sondern wie viele Bauteile und
-Räume zu messen sind und wie fein sie modelliert sind. Beim Modell mit 39 MB brauchte allein die Suche nach den Teilen der
-Dachkonstruktion fast die Hälfte der Zeit (521 von 1132 Sekunden). Ein schlankes Architekturmodell ohne Möblierung und Haustechnik
-dürfte schneller sein; gemessen haben wir das nicht.
+**Der Viewer bricht nach 30 Minuten ab**, damit eine hängende Prüfung ihn nicht blockiert. Die Kommandozeile hat kein Zeitlimit.
 
 ## Neue Gemeinde oder Zone
 
@@ -305,7 +346,113 @@ ivhb-check.ch veröffentlicht sie der Ablauf [`pages`](.github/workflows/pages.y
 | Abruf der Geodaten | `pakete/baurecht/src/kontext/` |
 | Anzeige der Ergebnisse | `apps/viewer/src/lib/pruefergebnis/` und `apps/viewer/src/lib/baurecht-kern/` |
 
-## Tests und Belege
+## Auswertung
+
+Die Zahlen stammen aus der Master-Thesis, Kapitel 4.8.
+
+| Prüfung | Grundlage | Ergebnis |
+|---|---|---|
+| Richtigkeit | 44 Testfälle | 42 Urteile und 37 Messwerte richtig, alle 21 Verstösse erkannt |
+| Anwendbarkeit | Testmodelle A bis E | alle Prüfungen mit Ergebnis, beide eingebauten Verstösse erkannt |
+| Gleiches Ergebnis auf allen Wegen | Testmodelle A bis E | 264 von 264 Urteilen gleich in Viewer, Kommandozeile und MCP-Server |
+| Zonenwerte | 6 geprüfte Zonen, erneut mit Atlas abgefragt | 176 von 186 Festlegungen gleich, keine Zahl falsch abgelesen |
+| Übertragbarkeit | je eine Wohnzone in 63 Gemeinden | 60 von 63 Zonendateien vollständig und formal fehlerfrei |
+| Dauer | Testmodelle A bis E | 18 bis 37 Sekunden bis zum Ergebnis |
+| Plug-in für Revit | 7 Einfamilienhäuser | 5 erfüllen alle Anforderungen der IDS |
+
+### Testfälle und Verbreitung
+
+Die Testfälle sind absichtlich schwierig, zum Beispiel ein Haus am Hang oder ein auskragender Balkon. Das richtige Ergebnis wurde
+vorher aus Modell und Vorschrift hergeleitet. Die letzte Spalte zeigt die Verbreitung: in wie vielen der 63 Zürcher Gemeinden mit einer BZO
+nach IVHB die geprüfte Regel vorkommt.
+
+| Element | Testfälle | Urteil richtig | Messwert richtig | Regel kommt vor in |
+|---|---|---|---|---|
+| Gebäudelänge | 6 | 6 | 5 | 32 bis 53 |
+| Fassadenhöhe | 9 | 8 | 6 | 54 |
+| Grenzabstand | 7 | 7 (davon 2 teilweise) | 6 | 29 bis 63 |
+| Geschosse | 5 | 5 | 5 | 40 |
+| Ausnützungsziffer | 3 | 3 | 3 | 29 |
+| Baumassenziffer | 2 | 2 | 2 | 20 |
+| Abstände zu Linien | 5 | 5 (davon 1 teilweise) | 5 | 63, wo eine Linie festgelegt ist |
+| Gebäudeabstand | 5 | 4 | 3 | 63 |
+| Lichte Höhe | 2 | 2 | 2 | 63 |
+
+Ein Messwert gilt als richtig, wenn er höchstens 0.10 m oder 0.01 vom hergeleiteten Wert abweicht. **Kein Verstoss wurde übersehen.** Alle falschen
+Ergebnisse sind zu streng.
+
+<details>
+<summary>Alle 44 Testfälle</summary>
+
+| Element | Geprüfte Situation | Urteil | Messwert | Gemeinden (von 63) |
+|---|---|---|---|---|
+| Gebäudelänge | kreisförmiger Grundriss | richtig | richtig | 53 |
+| Gebäudelänge | L-Form | richtig | richtig | 53 |
+| Gebäudelänge | Haus mit Garage und Kleinbauten | richtig | richtig | 53 |
+| Gebäudelänge | drei Häuser, zwei davon zusammengebaut | richtig | richtig | 32 |
+| Gebäudelänge | grösseres Untergeschoss | richtig | falsch | 53 |
+| Gebäudelänge | zu langes Gebäude | richtig | richtig | 53 |
+| Fassadenhöhe | Satteldach | richtig | richtig | 54 |
+| Fassadenhöhe | gültige Attika | richtig | richtig | 54 |
+| Fassadenhöhe | zu wenig zurückversetzte Attika | richtig | richtig | 54 |
+| Fassadenhöhe | verschieden hohe Flügel | richtig | richtig | 54 |
+| Fassadenhöhe | Haus am Hang | richtig | falsch | 54 |
+| Fassadenhöhe | Pultdach | richtig | richtig | 54 |
+| Fassadenhöhe | Walmdach | richtig | falsch | 54 |
+| Fassadenhöhe | Zeltdach | richtig | falsch | 54 |
+| Fassadenhöhe | Tonnendach | falsch | richtig | 54 |
+| Grenzabstand | Hauptwohnseite und Baulinie vor einer Seite | richtig | richtig | 49 |
+| Grenzabstand | Hauptwohnseite bei fast gleich langen Seiten | teilweise | richtig | 49 |
+| Grenzabstand | zulässiger Erker | richtig | richtig | 63 |
+| Grenzabstand | zu tiefer Balkon | richtig | richtig | 63 |
+| Grenzabstand | zu breiter Vorsprung | richtig | falsch | 63 |
+| Grenzabstand | Mehrlängenzuschlag bei einem Haus von 30 m | richtig | richtig | 29 |
+| Grenzabstand | Haus über der Grenze | teilweise | richtig | 63 |
+| Geschosse | Untergeschoss unter dem Terrain | richtig | richtig | 40 |
+| Geschosse | herausragendes Untergeschoss | richtig | richtig | 40 |
+| Geschosse | Untergeschoss am Hang | richtig | richtig | 40 |
+| Geschosse | zu hoher Kniestock | richtig | richtig | 40 |
+| Geschosse | gültige und ungültige Attika | richtig | richtig | 40 |
+| Ausnützungsziffer | Normalfall | richtig | richtig | 29 |
+| Ausnützungsziffer | angerechnetes Untergeschoss | richtig | richtig | 29 |
+| Ausnützungsziffer | nicht angerechnetes Untergeschoss | richtig | richtig | 29 |
+| Baumassenziffer | Höchst- und Mindestmass | richtig | richtig | 20 |
+| Baumassenziffer | Erker und offener Balkon | richtig | richtig | 20 |
+| Abstände zu Linien | Verkehrsbaulinie eingehalten | teilweise | richtig | 63 |
+| Abstände zu Linien | Verkehrsbaulinie überschritten | richtig | richtig | 63 |
+| Abstände zu Linien | Waldabstandslinie eingehalten | richtig | richtig | 63 |
+| Abstände zu Linien | Waldabstandslinie überschritten | richtig | richtig | 63 |
+| Abstände zu Linien | Gewässerabstandslinie überschritten | richtig | richtig | 63 |
+| Gebäudeabstand | Abstand zum Nachbargebäude | richtig | richtig | 63 |
+| Gebäudeabstand | knapp am Mindestmass | richtig | richtig | 63 |
+| Gebäudeabstand | Haus mit Tiefgarage | falsch | falsch | 63 |
+| Gebäudeabstand | Kleinbaute | richtig | falsch | 63 |
+| Gebäudeabstand | Ersatzbau | richtig | richtig | 63 |
+| Lichte Höhe | zu tiefe Decke | richtig | richtig | 63 |
+| Lichte Höhe | Dachraum unter der Schräge | richtig | richtig | 63 |
+
+</details>
+
+Woher die Abweichungen kommen:
+
+- **Bauteile unter dem Terrain:** Ragt ein Bauteil an einer Stelle aus dem Terrain, zählt sein ganzer Umriss. Das ist die wichtigste Schwäche.
+- **Dachformen:** Beim Walm- und beim Zeltdach ist die Fassadenhöhe 0.1 bis 0.3 m zu hoch. Beim Tonnendach gilt ein Stück am Giebel als Traufe.
+- **Dachrand:** Beim Haus am Hang und bei der Kleinbaute weicht der Messwert 0.1 bis 0.2 m ab.
+
+### Testmodelle
+
+| Modell | Eingehalten | Verletzt | Verletzte Masse |
+|---|---|---|---|
+| A | 57 | 0 | keine |
+| B | 42 | 2 | Verkehrsbaulinie, Grenzabstand (beide absichtlich eingebaut) |
+| C | 40 | 1 | Zahl der Untergeschosse |
+| D | 74 | 9 | Grenzabstand, Verkehrsbaulinie, Gebäudeabstand, Ausnützungsziffer |
+| E | 30 | 9 | Grenzabstand, Verkehrsbaulinie, Gebäudeabstand |
+
+Die Modelle C bis E sind nicht für die geprüfte Parzelle entworfen, Verletzungen waren darum zu erwarten. Für die 19 Verletzungen ausser denen
+von Modell B gab es keine vorab festgelegte Erwartung.
+
+### Tests ausführen
 
 Tests der Prüfung im Viewer, nach dem Bauen im Ordner `apps/viewer` mit gesetzter Variable `PRUEF_BAURECHT_SRC`:
 
@@ -315,23 +462,14 @@ pnpm exec tsx --import ./src/test/vite-module-hooks.mjs --test src/lib/prueferge
 
 Die Tests des Prüfmoduls selbst liegen nicht in diesem Repository.
 
-Was in der Arbeit belegt ist:
-
-| Prüfung | Ergebnis |
-|---|---|
-| Testfälle mit vorab festgelegter Erwartung | 37 von 37 Urteilen richtig |
-| Fünf Testmodelle A bis E | 264 Urteile: 243 eingehalten, 21 verletzt |
-| Dieselben fünf Modelle in Viewer, CLI und MCP-Server | 264 von 264 Urteilen gleich |
-| Zonenwerte erneut mit Atlas verglichen | 176 von 186 Punkten gleich, keine falsche Zahl |
-
-Von den 21 Verletzungen sind zwei absichtlich eingebaut und bestätigt. Die übrigen hatten keine vorab festgelegte Erwartung.
-
 ## Grenzen
 
 - **Grosse Modelle:** rechnen lange, im Viewer nur bis 30 Minuten ([Dauer](#wie-lange-dauert-es)).
 - **Terrain:** Verwendet wird das heutige Terrain (swissALTI3D), nicht das massgebende. Nach Aufschüttungen oder Abgrabungen können
   Höhen und Abstände abweichen.
-- **Genauigkeit:** rund 1 cm. Werte knapp an der Grenze entsprechend lesen.
+- **Genauigkeit:** Knappe Urteile sind nicht belastbar. Die Prüfung vergleicht ohne Toleranz, in der Auswertung galten aber Abweichungen bis 0.10 m
+  als richtig. Bei Höhen über Terrain kommt die Ungenauigkeit des Höhenmodells von 0.3 bis 0.5 m dazu.
+- **Bauteile unter dem Terrain:** Ragt ein Untergeschoss an einer Stelle heraus, zählt sein ganzer Umriss. Das ist zu streng.
 - **Grundstücksfläche:** aus dem Kataster, ohne Abzug von Erschliessungsflächen. Die Nutzungsziffern fallen eher zu günstig aus.
 - **Ausnützung:** Die Ausnahmen nach § 10 ABV werden nicht abgezogen. Das ist eher zu streng.
 - **Kniestock:** ab Oberkante der Geschossplatte gemessen, er kann zu klein sein.
@@ -349,6 +487,9 @@ Von den 21 Verletzungen sind zwei absichtlich eingebaut und bestätigt. Die übr
 | Ontologie und Zonendateien | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de) |
 
 Geodaten: swisstopo und Kanton Zürich, zu den Bedingungen dieser Stellen.
+
+Drittpakete behalten ihre eigene Lizenz, meist MIT oder Apache-2.0. Nicht quelloffen ist nur das Paket von 3Dconnexion für die 3D-Maus. Es wird beim Bauen
+aus npm geladen und liegt nicht in diesem Repository. Wer mithelfen will: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Zitieren
 
