@@ -8,4 +8,4 @@
 | `docs/ids/erzeugt/` | IDS-Datei mit den Modellanforderungen, aus der Ontologie erzeugt |
 
 Das Prüfmodul enthält keine Grenzwerte. Viewer, Kommandozeile und MCP-Server nutzen denselben Code.
-Bauen und Ändern: siehe [README](../README.md#selbst-bauen).
+Bauen und Ändern: siehe [Entwickeln](../docs/entwickeln.md#selbst-bauen).

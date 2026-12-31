@@ -26,8 +26,8 @@ Issues sind öffentlich. Bitte nur Modelle anhängen, die veröffentlicht werden
 
 1. Zuerst ein Issue eröffnen und kurz beschreiben, was sich ändern soll. So arbeitet niemand vergeblich.
 2. Einen Branch von `main` erstellen. Je Pull Request nur ein Thema.
-3. Viewer bauen und starten, siehe [Selbst bauen](README.md#selbst-bauen).
-4. Prüfen: `pnpm typecheck` in `ifc-lite/apps/viewer` und die Tests, siehe [Tests ausführen](README.md#tests-ausführen).
+3. Viewer bauen und starten, siehe [Selbst bauen](docs/entwickeln.md#selbst-bauen).
+4. Prüfen: `pnpm typecheck` in `ifc-lite/apps/viewer` und die Tests, siehe [Tests ausführen](docs/entwickeln.md#tests-ausführen).
 5. Im Pull Request schreiben, was Sie geprüft haben und was dabei herauskam.
 
 Dabei gilt:
