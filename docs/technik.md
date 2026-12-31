@@ -24,7 +24,10 @@ Harmonisierung der Baubegriffe (IVHB).
 
 ## Aufbau
 
-![Aufbau: Autorensoftware mit Plug-in, Viewer mit Prüfmodul, Dienste Atlas, Ontologie und Geodienste](assets/ivhb-check-aufbau.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/ivhb-check-aufbau-dunkel.svg">
+  <img src="assets/ivhb-check-aufbau.svg" alt="Aufbau: Autorensoftware mit Plug-in, Viewer mit Prüfmodul, Dienste Atlas, Ontologie und Geodienste">
+</picture>
 
 Das Prüfmodul läuft auch ohne Viewer: auf der [Kommandozeile](anleitung.md#auf-der-kommandozeile-prüfen-cli) und über den
 [MCP-Server](anleitung.md#mit-einem-ki-assistenten-prüfen-mcp) für KI-Assistenten.
@@ -72,7 +75,10 @@ Aus jeder anderen Software lässt sich das Modell als IFC-Datei prüfen.
 Zuerst bestimmt das Prüfmodul aus der Georeferenz die Parzelle und ihre Zone. Aus dem IFC-Modell und den Geodaten bildet es einen
 RDF-Graphen, der nur enthält, was die Prüfung braucht. Danach folgen vier Schritte, hier am Beispiel des Grenzabstands von Demo B:
 
-![Ablauf in vier Schritten: Messen, Seite bestimmen, Grenzwert wählen, Vergleichen](assets/ivhb-check-ablauf.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/ivhb-check-ablauf-dunkel.svg">
+  <img src="assets/ivhb-check-ablauf.svg" alt="Ablauf in vier Schritten: Messen, Seite bestimmen, Grenzwert wählen, Vergleichen">
+</picture>
 
 1. **Messen.** Messabfragen (SPARQL) aus der Ontologie berechnen an jeder Gebäudeseite den Abstand zur Grenze und die Fensterfläche.
 2. **Seite bestimmen.** Eine Regel leitet daraus die Hauptwohnseite ab. In Elgg zählt dafür die Fensterfläche der Hauptwohnräume.
