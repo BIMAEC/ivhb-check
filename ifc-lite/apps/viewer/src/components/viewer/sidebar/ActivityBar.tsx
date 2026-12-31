@@ -22,7 +22,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyChunk } from '@/lib/lazy-chunk';
 import {
-  SlidersHorizontal,
   PanelRightClose,
   PanelRightOpen,
   EllipsisVertical,
@@ -257,27 +256,7 @@ export function ActivityBar() {
 
       {/* Footer controls */}
       <div className="w-full shrink-0 border-t border-divider py-1.5 flex flex-col items-center gap-0.5">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              data-sidebar-customize-toggle
-              aria-label={t(customizing ? 'shellChrome.shared.doneCustomizing' : 'shellChrome.shared.customizeSidebar')}
-              aria-pressed={customizing}
-              onClick={() => setSidebarCustomizing(!customizing)}
-              className={cn(
-                'h-9 w-9 inline-flex items-center justify-center rounded-md transition-colors',
-                customizing ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="left">
-            {t(customizing ? 'shellChrome.shared.doneCustomizing' : 'shellChrome.shared.customizeSidebar')}
-          </TooltipContent>
-        </Tooltip>
-
+        {/* Fork: kein Knopf «Seitenleiste anpassen» (David 30.12.) */}
         <FooterButton
           label={t(mode === 'collapsed' ? 'shellChrome.activityBar.expandSidebar' : 'shellChrome.shared.collapseToIcons')}
           onClick={() => setSidebarMode(mode === 'collapsed' ? 'expanded' : 'collapsed')}
@@ -301,10 +280,6 @@ export function ActivityBar() {
             <TooltipContent side="left">{t('shellChrome.activityBar.sidebarOptions')}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent side="left" align="end" className="w-52">
-            <DropdownMenuItem onSelect={() => setSidebarCustomizing(true)} className="gap-2">
-              <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
-              {t('shellChrome.activityBar.customizePanelsMenuItem')}
-            </DropdownMenuItem>
             {hiddenIds.length > 0 && (
               <DropdownMenuItem
                 onSelect={() => hiddenIds.forEach((id) => setPanelShownInSidebar(id, true))}
