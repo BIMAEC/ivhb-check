@@ -1,0 +1,395 @@
+{
+ "_hinweis": "erwartet = Urteil des Viewers heute (Weg a) aus dem Export, A-G1; keine Handlösung.",
+ "faelle": [
+  {
+   "id": "M0_bassersdorf",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M0_bassersdorf: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M0_bassersdorf_B",
+   "regel": "baumasse",
+   "beschreibung": "M0_bassersdorf: Baumassenziffer, Zonenwert 1.50",
+   "erwartet": "erfuellt",
+   "fixture": "M0_bassersdorf"
+  },
+  {
+   "id": "M0_duernten",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M0_duernten: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M0_duernten_B",
+   "regel": "baumasse",
+   "beschreibung": "M0_duernten: Baumassenziffer, Zonenwert 2.90",
+   "erwartet": "erfuellt",
+   "fixture": "M0_duernten"
+  },
+  {
+   "id": "M0_elgg",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M0_elgg: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M0_elgg_B",
+   "regel": "baumasse",
+   "beschreibung": "M0_elgg: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M0_elgg"
+  },
+  {
+   "id": "M0_embrach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M0_embrach: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M0_embrach_B",
+   "regel": "baumasse",
+   "beschreibung": "M0_embrach: Baumassenziffer, Zonenwert 2.80",
+   "erwartet": "erfuellt",
+   "fixture": "M0_embrach"
+  },
+  {
+   "id": "M0_neftenbach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M0_neftenbach: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M0_neftenbach_B",
+   "regel": "baumasse",
+   "beschreibung": "M0_neftenbach: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M0_neftenbach"
+  },
+  {
+   "id": "M0_richterswil",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M0_richterswil: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "verletzt"
+  },
+  {
+   "id": "M0_richterswil_B",
+   "regel": "baumasse",
+   "beschreibung": "M0_richterswil: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M0_richterswil"
+  },
+  {
+   "id": "M1_bassersdorf",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M1_bassersdorf: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "verletzt"
+  },
+  {
+   "id": "M1_bassersdorf_B",
+   "regel": "baumasse",
+   "beschreibung": "M1_bassersdorf: Baumassenziffer, Zonenwert 1.50",
+   "erwartet": "erfuellt",
+   "fixture": "M1_bassersdorf"
+  },
+  {
+   "id": "M1_duernten",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M1_duernten: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M1_duernten_B",
+   "regel": "baumasse",
+   "beschreibung": "M1_duernten: Baumassenziffer, Zonenwert 2.90",
+   "erwartet": "erfuellt",
+   "fixture": "M1_duernten"
+  },
+  {
+   "id": "M1_elgg",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M1_elgg: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "verletzt"
+  },
+  {
+   "id": "M1_elgg_B",
+   "regel": "baumasse",
+   "beschreibung": "M1_elgg: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M1_elgg"
+  },
+  {
+   "id": "M1_embrach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M1_embrach: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M1_embrach_B",
+   "regel": "baumasse",
+   "beschreibung": "M1_embrach: Baumassenziffer, Zonenwert 2.80",
+   "erwartet": "erfuellt",
+   "fixture": "M1_embrach"
+  },
+  {
+   "id": "M1_neftenbach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M1_neftenbach: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "verletzt"
+  },
+  {
+   "id": "M1_neftenbach_B",
+   "regel": "baumasse",
+   "beschreibung": "M1_neftenbach: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M1_neftenbach"
+  },
+  {
+   "id": "M1_richterswil",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M1_richterswil: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "verletzt"
+  },
+  {
+   "id": "M1_richterswil_B",
+   "regel": "baumasse",
+   "beschreibung": "M1_richterswil: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M1_richterswil"
+  },
+  {
+   "id": "M2_bassersdorf",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M2_bassersdorf: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M2_bassersdorf_B",
+   "regel": "baumasse",
+   "beschreibung": "M2_bassersdorf: Baumassenziffer, Zonenwert 1.50",
+   "erwartet": "erfuellt",
+   "fixture": "M2_bassersdorf"
+  },
+  {
+   "id": "M2_duernten",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M2_duernten: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M2_duernten_B",
+   "regel": "baumasse",
+   "beschreibung": "M2_duernten: Baumassenziffer, Zonenwert 2.90",
+   "erwartet": "erfuellt",
+   "fixture": "M2_duernten"
+  },
+  {
+   "id": "M2_elgg",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M2_elgg: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M2_elgg_B",
+   "regel": "baumasse",
+   "beschreibung": "M2_elgg: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M2_elgg"
+  },
+  {
+   "id": "M2_embrach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M2_embrach: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M2_embrach_B",
+   "regel": "baumasse",
+   "beschreibung": "M2_embrach: Baumassenziffer, Zonenwert 2.80",
+   "erwartet": "erfuellt",
+   "fixture": "M2_embrach"
+  },
+  {
+   "id": "M2_neftenbach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M2_neftenbach: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M2_neftenbach_B",
+   "regel": "baumasse",
+   "beschreibung": "M2_neftenbach: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M2_neftenbach"
+  },
+  {
+   "id": "M2_richterswil",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M2_richterswil: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "verletzt"
+  },
+  {
+   "id": "M2_richterswil_B",
+   "regel": "baumasse",
+   "beschreibung": "M2_richterswil: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M2_richterswil"
+  },
+  {
+   "id": "M3_bassersdorf",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M3_bassersdorf: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M3_bassersdorf_B",
+   "regel": "baumasse",
+   "beschreibung": "M3_bassersdorf: Baumassenziffer, Zonenwert 1.50",
+   "erwartet": "erfuellt",
+   "fixture": "M3_bassersdorf"
+  },
+  {
+   "id": "M3_duernten",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M3_duernten: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M3_duernten_B",
+   "regel": "baumasse",
+   "beschreibung": "M3_duernten: Baumassenziffer, Zonenwert 2.90",
+   "erwartet": "erfuellt",
+   "fixture": "M3_duernten"
+  },
+  {
+   "id": "M3_elgg",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M3_elgg: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M3_elgg_B",
+   "regel": "baumasse",
+   "beschreibung": "M3_elgg: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M3_elgg"
+  },
+  {
+   "id": "M3_embrach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M3_embrach: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M3_embrach_B",
+   "regel": "baumasse",
+   "beschreibung": "M3_embrach: Baumassenziffer, Zonenwert 2.80",
+   "erwartet": "erfuellt",
+   "fixture": "M3_embrach"
+  },
+  {
+   "id": "M3_neftenbach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M3_neftenbach: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M3_neftenbach_B",
+   "regel": "baumasse",
+   "beschreibung": "M3_neftenbach: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M3_neftenbach"
+  },
+  {
+   "id": "M3_richterswil",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M3_richterswil: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "verletzt"
+  },
+  {
+   "id": "M3_richterswil_B",
+   "regel": "baumasse",
+   "beschreibung": "M3_richterswil: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M3_richterswil"
+  },
+  {
+   "id": "M4_bassersdorf",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M4_bassersdorf: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "verletzt"
+  },
+  {
+   "id": "M4_bassersdorf_B",
+   "regel": "baumasse",
+   "beschreibung": "M4_bassersdorf: Baumassenziffer, Zonenwert 1.50",
+   "erwartet": "erfuellt",
+   "fixture": "M4_bassersdorf"
+  },
+  {
+   "id": "M4_duernten",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M4_duernten: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M4_duernten_B",
+   "regel": "baumasse",
+   "beschreibung": "M4_duernten: Baumassenziffer, Zonenwert 2.90",
+   "erwartet": "erfuellt",
+   "fixture": "M4_duernten"
+  },
+  {
+   "id": "M4_elgg",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M4_elgg: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M4_elgg_B",
+   "regel": "baumasse",
+   "beschreibung": "M4_elgg: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M4_elgg"
+  },
+  {
+   "id": "M4_embrach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M4_embrach: Fassadenhöhe, Zonenwert 10.50",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M4_embrach_B",
+   "regel": "baumasse",
+   "beschreibung": "M4_embrach: Baumassenziffer, Zonenwert 2.80",
+   "erwartet": "erfuellt",
+   "fixture": "M4_embrach"
+  },
+  {
+   "id": "M4_neftenbach",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M4_neftenbach: Fassadenhöhe, Zonenwert 8.10",
+   "erwartet": "erfuellt"
+  },
+  {
+   "id": "M4_neftenbach_B",
+   "regel": "baumasse",
+   "beschreibung": "M4_neftenbach: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M4_neftenbach"
+  },
+  {
+   "id": "M4_richterswil",
+   "regel": "fassadenhoehe",
+   "beschreibung": "M4_richterswil: Fassadenhöhe, Zonenwert 7.50",
+   "erwartet": "verletzt"
+  },
+  {
+   "id": "M4_richterswil_B",
+   "regel": "baumasse",
+   "beschreibung": "M4_richterswil: Baumassenziffer, Zonenwert null",
+   "erwartet": "nicht_pruefbar",
+   "fixture": "M4_richterswil"
+  }
+ ]
+}

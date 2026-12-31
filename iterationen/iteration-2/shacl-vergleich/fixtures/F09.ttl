@@ -1,0 +1,8 @@
+@prefix ivhb: <http://example.org/ivhb#> .
+@prefix pilot: <http://example.org/pilot#> .
+@prefix m: <http://example.org/model#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+m:Zone a ivhb:Zone ; ivhb:zonenFassadenhoeheTraufseitigMax 7.5 ; pilot:bruestungZuschlag 1.0 .
+m:Parzelle a ivhb:Grundstueck ; ivhb:liegtInZone m:Zone .
+m:Haus a ivhb:Gebaeude ; ivhb:stehtAuf m:Parzelle ; ivhb:fassadenHoehe 8.5 ; pilot:bruestungInFassadenflucht true ; ivhb:geltendeFassadenhoeheMax 8.5 .

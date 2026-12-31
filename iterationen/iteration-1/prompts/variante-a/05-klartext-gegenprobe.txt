@@ -1,0 +1,54 @@
+Ich prüfe Angaben zu den geltenden Bauvorschriften gemäss der Bau- und Zonenordnung (BZO) für folgende Adresse:
+
+Im Boden 3, 8353 Elgg
+
+Amtliche Vermessung: Parzelle Nr. 3052, EGRID CH367760408580, Koordinaten LV95 (EPSG:2056) E 2700000.1 / N 1260000.2. Nutze sie zusätzlich zur Adresse, um die Parzelle eindeutig zu bestimmen.
+Zone laut kantonaler Nutzungsplanung (GIS-ZH): Wohnzone 2 (W2) 100 %. Verwende die Werte dieser Zone aus der BZO.
+
+Beantworte in Klartext, ohne JSON, ohne Codeblock, ohne Einleitung und ohne Schlusssatz.
+
+RANGFOLGE für jede Grösse und jede Sonderregel: 1. die BZO der Gemeinde; schreibt sie zu dieser Grösse nichts vor, 2. das kantonale Recht (PBG, ABV); fehlt es auch dort, 3. das Bundesrecht. Nenne die Ebene, auf der du den Wert gefunden hast, und immer die Fundstelle (ein Artikel oder Paragraph, nie «Geodaten», «GIS-Daten» oder «Zonenparameter»); ohne Fundstelle gilt «nicht gefunden». Nichts schätzen, nichts aus anderen Grössen ableiten oder halbieren. KEIN Fallback auf Kanton oder Bund: wenn die BZO ein anderes Mass für die Grösse nennt («anderer Begriff»), bei Obergrenzen vor Sonderregeln (z. B. die 25 m aus § 279 Abs. 1 PBG: eine Obergrenze vor den Hochhausregeln, keine Fassadenhöhe der Zone), bei Brandschutz- und anderen Fachabständen, bei Werten, die zu einer anderen Grösse gehören (z. B. Kleinbauten statt Gebäudeabstand).
+
+TEIL 1, Grössen. Schreibe genau eine Zeile je Grösse, in dieser Reihenfolge und mit diesem Aufbau:
+<Nr>. <Grösse> | <Wert mit Einheit> | <Ebene: Gemeinde, Kanton oder Bund> | <Artikel und Absatz> | <Wortlaut der Stelle, höchstens 20 Wörter>
+Statt eines Werts schreibst du «nicht geregelt» (auf keiner Ebene begrenzt ein Artikel die Grösse; Ebene dann «–»), «anderer Begriff: <Begriff> <Wert>» (die Stelle nennt ein anderes Mass, das du nicht sicher gleichsetzt) oder «nicht gefunden» (nur, wenn du auf keiner Ebene einen einschlägigen Artikel findest). Der Wert ist das Grundmass der Regelbauweise ohne Zuschläge und Boni; Sonderbauvorschriften, Ortsteile mit eigenem Mass und Gestaltungspläne gehören in Teil 2. Eine Höchstzahl für Dach- und Attikageschosse zusammen schreibst du bei beiden als «anderer Begriff: gemeinsam <Zahl>». Ziffern als Dezimalzahl (0.5 für «50 %»).
+Die Grössen:
+1. Zone: genaue Bezeichnung der Zone laut Zonenplan der Gemeinde
+2. Vollgeschosse: Zulässige Anzahl Vollgeschosse
+3. Untergeschosse zählen zu den Vollgeschossen: ja oder nein; ja nur, wenn die BZO sie ausdrücklich dazuzählt
+4. Gesamthöhe: Maximale Gesamthöhe (Grösster Höhenunterschied zwischen dem höchsten Punkt der Dachkonstruktion und den lotrecht darunter liegenden Punkten auf dem massgebenden Terrain (IVHB Ziffer 5.1, § 281 PBG).)
+5. Fassadenhöhe traufseitig: Maximale Fassadenhöhe (Grösster Höhenunterschied zwischen der Schnittlinie der Fassadenflucht mit der Oberkante der Dachkonstruktion und der dazugehörigen Fassadenlinie (IVHB Ziffer 5.2, § 278 PBG), traufseitig bzw. bei Flachdach.)
+6. Fassadenhöhe giebelseitig: eigenes Höchstmass der BZO für die Giebelseite, falls sie eines nennt
+7. Ausnützungsziffer: Höchstwert als Dezimalzahl (Verhältnis der anrechenbaren Geschossfläche zur Grundstücksfläche)
+8. Baumassenziffer: Höchstwert in m³/m² (§ 258 PBG)
+9. Überbauungsziffer: Maximale Überbauungsziffer (Fläche innerhalb der projizierten Fassadenlinie geteilt durch die anrechenbare Grundstücksfläche, Dezimalzahl (IVHB 8.4))
+10. Grünflächenziffer: Mindest-Grünflächenziffer (Verhältnis der anrechenbaren Grünfläche (nicht versiegelte, bepflanzte Flächen) zur anrechenbaren Grundstücksfläche, Dezimalzahl (IVHB 8.5, § 257 PBG))
+11. Gebäudeabstand: Mindest-Gebäudeabstand (kleinste Entfernung zwischen den Fassadenlinien zweier Gebäude (IVHB 7.2, § 260 PBG))
+12. Grosser Grenzabstand: in BZO-Dokumenten meist «Grundabstand» bzw. Abstand der Hauptwohnseite, in m
+13. Kleiner Grenzabstand: Abstand der übrigen Gebäudeseiten, in m
+14. Grenzabstand Kleinbauten und Anbauten: Mindestabstand von Kleinbauten und Anbauten (§ 2a ABV: höchstens 50 m² Grundfläche, nur Nebennutzflächen) zur Parzellengrenze, in m
+15. Gebäudelänge: Maximale Gebäudelänge in m
+16. Gebäudebreite: Maximale Gebäudebreite in m
+17. Kniestockhöhe: Maximale Kniestockhöhe in m
+18. Dachgeschosse: Zulässige Anzahl Dachgeschosse
+19. Attikageschosse: Zulässige Anzahl Attikageschosse
+20. Anrechenbare Untergeschosse: Zulässige anrechenbare Untergeschosszahl (Dezimalzahl, «1/2» = 0.5)
+
+TEIL 2, Sondersachen. Schreibe je Thema eine Zeile:
+<Buchstabe>. <Thema> | <Regel mit Zahlen oder «keine»> | <Ebene: Gemeinde, Kanton oder Bund> | <Artikel und Absatz>
+Die Themen:
+A. Attikageschoss: Sonderregeln und Zuschläge (z. B. Zuschlag zur Fassadenhöhe, Rückversetzung)
+B. Dachform: vorgeschriebene Dachneigung, Dachaufbauten, Dachterrassen
+C. Mehrlängenzuschlag oder Längenzuschlag beim Grenzabstand
+D. Arealüberbauung: Bonus oder abweichende Masse
+E. Gestaltungsplan oder Sondernutzungsplan im Gebiet
+F. Sonderbauvorschriften und Gebiete oder Ortsteile mit eigenem Mass (z. B. höhere Ausnützung ab einer Mindestfläche): Bedingung und Mass
+G. Hanglage: Zuschläge oder Sonderregeln am Hang
+H. Kleinbauten, Anbauten und Nebengebäude: Masse und Ausnahmen
+I. Wintergärten und unbeheizte Verglasungen: Anrechnung
+J. Technisch bedingte Dachaufbauten: Ausnahmen bei der Höhe
+K. Baulinien, Waldabstand oder Gewässerabstand: Besonderheiten
+L. Nutzungsbeschränkungen der Zone (z. B. Wohnanteil, nicht störendes Gewerbe)
+M. Ausnahmen, Befreiungen und Sonderregeln für diese Zone (Kernzone, Ortsbild, Schutzobjekte)
+
+Die Zone ist die der Zonenplan-Angabe oben; mische keine Werte aus anderen Zonen. Findest du die Adresse nicht, versuche Schreibvarianten. Gib ausser den Zeilen nichts aus.

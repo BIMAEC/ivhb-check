@@ -1,0 +1,1710 @@
+{
+ "modelle": 30,
+ "summe": {
+  "fakten": {
+   "tripel_py": 31854,
+   "tripel_ts": 30912,
+   "gleich": 30912,
+   "anders": 0,
+   "mehr": 0,
+   "fehlt_panel": 756,
+   "fehlt_unbekannt": 186
+  },
+  "kontext": {
+   "avGebaeude: gleich": 30,
+   "verkehrsbaulinien: gleich": 25,
+   "strassengebiet: gleich": 30,
+   "waldabstandslinien: leer, auch in Python": 20,
+   "gewaesserabstandslinien: leer, auch in Python": 30,
+   "waldgrenzen: leer, auch in Python": 20,
+   "bodenflaechen: nicht prüfbar": 30,
+   "parzelle: nicht prüfbar": 30,
+   "ohneWaldabstandslinie: gleich": 30,
+   "ohneGewaesserabstandslinie: gleich": 30,
+   "waldabstandslinien: gleich": 10,
+   "waldgrenzen: gleich": 10,
+   "verkehrsbaulinien: leer, auch in Python": 5
+  },
+  "urteile_ziel_python": {
+   "urteile": 1361,
+   "verletzt": 115,
+   "r3": 14,
+   "hinweise": 237
+  },
+  "urteile": {
+   "py": 1361,
+   "ts": 1361,
+   "zeichengleich": 1361,
+   "wertgleich": 1361,
+   "verletzt_py": 115,
+   "verletzt_ts": 115
+  },
+  "r3": {
+   "py": 14,
+   "ts": 14,
+   "zeichengleich": 14
+  },
+  "hinweise": {
+   "py": 237,
+   "ts": 237,
+   "zeichengleich": 237
+  },
+  "zustaende": {
+   "py": 861,
+   "ts": 861,
+   "zeichengleich": 861
+  }
+ },
+ "je_modell": {
+  "EFH_M0_bassersdorf": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 988,
+    "tripel_ts": 958,
+    "gleich": 958,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 39,
+     "ts": 39,
+     "zeichengleich": 39,
+     "wertgleich": 39,
+     "verletzt_py": 3,
+     "verletzt_ts": 3
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 6,
+     "ts": 6,
+     "zeichengleich": 6
+    },
+    "zustaende": {
+     "py": 25,
+     "ts": 25,
+     "zeichengleich": 25
+    }
+   },
+   "ziel_python": {
+    "urteile": 39,
+    "verletzt": 3,
+    "r3": 0,
+    "hinweise": 6
+   }
+  },
+  "EFH_M0_duernten": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 988,
+    "tripel_ts": 958,
+    "gleich": 958,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 39,
+     "ts": 39,
+     "zeichengleich": 39,
+     "wertgleich": 39,
+     "verletzt_py": 1,
+     "verletzt_ts": 1
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 7,
+     "ts": 7,
+     "zeichengleich": 7
+    },
+    "zustaende": {
+     "py": 27,
+     "ts": 27,
+     "zeichengleich": 27
+    }
+   },
+   "ziel_python": {
+    "urteile": 39,
+    "verletzt": 1,
+    "r3": 0,
+    "hinweise": 7
+   }
+  },
+  "EFH_M0_elgg": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 988,
+    "tripel_ts": 958,
+    "gleich": 958,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 38,
+     "ts": 38,
+     "zeichengleich": 38,
+     "wertgleich": 38,
+     "verletzt_py": 1,
+     "verletzt_ts": 1
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 6,
+     "ts": 6,
+     "zeichengleich": 6
+    },
+    "zustaende": {
+     "py": 25,
+     "ts": 25,
+     "zeichengleich": 25
+    }
+   },
+   "ziel_python": {
+    "urteile": 38,
+    "verletzt": 1,
+    "r3": 0,
+    "hinweise": 6
+   }
+  },
+  "EFH_M0_embrach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "leer, auch in Python",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 988,
+    "tripel_ts": 958,
+    "gleich": 958,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 34,
+     "ts": 34,
+     "zeichengleich": 34,
+     "wertgleich": 34,
+     "verletzt_py": 1,
+     "verletzt_ts": 1
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 8,
+     "ts": 8,
+     "zeichengleich": 8
+    },
+    "zustaende": {
+     "py": 28,
+     "ts": 28,
+     "zeichengleich": 28
+    }
+   },
+   "ziel_python": {
+    "urteile": 34,
+    "verletzt": 1,
+    "r3": 0,
+    "hinweise": 8
+   }
+  },
+  "EFH_M0_neftenbach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 988,
+    "tripel_ts": 958,
+    "gleich": 958,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 39,
+     "ts": 39,
+     "zeichengleich": 39,
+     "wertgleich": 39,
+     "verletzt_py": 3,
+     "verletzt_ts": 3
+    },
+    "r3": {
+     "py": 1,
+     "ts": 1,
+     "zeichengleich": 1
+    },
+    "hinweise": {
+     "py": 5,
+     "ts": 5,
+     "zeichengleich": 5
+    },
+    "zustaende": {
+     "py": 25,
+     "ts": 25,
+     "zeichengleich": 25
+    }
+   },
+   "ziel_python": {
+    "urteile": 39,
+    "verletzt": 3,
+    "r3": 1,
+    "hinweise": 5
+   }
+  },
+  "EFH_M0_richterswil": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 988,
+    "tripel_ts": 958,
+    "gleich": 958,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 38,
+     "ts": 38,
+     "zeichengleich": 38,
+     "wertgleich": 38,
+     "verletzt_py": 1,
+     "verletzt_ts": 1
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 7,
+     "ts": 7,
+     "zeichengleich": 7
+    },
+    "zustaende": {
+     "py": 25,
+     "ts": 25,
+     "zeichengleich": 25
+    }
+   },
+   "ziel_python": {
+    "urteile": 38,
+    "verletzt": 1,
+    "r3": 0,
+    "hinweise": 7
+   }
+  },
+  "EFH_M1_bassersdorf": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 998,
+    "tripel_ts": 968,
+    "gleich": 968,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 37,
+     "ts": 37,
+     "zeichengleich": 37,
+     "wertgleich": 37,
+     "verletzt_py": 5,
+     "verletzt_ts": 5
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 7,
+     "ts": 7,
+     "zeichengleich": 7
+    },
+    "zustaende": {
+     "py": 23,
+     "ts": 23,
+     "zeichengleich": 23
+    }
+   },
+   "ziel_python": {
+    "urteile": 37,
+    "verletzt": 5,
+    "r3": 0,
+    "hinweise": 7
+   }
+  },
+  "EFH_M1_duernten": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 998,
+    "tripel_ts": 968,
+    "gleich": 968,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 37,
+     "ts": 37,
+     "zeichengleich": 37,
+     "wertgleich": 37,
+     "verletzt_py": 1,
+     "verletzt_ts": 1
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 8,
+     "ts": 8,
+     "zeichengleich": 8
+    },
+    "zustaende": {
+     "py": 25,
+     "ts": 25,
+     "zeichengleich": 25
+    }
+   },
+   "ziel_python": {
+    "urteile": 37,
+    "verletzt": 1,
+    "r3": 0,
+    "hinweise": 8
+   }
+  },
+  "EFH_M1_elgg": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 998,
+    "tripel_ts": 968,
+    "gleich": 968,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 36,
+     "ts": 36,
+     "zeichengleich": 36,
+     "wertgleich": 36,
+     "verletzt_py": 2,
+     "verletzt_ts": 2
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 7,
+     "ts": 7,
+     "zeichengleich": 7
+    },
+    "zustaende": {
+     "py": 23,
+     "ts": 23,
+     "zeichengleich": 23
+    }
+   },
+   "ziel_python": {
+    "urteile": 36,
+    "verletzt": 2,
+    "r3": 0,
+    "hinweise": 7
+   }
+  },
+  "EFH_M1_embrach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "leer, auch in Python",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 998,
+    "tripel_ts": 968,
+    "gleich": 968,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 32,
+     "ts": 32,
+     "zeichengleich": 32,
+     "wertgleich": 32,
+     "verletzt_py": 1,
+     "verletzt_ts": 1
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 9,
+     "ts": 9,
+     "zeichengleich": 9
+    },
+    "zustaende": {
+     "py": 26,
+     "ts": 26,
+     "zeichengleich": 26
+    }
+   },
+   "ziel_python": {
+    "urteile": 32,
+    "verletzt": 1,
+    "r3": 0,
+    "hinweise": 9
+   }
+  },
+  "EFH_M1_neftenbach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 998,
+    "tripel_ts": 968,
+    "gleich": 968,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 37,
+     "ts": 37,
+     "zeichengleich": 37,
+     "wertgleich": 37,
+     "verletzt_py": 4,
+     "verletzt_ts": 4
+    },
+    "r3": {
+     "py": 1,
+     "ts": 1,
+     "zeichengleich": 1
+    },
+    "hinweise": {
+     "py": 6,
+     "ts": 6,
+     "zeichengleich": 6
+    },
+    "zustaende": {
+     "py": 23,
+     "ts": 23,
+     "zeichengleich": 23
+    }
+   },
+   "ziel_python": {
+    "urteile": 37,
+    "verletzt": 4,
+    "r3": 1,
+    "hinweise": 6
+   }
+  },
+  "EFH_M1_richterswil": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 998,
+    "tripel_ts": 968,
+    "gleich": 968,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 36,
+     "ts": 36,
+     "zeichengleich": 36,
+     "wertgleich": 36,
+     "verletzt_py": 2,
+     "verletzt_ts": 2
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 8,
+     "ts": 8,
+     "zeichengleich": 8
+    },
+    "zustaende": {
+     "py": 23,
+     "ts": 23,
+     "zeichengleich": 23
+    }
+   },
+   "ziel_python": {
+    "urteile": 36,
+    "verletzt": 2,
+    "r3": 0,
+    "hinweise": 8
+   }
+  },
+  "EFH_M2_bassersdorf": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1074,
+    "tripel_ts": 1044,
+    "gleich": 1044,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 39,
+     "ts": 39,
+     "zeichengleich": 39,
+     "wertgleich": 39,
+     "verletzt_py": 5,
+     "verletzt_ts": 5
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 10,
+     "ts": 10,
+     "zeichengleich": 10
+    },
+    "zustaende": {
+     "py": 25,
+     "ts": 25,
+     "zeichengleich": 25
+    }
+   },
+   "ziel_python": {
+    "urteile": 39,
+    "verletzt": 5,
+    "r3": 0,
+    "hinweise": 10
+   }
+  },
+  "EFH_M2_duernten": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1074,
+    "tripel_ts": 1044,
+    "gleich": 1044,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 39,
+     "ts": 39,
+     "zeichengleich": 39,
+     "wertgleich": 39,
+     "verletzt_py": 2,
+     "verletzt_ts": 2
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 10,
+     "ts": 10,
+     "zeichengleich": 10
+    },
+    "zustaende": {
+     "py": 27,
+     "ts": 27,
+     "zeichengleich": 27
+    }
+   },
+   "ziel_python": {
+    "urteile": 39,
+    "verletzt": 2,
+    "r3": 0,
+    "hinweise": 10
+   }
+  },
+  "EFH_M2_elgg": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1074,
+    "tripel_ts": 1044,
+    "gleich": 1044,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 38,
+     "ts": 38,
+     "zeichengleich": 38,
+     "wertgleich": 38,
+     "verletzt_py": 3,
+     "verletzt_ts": 3
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 9,
+     "ts": 9,
+     "zeichengleich": 9
+    },
+    "zustaende": {
+     "py": 25,
+     "ts": 25,
+     "zeichengleich": 25
+    }
+   },
+   "ziel_python": {
+    "urteile": 38,
+    "verletzt": 3,
+    "r3": 0,
+    "hinweise": 9
+   }
+  },
+  "EFH_M2_embrach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "leer, auch in Python",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1074,
+    "tripel_ts": 1044,
+    "gleich": 1044,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 34,
+     "ts": 34,
+     "zeichengleich": 34,
+     "wertgleich": 34,
+     "verletzt_py": 2,
+     "verletzt_ts": 2
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 10,
+     "ts": 10,
+     "zeichengleich": 10
+    },
+    "zustaende": {
+     "py": 28,
+     "ts": 28,
+     "zeichengleich": 28
+    }
+   },
+   "ziel_python": {
+    "urteile": 34,
+    "verletzt": 2,
+    "r3": 0,
+    "hinweise": 10
+   }
+  },
+  "EFH_M2_neftenbach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1074,
+    "tripel_ts": 1044,
+    "gleich": 1044,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 39,
+     "ts": 39,
+     "zeichengleich": 39,
+     "wertgleich": 39,
+     "verletzt_py": 3,
+     "verletzt_ts": 3
+    },
+    "r3": {
+     "py": 1,
+     "ts": 1,
+     "zeichengleich": 1
+    },
+    "hinweise": {
+     "py": 7,
+     "ts": 7,
+     "zeichengleich": 7
+    },
+    "zustaende": {
+     "py": 25,
+     "ts": 25,
+     "zeichengleich": 25
+    }
+   },
+   "ziel_python": {
+    "urteile": 39,
+    "verletzt": 3,
+    "r3": 1,
+    "hinweise": 7
+   }
+  },
+  "EFH_M2_richterswil": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1074,
+    "tripel_ts": 1044,
+    "gleich": 1044,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 38,
+     "ts": 38,
+     "zeichengleich": 38,
+     "wertgleich": 38,
+     "verletzt_py": 2,
+     "verletzt_ts": 2
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 10,
+     "ts": 10,
+     "zeichengleich": 10
+    },
+    "zustaende": {
+     "py": 25,
+     "ts": 25,
+     "zeichengleich": 25
+    }
+   },
+   "ziel_python": {
+    "urteile": 38,
+    "verletzt": 2,
+    "r3": 0,
+    "hinweise": 10
+   }
+  },
+  "EFH_M3_bassersdorf": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1168,
+    "tripel_ts": 1131,
+    "gleich": 1131,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 30,
+    "fehlt_unbekannt": 7
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 43,
+     "ts": 43,
+     "zeichengleich": 43,
+     "wertgleich": 43,
+     "verletzt_py": 3,
+     "verletzt_ts": 3
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 6,
+     "ts": 6,
+     "zeichengleich": 6
+    },
+    "zustaende": {
+     "py": 29,
+     "ts": 29,
+     "zeichengleich": 29
+    }
+   },
+   "ziel_python": {
+    "urteile": 43,
+    "verletzt": 3,
+    "r3": 0,
+    "hinweise": 6
+   }
+  },
+  "EFH_M3_duernten": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1168,
+    "tripel_ts": 1131,
+    "gleich": 1131,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 30,
+    "fehlt_unbekannt": 7
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 43,
+     "ts": 43,
+     "zeichengleich": 43,
+     "wertgleich": 43,
+     "verletzt_py": 1,
+     "verletzt_ts": 1
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 7,
+     "ts": 7,
+     "zeichengleich": 7
+    },
+    "zustaende": {
+     "py": 31,
+     "ts": 31,
+     "zeichengleich": 31
+    }
+   },
+   "ziel_python": {
+    "urteile": 43,
+    "verletzt": 1,
+    "r3": 0,
+    "hinweise": 7
+   }
+  },
+  "EFH_M3_elgg": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1168,
+    "tripel_ts": 1131,
+    "gleich": 1131,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 30,
+    "fehlt_unbekannt": 7
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 42,
+     "ts": 42,
+     "zeichengleich": 42,
+     "wertgleich": 42,
+     "verletzt_py": 2,
+     "verletzt_ts": 2
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 6,
+     "ts": 6,
+     "zeichengleich": 6
+    },
+    "zustaende": {
+     "py": 29,
+     "ts": 29,
+     "zeichengleich": 29
+    }
+   },
+   "ziel_python": {
+    "urteile": 42,
+    "verletzt": 2,
+    "r3": 0,
+    "hinweise": 6
+   }
+  },
+  "EFH_M3_embrach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "leer, auch in Python",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1168,
+    "tripel_ts": 1131,
+    "gleich": 1131,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 30,
+    "fehlt_unbekannt": 7
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 38,
+     "ts": 38,
+     "zeichengleich": 38,
+     "wertgleich": 38,
+     "verletzt_py": 1,
+     "verletzt_ts": 1
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 8,
+     "ts": 8,
+     "zeichengleich": 8
+    },
+    "zustaende": {
+     "py": 32,
+     "ts": 32,
+     "zeichengleich": 32
+    }
+   },
+   "ziel_python": {
+    "urteile": 38,
+    "verletzt": 1,
+    "r3": 0,
+    "hinweise": 8
+   }
+  },
+  "EFH_M3_neftenbach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1168,
+    "tripel_ts": 1131,
+    "gleich": 1131,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 30,
+    "fehlt_unbekannt": 7
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 43,
+     "ts": 43,
+     "zeichengleich": 43,
+     "wertgleich": 43,
+     "verletzt_py": 3,
+     "verletzt_ts": 3
+    },
+    "r3": {
+     "py": 1,
+     "ts": 1,
+     "zeichengleich": 1
+    },
+    "hinweise": {
+     "py": 5,
+     "ts": 5,
+     "zeichengleich": 5
+    },
+    "zustaende": {
+     "py": 29,
+     "ts": 29,
+     "zeichengleich": 29
+    }
+   },
+   "ziel_python": {
+    "urteile": 43,
+    "verletzt": 3,
+    "r3": 1,
+    "hinweise": 5
+   }
+  },
+  "EFH_M3_richterswil": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1168,
+    "tripel_ts": 1131,
+    "gleich": 1131,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 30,
+    "fehlt_unbekannt": 7
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 42,
+     "ts": 42,
+     "zeichengleich": 42,
+     "wertgleich": 42,
+     "verletzt_py": 2,
+     "verletzt_ts": 2
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 7,
+     "ts": 7,
+     "zeichengleich": 7
+    },
+    "zustaende": {
+     "py": 29,
+     "ts": 29,
+     "zeichengleich": 29
+    }
+   },
+   "ziel_python": {
+    "urteile": 42,
+    "verletzt": 2,
+    "r3": 0,
+    "hinweise": 7
+   }
+  },
+  "EFH_M4_bassersdorf": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1081,
+    "tripel_ts": 1051,
+    "gleich": 1051,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 73,
+     "ts": 73,
+     "zeichengleich": 73,
+     "wertgleich": 73,
+     "verletzt_py": 21,
+     "verletzt_ts": 21
+    },
+    "r3": {
+     "py": 1,
+     "ts": 1,
+     "zeichengleich": 1
+    },
+    "hinweise": {
+     "py": 10,
+     "ts": 10,
+     "zeichengleich": 10
+    },
+    "zustaende": {
+     "py": 38,
+     "ts": 38,
+     "zeichengleich": 38
+    }
+   },
+   "ziel_python": {
+    "urteile": 73,
+    "verletzt": 21,
+    "r3": 1,
+    "hinweise": 10
+   }
+  },
+  "EFH_M4_duernten": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1081,
+    "tripel_ts": 1051,
+    "gleich": 1051,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 80,
+     "ts": 80,
+     "zeichengleich": 80,
+     "wertgleich": 80,
+     "verletzt_py": 2,
+     "verletzt_ts": 2
+    },
+    "r3": {
+     "py": 1,
+     "ts": 1,
+     "zeichengleich": 1
+    },
+    "hinweise": {
+     "py": 8,
+     "ts": 8,
+     "zeichengleich": 8
+    },
+    "zustaende": {
+     "py": 38,
+     "ts": 38,
+     "zeichengleich": 38
+    }
+   },
+   "ziel_python": {
+    "urteile": 80,
+    "verletzt": 2,
+    "r3": 1,
+    "hinweise": 8
+   }
+  },
+  "EFH_M4_elgg": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1081,
+    "tripel_ts": 1051,
+    "gleich": 1051,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 72,
+     "ts": 72,
+     "zeichengleich": 72,
+     "wertgleich": 72,
+     "verletzt_py": 14,
+     "verletzt_ts": 14
+    },
+    "r3": {
+     "py": 3,
+     "ts": 3,
+     "zeichengleich": 3
+    },
+    "hinweise": {
+     "py": 12,
+     "ts": 12,
+     "zeichengleich": 12
+    },
+    "zustaende": {
+     "py": 38,
+     "ts": 38,
+     "zeichengleich": 38
+    }
+   },
+   "ziel_python": {
+    "urteile": 72,
+    "verletzt": 14,
+    "r3": 3,
+    "hinweise": 12
+   }
+  },
+  "EFH_M4_embrach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "leer, auch in Python",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1081,
+    "tripel_ts": 1051,
+    "gleich": 1051,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 67,
+     "ts": 67,
+     "zeichengleich": 67,
+     "wertgleich": 67,
+     "verletzt_py": 4,
+     "verletzt_ts": 4
+    },
+    "r3": {
+     "py": 1,
+     "ts": 1,
+     "zeichengleich": 1
+    },
+    "hinweise": {
+     "py": 8,
+     "ts": 8,
+     "zeichengleich": 8
+    },
+    "zustaende": {
+     "py": 41,
+     "ts": 41,
+     "zeichengleich": 41
+    }
+   },
+   "ziel_python": {
+    "urteile": 67,
+    "verletzt": 4,
+    "r3": 1,
+    "hinweise": 8
+   }
+  },
+  "EFH_M4_neftenbach": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "gleich",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "gleich",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1081,
+    "tripel_ts": 1051,
+    "gleich": 1051,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 79,
+     "ts": 79,
+     "zeichengleich": 79,
+     "wertgleich": 79,
+     "verletzt_py": 3,
+     "verletzt_ts": 3
+    },
+    "r3": {
+     "py": 4,
+     "ts": 4,
+     "zeichengleich": 4
+    },
+    "hinweise": {
+     "py": 5,
+     "ts": 5,
+     "zeichengleich": 5
+    },
+    "zustaende": {
+     "py": 36,
+     "ts": 36,
+     "zeichengleich": 36
+    }
+   },
+   "ziel_python": {
+    "urteile": 79,
+    "verletzt": 3,
+    "r3": 4,
+    "hinweise": 5
+   }
+  },
+  "EFH_M4_richterswil": {
+   "kontext": {
+    "avGebaeude": "gleich",
+    "verkehrsbaulinien": "gleich",
+    "strassengebiet": "gleich",
+    "waldabstandslinien": "leer, auch in Python",
+    "gewaesserabstandslinien": "leer, auch in Python",
+    "waldgrenzen": "leer, auch in Python",
+    "bodenflaechen": "nicht prüfbar",
+    "parzelle": "nicht prüfbar",
+    "ohneWaldabstandslinie": "gleich",
+    "ohneGewaesserabstandslinie": "gleich"
+   },
+   "fakten": {
+    "tripel_py": 1081,
+    "tripel_ts": 1051,
+    "gleich": 1051,
+    "anders": 0,
+    "mehr": 0,
+    "fehlt_panel": 24,
+    "fehlt_unbekannt": 6
+   },
+   "messgraph": "python",
+   "urteile": {
+    "urteile": {
+     "py": 70,
+     "ts": 70,
+     "zeichengleich": 70,
+     "wertgleich": 70,
+     "verletzt_py": 17,
+     "verletzt_ts": 17
+    },
+    "r3": {
+     "py": 0,
+     "ts": 0,
+     "zeichengleich": 0
+    },
+    "hinweise": {
+     "py": 15,
+     "ts": 15,
+     "zeichengleich": 15
+    },
+    "zustaende": {
+     "py": 38,
+     "ts": 38,
+     "zeichengleich": 38
+    }
+   },
+   "ziel_python": {
+    "urteile": 70,
+    "verletzt": 17,
+    "r3": 0,
+    "hinweise": 15
+   }
+  }
+ }
+}

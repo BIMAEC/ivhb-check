@@ -1,0 +1,23 @@
+{
+  "_hinweis": "Von Hand festgehalten, VOR dem ersten Lauf. Urteil je Regel: erfuellt | verletzt | nicht_pruefbar. Zonenwert Fassadenhoehe 7.5 m, Zuschlag Bruestung 1.0 m; Baumassenziffer max 1.5, Parzelle 600 m2.",
+  "faelle": [
+    { "id": "F01", "regel": "fassadenhoehe", "beschreibung": "klar erfuellt", "ist": 6.8, "bruestung": null, "erwartet": "erfuellt" },
+    { "id": "F02", "regel": "fassadenhoehe", "beschreibung": "klar verletzt", "ist": 8.2, "bruestung": null, "erwartet": "verletzt" },
+    { "id": "F03", "regel": "fassadenhoehe", "beschreibung": "genau auf der Grenze", "ist": 7.5, "bruestung": null, "erwartet": "erfuellt" },
+    { "id": "F04", "regel": "fassadenhoehe", "beschreibung": "innerhalb Toleranz 1 mm", "ist": 7.5005, "bruestung": null, "erwartet": "erfuellt" },
+    { "id": "F05", "regel": "fassadenhoehe", "beschreibung": "knapp ueber Toleranz", "ist": 7.502, "bruestung": null, "erwartet": "verletzt" },
+    { "id": "F06", "regel": "fassadenhoehe", "beschreibung": "Wert fehlt", "ist": null, "bruestung": null, "erwartet": "nicht_pruefbar" },
+    { "id": "F07", "regel": "fassadenhoehe", "beschreibung": "mit Bruestung in der Flucht, innerhalb Grenze+1", "ist": 8.2, "bruestung": true, "erwartet": "erfuellt" },
+    { "id": "F08", "regel": "fassadenhoehe", "beschreibung": "mit Bruestung, ueber Grenze+1", "ist": 8.6, "bruestung": true, "erwartet": "verletzt" },
+    { "id": "F09", "regel": "fassadenhoehe", "beschreibung": "mit Bruestung, genau auf Grenze+1", "ist": 8.5, "bruestung": true, "erwartet": "erfuellt" },
+    { "id": "F10", "regel": "fassadenhoehe", "beschreibung": "Bruestung zurueckversetzt (false), 8.2 ohne Zuschlag", "ist": 8.2, "bruestung": false, "erwartet": "verletzt" },
+    { "id": "F11", "regel": "fassadenhoehe", "beschreibung": "Zonenwert fehlt", "ist": 7.0, "bruestung": null, "zonenwert": false, "erwartet": "nicht_pruefbar" },
+    { "id": "B01", "regel": "baumasse", "beschreibung": "klar erfuellt (540 m3 / 600 m2 = 0.9)", "volumen": [540], "erwartet": "erfuellt" },
+    { "id": "B02", "regel": "baumasse", "beschreibung": "klar verletzt (1000 / 600 = 1.667)", "volumen": [1000], "erwartet": "verletzt" },
+    { "id": "B03", "regel": "baumasse", "beschreibung": "genau auf der Grenze (900 / 600 = 1.5)", "volumen": [900], "erwartet": "erfuellt" },
+    { "id": "B04", "regel": "baumasse", "beschreibung": "Volumen fehlt", "volumen": [], "erwartet": "nicht_pruefbar" },
+    { "id": "B05", "regel": "baumasse", "beschreibung": "Parzellenflaeche fehlt", "volumen": [540], "flaeche": null, "erwartet": "nicht_pruefbar" },
+    { "id": "B06", "regel": "baumasse", "beschreibung": "zwei Gebaeude, Summe 1000 verletzt (je 500 allein erfuellt)", "volumen": [500, 500], "erwartet": "verletzt" },
+    { "id": "B07", "regel": "baumasse", "beschreibung": "Parzellenflaeche 0", "volumen": [540], "flaeche": 0, "erwartet": "nicht_pruefbar" }
+  ]
+}

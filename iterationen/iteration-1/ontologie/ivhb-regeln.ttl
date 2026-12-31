@@ -1,0 +1,361 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix ivhb: <http://example.org/ivhb#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix bot: <https://w3id.org/bot#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# ============================================================================
+# Plausibilitaetsregeln fuer Soll- und Ist-Graph. Teil 1: Grenzwerte aus
+# BZO/PBG, geliefert von einem Bot oder einer API; geprueft wird der Soll-Graph
+# selbst, noch bevor ein Modell dagegen geprueft wird. Teil 2 (Ist-Graph, unten):
+# die aus dem IFC-Modell gemessenen Werte. Alle Regeln sind Hinweise (Warning/Info).
+# ============================================================================
+
+ivhb:SollFakten a owl:Class ;
+  rdfs:label "Soll-Fakten"@de ;
+  rdfs:comment "Projektion eines Soll-Graphen auf seine Grenzwerte, Eingabe der Plausibilitaetsregeln."@de .
+
+ivhb:SollFaktenShape a sh:NodeShape ;
+  sh:targetClass ivhb:SollFakten ;
+  sh:severity sh:Warning ;
+
+  # --- Beziehungen zwischen Werten -----------------------------------------
+  sh:property [
+    sh:path ivhb:fassadenHoeheMax ;
+    sh:lessThanOrEquals ivhb:gesamtHoeheMax ;
+    sh:message "Die Fassadenhöhe ist grösser als die Gesamthöhe: vermutlich sind die Begriffe vertauscht."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeBreiteMax ;
+    sh:lessThanOrEquals ivhb:gebaeudeLaengeMax ;
+    sh:message "Die zulässige Gebäudebreite ist grösser als die zulässige Gebäudelänge: vermutlich sind die Begriffe vertauscht."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:grenzAbstandKleinMin ;
+    sh:lessThanOrEquals ivhb:grenzAbstandGrossMin ;
+    sh:message "Der kleine Grenzabstand ist grösser als der grosse."@de
+  ] ;
+
+  # --- Grössenordnungen ----------------------------------------------------
+  sh:property [
+    sh:path ivhb:ausnuetzungszifferMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 3 ;
+    sh:message "Die Ausnützungsziffer liegt ausserhalb von 0 bis 3: vermutlich als Prozentwert statt als Dezimalzahl angegeben."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:baumassenzifferMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 15 ;
+    sh:message "Die Baumassenziffer liegt ausserhalb von 0 bis 15 m³/m²."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:ueberbauungszifferMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "Die Überbauungsziffer liegt ausserhalb von 0 bis 1: vermutlich als Prozentwert statt als Dezimalzahl angegeben."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gruenflaechenzifferMin ;
+    sh:minExclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "Die Grünflächenziffer liegt ausserhalb von 0 bis 1: vermutlich als Prozentwert statt als Dezimalzahl angegeben."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeAbstandMin ;
+    sh:minExclusive 0 ; sh:maxInclusive 30 ;
+    sh:message "Der Gebäudeabstand liegt ausserhalb von 0 bis 30 m."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:vollgeschossZahlMax ;
+    sh:minInclusive 1 ; sh:maxInclusive 12 ;
+    sh:message "Die Vollgeschosszahl liegt ausserhalb von 1 bis 12."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:fassadenHoeheMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 40 ;
+    sh:message "Die Fassadenhöhe liegt ausserhalb von 0 bis 40 m."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gesamtHoeheMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 80 ;
+    sh:message "Die Gesamthöhe liegt ausserhalb von 0 bis 80 m."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeLaengeMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 500 ;
+    sh:message "Die zulässige Gebäudelänge liegt ausserhalb von 0 bis 500 m."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeBreiteMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 500 ;
+    sh:message "Die zulässige Gebäudebreite liegt ausserhalb von 0 bis 500 m."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:grenzAbstandGrossMin ;
+    sh:minExclusive 0 ; sh:maxInclusive 30 ;
+    sh:message "Der grosse Grenzabstand liegt ausserhalb von 0 bis 30 m."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:grenzAbstandKleinMin ;
+    sh:minExclusive 0 ; sh:maxInclusive 30 ;
+    sh:message "Der kleine Grenzabstand liegt ausserhalb von 0 bis 30 m."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:kniestockHoeheMax ;
+    sh:minExclusive 0 ; sh:maxInclusive 3.5 ;
+    sh:message "Das Mass der Kniestockhöhe liegt ausserhalb von 0 bis 3.5 m: vermutlich mit der Fassaden- oder Geschosshöhe verwechselt."@de
+  ] ;
+  # Anzahlen von Dach- und Attikageschossen sind ganze Zahlen. Die anrechenbare Untergeschosszahl darf ein
+  # Bruch sein (1/2 = 0.5: Vielfaches der Normalgeschossfläche, § 255 Abs. 3 PBG).
+  sh:property [
+    sh:path ivhb:dachgeschossZahlMax ;
+    sh:minInclusive 0 ; sh:maxInclusive 3 ; sh:pattern "^[0-9]+$" ;
+    sh:message "Die Höchstzahl der Dachgeschosse ist keine ganze Zahl von 0 bis 3."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:attikageschossZahlMax ;
+    sh:minInclusive 0 ; sh:maxInclusive 3 ; sh:pattern "^[0-9]+$" ;
+    sh:message "Die Höchstzahl der Attikageschosse ist keine ganze Zahl von 0 bis 3."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:untergeschossZahlMax ;
+    sh:minInclusive 0 ; sh:maxInclusive 5 ;
+    sh:message "Die anrechenbare Untergeschosszahl liegt ausserhalb von 0 bis 5."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:grundstuecksflaeche ;
+    sh:minExclusive 0 ; sh:maxInclusive 10000000 ;
+    sh:message "Die Grundstücksfläche fehlt oder ist unplausibel."@de
+  ] ;
+
+  # --- Genau eine Ausnuetzungsbeschraenkung --------------------------------
+  sh:or (
+    [ sh:property [ sh:path ivhb:ausnuetzungszifferMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:baumassenzifferMax ; sh:maxCount 0 ] ]
+  ) ;
+  sh:message "Es sind sowohl Ausnützungsziffer als auch Baumassenziffer angegeben; für eine Parzelle gilt nur eine von beiden."@de .
+
+# Hinweis (Info): Untergeschosse zaehlen zur Vollgeschosszahl -> aussergewoehnlich (§ 275 PBG)
+ivhb:SollFaktenUntergeschossShape a sh:NodeShape ;
+  sh:targetClass ivhb:SollFakten ;
+  sh:severity sh:Info ;
+  sh:not [ sh:property [ sh:path ivhb:untergeschossAngerechnet ; sh:hasValue true ] ] ;
+  sh:message "Untergeschosse werden zur Vollgeschosszahl gezählt: das ist ungewöhnlich (nach § 275 PBG sind sie keine Vollgeschosse)."@de .
+
+
+# ============================================================================
+# Ist-Graph: Plausibilitaet der gemessenen Werte
+#
+# Pruefen den Ist-Graphen (die aus dem IFC-Modell gemessenen Werte) direkt.
+# Ausreisser deuten meist auf einen Messfehler hin (Einheit, Bezugsniveau
+# +-0.00, Terrain, Parzelle), nicht auf eine Baurechtsverletzung. Hinweise,
+# keine Verletzungen.
+# ============================================================================
+
+ivhb:IstGebaeudeShape a sh:NodeShape ;
+  sh:targetClass ivhb:Gebaeude ;
+  sh:severity sh:Warning ;
+  sh:property [
+    sh:path ivhb:fassadenHoehe ;
+    sh:lessThanOrEquals ivhb:gesamtHoehe ;
+    sh:message "Die gemessene Fassadenhöhe ist grösser als die Gesamthöhe: Messfehler bei Terrain oder Dach?"@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeBreite ;
+    sh:lessThanOrEquals ivhb:gebaeudeLaenge ;
+    sh:message "Die gemessene Gebäudebreite ist grösser als die Gebäudelänge."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:vollgeschossZahl ;
+    sh:minInclusive 0 ; sh:maxInclusive 40 ;
+    sh:message "Die gezählte Vollgeschosszahl liegt ausserhalb von 0 bis 40."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gesamtHoehe ;
+    sh:minExclusive 0 ; sh:maxInclusive 300 ;
+    sh:message "Die gemessene Gesamthöhe liegt ausserhalb von 0 bis 300 m: Einheit oder Bezugsniveau prüfen."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:fassadenHoehe ;
+    sh:minExclusive 0 ; sh:maxInclusive 300 ;
+    sh:message "Die gemessene Fassadenhöhe liegt ausserhalb von 0 bis 300 m: Einheit oder Bezugsniveau prüfen."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gebaeudeLaenge ;
+    sh:minExclusive 0 ; sh:maxInclusive 500 ;
+    sh:message "Die gemessene Gebäudelänge liegt ausserhalb von 0 bis 500 m."@de
+  ] .
+
+ivhb:IstGrundstueckShape a sh:NodeShape ;
+  sh:targetClass ivhb:Grundstueck ;
+  sh:severity sh:Warning ;
+  sh:property [
+    sh:path ivhb:Ausnuetzungsziffer ;
+    sh:minInclusive 0 ; sh:maxInclusive 5 ;
+    sh:message "Die gemessene Ausnützungsziffer liegt ausserhalb von 0 bis 5: Grundstücksfläche oder Raumflächen prüfen."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:baumassenziffer ;
+    sh:minInclusive 0 ; sh:maxInclusive 30 ;
+    sh:message "Die gemessene Baumassenziffer liegt ausserhalb von 0 bis 30 m³/m²: Grundstücksfläche oder Bezugsniveau prüfen."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:ueberbauungsziffer ;
+    sh:minInclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "Die gemessene Überbauungsziffer liegt ausserhalb von 0 bis 1: Grundstücksfläche oder Gebäudeumriss prüfen."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:gruenflaechenziffer ;
+    sh:minInclusive 0 ; sh:maxInclusive 1 ;
+    sh:message "Die gemessene Grünflächenziffer liegt ausserhalb von 0 bis 1: Grundstücksfläche oder Bodenbedeckung prüfen."@de
+  ] .
+
+ivhb:IstRaumShape a sh:NodeShape ;
+  sh:targetClass bot:Space ;
+  sh:severity sh:Warning ;
+  sh:property [
+    sh:path ivhb:lichteHoehe ;
+    sh:minExclusive 0 ; sh:maxInclusive 15 ;
+    sh:message "Eine gemessene Raumhöhe liegt ausserhalb von 0 bis 15 m: vermutlich Einheiten- oder Messfehler."@de
+  ] .
+
+ivhb:IstSeiteShape a sh:NodeShape ;
+  sh:targetClass ivhb:Hauptwohnseite, ivhb:AndereGebaeudeseite ;
+  sh:severity sh:Warning ;
+  sh:property [
+    sh:path ivhb:grenzAbstand ;
+    sh:minInclusive 0 ; sh:maxInclusive 500 ;
+    sh:message "Ein gemessener Grenzabstand liegt ausserhalb von 0 bis 500 m: Parzelle oder Koordinaten prüfen."@de
+  ] .
+
+ivhb:IstTerrainShape a sh:NodeShape ;
+  sh:targetClass ivhb:MassgebendesTerrain ;
+  sh:severity sh:Warning ;
+  sh:property [
+    sh:path ivhb:terrainRasterweite ;
+    sh:maxInclusive 10 ;
+    sh:message "Das Terrain stammt aus einem grob aufgelösten Höhenmodell (Rasterweite über 10 m): die gemessenen Höhen sind auf Hanggrundstücken unsicher."@de
+  ] ;
+  sh:property [
+    sh:path ivhb:terrainHoeheMin ;
+    sh:lessThanOrEquals ivhb:terrainHoeheMax ;
+    sh:message "Die tiefste Terrainhöhe liegt über der höchsten: Terrainabfrage prüfen."@de
+  ] .
+
+
+# ============================================================================
+# Gegenprobe der Bot-Zone gegen die Nutzungsplanung und den Kataster
+#
+# Beziehungsregeln auf dem Fakten-Graphen: die Zone der Bot-Antwort
+# (ivhb:massgebendeZone) wird mit der Zone des Nutzungsplans (ivhb:liegtInZone,
+# groesster Flaechenanteil) verbunden (ivhb:entsprichtZone), und die Grenzwerte
+# beider Zonen werden verglichen. Fehlt der Wert in einer der beiden Zonen, greift die Regel nicht.
+# ============================================================================
+
+ivhb:GegenprobeVollgeschosseRegel a sh:NodeShape ;
+  sh:targetSubjectsOf ivhb:entsprichtZone ;
+  sh:severity sh:Warning ;
+  sh:or (
+    [ sh:property [ sh:path ivhb:planVollgeschosseMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenVollgeschosseMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenVollgeschosseMax ; sh:equals ivhb:planVollgeschosseMax ] ]
+  ) ;
+  sh:message "Die Vollgeschosszahl der Bot-Antwort weicht von der Nutzungsplanung des Kantons ab: Quelle prüfen."@de .
+
+ivhb:GegenprobeAusnuetzungRegel a sh:NodeShape ;
+  sh:targetSubjectsOf ivhb:entsprichtZone ;
+  sh:severity sh:Warning ;
+  sh:or (
+    [ sh:property [ sh:path ivhb:planAusnuetzungszifferMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenAusnuetzungszifferMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenAusnuetzungszifferMax ; sh:equals ivhb:planAusnuetzungszifferMax ] ]
+  ) ;
+  sh:message "Die Ausnützungsziffer der Bot-Antwort weicht von der Nutzungsplanung des Kantons ab: Quelle prüfen."@de .
+
+ivhb:GegenprobeFassadenhoeheRegel a sh:NodeShape ;
+  sh:targetSubjectsOf ivhb:entsprichtZone ;
+  sh:severity sh:Warning ;
+  sh:or (
+    [ sh:property [ sh:path ivhb:planFassadenhoeheTraufseitigMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenFassadenhoeheTraufseitigMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenFassadenhoeheTraufseitigMax ; sh:equals ivhb:planFassadenhoeheTraufseitigMax ] ]
+  ) ;
+  sh:message "Die Fassadenhöhe der Bot-Antwort weicht von der Nutzungsplanung des Kantons ab: Quelle prüfen."@de .
+
+ivhb:GegenprobeDachgeschosseRegel a sh:NodeShape ;
+  sh:targetSubjectsOf ivhb:entsprichtZone ;
+  sh:severity sh:Warning ;
+  sh:or (
+    [ sh:property [ sh:path ivhb:planDachgeschosseMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenDachgeschosseMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenDachgeschosseMax ; sh:equals ivhb:planDachgeschosseMax ] ]
+  ) ;
+  sh:message "Die Höchstzahl der Dachgeschosse der Bot-Antwort weicht von der Nutzungsplanung des Kantons ab: Quelle prüfen."@de .
+
+ivhb:GegenprobeAttikageschosseRegel a sh:NodeShape ;
+  sh:targetSubjectsOf ivhb:entsprichtZone ;
+  sh:severity sh:Warning ;
+  sh:or (
+    [ sh:property [ sh:path ivhb:planAttikageschosseMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenAttikageschosseMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenAttikageschosseMax ; sh:equals ivhb:planAttikageschosseMax ] ]
+  ) ;
+  sh:message "Die Höchstzahl der Attikageschosse der Bot-Antwort weicht von der Nutzungsplanung des Kantons ab: Quelle prüfen."@de .
+
+ivhb:GegenprobeUntergeschosseRegel a sh:NodeShape ;
+  sh:targetSubjectsOf ivhb:entsprichtZone ;
+  sh:severity sh:Warning ;
+  sh:or (
+    [ sh:property [ sh:path ivhb:planUntergeschosseMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenUntergeschosseMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenUntergeschosseMax ; sh:equals ivhb:planUntergeschosseMax ] ]
+  ) ;
+  sh:message "Die anrechenbare Untergeschosszahl der Bot-Antwort weicht von der Nutzungsplanung des Kantons ab: Quelle prüfen."@de .
+
+# Liegt die Parzelle laut Nutzungsplan in einer Zone und nennt der Bot eine Zone,
+# muss sie die Zone des Plans sein.
+ivhb:GegenprobeZoneRegel a sh:NodeShape ;
+  sh:targetClass ivhb:Grundstueck ;
+  sh:severity sh:Warning ;
+  sh:or (
+    [ sh:property [ sh:path ivhb:liegtInZone ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:massgebendeZone ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ( ivhb:massgebendeZone ivhb:entsprichtZone ) ; sh:minCount 1 ] ]
+  ) ;
+  sh:message "Die Zone der Bot-Antwort passt nicht zur Zone der Nutzungsplanung an dieser Stelle: Parzelle oder Zone prüfen."@de .
+
+ivhb:GegenprobeFlaecheRegel a sh:NodeShape ;
+  sh:targetClass ivhb:Grundstueck ;
+  sh:severity sh:Warning ;
+  sh:property [
+    sh:path ivhb:flaechenAbweichung ;
+    sh:maxInclusive 0.05 ;
+    sh:message "Die Grundstücksfläche der Bot-Antwort weicht um mehr als 5 % von der Fläche des Katasters ab: Parzelle oder Adresse prüfen."@de
+  ] .
+
+ivhb:IstTerrainNullpunktShape a sh:NodeShape ;
+  sh:targetClass ivhb:MassgebendesTerrain ;
+  sh:severity sh:Warning ;
+  sh:property [
+    sh:path ivhb:modellnullUeberTerrain ;
+    sh:minInclusive -2.5 ; sh:maxInclusive 2.5 ;
+    sh:message "Der Modell-Nullpunkt (±0.00) liegt mehr als 2.5 m über oder unter dem Gelände: Höhenangabe der Georeferenzierung prüfen. Alle gemessenen Höhen enthalten diesen Versatz."@de
+  ] .
+
+# Raeumliche Beziehung: das Gebaeude liegt vollstaendig in der Zielparzelle.
+ivhb:IstGebaeudeParzelleShape a sh:NodeShape ;
+  sh:targetClass ivhb:Gebaeude ;
+  sh:severity sh:Warning ;
+  sh:property [
+    sh:path ivhb:innerhalbParzelle ;
+    sh:in ( true ) ;
+    sh:message "Das Gebäude liegt nicht vollständig innerhalb der Zielparzelle: Georeferenzierung oder Parzelle prüfen."@de
+  ] .
+
+ivhb:GegenprobeKniestockRegel a sh:NodeShape ;
+  sh:targetSubjectsOf ivhb:giltKantonRecht ;
+  sh:severity sh:Warning ;
+  sh:or (
+    [ sh:property [ sh:path ivhb:kantonKniestockhoeheMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenKniestockhoeheMax ; sh:maxCount 0 ] ]
+    [ sh:property [ sh:path ivhb:zonenKniestockhoeheMax ; sh:equals ivhb:kantonKniestockhoeheMax ] ]
+  ) ;
+  sh:message "Das Kniestockmass der Bot-Antwort weicht von der kantonalen Norm (§ 275 Abs. 2 PBG) ab: Gesetz geändert oder Quelle prüfen."@de .

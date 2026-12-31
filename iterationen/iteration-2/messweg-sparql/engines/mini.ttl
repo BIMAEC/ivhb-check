@@ -1,0 +1,4 @@
+@prefix : <http://ex/> .
+:f :p 5 ; :q 7 .
+:z1 :mass :p .
+:z2 :name "ohne mass" .

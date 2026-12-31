@@ -1,0 +1,512 @@
+{
+ "EFH_M0_bassersdorf": {
+  "ok": true,
+  "wand_ms": 8368,
+  "zeiten": {
+   "start_prozess": 34.9,
+   "laden_ifclite": 566.9,
+   "laden_werkzeuge": 1470,
+   "laden_wasm": 13.7,
+   "laden_messen": 864.3,
+   "lesen_ifc": 1.3,
+   "lesen_kontext": 24.8,
+   "pruefe": 5277.4,
+   "schreiben": 0.3,
+   "gesamt": 8254.8
+  },
+  "offen": []
+ },
+ "EFH_M0_duernten": {
+  "ok": true,
+  "wand_ms": 8600,
+  "zeiten": {
+   "start_prozess": 26.8,
+   "laden_ifclite": 506.1,
+   "laden_werkzeuge": 1383,
+   "laden_wasm": 13.3,
+   "laden_messen": 960,
+   "lesen_ifc": 1.5,
+   "lesen_kontext": 29.9,
+   "pruefe": 5569.9,
+   "schreiben": 0.3,
+   "gesamt": 8491.7
+  },
+  "offen": []
+ },
+ "EFH_M0_elgg": {
+  "ok": true,
+  "wand_ms": 8162,
+  "zeiten": {
+   "start_prozess": 29.2,
+   "laden_ifclite": 500.5,
+   "laden_werkzeuge": 1336.7,
+   "laden_wasm": 13.2,
+   "laden_messen": 941.1,
+   "lesen_ifc": 1.3,
+   "lesen_kontext": 25.6,
+   "pruefe": 5199.3,
+   "schreiben": 0.4,
+   "gesamt": 8048.2
+  },
+  "offen": []
+ },
+ "EFH_M0_embrach": {
+  "ok": true,
+  "wand_ms": 8235,
+  "zeiten": {
+   "start_prozess": 27.7,
+   "laden_ifclite": 518.5,
+   "laden_werkzeuge": 1550.7,
+   "laden_wasm": 20,
+   "laden_messen": 968.8,
+   "lesen_ifc": 1.4,
+   "lesen_kontext": 24.4,
+   "pruefe": 5023.2,
+   "schreiben": 0.3,
+   "gesamt": 8136
+  },
+  "offen": []
+ },
+ "EFH_M0_neftenbach": {
+  "ok": true,
+  "wand_ms": 8167,
+  "zeiten": {
+   "start_prozess": 29.6,
+   "laden_ifclite": 471.5,
+   "laden_werkzeuge": 1275.4,
+   "laden_wasm": 12.5,
+   "laden_messen": 921.5,
+   "lesen_ifc": 1.4,
+   "lesen_kontext": 27.6,
+   "pruefe": 5326.2,
+   "schreiben": 0.3,
+   "gesamt": 8067.1
+  },
+  "offen": []
+ },
+ "EFH_M0_richterswil": {
+  "ok": true,
+  "wand_ms": 8961,
+  "zeiten": {
+   "start_prozess": 30.1,
+   "laden_ifclite": 513.9,
+   "laden_werkzeuge": 1731.2,
+   "laden_wasm": 15.8,
+   "laden_messen": 998.2,
+   "lesen_ifc": 1.5,
+   "lesen_kontext": 28.7,
+   "pruefe": 5482.3,
+   "schreiben": 0.4,
+   "gesamt": 8803.8
+  },
+  "offen": []
+ },
+ "EFH_M1_bassersdorf": {
+  "ok": true,
+  "wand_ms": 8235,
+  "zeiten": {
+   "start_prozess": 59.5,
+   "laden_ifclite": 510.5,
+   "laden_werkzeuge": 1450.1,
+   "laden_wasm": 13.8,
+   "laden_messen": 1001.9,
+   "lesen_ifc": 1.3,
+   "lesen_kontext": 26.5,
+   "pruefe": 5038.3,
+   "schreiben": 0.3,
+   "gesamt": 8104
+  },
+  "offen": []
+ },
+ "EFH_M1_duernten": {
+  "ok": true,
+  "wand_ms": 8097,
+  "zeiten": {
+   "start_prozess": 35.5,
+   "laden_ifclite": 514.6,
+   "laden_werkzeuge": 1318.9,
+   "laden_wasm": 12.4,
+   "laden_messen": 1017,
+   "lesen_ifc": 1.9,
+   "lesen_kontext": 33,
+   "pruefe": 5053.7,
+   "schreiben": 0.4,
+   "gesamt": 7989.3
+  },
+  "offen": []
+ },
+ "EFH_M1_elgg": {
+  "ok": true,
+  "wand_ms": 8542,
+  "zeiten": {
+   "start_prozess": 34.8,
+   "laden_ifclite": 469.2,
+   "laden_werkzeuge": 1346.6,
+   "laden_wasm": 14.4,
+   "laden_messen": 948.4,
+   "lesen_ifc": 1.8,
+   "lesen_kontext": 32.9,
+   "pruefe": 5591.8,
+   "schreiben": 0.3,
+   "gesamt": 8441.2
+  },
+  "offen": []
+ },
+ "EFH_M1_embrach": {
+  "ok": true,
+  "wand_ms": 8079,
+  "zeiten": {
+   "start_prozess": 28.1,
+   "laden_ifclite": 529.7,
+   "laden_werkzeuge": 1555.1,
+   "laden_wasm": 13.9,
+   "laden_messen": 927.8,
+   "lesen_ifc": 1.8,
+   "lesen_kontext": 29.5,
+   "pruefe": 4881.5,
+   "schreiben": 0.4,
+   "gesamt": 7968.9
+  },
+  "offen": []
+ },
+ "EFH_M1_neftenbach": {
+  "ok": true,
+  "wand_ms": 7828,
+  "zeiten": {
+   "start_prozess": 32.4,
+   "laden_ifclite": 474.1,
+   "laden_werkzeuge": 1326.3,
+   "laden_wasm": 14,
+   "laden_messen": 978.7,
+   "lesen_ifc": 1.5,
+   "lesen_kontext": 28.8,
+   "pruefe": 4857.8,
+   "schreiben": 0.4,
+   "gesamt": 7715.3
+  },
+  "offen": []
+ },
+ "EFH_M1_richterswil": {
+  "ok": true,
+  "wand_ms": 8159,
+  "zeiten": {
+   "start_prozess": 28.4,
+   "laden_ifclite": 505.4,
+   "laden_werkzeuge": 1334.9,
+   "laden_wasm": 13,
+   "laden_messen": 830,
+   "lesen_ifc": 1.2,
+   "lesen_kontext": 22.6,
+   "pruefe": 5313.7,
+   "schreiben": 0.4,
+   "gesamt": 8050.7
+  },
+  "offen": []
+ },
+ "EFH_M2_bassersdorf": {
+  "ok": true,
+  "wand_ms": 9008,
+  "zeiten": {
+   "start_prozess": 28.6,
+   "laden_ifclite": 495.2,
+   "laden_werkzeuge": 1379.5,
+   "laden_wasm": 14.5,
+   "laden_messen": 1199.6,
+   "lesen_ifc": 1.3,
+   "lesen_kontext": 28.1,
+   "pruefe": 5750.2,
+   "schreiben": 0.3,
+   "gesamt": 8898.4
+  },
+  "offen": []
+ },
+ "EFH_M2_duernten": {
+  "ok": true,
+  "wand_ms": 8410,
+  "zeiten": {
+   "start_prozess": 28.7,
+   "laden_ifclite": 515.7,
+   "laden_werkzeuge": 1373.9,
+   "laden_wasm": 13.6,
+   "laden_messen": 912.8,
+   "lesen_ifc": 1.4,
+   "lesen_kontext": 23.6,
+   "pruefe": 5429.9,
+   "schreiben": 0.4,
+   "gesamt": 8301.2
+  },
+  "offen": []
+ },
+ "EFH_M2_elgg": {
+  "ok": true,
+  "wand_ms": 8600,
+  "zeiten": {
+   "start_prozess": 29.8,
+   "laden_ifclite": 512.8,
+   "laden_werkzeuge": 1384.7,
+   "laden_wasm": 12.4,
+   "laden_messen": 857.4,
+   "lesen_ifc": 1.3,
+   "lesen_kontext": 23.7,
+   "pruefe": 5655.5,
+   "schreiben": 0.4,
+   "gesamt": 8479.1
+  },
+  "offen": []
+ },
+ "EFH_M2_embrach": {
+  "ok": true,
+  "wand_ms": 9390,
+  "zeiten": {
+   "start_prozess": 39.4,
+   "laden_ifclite": 543.7,
+   "laden_werkzeuge": 1610.2,
+   "laden_wasm": 15.8,
+   "laden_messen": 1080.7,
+   "lesen_ifc": 1.6,
+   "lesen_kontext": 24.6,
+   "pruefe": 5953.1,
+   "schreiben": 0.3,
+   "gesamt": 9270.8
+  },
+  "offen": []
+ },
+ "EFH_M2_neftenbach": {
+  "ok": true,
+  "wand_ms": 8966,
+  "zeiten": {
+   "start_prozess": 33.1,
+   "laden_ifclite": 501.4,
+   "laden_werkzeuge": 1486,
+   "laden_wasm": 14.8,
+   "laden_messen": 1013.4,
+   "lesen_ifc": 1.4,
+   "lesen_kontext": 24.4,
+   "pruefe": 5769.4,
+   "schreiben": 0.3,
+   "gesamt": 8845.2
+  },
+  "offen": []
+ },
+ "EFH_M2_richterswil": {
+  "ok": true,
+  "wand_ms": 9759,
+  "zeiten": {
+   "start_prozess": 33,
+   "laden_ifclite": 527.5,
+   "laden_werkzeuge": 1494.4,
+   "laden_wasm": 17.2,
+   "laden_messen": 1088.2,
+   "lesen_ifc": 2.1,
+   "lesen_kontext": 29.4,
+   "pruefe": 6434.9,
+   "schreiben": 0.4,
+   "gesamt": 9628.4
+  },
+  "offen": []
+ },
+ "EFH_M3_bassersdorf": {
+  "ok": true,
+  "wand_ms": 9927,
+  "zeiten": {
+   "start_prozess": 37.8,
+   "laden_ifclite": 555,
+   "laden_werkzeuge": 1474,
+   "laden_wasm": 14.2,
+   "laden_messen": 934.6,
+   "lesen_ifc": 1.3,
+   "lesen_kontext": 30.9,
+   "pruefe": 6730.7,
+   "schreiben": 0.3,
+   "gesamt": 9780.3
+  },
+  "offen": []
+ },
+ "EFH_M3_duernten": {
+  "ok": true,
+  "wand_ms": 9995,
+  "zeiten": {
+   "start_prozess": 31.2,
+   "laden_ifclite": 548.4,
+   "laden_werkzeuge": 1555.1,
+   "laden_wasm": 16.5,
+   "laden_messen": 1121.4,
+   "lesen_ifc": 1.4,
+   "lesen_kontext": 29.6,
+   "pruefe": 6579.6,
+   "schreiben": 0.3,
+   "gesamt": 9884.4
+  },
+  "offen": []
+ },
+ "EFH_M3_elgg": {
+  "ok": true,
+  "wand_ms": 9031,
+  "zeiten": {
+   "start_prozess": 33.3,
+   "laden_ifclite": 518.9,
+   "laden_werkzeuge": 1453.2,
+   "laden_wasm": 14.8,
+   "laden_messen": 1018,
+   "lesen_ifc": 1.3,
+   "lesen_kontext": 27.2,
+   "pruefe": 5839.7,
+   "schreiben": 0.4,
+   "gesamt": 8907.8
+  },
+  "offen": []
+ },
+ "EFH_M3_embrach": {
+  "ok": true,
+  "wand_ms": 8722,
+  "zeiten": {
+   "start_prozess": 32.9,
+   "laden_ifclite": 568.8,
+   "laden_werkzeuge": 1613.4,
+   "laden_wasm": 14.4,
+   "laden_messen": 1047.1,
+   "lesen_ifc": 1.2,
+   "lesen_kontext": 25.2,
+   "pruefe": 5295.6,
+   "schreiben": 0.3,
+   "gesamt": 8600.2
+  },
+  "offen": []
+ },
+ "EFH_M3_neftenbach": {
+  "ok": true,
+  "wand_ms": 8927,
+  "zeiten": {
+   "start_prozess": 27.6,
+   "laden_ifclite": 492.9,
+   "laden_werkzeuge": 1751.2,
+   "laden_wasm": 12.3,
+   "laden_messen": 1010.6,
+   "lesen_ifc": 1.2,
+   "lesen_kontext": 25.2,
+   "pruefe": 5498.2,
+   "schreiben": 0.3,
+   "gesamt": 8820.4
+  },
+  "offen": []
+ },
+ "EFH_M3_richterswil": {
+  "ok": true,
+  "wand_ms": 8834,
+  "zeiten": {
+   "start_prozess": 28.5,
+   "laden_ifclite": 478,
+   "laden_werkzeuge": 1343.9,
+   "laden_wasm": 11.9,
+   "laden_messen": 887.1,
+   "lesen_ifc": 1.5,
+   "lesen_kontext": 26.2,
+   "pruefe": 5938.3,
+   "schreiben": 0.3,
+   "gesamt": 8716.9
+  },
+  "offen": []
+ },
+ "EFH_M4_bassersdorf": {
+  "ok": true,
+  "wand_ms": 10012,
+  "zeiten": {
+   "start_prozess": 29.4,
+   "laden_ifclite": 483.8,
+   "laden_werkzeuge": 1356.3,
+   "laden_wasm": 14.8,
+   "laden_messen": 874.9,
+   "lesen_ifc": 1.5,
+   "lesen_kontext": 28.2,
+   "pruefe": 7104.5,
+   "schreiben": 0.3,
+   "gesamt": 9894.7
+  },
+  "offen": []
+ },
+ "EFH_M4_duernten": {
+  "ok": true,
+  "wand_ms": 9776,
+  "zeiten": {
+   "start_prozess": 30.6,
+   "laden_ifclite": 497.6,
+   "laden_werkzeuge": 1323.7,
+   "laden_wasm": 13.3,
+   "laden_messen": 871.3,
+   "lesen_ifc": 1.4,
+   "lesen_kontext": 29.5,
+   "pruefe": 6904.5,
+   "schreiben": 0.4,
+   "gesamt": 9673.4
+  },
+  "offen": []
+ },
+ "EFH_M4_elgg": {
+  "ok": true,
+  "wand_ms": 8790,
+  "zeiten": {
+   "start_prozess": 26.5,
+   "laden_ifclite": 433.1,
+   "laden_werkzeuge": 1245.2,
+   "laden_wasm": 12.2,
+   "laden_messen": 789.3,
+   "lesen_ifc": 1.3,
+   "lesen_kontext": 22.5,
+   "pruefe": 6161.5,
+   "schreiben": 0.3,
+   "gesamt": 8692.6
+  },
+  "offen": []
+ },
+ "EFH_M4_embrach": {
+  "ok": true,
+  "wand_ms": 8706,
+  "zeiten": {
+   "start_prozess": 27.7,
+   "laden_ifclite": 439.7,
+   "laden_werkzeuge": 1208.2,
+   "laden_wasm": 16.1,
+   "laden_messen": 812.5,
+   "lesen_ifc": 1.1,
+   "lesen_kontext": 21.1,
+   "pruefe": 6061.1,
+   "schreiben": 0.4,
+   "gesamt": 8588.7
+  },
+  "offen": []
+ },
+ "EFH_M4_neftenbach": {
+  "ok": true,
+  "wand_ms": 8815,
+  "zeiten": {
+   "start_prozess": 23.6,
+   "laden_ifclite": 420.2,
+   "laden_werkzeuge": 1267.5,
+   "laden_wasm": 12.8,
+   "laden_messen": 823.1,
+   "lesen_ifc": 1.2,
+   "lesen_kontext": 23.4,
+   "pruefe": 6137,
+   "schreiben": 0.4,
+   "gesamt": 8710.1
+  },
+  "offen": []
+ },
+ "EFH_M4_richterswil": {
+  "ok": true,
+  "wand_ms": 7749,
+  "zeiten": {
+   "start_prozess": 28,
+   "laden_ifclite": 453.4,
+   "laden_werkzeuge": 1105.6,
+   "laden_wasm": 12.8,
+   "laden_messen": 666.4,
+   "lesen_ifc": 1,
+   "lesen_kontext": 19.5,
+   "pruefe": 5369,
+   "schreiben": 0.3,
+   "gesamt": 7657.4
+  },
+  "offen": []
+ }
+}

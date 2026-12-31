@@ -1,0 +1,7 @@
+PREFIX : <http://ex/>
+SELECT ?z ?mm ?mp ?mv WHERE {
+  BIND(:f AS ?f)
+  VALUES ?z { :z1 :z2 }
+  OPTIONAL { ?z :mass ?mm }
+  OPTIONAL { ?f ?mp ?mv . FILTER(?mp = ?mm) }
+} ORDER BY ?z ?mp

@@ -1,0 +1,588 @@
+{
+ "urteile_py": 1361,
+ "zugeordnet": {
+  "zeichengleich": 1335,
+  "fehlt": 1,
+  "mehr": 1,
+  "hinweise_py": 237,
+  "hinweise_gleich": 237
+ },
+ "fokus_gleich": {
+  "roh": 1342,
+  "zugeordnet": 1360
+ },
+ "gekippt": {
+  "roh": 14,
+  "zugeordnet": 0,
+  "nahe_zats_py": 0,
+  "nahe_lauf_py": 0,
+  "nahe_zats_ts": 0,
+  "nahe_lauf_ts": 0
+ },
+ "groesste_abweichung_nicht_gekippt": {
+  "m": 0.15700000000000003,
+  "ziffer": 0.0002123340169452037,
+  "anzahl": 0.0,
+  "m2": 0.0
+ },
+ "schranke_lauf": {
+  "m": 0.31400000000000006,
+  "ziffer": 0.0004246680338904074,
+  "anzahl": 0.0,
+  "m2": 0.0
+ },
+ "schranke_zats": {
+  "m": 0.1,
+  "m2": 0.1,
+  "m3": 1.0,
+  "ziffer": 0.001
+ },
+ "gekippt_roh_liste": [
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:1",
+   "grenze": "0",
+   "ist_py": "6.595",
+   "ist_ts": "-3.129",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:4",
+   "grenze": "0",
+   "ist_py": "6.595",
+   "ist_ts": "-3.129",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:1",
+   "grenze": "0",
+   "ist_py": "-3.129",
+   "ist_ts": "6.595",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:4",
+   "grenze": "0",
+   "ist_py": "-3.129",
+   "ist_ts": "6.595",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "grenzAbstand",
+   "fokus": "2:seite:1",
+   "grenze": "3.5",
+   "ist_py": "12.597",
+   "ist_ts": "0.808",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "grenzAbstand",
+   "fokus": "3:seite:1",
+   "grenze": "3.5",
+   "ist_py": "0.808",
+   "ist_ts": "12.597",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:2",
+   "grenze": "0",
+   "ist_py": "13.092",
+   "ist_ts": "-3.891",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:3",
+   "grenze": "0",
+   "ist_py": "12.821",
+   "ist_ts": "-4.162",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:4",
+   "grenze": "0",
+   "ist_py": "12.821",
+   "ist_ts": "-4.162",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:2",
+   "grenze": "0",
+   "ist_py": "-3.891",
+   "ist_ts": "13.092",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:3",
+   "grenze": "0",
+   "ist_py": "-4.162",
+   "ist_ts": "12.821",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:4",
+   "grenze": "0",
+   "ist_py": "-4.162",
+   "ist_ts": "12.821",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "grenzAbstand",
+   "fokus": "2:seite:3",
+   "grenze": "4",
+   "ist_py": "4.229",
+   "ist_ts": "2.523",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "grenzAbstand",
+   "fokus": "3:seite:3",
+   "grenze": "4",
+   "ist_py": "2.523",
+   "ist_ts": "4.229",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  }
+ ],
+ "gekippt_liste": [],
+ "je_modell": {
+  "EFH_M0_bassersdorf": {
+   "zuordnung": {},
+   "urteile_py": 39,
+   "urteile_ts": 39,
+   "zeichengleich": 37,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 6,
+   "hinweise_gleich": 6
+  },
+  "EFH_M0_duernten": {
+   "zuordnung": {},
+   "urteile_py": 39,
+   "urteile_ts": 39,
+   "zeichengleich": 38,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 7,
+   "hinweise_gleich": 7
+  },
+  "EFH_M0_elgg": {
+   "zuordnung": {},
+   "urteile_py": 38,
+   "urteile_ts": 38,
+   "zeichengleich": 38,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 6,
+   "hinweise_gleich": 6
+  },
+  "EFH_M0_embrach": {
+   "zuordnung": {},
+   "urteile_py": 34,
+   "urteile_ts": 34,
+   "zeichengleich": 33,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 8,
+   "hinweise_gleich": 8
+  },
+  "EFH_M0_neftenbach": {
+   "zuordnung": {},
+   "urteile_py": 39,
+   "urteile_ts": 39,
+   "zeichengleich": 39,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 5,
+   "hinweise_gleich": 5
+  },
+  "EFH_M0_richterswil": {
+   "zuordnung": {},
+   "urteile_py": 38,
+   "urteile_ts": 38,
+   "zeichengleich": 38,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 7,
+   "hinweise_gleich": 7
+  },
+  "EFH_M1_bassersdorf": {
+   "zuordnung": {},
+   "urteile_py": 37,
+   "urteile_ts": 37,
+   "zeichengleich": 34,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 7,
+   "hinweise_gleich": 7
+  },
+  "EFH_M1_duernten": {
+   "zuordnung": {},
+   "urteile_py": 37,
+   "urteile_ts": 37,
+   "zeichengleich": 36,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 8,
+   "hinweise_gleich": 8
+  },
+  "EFH_M1_elgg": {
+   "zuordnung": {},
+   "urteile_py": 36,
+   "urteile_ts": 36,
+   "zeichengleich": 36,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 7,
+   "hinweise_gleich": 7
+  },
+  "EFH_M1_embrach": {
+   "zuordnung": {},
+   "urteile_py": 32,
+   "urteile_ts": 32,
+   "zeichengleich": 30,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 9,
+   "hinweise_gleich": 9
+  },
+  "EFH_M1_neftenbach": {
+   "zuordnung": {},
+   "urteile_py": 37,
+   "urteile_ts": 37,
+   "zeichengleich": 37,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 6,
+   "hinweise_gleich": 6
+  },
+  "EFH_M1_richterswil": {
+   "zuordnung": {},
+   "urteile_py": 36,
+   "urteile_ts": 36,
+   "zeichengleich": 35,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 8,
+   "hinweise_gleich": 8
+  },
+  "EFH_M2_bassersdorf": {
+   "zuordnung": {},
+   "urteile_py": 39,
+   "urteile_ts": 39,
+   "zeichengleich": 37,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 10,
+   "hinweise_gleich": 10
+  },
+  "EFH_M2_duernten": {
+   "zuordnung": {},
+   "urteile_py": 39,
+   "urteile_ts": 39,
+   "zeichengleich": 38,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 10,
+   "hinweise_gleich": 10
+  },
+  "EFH_M2_elgg": {
+   "zuordnung": {},
+   "urteile_py": 38,
+   "urteile_ts": 38,
+   "zeichengleich": 38,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 9,
+   "hinweise_gleich": 9
+  },
+  "EFH_M2_embrach": {
+   "zuordnung": {},
+   "urteile_py": 34,
+   "urteile_ts": 34,
+   "zeichengleich": 33,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 10,
+   "hinweise_gleich": 10
+  },
+  "EFH_M2_neftenbach": {
+   "zuordnung": {},
+   "urteile_py": 39,
+   "urteile_ts": 39,
+   "zeichengleich": 39,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 7,
+   "hinweise_gleich": 7
+  },
+  "EFH_M2_richterswil": {
+   "zuordnung": {},
+   "urteile_py": 38,
+   "urteile_ts": 38,
+   "zeichengleich": 38,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 10,
+   "hinweise_gleich": 10
+  },
+  "EFH_M3_bassersdorf": {
+   "zuordnung": {},
+   "urteile_py": 43,
+   "urteile_ts": 43,
+   "zeichengleich": 41,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 6,
+   "hinweise_gleich": 6
+  },
+  "EFH_M3_duernten": {
+   "zuordnung": {},
+   "urteile_py": 43,
+   "urteile_ts": 43,
+   "zeichengleich": 42,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 7,
+   "hinweise_gleich": 7
+  },
+  "EFH_M3_elgg": {
+   "zuordnung": {},
+   "urteile_py": 42,
+   "urteile_ts": 42,
+   "zeichengleich": 42,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 6,
+   "hinweise_gleich": 6
+  },
+  "EFH_M3_embrach": {
+   "zuordnung": {},
+   "urteile_py": 38,
+   "urteile_ts": 38,
+   "zeichengleich": 37,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 8,
+   "hinweise_gleich": 8
+  },
+  "EFH_M3_neftenbach": {
+   "zuordnung": {},
+   "urteile_py": 43,
+   "urteile_ts": 43,
+   "zeichengleich": 43,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 5,
+   "hinweise_gleich": 5
+  },
+  "EFH_M3_richterswil": {
+   "zuordnung": {},
+   "urteile_py": 42,
+   "urteile_ts": 42,
+   "zeichengleich": 42,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 7,
+   "hinweise_gleich": 7
+  },
+  "EFH_M4_bassersdorf": {
+   "zuordnung": {},
+   "urteile_py": 73,
+   "urteile_ts": 73,
+   "zeichengleich": 70,
+   "gekippt": 0,
+   "fehlt": 1,
+   "mehr": 1,
+   "fehlt_liste": [
+    "gebaeudeAbstandKleinbaute|3:seite:2|3.5"
+   ],
+   "mehr_liste": [
+    "gebaeudeAbstandKleinbaute|3:seite:4|3.5"
+   ],
+   "hinweise_py": 10,
+   "hinweise_gleich": 10
+  },
+  "EFH_M4_duernten": {
+   "zuordnung": {
+    "2": "3",
+    "3": "2"
+   },
+   "urteile_py": 80,
+   "urteile_ts": 80,
+   "zeichengleich": 78,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 8,
+   "hinweise_gleich": 8
+  },
+  "EFH_M4_elgg": {
+   "zuordnung": {
+    "2": "3",
+    "3": "2"
+   },
+   "urteile_py": 72,
+   "urteile_ts": 72,
+   "zeichengleich": 71,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 12,
+   "hinweise_gleich": 12
+  },
+  "EFH_M4_embrach": {
+   "zuordnung": {},
+   "urteile_py": 67,
+   "urteile_ts": 67,
+   "zeichengleich": 66,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 8,
+   "hinweise_gleich": 8
+  },
+  "EFH_M4_neftenbach": {
+   "zuordnung": {},
+   "urteile_py": 79,
+   "urteile_ts": 79,
+   "zeichengleich": 79,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 5,
+   "hinweise_gleich": 5
+  },
+  "EFH_M4_richterswil": {
+   "zuordnung": {
+    "2": "3",
+    "3": "2"
+   },
+   "urteile_py": 70,
+   "urteile_ts": 70,
+   "zeichengleich": 70,
+   "gekippt": 0,
+   "fehlt": 0,
+   "mehr": 0,
+   "fehlt_liste": [],
+   "mehr_liste": [],
+   "hinweise_py": 15,
+   "hinweise_gleich": 15
+  }
+ }
+}

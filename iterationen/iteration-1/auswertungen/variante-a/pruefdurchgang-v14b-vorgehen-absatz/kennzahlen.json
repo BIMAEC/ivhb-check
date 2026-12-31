@@ -1,0 +1,927 @@
+{
+ "v14": {
+  "laeufe": 36,
+  "json_roh_gueltig": 36,
+  "json_repariert": 0,
+  "json_ungueltig": 0,
+  "xsd_ohne_2001": 0,
+  "xsd_ohne_2001_laeufe": [],
+  "flaeche_ok": 36,
+  "shape_null_oder_0": 0,
+  "beide_dichte_shapes": 0,
+  "ungeklaerte_shapes": 0,
+  "slots_gesamt": 360,
+  "genannt": 192,
+  "begruendet_nur": 168,
+  "stumm": 0,
+  "widerspruch": 0,
+  "stumm_liste": [],
+  "widerspruch_liste": [],
+  "ohne_eintraege": 180,
+  "ohne_form_ok": 180,
+  "ohne_form_schlecht": [],
+  "ohne_unzugeordnet": [],
+  "ref_laeufe_n": 102,
+  "ref_laeufe_gleich": 102,
+  "ref_laeufe_abweichend": [],
+  "ref_laeufe_nicht_genannt": [],
+  "ref_mehrheit_n": 34,
+  "ref_mehrheit_gleich": 34,
+  "ref_mehrheit_nicht_genannt": [],
+  "ref_mehrheit_abweichend": [],
+  "ohne_referenz_werte": [
+   [
+    1,
+    "FH",
+    6.0
+   ],
+   [
+    2,
+    "FH",
+    7.5
+   ],
+   [
+    4,
+    "UG",
+    1
+   ],
+   [
+    6,
+    "FH",
+    8.1
+   ],
+   [
+    7,
+    "FH",
+    11.4
+   ],
+   [
+    10,
+    "FH",
+    13.7
+   ],
+   [
+    11,
+    "FH",
+    11.5
+   ]
+  ],
+  "gh_aeugst_plan75": [
+   [
+    1,
+    null,
+    [
+     "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12 BZO)"
+    ]
+   ],
+   [
+    2,
+    null,
+    [
+     "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12 BZO)"
+    ]
+   ],
+   [
+    3,
+    null,
+    [
+     "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12 BZO)"
+    ]
+   ]
+  ],
+  "wackler": [],
+  "wackler_n": 0,
+  "wackler_genannt_nicht_genannt": 0,
+  "wackler_verschiedene_zahl": 0,
+  "adr_shapes_identisch": 12,
+  "adr_mit_wackler": [],
+  "zonen_varianten": [
+   [
+    1,
+    [
+     "W1B",
+     "Wohnzone 1B (W1B)"
+    ]
+   ],
+   [
+    3,
+    [
+     "W 2.1",
+     "W2.1",
+     "Wohnzone 2.1 (W 2.1)"
+    ]
+   ],
+   [
+    4,
+    [
+     "W3/55",
+     "Wohnzone 3/55 (W3/55)"
+    ]
+   ],
+   [
+    5,
+    [
+     "Wohnzone 3/60 (W3/60)",
+     "dreigeschossige Wohnzone W 3/60"
+    ]
+   ],
+   [
+    6,
+    [
+     "WG2/1.9",
+     "WG2/1.9 2-geschossige Wohnzone mit Gewerbeanteil 1.9"
+    ]
+   ],
+   [
+    7,
+    [
+     "Dreigeschossige Wohnzone mit Gewerbeerleichterung (WG3)",
+     "Dreigeschossige Wohnzone mit Gewerbeerleichterung WG3"
+    ]
+   ],
+   [
+    9,
+    [
+     "Z/70 Zentrumszone",
+     "Zentrumszone Z"
+    ]
+   ],
+   [
+    10,
+    [
+     "G/5.0",
+     "Gewerbezone 5.0 (G5.0)"
+    ]
+   ],
+   [
+    11,
+    [
+     "GIII",
+     "Gewerbezone ohne Handels- und Dienstleistungsgewerbe G III"
+    ]
+   ]
+  ],
+  "adr_zone_text_identisch": 3,
+  "adr_begruendete_menge_gleich": 12,
+  "adr_begruendungsform_gleich": 6,
+  "zone_code_ok": 36,
+  "rg_art_ok": 36,
+  "adr_rg_identisch": 0,
+  "zellen_gesamt": 132,
+  "begruendete_adr_groessen": 56,
+  "grund_typ_wackler": [
+   [
+    3,
+    "GH",
+    [
+     "anderer Begriff",
+     "nicht geregelt",
+     "anderer Begriff"
+    ]
+   ],
+   [
+    8,
+    "FH",
+    [
+     "anderer Begriff",
+     "anderer Begriff",
+     "nicht geregelt"
+    ]
+   ],
+   [
+    12,
+    "DICHTE",
+    [
+     "nicht geregelt",
+     "anderer Begriff",
+     "anderer Begriff"
+    ]
+   ]
+  ],
+  "grund_typ_wackler_n": 3,
+  "f3": {
+   "gleich": 64,
+   "beide ohne Wert": 68,
+   "Kantonswert nur im Freitext (Teil von «beide ohne Wert»)": 11
+  },
+  "f3_je_groesse": {
+   "VG": {
+    "gleich": 7,
+    "beide ohne Wert": 5
+   },
+   "AZ": {
+    "beide ohne Wert": 7,
+    "gleich": 5
+   },
+   "BMZ": {
+    "beide ohne Wert": 7,
+    "gleich": 5
+   },
+   "FH": {
+    "gleich": 10,
+    "beide ohne Wert": 2
+   },
+   "GH": {
+    "beide ohne Wert": 9,
+    "gleich": 3
+   },
+   "DG": {
+    "gleich": 7,
+    "beide ohne Wert": 5
+   },
+   "AG": {
+    "beide ohne Wert": 9,
+    "gleich": 3
+   },
+   "UG": {
+    "gleich": 4,
+    "beide ohne Wert": 8
+   },
+   "KN": {
+    "beide ohne Wert": 12
+   },
+   "GR": {
+    "gleich": 10,
+    "beide ohne Wert": 2
+   },
+   "KL": {
+    "gleich": 10,
+    "beide ohne Wert": 2
+   }
+  },
+  "f3_details_abw": [],
+  "f3_zone_mehrheit_ok": 12,
+  "f3_zone_nicht_ok": [],
+  "f3_rg_mehrheit_ok": 12,
+  "f3_rg_nicht_ok_adr": [],
+  "f3_flaeche_gleich_freitext": 36,
+  "f3_laufebene": {
+   "gleich": 192,
+   "beide ohne Wert": 204
+  },
+  "kn_genannt_laeufe": 0
+ },
+ "v14b": {
+  "laeufe": 36,
+  "json_roh_gueltig": 36,
+  "json_repariert": 0,
+  "json_ungueltig": 0,
+  "xsd_ohne_2001": 3,
+  "xsd_ohne_2001_laeufe": [
+   "A1L1",
+   "A3L3",
+   "A5L2"
+  ],
+  "flaeche_ok": 36,
+  "shape_null_oder_0": 0,
+  "beide_dichte_shapes": 0,
+  "ungeklaerte_shapes": 0,
+  "slots_gesamt": 360,
+  "genannt": 192,
+  "begruendet_nur": 168,
+  "stumm": 0,
+  "widerspruch": 0,
+  "stumm_liste": [],
+  "widerspruch_liste": [],
+  "ohne_eintraege": 187,
+  "ohne_form_ok": 187,
+  "ohne_form_schlecht": [],
+  "ohne_unzugeordnet": [],
+  "ref_laeufe_n": 102,
+  "ref_laeufe_gleich": 102,
+  "ref_laeufe_abweichend": [],
+  "ref_laeufe_nicht_genannt": [],
+  "ref_mehrheit_n": 34,
+  "ref_mehrheit_gleich": 34,
+  "ref_mehrheit_nicht_genannt": [],
+  "ref_mehrheit_abweichend": [],
+  "ohne_referenz_werte": [
+   [
+    1,
+    "FH",
+    6.0
+   ],
+   [
+    2,
+    "FH",
+    7.5
+   ],
+   [
+    4,
+    "UG",
+    1
+   ],
+   [
+    6,
+    "FH",
+    8.1
+   ],
+   [
+    7,
+    "FH",
+    11.4
+   ],
+   [
+    10,
+    "FH",
+    13.7
+   ],
+   [
+    11,
+    "FH",
+    11.5
+   ]
+  ],
+  "gh_aeugst_plan75": [
+   [
+    1,
+    null,
+    [
+     "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12)"
+    ]
+   ],
+   [
+    2,
+    null,
+    [
+     "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12 BZO)"
+    ]
+   ],
+   [
+    3,
+    null,
+    [
+     "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12)"
+    ]
+   ]
+  ],
+  "wackler": [],
+  "wackler_n": 0,
+  "wackler_genannt_nicht_genannt": 0,
+  "wackler_verschiedene_zahl": 0,
+  "adr_shapes_identisch": 12,
+  "adr_mit_wackler": [],
+  "zonen_varianten": [
+   [
+    3,
+    [
+     "W 2.1",
+     "Wohnzone 2.1 (W2.1)"
+    ]
+   ],
+   [
+    4,
+    [
+     "Wohnzone 3/55 (W3/55)",
+     "Wohnzone W3/55"
+    ]
+   ],
+   [
+    5,
+    [
+     "Wohnzone 3/60 (W3/60)",
+     "dreigeschossige Wohnzone (W 3/60)"
+    ]
+   ],
+   [
+    6,
+    [
+     "2-geschossige Wohnzone mit Gewerbeanteil 1.9 (WG2 1.9)",
+     "2-geschossige Wohnzone mit Gewerbeanteil, Baumassenziffer 1.9 (WG2/1.9)",
+     "WG2/1.9"
+    ]
+   ],
+   [
+    9,
+    [
+     "Zentrumszone (Z)",
+     "Zentrumszone Z/70"
+    ]
+   ],
+   [
+    10,
+    [
+     "Gewerbezone 5.0 (G5.0)",
+     "Gewerbezone G/5.0"
+    ]
+   ],
+   [
+    11,
+    [
+     "Gewerbezone III (GIII)",
+     "Gewerbezone ohne Handels- und Dienstleistungsgewerbe (G III)",
+     "Gewerbezone ohne Handels- und Dienstleistungsgewerbe G III"
+    ]
+   ]
+  ],
+  "adr_zone_text_identisch": 5,
+  "adr_begruendete_menge_gleich": 12,
+  "adr_begruendungsform_gleich": 6,
+  "zone_code_ok": 36,
+  "rg_art_ok": 36,
+  "adr_rg_identisch": 0,
+  "zellen_gesamt": 132,
+  "begruendete_adr_groessen": 56,
+  "grund_typ_wackler": [
+   [
+    1,
+    "GH",
+    [
+     "nicht geregelt",
+     "nicht geregelt",
+     "anderer Begriff"
+    ]
+   ],
+   [
+    3,
+    "GH",
+    [
+     "anderer Begriff",
+     "nicht geregelt",
+     "nicht geregelt"
+    ]
+   ],
+   [
+    9,
+    "GH",
+    [
+     "anderer Begriff",
+     "anderer Begriff",
+     "nicht geregelt"
+    ]
+   ],
+   [
+    10,
+    "GH",
+    [
+     "anderer Begriff",
+     "anderer Begriff",
+     "nicht geregelt"
+    ]
+   ],
+   [
+    12,
+    "DICHTE",
+    [
+     "nicht geregelt",
+     "anderer Begriff",
+     "anderer Begriff"
+    ]
+   ]
+  ],
+  "grund_typ_wackler_n": 5,
+  "f3": {
+   "gleich": 64,
+   "beide ohne Wert": 68,
+   "Kantonswert nur im Freitext (Teil von «beide ohne Wert»)": 11
+  },
+  "f3_je_groesse": {
+   "VG": {
+    "gleich": 7,
+    "beide ohne Wert": 5
+   },
+   "AZ": {
+    "beide ohne Wert": 7,
+    "gleich": 5
+   },
+   "BMZ": {
+    "beide ohne Wert": 7,
+    "gleich": 5
+   },
+   "FH": {
+    "gleich": 10,
+    "beide ohne Wert": 2
+   },
+   "GH": {
+    "beide ohne Wert": 9,
+    "gleich": 3
+   },
+   "DG": {
+    "gleich": 7,
+    "beide ohne Wert": 5
+   },
+   "AG": {
+    "beide ohne Wert": 9,
+    "gleich": 3
+   },
+   "UG": {
+    "gleich": 4,
+    "beide ohne Wert": 8
+   },
+   "KN": {
+    "beide ohne Wert": 12
+   },
+   "GR": {
+    "gleich": 10,
+    "beide ohne Wert": 2
+   },
+   "KL": {
+    "gleich": 10,
+    "beide ohne Wert": 2
+   }
+  },
+  "f3_details_abw": [],
+  "f3_zone_mehrheit_ok": 12,
+  "f3_zone_nicht_ok": [],
+  "f3_rg_mehrheit_ok": 12,
+  "f3_rg_nicht_ok_adr": [],
+  "f3_flaeche_gleich_freitext": 36,
+  "f3_laufebene": {
+   "gleich": 192,
+   "beide ohne Wert": 204
+  },
+  "kn_genannt_laeufe": 0
+ },
+ "gh": [
+  {
+   "adr": 1,
+   "v14": [
+    null,
+    null,
+    null
+   ],
+   "v14_grund": [
+    "nicht geregelt (Art. 20 Abs. 1 BZO)",
+    "nicht geregelt (Art. 20 Abs. 1 BZO)",
+    "nicht geregelt (Art. 20 Abs. 1 BZO)"
+   ],
+   "v14b": [
+    null,
+    null,
+    null
+   ],
+   "v14b_grund": [
+    "nicht geregelt (Art. 20 Abs. 1 BZO)",
+    "nicht geregelt (Art. 20 Abs. 1)",
+    "anderer Begriff: giebelseitige Fassadenhöhe 10.5 (Art. 20 Abs. 1)"
+   ],
+   "freitext": null,
+   "plan": null,
+   "fh_v14b": [
+    6.0,
+    6.0,
+    6.0
+   ]
+  },
+  {
+   "adr": 2,
+   "v14": [
+    11.5,
+    11.5,
+    11.5
+   ],
+   "v14_grund": [
+    "",
+    "",
+    ""
+   ],
+   "v14b": [
+    11.5,
+    11.5,
+    11.5
+   ],
+   "v14b_grund": [
+    "",
+    "",
+    ""
+   ],
+   "freitext": 11.5,
+   "plan": null,
+   "fh_v14b": [
+    7.5,
+    7.5,
+    7.5
+   ]
+  },
+  {
+   "adr": 3,
+   "v14": [
+    null,
+    null,
+    null
+   ],
+   "v14_grund": [
+    "anderer Begriff: Fassadenhöhe Giebelseite 13.5 m (Ziff. 15 Abs. 1 BZO)",
+    "nicht geregelt (Ziff. 15 Abs. 1 BZO)",
+    "anderer Begriff: Fassadenhöhe Giebelseite 13.5 m (Ziff. 15 Abs. 1 BZO)"
+   ],
+   "v14b": [
+    null,
+    null,
+    null
+   ],
+   "v14b_grund": [
+    "anderer Begriff: Fassadenhöhe Giebelseite 13.5 (BZO Ziff. 15 Abs. 1)",
+    "nicht geregelt (BZO Ziff. 15 Abs. 1)",
+    "nicht geregelt (BZO Ziff. 15 Abs. 1)"
+   ],
+   "freitext": null,
+   "plan": null,
+   "fh_v14b": [
+    8.5,
+    8.5,
+    8.5
+   ]
+  },
+  {
+   "adr": 4,
+   "v14": [
+    null,
+    null,
+    null
+   ],
+   "v14_grund": [
+    "nicht geregelt (Art. 16 Abs. 1 BZO)",
+    "nicht geregelt (Art. 16 Abs. 1 BZO)",
+    "nicht geregelt (Art. 16 Abs. 1 BZO)"
+   ],
+   "v14b": [
+    null,
+    null,
+    null
+   ],
+   "v14b_grund": [
+    "nicht geregelt (Art. 16 Abs. 1 BZO)",
+    "nicht geregelt (Art. 16 Abs. 1 BZO)",
+    "nicht geregelt (Art. 16 Abs. 1 BZO)"
+   ],
+   "freitext": null,
+   "plan": null,
+   "fh_v14b": [
+    11,
+    11,
+    11
+   ]
+  },
+  {
+   "adr": 5,
+   "v14": [
+    13.5,
+    13.5,
+    13.5
+   ],
+   "v14_grund": [
+    "",
+    "",
+    ""
+   ],
+   "v14b": [
+    13.5,
+    13.5,
+    13.5
+   ],
+   "v14b_grund": [
+    "",
+    "",
+    ""
+   ],
+   "freitext": 13.5,
+   "plan": null,
+   "fh_v14b": [
+    9.5,
+    9.5,
+    9.5
+   ]
+  },
+  {
+   "adr": 6,
+   "v14": [
+    null,
+    null,
+    null
+   ],
+   "v14_grund": [
+    "nicht geregelt (Art. 30 Abs. 1 BZO)",
+    "nicht geregelt (Art. 30 Abs. 1 BZO)",
+    "nicht geregelt (Art. 30 Abs. 1 BZO)"
+   ],
+   "v14b": [
+    null,
+    null,
+    null
+   ],
+   "v14b_grund": [
+    "nicht geregelt (Art. 30 Abs. 1)",
+    "nicht geregelt (Art. 30 Abs. 1)",
+    "nicht geregelt (Art. 30 Abs. 1 BZO)"
+   ],
+   "freitext": null,
+   "plan": null,
+   "fh_v14b": [
+    8.1,
+    8.1,
+    8.1
+   ]
+  },
+  {
+   "adr": 7,
+   "v14": [
+    null,
+    null,
+    null
+   ],
+   "v14_grund": [
+    "anderer Begriff: Zuschlag Fassadenhöhe bei Attikageschossen 3.3 m, wobei dieses Mass zugleich als Gesamthöhe g",
+    "anderer Begriff: Attikazuschlag 3.3, zugleich als Gesamthöhe (Art. 16 Abs. 2 BZO)",
+    "anderer Begriff: Zuschlag Fassadenhöhe bei Attikageschossen 3.3 (Art. 16 Abs. 2 BZO)"
+   ],
+   "v14b": [
+    null,
+    null,
+    null
+   ],
+   "v14b_grund": [
+    "anderer Begriff: Attikazuschlag 3.3 (Art. 16 Abs. 2 BZO)",
+    "anderer Begriff: Fassadenhöhe bei Schrägdächern giebelseitig 18.0 m (Art. 16 Abs. 1 BZO)",
+    "anderer Begriff: Zuschlag Fassadenhöhe bei Attikageschossen 3.3 (Art. 16 Abs. 2)"
+   ],
+   "freitext": null,
+   "plan": null,
+   "fh_v14b": [
+    11.4,
+    11.4,
+    11.4
+   ]
+  },
+  {
+   "adr": 8,
+   "v14": [
+    null,
+    null,
+    null
+   ],
+   "v14_grund": [
+    "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12 BZO)",
+    "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12 BZO)",
+    "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12 BZO)"
+   ],
+   "v14b": [
+    null,
+    null,
+    null
+   ],
+   "v14b_grund": [
+    "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12)",
+    "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12 BZO)",
+    "anderer Begriff: Gebäudehöhe 7.50 m (Art. 4 Abs. 12)"
+   ],
+   "freitext": null,
+   "plan": 7.5,
+   "fh_v14b": [
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "adr": 9,
+   "v14": [
+    null,
+    null,
+    null
+   ],
+   "v14_grund": [
+    "anderer Begriff: Fassadenhöhe auf der fassadenbündigen Seite des Attikageschosses 3.3 (Art. 3 Abs. 1 BZO)",
+    "anderer Begriff: Fassadenhöhe auf der fassadenbündigen Seite des Attikageschosses höchstens 3.3 m, wobei diese",
+    "anderer Begriff: Fassadenhöhe auf der fassadenbündigen Seite des Attikageschosses 3.3 (Art. 3 Abs. 1 BZO)"
+   ],
+   "v14b": [
+    null,
+    null,
+    null
+   ],
+   "v14b_grund": [
+    "anderer Begriff: Fassadenhöhe auf der fassadenbündigen Seite des Attikageschosses 3.3 (Art. 3 Abs. 1 BZO)",
+    "anderer Begriff: Fassadenhöhe auf der fassadenbündigen Seite des Attikageschosses +3.3 (Art. 3 Abs. 1)",
+    "nicht geregelt (Art. 3 Abs. 1)"
+   ],
+   "freitext": null,
+   "plan": null,
+   "fh_v14b": [
+    13.5,
+    13.5,
+    13.5
+   ]
+  },
+  {
+   "adr": 10,
+   "v14": [
+    null,
+    null,
+    null
+   ],
+   "v14_grund": [
+    "nicht geregelt (Art. 4.1 Abs. 1 BZO)",
+    "nicht geregelt (Art. 4.1 Abs. 1 BZO)",
+    "nicht geregelt (Art. 4.1 Abs. 1 BZO)"
+   ],
+   "v14b": [
+    null,
+    null,
+    null
+   ],
+   "v14b_grund": [
+    "anderer Begriff: Fassadenhöhe 13.7 m (Art. 4.1 Abs. 1)",
+    "anderer Begriff: Fassadenhöhe 13.7 m (BZO 4.1 Abs. 1)",
+    "nicht geregelt (BZO 4.1 Abs. 1)"
+   ],
+   "freitext": null,
+   "plan": null,
+   "fh_v14b": [
+    13.7,
+    13.7,
+    13.7
+   ]
+  },
+  {
+   "adr": 11,
+   "v14": [
+    14.5,
+    14.5,
+    14.5
+   ],
+   "v14_grund": [
+    "",
+    "",
+    ""
+   ],
+   "v14b": [
+    14.5,
+    14.5,
+    14.5
+   ],
+   "v14b_grund": [
+    "",
+    "",
+    ""
+   ],
+   "freitext": 14.5,
+   "plan": null,
+   "fh_v14b": [
+    11.5,
+    11.5,
+    11.5
+   ]
+  },
+  {
+   "adr": 12,
+   "v14": [
+    null,
+    null,
+    null
+   ],
+   "v14_grund": [
+    "nicht geregelt (Art. 14 Abs. 3 BZO)",
+    "nicht geregelt (Art. 14 Abs. 3 BZO)",
+    "nicht geregelt (Art. 14 BZO)"
+   ],
+   "v14b": [
+    null,
+    null,
+    null
+   ],
+   "v14b_grund": [
+    "nicht geregelt (Art. 14 BZO)",
+    "nicht geregelt (Art. 14 BZO)",
+    "nicht geregelt (Art. 14 BZO)"
+   ],
+   "freitext": null,
+   "plan": null,
+   "fh_v14b": [
+    null,
+    null,
+    null
+   ]
+  }
+ ],
+ "gh_gleich_fh": {
+  "v14": 0,
+  "v14b": 0
+ },
+ "gh_begruendung_form": {
+  "v14": {
+   "nicht geregelt": 16,
+   "anderer Begriff: Fassadenhöhe Giebelseite 13.": 2,
+   "anderer Begriff: Zuschlag Fassadenhöhe bei At": 2,
+   "anderer Begriff: Attikazuschlag 3.3, zugleich": 1,
+   "anderer Begriff: Gebäudehöhe 7.50 m": 3,
+   "anderer Begriff: Fassadenhöhe auf der fassade": 3
+  },
+  "v14b": {
+   "nicht geregelt": 15,
+   "anderer Begriff: giebelseitige Fassadenhöhe 1": 1,
+   "anderer Begriff: Fassadenhöhe Giebelseite 13.": 1,
+   "anderer Begriff: Attikazuschlag 3.3": 1,
+   "anderer Begriff: Fassadenhöhe bei Schrägdäche": 1,
+   "anderer Begriff: Zuschlag Fassadenhöhe bei At": 1,
+   "anderer Begriff: Gebäudehöhe 7.50 m": 3,
+   "anderer Begriff: Fassadenhöhe auf der fassade": 2,
+   "anderer Begriff: Fassadenhöhe 13.7 m": 2
+  }
+ },
+ "gh_genannt": {
+  "v14": 9,
+  "v14b": 9
+ },
+ "unterschiede_mehrheit_v14_v14b": []
+}

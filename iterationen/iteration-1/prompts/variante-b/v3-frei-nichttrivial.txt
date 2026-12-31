@@ -1,0 +1,44 @@
+Ich benötige die geltenden Bauvorschriften gemäss der Bau- und Zonenordnung (BZO) für folgende Adresse:
+
+Im Boden 3, 8353 Elgg
+
+Amtliche Vermessung: Parzelle Nr. 3052, EGRID CH367760408580, Koordinaten LV95 (EPSG:2056) E 2700000.1 / N 1260000.2. Nutze sie zusätzlich zur Adresse, um die Parzelle eindeutig zu bestimmen.
+Zone laut kantonaler Nutzungsplanung (GIS-ZH): Wohnzone 2 (W2) 100 %. Verwende die Werte dieser Zone aus der BZO.
+
+AUFGABE: Lies die BZO der Gemeinde und formuliere JEDE Bauvorschrift mit Grenzwert, die für diese Zone gilt, SELBST als eigene SHACL-Shape in JSON-LD. Es gibt keine Vorlage mit Zahlen: Werte, Bedingungen und Ausnahmen stammen allein aus dem Text der BZO. Liegt die Parzelle in mehreren Zonen, wähle GENAU EINE (grösster Flächenanteil) und nimm alle Werte nur aus ihr. Höchstens 30 Regeln: zuerst das Grundmass der Zone, dann Sonderregeln.
+
+VOKABULAR (Ontologie; ivhb: = http://example.org/ivhb#). Nutze für Klassen und Eigenschaften NUR diese exakten Namen:
+Klasse ivhb:Gebaeude (auch ivhb:Kleinbaute, ivhb:Anbaute) mit Eigenschaften
+- vollgeschossZahl, dachgeschossZahl, attikageschossZahl (ganze Zahlen)
+- untergeschossZahl (anrechenbare Untergeschosse, Dezimalzahl, «1/2» = 0.5)
+- gesamtHoehe [m] (höchster Punkt der Dachkonstruktion, «bis First», IVHB 5.1)
+- fassadenHoehe [m] (traufseitig bzw. Flachdach, IVHB 5.2)
+- giebelFassadenHoehe [m] (nur wenn die BZO ein eigenes Mass nennt)
+- gebaeudeLaenge, gebaeudeBreite [m]
+- gebaeudeAbstand [m, Mindestwert, zwischen Gebäuden]
+- kleinbautenGrenzabstand [m, Mindestwert, Kleinbauten und Anbauten zur Grenze]
+Klasse ivhb:Dachgeschoss: kniestockHoehe [m]
+Klasse ivhb:Grundstueck: Ausnuetzungsziffer, baumassenziffer [m³/m²], ueberbauungsziffer, gruenflaechenziffer (Mindestwert); alle Dezimalzahlen (0.5 für «50 %»)
+Klassen ivhb:Hauptwohnseite (grosser Grenzabstand) und ivhb:AndereGebaeudeseite (kleiner): grenzAbstand [m, Mindestwert]
+Nur zur Auswahl oder Bedingung: Klassen ivhb:Vollgeschoss, Untergeschoss, Dachgeschoss, Attikageschoss, UnterirdischeBaute, Unterniveaubaute; Eigenschaften ivhb:aufFlachdachAufgesetzt, rueckversetzt, geneigteDachflaecheImGeschoss.
+Gilt: Ausnützungs- ODER Baumassenziffer, nie beide als Grundmass. NICHT gleichsetzen: «Gebäudehöhe» (älterer BZO-Begriff) mit Gesamt- oder Fassadenhöhe, ausser die BZO setzt sie ausdrücklich gleich; Zuschläge (Attika, Arealüberbauung) mit dem Grundmass.
+
+AUFBAU JEDER REGEL (RASE und OTCVU), ein Objekt je Zeile, ersetze nur die <…>:
+{"@id":"regel:R<Nr>","@type":"sh:NodeShape","sh:targetClass":"<O Objekt: ivhb:-Klasse>","sh:property":{"sh:path":"<T Ziel: ivhb:-Eigenschaft>","<C Vergleich: sh:maxInclusive oder sh:minInclusive>":<V Wert als Zahl>},"regel:einheit":"<U: m, m², m³/m² oder Zahl>","regel:art":"<grund oder sonder>","regel:ebene":"<Gemeinde, Kanton oder Bund>","regel:fundstelle":"<Art. … BZO bzw. § … PBG>","regel:wortlaut":"<höchstens 20 Wörter, wörtlich>","regel:anwendbarkeit":[<A: Einträge>],"regel:auswahl":[<S: Einträge>],"regel:ausnahme":[<E: Einträge>],"regel:ausserhalbVokabular":["<Begriff: ein Satz Beschreibung>"]},
+Die Zone der Parzelle steht im Kopf (ivhb:zone) und gilt für jede Regel; wiederhole sie NICHT. anwendbarkeit nennt nur Bedingungen, die die BZO über die Zone hinaus stellt (Teilgebiet, Lage, Verfahren); nennt die BZO keine, schreibe []. Erfinde keine Bedingung. auswahl und anwendbarkeit nennen nur, was den Geltungsbereich über die Zielklasse und die Zone hinaus einschränkt; wiederholt ein Eintrag nur die Zielklasse oder die Zone, schreibe []. Eintrag in anwendbarkeit, auswahl (welche Objekte: Gebäudeart, Dachform, Geschossart) und ausnahme (wann die Regel nicht oder anders gilt): {"regel:text":"<Bedingung kurz nach der BZO>","regel:begriff":"<ivhb:-Name oder ausserhalb>"}; bei Einträgen mit eigenem Wert (eigene Regel) zusätzlich "regel:siehe":"regel:R<Nr>". Gibt es keine, schreibe []. Steht ein Begriff der BZO nicht im Vokabular, setze "regel:begriff":"ausserhalb" und beschreibe ihn in ausserhalbVokabular (sonst []).
+Ist die Grösse selbst nicht im Vokabular (z. B. «Gebäudehöhe», Firsthöhe, Abstand für Wintergärten): "sh:targetClass":"regel:Unbekannt","sh:path":"regel:unbekannt" und der Begriff steht in ausserhalbVokabular. Erfinde NIE einen ivhb:-Namen.
+Als LETZTES Objekt der Kopf (keine Shape):
+{"@id":"regel:Kopf","@type":"ivhb:Eingabedaten","ivhb:adresse":"<oben genannte Adresse>","ivhb:zone":"<Zone der BZO>","ivhb:untergeschossAngerechnet":<true nur wenn die BZO Untergeschosse ausdrücklich zu den Vollgeschossen zählt, sonst false>,"regel:keineRegel":["<ivhb:-Eigenschaft: Grund>"],"regel:textregeln":["<Thema: Regel ohne Zahlenwert (Ebene, Fundstelle)>"]}
+keineRegel: je Eigenschaft des Vokabulars ohne eigene Regel genau ein Eintrag; Grund «nicht geregelt (Art. …)» wenn der einschlägige Artikel sie nicht begrenzt, «anderer Begriff: <BZO-Begriff> <Wert> (Art. …)», «nicht gefunden» NUR ohne einschlägigen Artikel. textregeln: Vorschriften ohne Zahlenwert (z. B. «an die Grenze bauen erlaubt»), die sich nicht als Shape fassen lassen.
+
+REGELN
+- Rangfolge je Grösse: 1. BZO der Gemeinde, 2. wo sie schweigt der Kanton (PBG, ABV), 3. der Bund; jede Regel mit Ebene und Fundstelle (Artikel oder Paragraph, nie «Geodaten», «GIS», «Zonenparameter»), sonst weglassen. KEIN Kanton-Ersatz bei «anderem Begriff» der BZO, bei Obergrenzen vor Sonderregeln (z. B. 25 m nach § 279 Abs. 1 PBG), bei Brandschutz- und Fachabständen und bei Werten einer anderen Grösse.
+- Nichts erfinden: keine Zahl ohne Fundstelle, keine 0, keine Richtwerte, nie aus dem Zonenkürzel ableiten (W2 heisst nicht 2 Vollgeschosse), nie aus anderen Grössen berechnen oder halbieren.
+- art «grund»: Wert der Regelbauweise ohne Zuschläge und Boni. Jede Abweichung (Attika, Arealüberbauung, Gestaltungsplan, Sonderbauvorschriften, Ortsteil, Hanglage, Dachform, Kleinbauten) ist eine eigene Regel mit art «sonder» und ihrer Bedingung; die Grundregel nennt sie unter ausnahme. Sonderbauvorschriften und Gestaltungspläne ändern das Grundmass nicht.
+- Zahlen ohne Einheit und Anführungszeichen, Dezimalpunkt. Gilt eine Höchstzahl gemeinsam für Dach- und Attikageschosse, schreibe sie als eine Regel mit beiden Begriffen im Wortlaut und art «sonder».
+
+Findest du die Adresse nicht, versuche Schreibvarianten. Nur wenn die Parzelle wirklich nicht auffindbar ist: alle Regeln weg, im Kopf zone «Adresse nicht gefunden».
+
+Kontrolle vor der Ausgabe: (1) jede Regel genau eine Zeile, jede Klammer einmal geschlossen, die Antwort endet mit «}» für den Kopf und dann «]}»; (2) jeder ivhb:-Name steht in der Liste oben; (3) jede Regel hat Ebene und Fundstelle, keine Regel hat den Wert 0 oder null; (4) höchstens eine der Ziffern Ausnützung/Baumasse als Grundmass.
+
+Beginne die Antwort mit {"@context":{"sh":"http://www.w3.org/ns/shacl#","ivhb":"http://example.org/ivhb#","regel":"http://example.org/regel#","xsd":"http://www.w3.org/2001/XMLSchema#","sh:path":{"@type":"@id"},"sh:targetClass":{"@type":"@id"},"regel:siehe":{"@type":"@id"}},"@graph":[ und gib ausser dem JSON-LD keinen weiteren Text aus (keine Erklärung, kein Kommentar).

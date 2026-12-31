@@ -1,0 +1,390 @@
+{
+ "urteile_py": 1361,
+ "fokus_gleich": {
+  "roh": 1339,
+  "zugeordnet": 1355
+ },
+ "gekippt": {
+  "roh": 18,
+  "zugeordnet": 4,
+  "nahe_zats_py": 0,
+  "nahe_lauf_py": 0,
+  "nahe_zats_ts": 0,
+  "nahe_lauf_ts": 0
+ },
+ "groesste_abweichung_nicht_gekippt": {
+  "m": 0.15700000000000003,
+  "ziffer": 0.0002123340169452037,
+  "anzahl": 0.0,
+  "m2": 0.0
+ },
+ "schranke_lauf": {
+  "m": 0.31400000000000006,
+  "ziffer": 0.0004246680338904074,
+  "anzahl": 0.0,
+  "m2": 0.0
+ },
+ "schranke_zats": {
+  "m": 0.1,
+  "m2": 0.1,
+  "m3": 1.0,
+  "ziffer": 0.001
+ },
+ "gekippt_roh_liste": [
+  {
+   "modell": "EFH_M0_neftenbach",
+   "mass": "waldabstandslinienAbstand",
+   "fokus": "1:seite:2",
+   "grenze": "0",
+   "ist_py": "1.243",
+   "ist_ts": "-3.404",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M1_neftenbach",
+   "mass": "waldabstandslinienAbstand",
+   "fokus": "1:seite:2",
+   "grenze": "0",
+   "ist_py": "1.243",
+   "ist_ts": "-3.404",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M2_neftenbach",
+   "mass": "waldabstandslinienAbstand",
+   "fokus": "1:seite:2",
+   "grenze": "0",
+   "ist_py": "1.243",
+   "ist_ts": "-3.404",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M3_neftenbach",
+   "mass": "waldabstandslinienAbstand",
+   "fokus": "1:seite:2",
+   "grenze": "0",
+   "ist_py": "1.243",
+   "ist_ts": "-3.404",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:1",
+   "grenze": "0",
+   "ist_py": "6.595",
+   "ist_ts": "-3.129",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:4",
+   "grenze": "0",
+   "ist_py": "6.595",
+   "ist_ts": "-3.129",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:1",
+   "grenze": "0",
+   "ist_py": "-3.129",
+   "ist_ts": "6.595",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:4",
+   "grenze": "0",
+   "ist_py": "-3.129",
+   "ist_ts": "6.595",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "grenzAbstand",
+   "fokus": "2:seite:1",
+   "grenze": "3.5",
+   "ist_py": "12.597",
+   "ist_ts": "0.808",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_elgg",
+   "mass": "grenzAbstand",
+   "fokus": "3:seite:1",
+   "grenze": "3.5",
+   "ist_py": "0.808",
+   "ist_ts": "12.597",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:2",
+   "grenze": "0",
+   "ist_py": "13.092",
+   "ist_ts": "-3.891",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:3",
+   "grenze": "0",
+   "ist_py": "12.821",
+   "ist_ts": "-4.162",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "2:seite:4",
+   "grenze": "0",
+   "ist_py": "12.821",
+   "ist_ts": "-4.162",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:2",
+   "grenze": "0",
+   "ist_py": "-3.891",
+   "ist_ts": "13.092",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:3",
+   "grenze": "0",
+   "ist_py": "-4.162",
+   "ist_ts": "12.821",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "baulinienAbstand",
+   "fokus": "3:seite:4",
+   "grenze": "0",
+   "ist_py": "-4.162",
+   "ist_ts": "12.821",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "grenzAbstand",
+   "fokus": "2:seite:3",
+   "grenze": "4",
+   "ist_py": "4.229",
+   "ist_ts": "2.523",
+   "verletzt_py": false,
+   "verletzt_ts": true
+  },
+  {
+   "modell": "EFH_M4_richterswil",
+   "mass": "grenzAbstand",
+   "fokus": "3:seite:3",
+   "grenze": "4",
+   "ist_py": "2.523",
+   "ist_ts": "4.229",
+   "verletzt_py": true,
+   "verletzt_ts": false
+  }
+ ],
+ "gekippt_liste": [
+  {
+   "modell": "EFH_M0_neftenbach",
+   "mass": "waldabstandslinienAbstand",
+   "fokus": "1:seite:2",
+   "grenze": "0",
+   "ist_py": "1.243",
+   "ist_ts": "-3.404",
+   "verletzt_py": false,
+   "verletzt_ts": true,
+   "nahe_zats": {
+    "py": false,
+    "ts": false
+   },
+   "nahe_lauf": {
+    "py": false,
+    "ts": false
+   }
+  },
+  {
+   "modell": "EFH_M1_neftenbach",
+   "mass": "waldabstandslinienAbstand",
+   "fokus": "1:seite:2",
+   "grenze": "0",
+   "ist_py": "1.243",
+   "ist_ts": "-3.404",
+   "verletzt_py": false,
+   "verletzt_ts": true,
+   "nahe_zats": {
+    "py": false,
+    "ts": false
+   },
+   "nahe_lauf": {
+    "py": false,
+    "ts": false
+   }
+  },
+  {
+   "modell": "EFH_M2_neftenbach",
+   "mass": "waldabstandslinienAbstand",
+   "fokus": "1:seite:2",
+   "grenze": "0",
+   "ist_py": "1.243",
+   "ist_ts": "-3.404",
+   "verletzt_py": false,
+   "verletzt_ts": true,
+   "nahe_zats": {
+    "py": false,
+    "ts": false
+   },
+   "nahe_lauf": {
+    "py": false,
+    "ts": false
+   }
+  },
+  {
+   "modell": "EFH_M3_neftenbach",
+   "mass": "waldabstandslinienAbstand",
+   "fokus": "1:seite:2",
+   "grenze": "0",
+   "ist_py": "1.243",
+   "ist_ts": "-3.404",
+   "verletzt_py": false,
+   "verletzt_ts": true,
+   "nahe_zats": {
+    "py": false,
+    "ts": false
+   },
+   "nahe_lauf": {
+    "py": false,
+    "ts": false
+   }
+  }
+ ],
+ "je_modell": {
+  "EFH_M0_bassersdorf": {
+   "zuordnung": {}
+  },
+  "EFH_M0_duernten": {
+   "zuordnung": {}
+  },
+  "EFH_M0_elgg": {
+   "zuordnung": {}
+  },
+  "EFH_M0_embrach": {
+   "zuordnung": {}
+  },
+  "EFH_M0_neftenbach": {
+   "zuordnung": {}
+  },
+  "EFH_M0_richterswil": {
+   "zuordnung": {}
+  },
+  "EFH_M1_bassersdorf": {
+   "zuordnung": {}
+  },
+  "EFH_M1_duernten": {
+   "zuordnung": {}
+  },
+  "EFH_M1_elgg": {
+   "zuordnung": {}
+  },
+  "EFH_M1_embrach": {
+   "zuordnung": {}
+  },
+  "EFH_M1_neftenbach": {
+   "zuordnung": {}
+  },
+  "EFH_M1_richterswil": {
+   "zuordnung": {}
+  },
+  "EFH_M2_bassersdorf": {
+   "zuordnung": {}
+  },
+  "EFH_M2_duernten": {
+   "zuordnung": {}
+  },
+  "EFH_M2_elgg": {
+   "zuordnung": {}
+  },
+  "EFH_M2_embrach": {
+   "zuordnung": {}
+  },
+  "EFH_M2_neftenbach": {
+   "zuordnung": {}
+  },
+  "EFH_M2_richterswil": {
+   "zuordnung": {}
+  },
+  "EFH_M3_bassersdorf": {
+   "zuordnung": {}
+  },
+  "EFH_M3_duernten": {
+   "zuordnung": {}
+  },
+  "EFH_M3_elgg": {
+   "zuordnung": {}
+  },
+  "EFH_M3_embrach": {
+   "zuordnung": {}
+  },
+  "EFH_M3_neftenbach": {
+   "zuordnung": {}
+  },
+  "EFH_M3_richterswil": {
+   "zuordnung": {}
+  },
+  "EFH_M4_bassersdorf": {
+   "zuordnung": {}
+  },
+  "EFH_M4_duernten": {
+   "zuordnung": {
+    "2": "3",
+    "3": "2"
+   }
+  },
+  "EFH_M4_elgg": {
+   "zuordnung": {
+    "2": "3",
+    "3": "2"
+   }
+  },
+  "EFH_M4_embrach": {
+   "zuordnung": {}
+  },
+  "EFH_M4_neftenbach": {
+   "zuordnung": {}
+  },
+  "EFH_M4_richterswil": {
+   "zuordnung": {
+    "2": "3",
+    "3": "2"
+   }
+  }
+ }
+}
