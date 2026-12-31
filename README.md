@@ -21,6 +21,7 @@ IVHB-Check ist ein Prototyp für die automatische Vorprüfung von Gebäudemodell
 | **Weitere Gemeinden** | Bau- und Zonenordnung (BZO) | [Neue Zone](docs/neue-zone.md) |
 | **Funktionsweise** | keine | [Technik](docs/technik.md) |
 | **Weiterentwicklung** | git, Node.js, pnpm | [Entwickeln](docs/entwickeln.md) |
+| **Entstehung** | keine | [Iterationen des Prototyps](iterationen/README.md) |
 
 ## Prüfumfang
 
